@@ -1,0 +1,10 @@
+{
+  "extends": "@axion/config/tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["src", "test"]
+}

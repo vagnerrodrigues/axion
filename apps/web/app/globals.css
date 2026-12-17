@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@import "@axion/ui/tokens.css";
+
+html,
+body {
+  background: var(--ax-bg);
+  color: var(--ax-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ax-focus);
+  outline-offset: 2px;
+}

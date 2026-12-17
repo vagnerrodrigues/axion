@@ -1,0 +1,6 @@
+{
+  "extends": "@axion/config/tsconfig.base.json",
+  "compilerOptions": { "outDir": "dist", "rootDir": "src", "allowImportingTsExtensions": false },
+  "include": ["src"],
+  "exclude": ["src/migrate-cli.ts"]
+}

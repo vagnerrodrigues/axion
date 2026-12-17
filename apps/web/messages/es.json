@@ -1,0 +1,12 @@
+{
+  "common": {
+    "tagline": "La inteligencia detrás de cada operación.",
+    "language": "Idioma",
+    "languages": { "pt-BR": "Português", "en": "English", "es": "Español" }
+  },
+  "home": {
+    "foundation": "Base de la plataforma en construcción: multi-tenant, identidad, auditoría e i18n.",
+    "signIn": "Iniciar sesión"
+  },
+  "auth": {}
+}

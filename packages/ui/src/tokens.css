@@ -1,0 +1,56 @@
+/*
+ * AXION design tokens — identidade do Blueprint (seção 13).
+ * Preto profundo #101114 · Grafite #1C1D21 · Laranja #FF6B2C · Branco #F5F5F5 · Inter.
+ * Tema escuro é o padrão; .light (ou data-theme="light") ativa o claro.
+ */
+:root {
+  --ax-black: #101114;
+  --ax-graphite: #1c1d21;
+  --ax-orange: #ff6b2c;
+  --ax-white: #f5f5f5;
+
+  --ax-bg: var(--ax-black);
+  --ax-surface: var(--ax-graphite);
+  --ax-surface-2: #25262b;
+  --ax-border: #2e2f35;
+  --ax-text: var(--ax-white);
+  --ax-text-muted: #a3a4ab;
+  --ax-accent: var(--ax-orange);
+  --ax-accent-contrast: #101114;
+  --ax-success: #3ecf8e;
+  --ax-warning: #f5b544;
+  --ax-danger: #f2555a;
+  --ax-focus: #ff8a57;
+
+  --ax-radius-sm: 6px;
+  --ax-radius: 10px;
+  --ax-radius-lg: 16px;
+}
+
+.light, [data-theme="light"] {
+  --ax-bg: var(--ax-white);
+  --ax-surface: #ffffff;
+  --ax-surface-2: #ececee;
+  --ax-border: #dcdce0;
+  --ax-text: var(--ax-black);
+  --ax-text-muted: #5b5c63;
+  --ax-accent-contrast: #101114;
+}
+
+@theme inline {
+  --color-ax-bg: var(--ax-bg);
+  --color-ax-surface: var(--ax-surface);
+  --color-ax-surface-2: var(--ax-surface-2);
+  --color-ax-border: var(--ax-border);
+  --color-ax-text: var(--ax-text);
+  --color-ax-muted: var(--ax-text-muted);
+  --color-ax-accent: var(--ax-accent);
+  --color-ax-accent-contrast: var(--ax-accent-contrast);
+  --color-ax-success: var(--ax-success);
+  --color-ax-warning: var(--ax-warning);
+  --color-ax-danger: var(--ax-danger);
+  --radius-ax-sm: var(--ax-radius-sm);
+  --radius-ax: var(--ax-radius);
+  --radius-ax-lg: var(--ax-radius-lg);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
