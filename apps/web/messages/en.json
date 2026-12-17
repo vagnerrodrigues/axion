@@ -2,11 +2,94 @@
   "common": {
     "tagline": "The intelligence behind every operation.",
     "language": "Language",
-    "languages": { "pt-BR": "Português", "en": "English", "es": "Español" }
+    "languages": {
+      "pt-BR": "Português",
+      "en": "English",
+      "es": "Español"
+    }
   },
   "home": {
     "foundation": "Platform foundation under construction: multi-tenancy, identity, audit and i18n.",
     "signIn": "Sign in"
   },
-  "auth": {}
+  "auth": {
+    "meta": {
+      "title": "Sign in · AXION",
+      "description": "Sign in to AXION, the Autonomous Operations Platform."
+    },
+    "brand": {
+      "tagline": "The intelligence behind every operation.",
+      "sub": "People and intelligent agents operating together, with integrated data and traceable decisions.",
+      "platform": "Autonomous Operations Platform"
+    },
+    "status": "Service status",
+    "language": "Language",
+    "login": {
+      "title": "Welcome back.",
+      "lead": "Sign in to your account to continue.",
+      "email": "Work email",
+      "emailPlaceholder": "name@company.com",
+      "password": "Password",
+      "passwordPlaceholder": "Your password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "remember": "Keep me signed in",
+      "forgot": "Forgot password?",
+      "submit": "Sign in",
+      "continueWith": "Continue with {provider}",
+      "or": "or",
+      "sso": "Sign in with enterprise SSO",
+      "secure": "Protected access · MFA per your company's policy",
+      "ssoNotice": "{domain} uses single sign-on via {provider}. You'll be redirected to your company's provider.",
+      "signingIn": "Signing in…",
+      "redirecting": "Redirecting to {provider}…"
+    },
+    "errors": {
+      "email": "Enter a valid work email.",
+      "capsLock": "Caps Lock is on.",
+      "credentials": "Incorrect email or password. {left, plural, one {# attempt left.} other {# attempts left.}}",
+      "rateLimited": "Too many attempts. For your security, wait {seconds} s.",
+      "code": "Invalid or expired code.",
+      "codeIncomplete": "Enter all 6 digits.",
+      "generic": "We couldn't finish that right now. Try again in a moment.",
+      "ssoNotFound": "No SSO is set up for {domain}. Use email and password or contact your administrator.",
+      "credentialsPlain": "Incorrect email or password."
+    },
+    "sso": {
+      "back": "Back",
+      "title": "Enterprise SSO",
+      "lead": "Enter your work email. We'll find your organization's identity provider.",
+      "submit": "Continue",
+      "protocols": "SAML 2.0 · OpenID Connect · Microsoft Entra ID · Okta · Google Workspace"
+    },
+    "mfa": {
+      "title": "Two-step verification",
+      "lead": "Enter the 6-digit code from your authenticator app for {email}.",
+      "digit": "Digit {n}",
+      "trust": "Trust this device for 30 days",
+      "submit": "Verify",
+      "verifying": "Verifying…"
+    },
+    "tenant": {
+      "autoTitle": "Opening your organization",
+      "autoLead": "You have access to {count, plural, one {# organization} other {# organizations}}. Opening the one you used last.",
+      "pickTitle": "Choose an organization",
+      "pickLead": "Your access and permissions depend on the organization.",
+      "switch": "Switch organization",
+      "entering": "Opening {name}…"
+    },
+    "forgot": {
+      "back": "Back",
+      "title": "Recover access",
+      "lead": "We'll send a reset link that's valid for 15 minutes.",
+      "submit": "Send link",
+      "sending": "Sending…",
+      "sent": "If an account exists for that email, you'll get the link shortly. SSO accounts reset their password with the company's provider."
+    },
+    "footer": {
+      "security": "Security",
+      "privacy": "Privacy",
+      "support": "Support"
+    }
+  }
 }
