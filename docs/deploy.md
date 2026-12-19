@@ -84,6 +84,15 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T postgres 
   pg_dump -U axion_owner axion | gzip > axion-$(date +%F).sql.gz
 ```
 
+## Banco de dados
+
+Modelo, regras, ajustes do Postgres, PgBouncer e caminho de escala: [docs/database.md](database.md).
+Dados de demonstração (organização `axion-demo`, rode uma vez):
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod --profile seed run --rm seed
+```
+
 ## Limites desta versão
 
 - HTTP puro, pensado para rede local. Para expor na internet, aponte um domínio e troque

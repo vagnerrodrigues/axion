@@ -1,13 +1,38 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, char, customType, inet, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid,
+  bigint, boolean, char, customType, date, inet, integer, jsonb, numeric, pgEnum, pgTable, primaryKey,
+  smallint, text, timestamp, unique, uuid,
 } from "drizzle-orm/pg-core";
 
 const citext = customType<{ data: string }>({ dataType: () => "citext" });
+/** Coluna tsvector gerada pelo banco: só leitura. */
+const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
+/** pgvector: number[] <-> '[1,2,3]'. */
+const vector = customType<{ data: number[]; driverData: string; config: { dimensions: number } }>({
+  dataType: (c) => `vector(${c?.dimensions ?? 1024})`,
+  toDriver: (v) => `[${v.join(",")}]`,
+  fromDriver: (v) => v.slice(1, -1).split(",").map(Number),
+});
+const ts = (name: string) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
+const tsNull = (name: string) => timestamp(name, { withTimezone: true });
+/** numeric volta como string do driver: preserva precisão de dinheiro. */
+const money = (name: string, precision = 12) => numeric(name, { precision, scale: 2 });
 
 export const localeCode = pgEnum("locale_code", ["pt-BR", "en", "es"]);
 export const memberRole = pgEnum("member_role", ["admin", "manager", "coordinator", "technician", "requester"]);
-export const actorType = pgEnum("actor_type", ["user", "agent", "system"]);
+export const recordStatus = pgEnum("record_status", ["active", "inactive"]);
+export const ticketType = pgEnum("ticket_type", ["incident", "service_request", "problem", "change", "question"]);
+export const ticketStatus = pgEnum("ticket_status", [
+  "new", "open", "pending_customer", "pending_vendor", "on_hold", "resolved", "closed", "cancelled",
+]);
+export const ticketPriority = pgEnum("ticket_priority", ["critical", "high", "medium", "low"]);
+export const ticketChannel = pgEnum("ticket_channel", ["portal", "email", "phone", "chat", "whatsapp", "api", "monitoring", "agent"]);
+export const messageVisibility = pgEnum("message_visibility", ["public", "internal"]);
+export const contractType = pgEnum("contract_type", ["hours_bank", "fixed_fee", "time_and_materials", "support_plan"]);
+export const contractStatus = pgEnum("contract_status", ["draft", "active", "suspended", "ended"]);
+export const billingPeriod = pgEnum("billing_period", ["monthly", "quarterly", "yearly", "contract_total"]);
+export const kbStatus = pgEnum("kb_status", ["draft", "published", "archived"]);
+export const actorType = pgEnum("actor_type", ["user", "agent", "system", "contact"]);
 
 export const identities = pgTable("identities", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -35,6 +60,7 @@ export const memberships = pgTable("memberships", {
   tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
   identityId: uuid("identity_id").notNull().references(() => identities.id),
   role: memberRole("role").notNull(),
+  deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.identityId] })]);
 
@@ -53,7 +79,15 @@ export const clientOrgs = pgTable("client_orgs", {
   tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
   name: text("name").notNull(),
   domain: citext("domain"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  legalName: text("legal_name"),
+  taxId: text("tax_id"),
+  status: recordStatus("status").notNull().default("active"),
+  tier: text("tier"),
+  externalRef: text("external_ref"),
+  accountManagerId: uuid("account_manager_id"),
+  notes: text("notes"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
 }, (t) => [unique().on(t.tenantId, t.domain)]);
 
 export const auditEvents = pgTable("audit_events", {
@@ -67,4 +101,250 @@ export const auditEvents = pgTable("audit_events", {
   metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
   ip: inet("ip"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// Desk (migração 0002). O SQL em migrations/ é a fonte da verdade: FKs compostas,
+// índices, RLS e triggers vivem lá. Aqui ficam só colunas e tipos para consulta.
+// ---------------------------------------------------------------------------
+
+export const clientContacts = pgTable("client_contacts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  clientOrgId: uuid("client_org_id").notNull(),
+  name: text("name").notNull(),
+  email: citext("email"),
+  phone: text("phone"),
+  jobTitle: text("job_title"),
+  isVip: boolean("is_vip").notNull().default(false),
+  identityId: uuid("identity_id"),
+  locale: localeCode("locale"),
+  status: recordStatus("status").notNull().default("active"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const teams = pgTable("teams", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  email: citext("email"),
+  createdAt: ts("created_at"),
+});
+
+export const teamMembers = pgTable("team_members", {
+  tenantId: uuid("tenant_id").notNull(),
+  teamId: uuid("team_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  isLead: boolean("is_lead").notNull().default(false),
+  createdAt: ts("created_at"),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.teamId, t.identityId] })]);
+
+export type WeeklyHours = Record<"mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun", [string, string][]>;
+
+export const businessCalendars = pgTable("business_calendars", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  timezone: text("timezone").notNull().default("America/Sao_Paulo"),
+  hours: jsonb("hours").$type<WeeklyHours>().notNull(),
+  createdAt: ts("created_at"),
+});
+
+export const calendarHolidays = pgTable("calendar_holidays", {
+  tenantId: uuid("tenant_id").notNull(),
+  calendarId: uuid("calendar_id").notNull(),
+  day: date("day").notNull(),
+  name: text("name").notNull(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.calendarId, t.day] })]);
+
+export const slaPolicies = pgTable("sla_policies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  calendarId: uuid("calendar_id"),
+  isDefault: boolean("is_default").notNull().default(false),
+  createdAt: ts("created_at"),
+});
+
+export const slaTargets = pgTable("sla_targets", {
+  tenantId: uuid("tenant_id").notNull(),
+  slaPolicyId: uuid("sla_policy_id").notNull(),
+  priority: ticketPriority("priority").notNull(),
+  firstResponseMinutes: integer("first_response_minutes").notNull(),
+  resolutionMinutes: integer("resolution_minutes").notNull(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.slaPolicyId, t.priority] })]);
+
+export const contracts = pgTable("contracts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  clientOrgId: uuid("client_org_id").notNull(),
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+  type: contractType("type").notNull(),
+  status: contractStatus("status").notNull().default("draft"),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on"),
+  slaPolicyId: uuid("sla_policy_id"),
+  billingPeriod: billingPeriod("billing_period").notNull().default("monthly"),
+  hoursIncluded: numeric("hours_included", { precision: 10, scale: 2 }),
+  rolloverHours: boolean("rollover_hours").notNull().default(false),
+  recurringFee: money("recurring_fee", 14),
+  hourlyRate: money("hourly_rate"),
+  overageRate: money("overage_rate"),
+  currency: char("currency", { length: 3 }).notNull().default("BRL"),
+  externalRef: text("external_ref"),
+  notes: text("notes"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const serviceCategories = pgTable("service_categories", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  parentId: uuid("parent_id"),
+  name: text("name").notNull(),
+  description: text("description"),
+  defaultTeamId: uuid("default_team_id"),
+  defaultPriority: ticketPriority("default_priority"),
+  defaultType: ticketType("default_type"),
+  status: recordStatus("status").notNull().default("active"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: ts("created_at"),
+});
+
+export const ticketCounters = pgTable("ticket_counters", {
+  tenantId: uuid("tenant_id").primaryKey(),
+  lastNumber: bigint("last_number", { mode: "number" }).notNull().default(0),
+});
+
+export interface AiTriage {
+  model: string;
+  suggested: { categoryId?: string; priority?: string; teamId?: string; type?: string };
+  confidence: number;
+  applied: boolean;
+  at: string;
+}
+
+export const tickets = pgTable("tickets", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  /** Atribuído pelo banco (contador por tenant). Não informe na inserção. */
+  number: bigint("number", { mode: "number" }).notNull().default(0),
+  type: ticketType("type").notNull().default("incident"),
+  status: ticketStatus("status").notNull().default("new"),
+  priority: ticketPriority("priority").notNull().default("medium"),
+  channel: ticketChannel("channel").notNull().default("portal"),
+  subject: text("subject").notNull(),
+  description: text("description"),
+  clientOrgId: uuid("client_org_id"),
+  contactId: uuid("contact_id"),
+  requesterIdentityId: uuid("requester_identity_id"),
+  assigneeId: uuid("assignee_id"),
+  teamId: uuid("team_id"),
+  categoryId: uuid("category_id"),
+  contractId: uuid("contract_id"),
+  slaPolicyId: uuid("sla_policy_id"),
+  parentTicketId: uuid("parent_ticket_id"),
+  firstResponseDueAt: tsNull("first_response_due_at"),
+  resolutionDueAt: tsNull("resolution_due_at"),
+  firstRespondedAt: tsNull("first_responded_at"),
+  resolvedAt: tsNull("resolved_at"),
+  closedAt: tsNull("closed_at"),
+  slaPausedAt: tsNull("sla_paused_at"),
+  slaPausedMinutes: integer("sla_paused_minutes").notNull().default(0),
+  firstResponseBreached: boolean("first_response_breached").notNull().default(false),
+  resolutionBreached: boolean("resolution_breached").notNull().default(false),
+  csatScore: smallint("csat_score"),
+  csatComment: text("csat_comment"),
+  aiTriage: jsonb("ai_triage").$type<AiTriage>(),
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+  customFields: jsonb("custom_fields").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  externalRef: text("external_ref"),
+  createdByType: actorType("created_by_type").notNull().default("user"),
+  createdById: uuid("created_by_id"),
+  version: integer("version").notNull().default(1),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+  search: tsvector("search").generatedAlwaysAs(sql`''`),
+});
+
+export const ticketMessages = pgTable("ticket_messages", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  ticketId: uuid("ticket_id").notNull(),
+  visibility: messageVisibility("visibility").notNull().default("public"),
+  authorType: actorType("author_type").notNull(),
+  authorId: uuid("author_id"),
+  body: text("body").notNull(),
+  bodyFormat: text("body_format").$type<"markdown" | "html" | "text">().notNull().default("markdown"),
+  channel: ticketChannel("channel"),
+  externalRef: text("external_ref"),
+  createdAt: ts("created_at"),
+  editedAt: tsNull("edited_at"),
+});
+
+export const ticketAttachments = pgTable("ticket_attachments", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  ticketId: uuid("ticket_id").notNull(),
+  messageId: uuid("message_id"),
+  fileName: text("file_name").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+  storageKey: text("storage_key").notNull(),
+  sha256: char("sha256", { length: 64 }),
+  uploadedByType: actorType("uploaded_by_type").notNull(),
+  uploadedById: uuid("uploaded_by_id"),
+  createdAt: ts("created_at"),
+});
+
+export const timeEntries = pgTable("time_entries", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  ticketId: uuid("ticket_id"),
+  clientOrgId: uuid("client_org_id"),
+  contractId: uuid("contract_id"),
+  workDate: date("work_date").notNull(),
+  minutes: integer("minutes").notNull(),
+  billable: boolean("billable").notNull().default(true),
+  description: text("description"),
+  costRate: money("cost_rate"),
+  billRate: money("bill_rate"),
+  approvedBy: uuid("approved_by"),
+  approvedAt: tsNull("approved_at"),
+  invoicedAt: tsNull("invoiced_at"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const kbArticles = pgTable("kb_articles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  locale: localeCode("locale").notNull().default("pt-BR"),
+  status: kbStatus("status").notNull().default("draft"),
+  visibility: messageVisibility("visibility").notNull().default("internal"),
+  categoryId: uuid("category_id"),
+  clientOrgId: uuid("client_org_id"),
+  authorId: uuid("author_id"),
+  publishedAt: tsNull("published_at"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+  search: tsvector("search").generatedAlwaysAs(sql`''`),
+});
+
+export const kbChunks = pgTable("kb_chunks", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  articleId: uuid("article_id").notNull(),
+  chunkIndex: integer("chunk_index").notNull(),
+  content: text("content").notNull(),
+  tokenCount: integer("token_count"),
+  embedding: vector("embedding", { dimensions: 1024 }),
+  embeddingModel: text("embedding_model"),
+  createdAt: ts("created_at"),
 });

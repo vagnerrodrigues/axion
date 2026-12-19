@@ -1,5 +1,5 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
-import { createDb, type Db } from "@axion/db";
+import { createDb, dbOptionsFromEnv, type Db } from "@axion/db";
 
 export const DB = Symbol("DB");
 export const InjectDb = () => Inject(DB);
@@ -14,7 +14,7 @@ const DB_CLOSE = Symbol("DB_CLOSE");
       useFactory: () => {
         const url = process.env.DATABASE_APP_URL;
         if (!url) throw new Error("DATABASE_APP_URL não definido");
-        return createDb(url);
+        return createDb(url, dbOptionsFromEnv(process.env, "axion-api"));
       },
     },
     { provide: DB, useFactory: (h: { db: Db }) => h.db, inject: [DB_CLOSE] },

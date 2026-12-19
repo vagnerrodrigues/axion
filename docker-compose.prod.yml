@@ -11,6 +11,32 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
+    # Ajuste para um servidor de 16 GB dividido com outros serviços. Ver docs/database.md.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-1GB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-3GB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-16MB}
+      - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-256MB}
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-200}
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - wal_compression=on
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
+      - -c
+      - log_min_duration_statement=${PG_SLOW_QUERY_MS:-500}
+      - -c
+      - idle_in_transaction_session_timeout=60000
+    shm_size: 1gb
     environment:
       POSTGRES_USER: axion_owner
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -48,6 +74,10 @@ services:
     restart: unless-stopped
     environment:
       <<: *db-urls
+      # Com o perfil "pool": DATABASE_APP_HOST=pgbouncer:6432 e DB_PREPARE=false no .env.prod.
+      DATABASE_APP_URL: postgres://axion_app:${APP_DB_PASSWORD}@${DATABASE_APP_HOST:-postgres:5432}/axion
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      DB_PREPARE: ${DB_PREPARE:-true}
       REDIS_URL: redis://redis:6379
       API_PORT: "4000"
       WEB_ORIGIN: ${PUBLIC_URL:-http://localhost}
@@ -60,6 +90,42 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # Opcional (perfil "pool"): concentra as conexões quando houver várias réplicas da API ou
+  # workers. Modo transaction é compatível com withContext (set_config(..., true) vive na transação).
+  #   docker compose -f docker-compose.prod.yml --env-file .env.prod --profile pool up -d
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.24.1-p1
+    profiles: ["pool"]
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_USER: axion_app
+      DB_PASSWORD: ${APP_DB_PASSWORD}
+      DB_NAME: axion
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "1000"
+      DEFAULT_POOL_SIZE: "40"
+      MAX_PREPARED_STATEMENTS: "0"
+      LISTEN_PORT: "6432"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Dados de demonstração (uma vez, sob demanda):
+  #   docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm seed
+  seed:
+    image: axion-api:latest
+    profiles: ["seed"]
+    command: ["seed"]
+    environment:
+      DATABASE_APP_URL: postgres://axion_app:${APP_DB_PASSWORD}@postgres:5432/axion
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@demo.axion.local}
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
+      SEED_TICKETS: ${SEED_TICKETS:-300}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
 
   web:
     build: { context: ., target: web }
