@@ -162,7 +162,7 @@ export class AuthService {
   async me(identityId: string, tenantId: string | null) {
     const [identity] = await this.db
       .select({ id: identities.id, email: identities.email, name: identities.name, locale: identities.locale, timezone: identities.timezone,
-        mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL` })
+        mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL`, mustChangePassword: identities.mustChangePassword })
       .from(identities).where(eq(identities.id, identityId)).limit(1);
     const platformAdmin = await this.isPlatformAdmin(identityId);
     if (!tenantId) return { identity, tenant: null, role: null, platformAdmin };
@@ -249,7 +249,7 @@ export class AuthService {
     const [identity] = await this.db.select().from(identities).where(eq(identities.id, identityId)).limit(1);
     const ok = identity?.passwordHash ? await verify(identity.passwordHash, input.currentPassword) : false;
     if (!ok) throw new UnauthorizedException({ code: "invalid_credentials" });
-    await this.db.update(identities).set({ passwordHash: await hash(input.newPassword), updatedAt: new Date() }).where(eq(identities.id, identityId));
+    await this.db.update(identities).set({ passwordHash: await hash(input.newPassword), mustChangePassword: false, updatedAt: new Date() }).where(eq(identities.id, identityId));
     // Troca de senha encerra as outras sessões da pessoa.
     await this.db.update(sessions).set({ revokedAt: new Date() })
       .where(and(eq(sessions.identityId, identityId), isNull(sessions.revokedAt), sql`${sessions.id} <> ${sessionId}`));

@@ -12,6 +12,7 @@ export default defineConfig({
       RATE_LIMIT_PER_MIN: "10000",
       AUTH_RATE_LIMIT_PER_MIN: "10000",
       SIGNUP_MODE: "open",
+      PLATFORM_REQUIRE_MFA: "false",
       AI_PROVIDER: "mock",
       // Chave só de teste (32 bytes em hex). Produção gera a própria.
       APP_ENCRYPTION_KEY: "0f".repeat(32),

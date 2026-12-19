@@ -4,6 +4,7 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useMe } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
+import { Link } from "@/i18n/navigation";
 import { api, ApiError } from "@/lib/desk/api";
 
 interface PlatformTenant {
@@ -32,17 +33,36 @@ export function PlatformConsole() {
   const [open, setOpen] = useState<Record<string, TenantAdmin[] | "loading">>({});
   const [requests, setRequests] = useState<TenantRequest[]>([]);
   const [deciding, setDeciding] = useState<string | null>(null);
+  const [gate, setGate] = useState<"password_change_required" | "mfa_setup_required" | null>(null);
 
   const load = useCallback(() => Promise.all([api.get<PlatformTenant[]>("platform/tenants"), api.get<TenantRequest[]>("platform/requests?status=pending")])
     .then(([r, q2]) => { setRows(r); setRequests(q2); }, () => setErr(t("error"))), [t]);
   useEffect(() => {
     let alive = true;
     Promise.all([api.get<PlatformTenant[]>("platform/tenants"), api.get<TenantRequest[]>("platform/requests?status=pending")])
-      .then(([r, q2]) => { if (alive) { setRows(r); setRequests(q2); } }, () => alive && setErr(t("error")));
+      .then(([r, q2]) => { if (alive) { setRows(r); setRequests(q2); } }, (x) => {
+        if (!alive) return;
+        const code = x instanceof ApiError ? x.code : "";
+        if (code === "password_change_required" || code === "mfa_setup_required") setGate(code);
+        else setErr(t("error"));
+      });
     return () => { alive = false; };
   }, [t]);
 
   if (!me.platformAdmin) return <Page title={t("title")}><Empty>{t("forbidden")}</Empty></Page>;
+  if (gate)
+    return (
+      <Page title={t("title")}>
+        <section className={`${card} max-w-xl p-6`}>
+          <h2 className="text-base font-semibold">{t("gate.title")}</h2>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
+            <li className={gate === "password_change_required" ? "" : "text-ax-muted line-through"}>{t("gate.password")}</li>
+            <li>{t("gate.mfa")}</li>
+          </ol>
+          <Link href="/settings" className={`${btn} mt-5 inline-block`}>{t("gate.go")}</Link>
+        </section>
+      </Page>
+    );
 
   async function create(e: FormEvent) {
     e.preventDefault(); setErr(null); setCreated(null);

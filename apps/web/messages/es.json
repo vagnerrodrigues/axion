@@ -656,6 +656,12 @@
       "empty": "No hay solicitudes pendientes.",
       "approve": "Aprobar",
       "reject": "Rechazar"
+    },
+    "gate": {
+      "title": "Antes de usar la Consola",
+      "password": "Cambia la contraseña inicial (Mi perfil > Contraseña).",
+      "mfa": "Activa la verificación en dos pasos (Mi perfil > MFA).",
+      "go": "Ir a Mi perfil"
     }
   }
 }

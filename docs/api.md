@@ -105,3 +105,6 @@ tenants passam por funções `SECURITY DEFINER` que conferem o operador; o papel
 | GET | /v1/platform/requests?status=pending | Pedidos (até 500) com quem pediu |
 | POST | /v1/platform/requests/:id/approve | Cria a organização (SLA padrão) com quem pediu como admin; o pedido só fecha se ainda estava pendente |
 | POST | /v1/platform/requests/:id/reject | Recusa |
+
+Console exige do operador: senha inicial já trocada (403 `password_change_required`, coluna `must_change_password`,
+migração 0008) e MFA ligado (403 `mfa_setup_required`; `PLATFORM_REQUIRE_MFA=false` só em teste).

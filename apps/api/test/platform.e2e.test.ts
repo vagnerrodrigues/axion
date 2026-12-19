@@ -113,4 +113,21 @@ describe("Console da plataforma", () => {
       process.env.SIGNUP_MODE = "open";
     }
   });
+
+  it("operador com senha inicial troca antes e precisa de MFA para usar o Console", async () => {
+    const email = `master2-${randomUUID()}@test.axion`;
+    const { hash } = await import("@node-rs/argon2");
+    await owner`INSERT INTO identities (email, name, password_hash, must_change_password) VALUES (${email}, 'Master', ${await hash(PASS)}, true)`;
+    await owner`INSERT INTO platform_admins (identity_id) SELECT id FROM identities WHERE email = ${email}`;
+    const l = await request(http).post("/v1/auth/login").send({ email, password: PASS }).expect(200);
+    const auth = bearer(l.body.token);
+    expect((await request(http).get("/v1/auth/me").set(auth)).body.identity.mustChangePassword).toBe(true);
+    expect((await request(http).get("/v1/platform/tenants").set(auth).expect(403)).body.code).toBe("password_change_required");
+    await request(http).post("/v1/auth/password").set(auth).send({ currentPassword: PASS, newPassword: "outra-senha-segura-789" }).expect(204);
+    await request(http).get("/v1/platform/tenants").set(auth).expect(200);
+    process.env.PLATFORM_REQUIRE_MFA = "true";
+    try {
+      expect((await request(http).get("/v1/platform/tenants").set(auth).expect(403)).body.code).toBe("mfa_setup_required");
+    } finally { process.env.PLATFORM_REQUIRE_MFA = "false"; }
+  });
 });

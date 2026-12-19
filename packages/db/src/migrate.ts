@@ -36,7 +36,7 @@ export async function migrate(
         const { hash } = await import("@node-rs/argon2");
         const passwordHash = await hash(operatorInitialPassword);
         for (const email of emails) {
-          await sql`INSERT INTO identities (email, name, password_hash) VALUES (${email}, ${"AXION Master"}, ${passwordHash}) ON CONFLICT DO NOTHING`;
+          await sql`INSERT INTO identities (email, name, password_hash, must_change_password) VALUES (${email}, ${"AXION Master"}, ${passwordHash}, true) ON CONFLICT DO NOTHING`;
         }
       }
       await sql`INSERT INTO platform_admins (identity_id) SELECT id FROM identities WHERE lower(email::text) = ANY(${emails}) ON CONFLICT DO NOTHING`;

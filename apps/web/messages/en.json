@@ -656,6 +656,12 @@
       "empty": "No pending requests.",
       "approve": "Approve",
       "reject": "Reject"
+    },
+    "gate": {
+      "title": "Before using the Console",
+      "password": "Change the initial password (My profile > Password).",
+      "mfa": "Turn on two-step verification (My profile > MFA).",
+      "go": "Go to My profile"
     }
   }
 }

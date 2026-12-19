@@ -43,6 +43,7 @@ export const identities = pgTable("identities", {
   timezone: text("timezone").notNull().default("America/Sao_Paulo"),
   mfaSecret: text("mfa_secret"),
   mfaPendingSecret: text("mfa_pending_secret"),
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
   mfaEnabledAt: timestamp("mfa_enabled_at", { withTimezone: true }),
   mfaLastStep: bigint("mfa_last_step", { mode: "number" }),
   mfaRecoveryHashes: text("mfa_recovery_hashes").array().notNull().default(sql`'{}'::text[]`),

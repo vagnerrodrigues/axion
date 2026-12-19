@@ -3,8 +3,8 @@ import {
   Module, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, UseGuards,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
-import { invitations, memberships, tenants, withContext, type Db } from "@axion/db";
+import { eq, sql } from "drizzle-orm";
+import { identities, invitations, memberships, tenants, withContext, type Db } from "@axion/db";
 import type { Request } from "express";
 import { z } from "zod";
 import { AuditService } from "../audit/audit.service.js";
@@ -29,6 +29,11 @@ export class PlatformGuard implements CanActivate {
     const [r] = await withContext(this.db, { identityId: req.auth.identityId }, (tx) =>
       tx.execute(sql`SELECT is_platform_admin() AS ok`)) as unknown as { ok: boolean }[];
     if (!r?.ok) throw new ForbiddenException({ code: "not_platform_admin" });
+    // Operador com senha inicial troca antes; e o Console exige MFA (PLATFORM_REQUIRE_MFA=false só em teste).
+    const [i] = await this.db.select({ must: identities.mustChangePassword, mfa: identities.mfaEnabledAt }).from(identities)
+      .where(eq(identities.id, req.auth.identityId)).limit(1);
+    if (i?.must) throw new ForbiddenException({ code: "password_change_required" });
+    if (process.env.PLATFORM_REQUIRE_MFA !== "false" && !i?.mfa) throw new ForbiddenException({ code: "mfa_setup_required" });
     return true;
   }
 }
