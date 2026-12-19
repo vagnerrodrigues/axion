@@ -21,3 +21,24 @@ export const selectTenantSchema = z.object({ tenantId: z.uuid() });
 
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const acceptInvitationSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  password: z.string().min(1).max(256),
+  locale: z.enum(LOCALES).default("pt-BR"),
+});
+
+export const profileSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  locale: z.enum(LOCALES).optional(),
+  timezone: z.string().min(1).max(64).refine((tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } }).optional(),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(256),
+  newPassword: z.string().min(12).max(256),
+});
+
+export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
+export type ProfileInput = z.infer<typeof profileSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

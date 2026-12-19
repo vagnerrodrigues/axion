@@ -386,3 +386,18 @@ export const aiApprovals = pgTable("ai_approvals", {
   reason: text("reason"),
   createdAt: ts("created_at"),
 });
+
+// ---- Equipe e administração (0004) ----
+export const invitations = pgTable("invitations", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  email: citext("email").notNull(),
+  role: memberRole("role").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  invitedBy: uuid("invited_by"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  acceptedAt: tsNull("accepted_at"),
+  acceptedBy: uuid("accepted_by"),
+  revokedAt: tsNull("revoked_at"),
+  createdAt: ts("created_at"),
+});

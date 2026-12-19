@@ -40,3 +40,22 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | Método | Rota | Quem | O quê |
 |---|---|---|---|
 | GET | /v1/insights/cockpit | equipe | Indicadores da tela inicial: chamados ativos/sem responsável, abertos e resolvidos hoje e no mês, SLA estourado e a vencer em 4 h, por prioridade, clientes, horas (hoje, mês, faturáveis), sugestões de IA pendentes, série de 14 dias, top clientes e fila urgente. "Hoje" no fuso da organização |
+
+## Equipe e administração (migração 0004)
+
+| Método | Rota | Quem | O quê |
+|---|---|---|---|
+| GET / PATCH | /v1/tenant | equipe / admin | Dados da organização (nome, idioma padrão, fuso, moeda) |
+| GET | /v1/people | equipe | Pessoas ativas do tenant (para atribuir chamados) |
+| GET | /v1/team/members | admin, gerente | Membros com papel, status e MFA |
+| PATCH | /v1/team/members/:identityId | admin, gerente | `{ role?, active? }`. Só admin mexe em admin. 409 `last_admin`. Desativar revoga as sessões da pessoa no tenant |
+| GET / POST | /v1/team/invitations | admin, gerente | Convites abertos / novo convite `{ email, role }`. O token volta **uma vez** (7 dias). 409 `already_member` |
+| DELETE | /v1/team/invitations/:id | admin, gerente | Revoga convite |
+| GET / POST / PUT | /v1/teams[/:id] | equipe / gestão | Times com `memberIds` e `leadIds` |
+| GET / POST / PUT | /v1/categories[/:id] | equipe / gestão | Categorias de serviço (pai, time e prioridade padrão) |
+| GET | /v1/auth/invitations/:token | público | Prévia do convite. 404 `invitation_not_found`, 410 `invitation_expired` |
+| POST | /v1/auth/invitations/:token/accept | público | Conta nova: `{ name, password ≥12 }`; conta existente: `{ password }`. Devolve sessão já no tenant |
+| PATCH | /v1/auth/me | logado | `{ name?, locale?, timezone? }` |
+| POST | /v1/auth/password | logado | `{ currentPassword, newPassword }`. 204; encerra as outras sessões |
+
+Limite estrito (10/min por IP, `AUTH_RATE_LIMIT_PER_MIN`) em signup, login, troca de senha e convites.

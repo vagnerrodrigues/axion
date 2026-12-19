@@ -25,7 +25,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | 9 | Assets / CMDB | inventário, licenças, ciclo de vida, relacionamentos |
 | 10 | Flow Builder e Studio | editor BPMN visual, campos e formulários configuráveis |
 | 11 | Inteligência ampliada | Command Center, busca universal, Predict (risco de SLA), agentes configuráveis |
-| 12 | Connect | WhatsApp, SAP B1 Service Layer, SSO/SAML, SCIM, marketplace |
+| 12 | Connect + AXION.DATA | AXION.DATA: barramento de integração para qualquer ERP (conectores agnósticos, a especificar com o Vagner); WhatsApp, SSO/SAML, SCIM, marketplace. Integração direta SAP B1 fora (2026-12-19) |
 | 13 | Enterprise | Ops/AIOps, ESM, Security/Governance, billing e planos SaaS |
 
 ## Dependências externas (pedir na hora do bloco)

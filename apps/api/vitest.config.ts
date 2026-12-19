@@ -10,6 +10,7 @@ export default defineConfig({
       DATABASE_URL: process.env.DATABASE_URL ?? "postgres://axion_owner:axion_owner@localhost:5432/axion",
       DATABASE_APP_URL: process.env.DATABASE_APP_URL ?? "postgres://axion_app:axion_app@localhost:5432/axion",
       RATE_LIMIT_PER_MIN: "10000",
+      AUTH_RATE_LIMIT_PER_MIN: "10000",
       AI_PROVIDER: "mock",
     },
   },

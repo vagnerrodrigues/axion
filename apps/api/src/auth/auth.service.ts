@@ -1,12 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { hash, verify } from "@node-rs/argon2";
-import { and, eq } from "drizzle-orm";
-import { identities, memberships, sessions, tenants, withContext, type Db } from "@axion/db";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { identities, invitations, memberships, sessions, tenants, withContext, type Db } from "@axion/db";
 import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js";
 import { AuditService } from "../audit/audit.service.js";
 import { InjectDb } from "../db/db.module.js";
-import type { LoginInput, SignupInput } from "./auth.schemas.js";
+import type { AcceptInvitationInput, ChangePasswordInput, LoginInput, ProfileInput, SignupInput } from "./auth.schemas.js";
 import { hashToken, newSessionToken } from "./tokens.js";
 
 const SESSION_TTL_MS = Number(process.env.SESSION_TTL_HOURS ?? 12) * 3_600_000;
@@ -71,7 +71,7 @@ export class AuthService {
     const mine = await withContext(this.db, { identityId: identity.id }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name })
         .from(memberships).innerJoin(tenants, eq(tenants.id, memberships.tenantId))
-        .where(eq(memberships.identityId, identity.id)));
+        .where(and(eq(memberships.identityId, identity.id), isNull(memberships.deactivatedAt))));
     if (mine.length === 0) throw new ForbiddenException({ code: "no_tenant" });
 
     const token = newSessionToken();
@@ -89,7 +89,7 @@ export class AuthService {
   async selectTenant(sessionId: string, identityId: string, tenantId: string, ip: string | null) {
     const [m] = await withContext(this.db, { identityId }, (tx) =>
       tx.select().from(memberships)
-        .where(and(eq(memberships.identityId, identityId), eq(memberships.tenantId, tenantId))).limit(1));
+        .where(and(eq(memberships.identityId, identityId), eq(memberships.tenantId, tenantId), isNull(memberships.deactivatedAt))).limit(1));
     if (!m) throw new ForbiddenException({ code: "not_a_member" });
     await this.db.update(sessions).set({ tenantId }).where(eq(sessions.id, sessionId));
     await withContext(this.db, { tenantId }, (tx) =>
@@ -109,6 +109,82 @@ export class AuthService {
     if (!row) return { identity, tenant: null, role: null };
     const { role, ...tenant } = row;
     return { identity, tenant, role };
+  }
+
+  // ---- Convites ----
+  private async invitation(token: string) {
+    const rows = await withContext(this.db, {}, (tx) =>
+      tx.execute(sql`SELECT * FROM invitation_by_token(${hashToken(token)})`)) as unknown as {
+        id: string; tenant_id: string; tenant_name: string; email: string; role: string;
+        expires_at: Date; accepted_at: Date | null; revoked_at: Date | null;
+      }[];
+    const inv = rows[0];
+    if (!inv) throw new NotFoundException({ code: "invitation_not_found" });
+    if (inv.accepted_at || inv.revoked_at || new Date(inv.expires_at) < new Date()) throw new GoneException({ code: "invitation_expired" });
+    return inv;
+  }
+
+  /** O que a tela de convite mostra antes de aceitar. Não revela nada além do próprio convite. */
+  async invitationPreview(token: string) {
+    const inv = await this.invitation(token);
+    const [existing] = await this.db.select({ id: identities.id }).from(identities).where(eq(identities.email, inv.email)).limit(1);
+    return { tenantName: inv.tenant_name, email: inv.email, role: inv.role, existingAccount: !!existing };
+  }
+
+  /**
+   * Aceita o convite: conta nova (nome + senha) ou conta existente (senha dela).
+   * Cria o vínculo com o papel do convite e já devolve sessão nessa organização.
+   */
+  async acceptInvitation(token: string, input: AcceptInvitationInput, ip: string | null) {
+    const inv = await this.invitation(token);
+    let [identity] = await this.db.select().from(identities).where(eq(identities.email, inv.email)).limit(1);
+    if (identity) {
+      const ok = identity.passwordHash ? await verify(identity.passwordHash, input.password) : false;
+      if (!ok) throw new UnauthorizedException({ code: "invalid_credentials" });
+    } else {
+      if (!input.name) throw new BadRequestException({ code: "validation_failed", issues: [{ path: "name" }] });
+      if (input.password.length < 12) throw new BadRequestException({ code: "validation_failed", issues: [{ path: "password" }] });
+      [identity] = await this.db.insert(identities)
+        .values({ email: inv.email, name: input.name, passwordHash: await hash(input.password), locale: input.locale })
+        .returning();
+    }
+    const identityId = identity!.id;
+    const tenantId = inv.tenant_id;
+    await withContext(this.db, { tenantId, identityId }, async (tx) => {
+      const [m] = await tx.select().from(memberships)
+        .where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, identityId))).limit(1);
+      if (m) {
+        await tx.update(memberships).set({ role: inv.role as never, deactivatedAt: null })
+          .where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, identityId)));
+      } else {
+        await tx.insert(memberships).values({ tenantId, identityId, role: inv.role as never });
+      }
+      const [upd] = await tx.update(invitations).set({ acceptedAt: new Date(), acceptedBy: identityId })
+        .where(and(eq(invitations.id, inv.id), isNull(invitations.acceptedAt), isNull(invitations.revokedAt))).returning();
+      if (!upd) throw new GoneException({ code: "invitation_expired" });
+      await this.audit.record(tx, { tenantId, actorType: "user", actorId: identityId, action: "team.invitation_accepted",
+        targetType: "invitation", targetId: inv.id, metadata: { role: inv.role }, ip });
+    });
+    const sessionToken = newSessionToken();
+    await this.db.insert(sessions).values({ tokenHash: hashToken(sessionToken), identityId, tenantId, expiresAt: new Date(Date.now() + SESSION_TTL_MS) });
+    return { token: sessionToken, tenantId };
+  }
+
+  // ---- Perfil ----
+  async updateProfile(identityId: string, input: ProfileInput) {
+    const [row] = await this.db.update(identities).set({ ...input, updatedAt: new Date() }).where(eq(identities.id, identityId))
+      .returning({ id: identities.id, email: identities.email, name: identities.name, locale: identities.locale, timezone: identities.timezone });
+    return row;
+  }
+
+  async changePassword(identityId: string, sessionId: string, input: ChangePasswordInput) {
+    const [identity] = await this.db.select().from(identities).where(eq(identities.id, identityId)).limit(1);
+    const ok = identity?.passwordHash ? await verify(identity.passwordHash, input.currentPassword) : false;
+    if (!ok) throw new UnauthorizedException({ code: "invalid_credentials" });
+    await this.db.update(identities).set({ passwordHash: await hash(input.newPassword), updatedAt: new Date() }).where(eq(identities.id, identityId));
+    // Troca de senha encerra as outras sessões da pessoa.
+    await this.db.update(sessions).set({ revokedAt: new Date() })
+      .where(and(eq(sessions.identityId, identityId), isNull(sessions.revokedAt), sql`${sessions.id} <> ${sessionId}`));
   }
 
   async logout(sessionId: string) {

@@ -1,0 +1,62 @@
+import { createHash, randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, identities, invitations, memberships, tenants, withContext } from "../src/index.js";
+import { APP_URL } from "./env.js";
+
+const { db, close } = createDb(APP_URL, { max: 2 });
+afterAll(async () => { await close(); });
+const hash = (t: string) => createHash("sha256").update(t).digest("hex");
+
+async function seed(label: string) {
+  const tenantId = randomUUID();
+  const [identity] = await db.insert(identities).values({ email: `${label}-${tenantId}@test.axion`, name: label }).returning();
+  const token = randomUUID();
+  await withContext(db, { tenantId }, async (tx) => {
+    await tx.insert(tenants).values({ id: tenantId, name: `Tenant ${label}`, slug: `tm-${tenantId}` });
+    await tx.insert(memberships).values({ tenantId, identityId: identity!.id, role: "admin" });
+    await tx.insert(invitations).values({
+      tenantId, email: `convidado-${tenantId}@test.axion`, role: "technician", tokenHash: hash(token),
+      invitedBy: identity!.id, expiresAt: new Date(Date.now() + 86400_000),
+    });
+  });
+  return { tenantId, identityId: identity!.id, token };
+}
+
+let A: Awaited<ReturnType<typeof seed>>;
+let B: Awaited<ReturnType<typeof seed>>;
+beforeAll(async () => { A = await seed("tm-a"); B = await seed("tm-b"); });
+
+describe("Convites", () => {
+  it("tenant A só enxerga os próprios convites", async () => {
+    const rows = await withContext(db, { tenantId: A.tenantId }, (tx) => tx.select().from(invitations));
+    expect(rows.length).toBe(1);
+    expect(rows.every((r) => r.tenantId === A.tenantId)).toBe(true);
+  });
+
+  it("sem tenant no contexto não devolve nada", async () => {
+    expect(await withContext(db, {}, (tx) => tx.select().from(invitations))).toEqual([]);
+  });
+
+  it("busca por token devolve só aquele convite, sem tenant no contexto", async () => {
+    const rows = await withContext(db, {}, (tx) => tx.execute(sql`SELECT * FROM invitation_by_token(${hash(B.token)})`)) as unknown as { tenant_id: string; role: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ tenant_id: B.tenantId, role: "technician" });
+    const none = await withContext(db, {}, (tx) => tx.execute(sql`SELECT * FROM invitation_by_token(${hash("errado")})`)) as unknown as unknown[];
+    expect(none).toHaveLength(0);
+  });
+
+  it("um convite em aberto por e-mail", async () => {
+    const dup = withContext(db, { tenantId: A.tenantId }, (tx) => tx.insert(invitations).values({
+      tenantId: A.tenantId, email: `convidado-${A.tenantId}@test.axion`, role: "manager", tokenHash: hash(randomUUID()), expiresAt: new Date(),
+    }));
+    await expect(dup).rejects.toThrow();
+  });
+
+  it("convite não aponta para quem convidou em outro tenant", async () => {
+    const bad = withContext(db, { tenantId: A.tenantId }, (tx) => tx.insert(invitations).values({
+      tenantId: A.tenantId, email: `x-${randomUUID()}@t.io`, role: "manager", tokenHash: hash(randomUUID()), invitedBy: B.identityId, expiresAt: new Date(),
+    }));
+    await expect(bad).rejects.toThrow();
+  });
+});
