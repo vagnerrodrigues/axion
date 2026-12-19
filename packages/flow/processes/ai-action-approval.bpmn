@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aprovação de ação de IA: o agente propõe, um humano aprova ou rejeita, e só então a ação executa. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:axion="https://axion.dev/bpmn" id="defs" targetNamespace="https://axion.dev/flows">
+  <bpmn:process id="ai_action_approval" name="Aprovação de ação de IA" isExecutable="true">
+    <bpmn:startEvent id="start" />
+    <bpmn:serviceTask id="propose" name="Agente propõe ação" axion:taskType="ai-agent" />
+    <bpmn:userTask id="review" name="Revisar proposta da IA" axion:assignee="technician" />
+    <bpmn:exclusiveGateway id="decision" name="Aprovada?" default="rejected" />
+    <bpmn:parallelGateway id="fork" />
+    <bpmn:serviceTask id="execute" name="Executar ação" axion:taskType="ai-execute" />
+    <bpmn:serviceTask id="audit" name="Registrar na auditoria" axion:taskType="audit" />
+    <bpmn:parallelGateway id="join" />
+    <bpmn:serviceTask id="discard" name="Descartar proposta" axion:taskType="audit" />
+    <bpmn:endEvent id="done" />
+    <bpmn:endEvent id="discarded" />
+    <bpmn:sequenceFlow id="a1" sourceRef="start" targetRef="propose" />
+    <bpmn:sequenceFlow id="a2" sourceRef="propose" targetRef="review" />
+    <bpmn:sequenceFlow id="a3" sourceRef="review" targetRef="decision" />
+    <bpmn:sequenceFlow id="approved" sourceRef="decision" targetRef="fork">
+      <bpmn:conditionExpression>${approval.decision == "approved"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="rejected" sourceRef="decision" targetRef="discard" />
+    <bpmn:sequenceFlow id="a4" sourceRef="fork" targetRef="execute" />
+    <bpmn:sequenceFlow id="a5" sourceRef="fork" targetRef="audit" />
+    <bpmn:sequenceFlow id="a6" sourceRef="execute" targetRef="join" />
+    <bpmn:sequenceFlow id="a7" sourceRef="audit" targetRef="join" />
+    <bpmn:sequenceFlow id="a8" sourceRef="join" targetRef="done" />
+    <bpmn:sequenceFlow id="a9" sourceRef="discard" targetRef="discarded" />
+  </bpmn:process>
+</bpmn:definitions>

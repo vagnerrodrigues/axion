@@ -1,0 +1,72 @@
+/** Tipos de nó BPMN suportados pelo motor. Qualquer outro elemento é rejeitado na validação. */
+export type NodeType =
+  | "startEvent"
+  | "endEvent"
+  | "userTask"
+  | "serviceTask"
+  | "exclusiveGateway"
+  | "parallelGateway"
+  | "timerEvent"
+  | "messageEvent";
+
+export interface FlowNode {
+  id: string;
+  type: NodeType;
+  name?: string;
+  /** serviceTask: tipo de execução (ex.: "ai-agent", "http", "notify"). Vem de axion:taskType. */
+  taskType?: string;
+  /** userTask: papel ou fila responsável. Vem de axion:assignee. */
+  assignee?: string;
+  /** timerEvent: duração ISO 8601 (ex.: PT4H). */
+  timerDuration?: string;
+  /** messageEvent: nome da mensagem esperada. */
+  messageName?: string;
+  /** exclusiveGateway: fluxo usado quando nenhuma condição bate. */
+  defaultFlow?: string;
+  incoming: string[];
+  outgoing: string[];
+}
+
+export interface SequenceFlow {
+  id: string;
+  source: string;
+  target: string;
+  /** Expressão no formato ${...}, avaliada pelo avaliador seguro (sem eval). */
+  condition?: string;
+}
+
+export interface ProcessModel {
+  id: string;
+  name?: string;
+  nodes: Record<string, FlowNode>;
+  flows: Record<string, SequenceFlow>;
+  startId: string;
+}
+
+export type Variables = Record<string, unknown>;
+
+export interface Token {
+  id: string;
+  nodeId: string;
+  /** waiting = parado em tarefa humana, serviço, timer ou mensagem. */
+  status: "waiting";
+}
+
+export interface InstanceState {
+  status: "running" | "completed";
+  variables: Variables;
+  tokens: Token[];
+  /** Fluxos que já chegaram em cada join paralelo. */
+  joins: Record<string, string[]>;
+  /** Histórico de nós visitados, para auditoria. */
+  history: { nodeId: string; at: string }[];
+  seq: number;
+}
+
+/** Efeitos que a camada de persistência precisa executar depois de cada passo. */
+export type Effect =
+  | { kind: "userTask"; tokenId: string; nodeId: string; name?: string; assignee?: string }
+  | { kind: "serviceTask"; tokenId: string; nodeId: string; name?: string; taskType: string }
+  | { kind: "timer"; tokenId: string; nodeId: string; dueAt: string }
+  | { kind: "awaitMessage"; tokenId: string; nodeId: string; messageName: string }
+  | { kind: "completed" };

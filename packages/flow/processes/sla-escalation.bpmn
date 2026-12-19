@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Escalonamento de SLA: avisa em 80%, escala e comunica o cliente em 100%, a menos que o chamado seja resolvido. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:axion="https://axion.dev/bpmn" id="defs" targetNamespace="https://axion.dev/flows">
+  <bpmn:process id="sla_escalation" name="Escalonamento de SLA" isExecutable="true">
+    <bpmn:startEvent id="start" />
+    <bpmn:intermediateCatchEvent id="wait80" name="80% do prazo">
+      <bpmn:timerEventDefinition><bpmn:timeDuration>PT3H12M</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="warn" name="Avisar responsável" axion:taskType="notify" />
+    <bpmn:intermediateCatchEvent id="wait100" name="Prazo final">
+      <bpmn:timerEventDefinition><bpmn:timeDuration>PT48M</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="resolved" name="Já resolvido?" default="toEscalate" />
+    <bpmn:serviceTask id="escalate" name="Escalar para coordenação" axion:taskType="escalate" />
+    <bpmn:userTask id="contact" name="Comunicar o cliente" axion:assignee="coordinator" />
+    <bpmn:endEvent id="end" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="wait80" />
+    <bpmn:sequenceFlow id="f2" sourceRef="wait80" targetRef="warn" />
+    <bpmn:sequenceFlow id="f3" sourceRef="warn" targetRef="wait100" />
+    <bpmn:sequenceFlow id="f4" sourceRef="wait100" targetRef="resolved" />
+    <bpmn:sequenceFlow id="toEnd" sourceRef="resolved" targetRef="end">
+      <bpmn:conditionExpression>${ticket.status == "resolved" || ticket.status == "closed"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="toEscalate" sourceRef="resolved" targetRef="escalate" />
+    <bpmn:sequenceFlow id="f5" sourceRef="escalate" targetRef="contact" />
+    <bpmn:sequenceFlow id="f6" sourceRef="contact" targetRef="end" />
+  </bpmn:process>
+</bpmn:definitions>
