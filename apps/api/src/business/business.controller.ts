@@ -1,0 +1,48 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import { Ctx, MANAGERS, Roles, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
+import { ZodPipe } from "../common/zod.pipe.js";
+import {
+  createClientSchema, createContactSchema, createContractSchema, createSlaPolicySchema, updateClientSchema, updateContractSchema,
+  type CreateClient, type CreateContact, type CreateContract, type CreateSlaPolicy, type UpdateClient, type UpdateContract,
+} from "./business.schemas.js";
+import { BusinessService } from "./business.service.js";
+
+const uuid = new ParseUUIDPipe({ version: undefined });
+
+@Controller("clients")
+@Tenant(...STAFF)
+export class ClientsController {
+  constructor(private readonly svc: BusinessService) {}
+
+  @Get() list(@Ctx() c: TenantCtx, @Query("q") q?: string) { return this.svc.listClients(c, q?.slice(0, 100)); }
+  @Post() @Roles(...MANAGERS, "coordinator")
+  create(@Ctx() c: TenantCtx, @Body(new ZodPipe(createClientSchema)) b: CreateClient) { return this.svc.createClient(c, b); }
+  @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.getClient(c, id); }
+  @Patch(":id") @Roles(...MANAGERS, "coordinator")
+  update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateClientSchema)) b: UpdateClient) { return this.svc.updateClient(c, id, b); }
+  @Post(":id/contacts")
+  contact(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(createContactSchema)) b: CreateContact) { return this.svc.createContact(c, id, b); }
+}
+
+@Controller("contracts")
+@Tenant(...STAFF)
+export class ContractsController {
+  constructor(private readonly svc: BusinessService) {}
+
+  @Get() list(@Ctx() c: TenantCtx, @Query("clientId") clientId?: string) { return this.svc.listContracts(c, clientId); }
+  @Post() @Roles(...MANAGERS)
+  create(@Ctx() c: TenantCtx, @Body(new ZodPipe(createContractSchema)) b: CreateContract) { return this.svc.createContract(c, b); }
+  @Patch(":id") @Roles(...MANAGERS)
+  update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateContractSchema)) b: UpdateContract) { return this.svc.updateContract(c, id, b); }
+  @Get(":id/usage") usage(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.contractUsage(c, id); }
+}
+
+@Controller("sla-policies")
+@Tenant(...STAFF)
+export class SlaController {
+  constructor(private readonly svc: BusinessService) {}
+
+  @Get() list(@Ctx() c: TenantCtx) { return this.svc.listSlaPolicies(c); }
+  @Post() @Roles(...MANAGERS)
+  create(@Ctx() c: TenantCtx, @Body(new ZodPipe(createSlaPolicySchema)) b: CreateSlaPolicy) { return this.svc.createSlaPolicy(c, b); }
+}

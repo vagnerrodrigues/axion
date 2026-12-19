@@ -1,0 +1,25 @@
+# API v1 (resumo)
+
+Todas as rotas abaixo exigem `Authorization: Bearer <token>` de uma sessão com tenant escolhido.
+Papéis: `admin`, `manager`, `coordinator`, `technician` (equipe). Valores financeiros só para admin/gestor.
+
+| Método | Rota | Quem | O que faz |
+| --- | --- | --- | --- |
+| GET | /v1/clients?q= | equipe | Lista clientes (nome, domínio, CNPJ) |
+| POST | /v1/clients | admin, gestor, coordenador | Cria cliente |
+| GET | /v1/clients/:id | equipe | Cliente com contatos e contratos |
+| PATCH | /v1/clients/:id | admin, gestor, coordenador | Atualiza cliente |
+| POST | /v1/clients/:id/contacts | equipe | Cria contato |
+| GET | /v1/contracts?clientId= | equipe | Lista contratos |
+| POST / PATCH | /v1/contracts[/:id] | admin, gestor | Cria ou altera contrato |
+| GET | /v1/contracts/:id/usage | equipe | Consumo do período (alerta 80%/100%); receita, custo e margem só para gestão |
+| GET / POST | /v1/sla-policies | equipe / admin, gestor | Políticas de SLA com metas por prioridade e calendário opcional |
+| GET | /v1/tickets?status=active&assignee=me&q=&before= | equipe | Fila com filtros, busca por `#número` ou texto, paginação por `before` |
+| POST | /v1/tickets | equipe | Abre chamado; SLA vem do contrato ou da política padrão, em horas úteis |
+| GET | /v1/tickets/:id | equipe | Chamado com mensagens e horas |
+| PATCH | /v1/tickets/:id | equipe | Altera status, prioridade, responsável etc. Exige `version` (trava otimista). Pausa o SLA em `pending_*`/`on_hold` |
+| POST | /v1/tickets/:id/messages | equipe | Mensagem pública ou interna; a primeira pública marca a primeira resposta |
+| POST | /v1/tickets/:id/time-entries | equipe | Aponta horas no chamado (debita o contrato) |
+
+Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `duplicate`,
+`invalid_reference`, `forbidden_role`, `tenant_not_selected`.

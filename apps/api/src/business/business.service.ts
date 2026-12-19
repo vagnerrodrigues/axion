@@ -1,0 +1,171 @@
+import { Injectable } from "@nestjs/common";
+import { and, asc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import {
+  businessCalendars, calendarHolidays, clientContacts, clientOrgs, contracts, slaPolicies, slaTargets, timeEntries,
+  withContext, type Db, type Tx,
+} from "@axion/db";
+import { AuditService } from "../audit/audit.service.js";
+import { mapDbError, notFound } from "../common/errors.js";
+import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
+import { InjectDb } from "../db/db.module.js";
+import type { CreateClient, CreateContact, CreateContract, CreateSlaPolicy, UpdateClient, UpdateContract } from "./business.schemas.js";
+
+/** Período corrente de cobrança do contrato, em datas YYYY-MM-DD. */
+export function currentPeriod(c: { billingPeriod: string; startsOn: string; endsOn: string | null }, today = new Date()) {
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  if (c.billingPeriod === "contract_total") return { from: c.startsOn, to: c.endsOn ?? iso(today) };
+  const months = c.billingPeriod === "monthly" ? 1 : c.billingPeriod === "quarterly" ? 3 : 12;
+  const start = new Date(`${c.startsOn}T00:00:00Z`);
+  const elapsed = (today.getUTCFullYear() - start.getUTCFullYear()) * 12 + (today.getUTCMonth() - start.getUTCMonth())
+    - (today.getUTCDate() < start.getUTCDate() ? 1 : 0);
+  const k = Math.max(0, Math.floor(elapsed / months));
+  const from = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + k * months, start.getUTCDate()));
+  const to = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + (k + 1) * months, start.getUTCDate() - 1));
+  return { from: iso(from), to: iso(to) };
+}
+
+@Injectable()
+export class BusinessService {
+  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService) {}
+
+  private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
+    return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
+  }
+
+  private log(tx: Tx, ctx: TenantCtx, action: string, targetType: string, targetId: string, metadata?: Record<string, unknown>) {
+    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action, targetType, targetId, metadata, ip: ctx.ip });
+  }
+
+  // ---- Clientes ----
+  listClients(ctx: TenantCtx, q?: string) {
+    return this.tx(ctx, (tx) => {
+      const where: SQL[] = [eq(clientOrgs.tenantId, ctx.tenantId)];
+      if (q) where.push(or(ilike(clientOrgs.name, `%${q}%`), ilike(clientOrgs.domain, `%${q}%`), ilike(clientOrgs.taxId, `%${q}%`))!);
+      return tx.select().from(clientOrgs).where(and(...where)).orderBy(asc(clientOrgs.name)).limit(200);
+    });
+  }
+
+  createClient(ctx: TenantCtx, input: CreateClient) {
+    return this.tx(ctx, async (tx) => {
+      const [row] = await tx.insert(clientOrgs).values({ ...input, tenantId: ctx.tenantId }).returning();
+      await this.log(tx, ctx, "client.created", "client_org", row!.id, { name: row!.name });
+      return row!;
+    });
+  }
+
+  async getClient(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const [client] = await tx.select().from(clientOrgs).where(eq(clientOrgs.id, id)).limit(1);
+      if (!client) throw notFound("client_org");
+      const contacts = await tx.select().from(clientContacts).where(eq(clientContacts.clientOrgId, id)).orderBy(asc(clientContacts.name));
+      const contractsOf = await tx.select().from(contracts).where(eq(contracts.clientOrgId, id)).orderBy(asc(contracts.code));
+      return { ...client, contacts, contracts: contractsOf.map((c) => this.redact(ctx, c)) };
+    });
+  }
+
+  updateClient(ctx: TenantCtx, id: string, input: UpdateClient) {
+    return this.tx(ctx, async (tx) => {
+      const [row] = await tx.update(clientOrgs).set(input).where(eq(clientOrgs.id, id)).returning();
+      if (!row) throw notFound("client_org");
+      await this.log(tx, ctx, "client.updated", "client_org", id, { fields: Object.keys(input) });
+      return row;
+    });
+  }
+
+  createContact(ctx: TenantCtx, clientOrgId: string, input: CreateContact) {
+    return this.tx(ctx, async (tx) => {
+      const [row] = await tx.insert(clientContacts).values({ ...input, tenantId: ctx.tenantId, clientOrgId }).returning();
+      await this.log(tx, ctx, "contact.created", "client_contact", row!.id, { clientOrgId });
+      return row!;
+    });
+  }
+
+  // ---- Contratos ----
+  /** Valores financeiros só para admin/gestor. */
+  private redact<T extends Record<string, unknown>>(ctx: TenantCtx, c: T): T {
+    if (MANAGERS.includes(ctx.role)) return c;
+    const { recurringFee: _a, hourlyRate: _b, overageRate: _c, ...rest } = c as T & { recurringFee?: unknown; hourlyRate?: unknown; overageRate?: unknown };
+    return rest as T;
+  }
+
+  listContracts(ctx: TenantCtx, clientOrgId?: string) {
+    return this.tx(ctx, async (tx) => {
+      const rows = await tx.select().from(contracts)
+        .where(clientOrgId ? eq(contracts.clientOrgId, clientOrgId) : undefined).orderBy(asc(contracts.code)).limit(500);
+      return rows.map((c) => this.redact(ctx, c));
+    });
+  }
+
+  createContract(ctx: TenantCtx, input: CreateContract) {
+    return this.tx(ctx, async (tx) => {
+      const [row] = await tx.insert(contracts).values({ ...input, tenantId: ctx.tenantId }).returning();
+      await this.log(tx, ctx, "contract.created", "contract", row!.id, { code: row!.code, type: row!.type });
+      return row!;
+    });
+  }
+
+  updateContract(ctx: TenantCtx, id: string, input: UpdateContract) {
+    return this.tx(ctx, async (tx) => {
+      const [row] = await tx.update(contracts).set(input).where(eq(contracts.id, id)).returning();
+      if (!row) throw notFound("contract");
+      await this.log(tx, ctx, "contract.updated", "contract", id, { fields: Object.keys(input) });
+      return row;
+    });
+  }
+
+  /** Consumo do período corrente: horas apontadas x incluídas, alerta em 80% e 100%. */
+  contractUsage(ctx: TenantCtx, id: string, today = new Date()) {
+    return this.tx(ctx, async (tx) => {
+      const [c] = await tx.select().from(contracts).where(eq(contracts.id, id)).limit(1);
+      if (!c) throw notFound("contract");
+      const period = currentPeriod(c, today);
+      const [agg] = await tx.select({
+        minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)::int`,
+        billableMinutes: sql<number>`coalesce(sum(${timeEntries.minutes}) filter (where ${timeEntries.billable}), 0)::int`,
+        cost: sql<string>`coalesce(sum(${timeEntries.minutes} * coalesce(${timeEntries.costRate}, 0) / 60.0), 0)::numeric(14,2)::text`,
+      }).from(timeEntries)
+        .where(and(eq(timeEntries.contractId, id), gte(timeEntries.workDate, period.from), lte(timeEntries.workDate, period.to)));
+      const usedHours = (agg?.billableMinutes ?? 0) / 60;
+      const included = c.hoursIncluded ? Number(c.hoursIncluded) : null;
+      const ratio = included ? usedHours / included : null;
+      const alert = ratio === null ? null : ratio >= 1 ? "exceeded" : ratio >= 0.8 ? "warning" : "ok";
+      const base = { contractId: id, period, totalHours: (agg?.minutes ?? 0) / 60, billableHours: usedHours, hoursIncluded: included, usageRatio: ratio, alert };
+      if (!MANAGERS.includes(ctx.role)) return base;
+      const overageHours = included !== null ? Math.max(0, usedHours - included) : 0;
+      const revenue = c.type === "time_and_materials"
+        ? usedHours * Number(c.hourlyRate ?? 0)
+        : Number(c.recurringFee ?? 0) + overageHours * Number(c.overageRate ?? 0);
+      const cost = Number(agg?.cost ?? 0);
+      return { ...base, revenue: revenue.toFixed(2), cost: cost.toFixed(2), margin: (revenue - cost).toFixed(2), currency: c.currency };
+    });
+  }
+
+  // ---- SLA ----
+  listSlaPolicies(ctx: TenantCtx) {
+    return this.tx(ctx, async (tx) => {
+      const policies = await tx.select().from(slaPolicies).orderBy(asc(slaPolicies.name));
+      const targets = await tx.select().from(slaTargets);
+      return policies.map((p) => ({ ...p, targets: targets.filter((t) => t.slaPolicyId === p.id) }));
+    });
+  }
+
+  createSlaPolicy(ctx: TenantCtx, input: CreateSlaPolicy) {
+    return this.tx(ctx, async (tx) => {
+      let calendarId: string | null = null;
+      if (input.calendar) {
+        const [cal] = await tx.insert(businessCalendars).values({
+          tenantId: ctx.tenantId, name: input.calendar.name, timezone: input.calendar.timezone, hours: input.calendar.hours,
+        }).returning();
+        calendarId = cal!.id;
+        if (input.calendar.holidays.length) {
+          await tx.insert(calendarHolidays).values(input.calendar.holidays.map((h) => ({ tenantId: ctx.tenantId, calendarId: cal!.id, day: h.day, name: h.name })));
+        }
+      }
+      if (input.isDefault) await tx.update(slaPolicies).set({ isDefault: false }).where(eq(slaPolicies.isDefault, true));
+      const [policy] = await tx.insert(slaPolicies).values({ tenantId: ctx.tenantId, name: input.name, calendarId, isDefault: input.isDefault }).returning();
+      await tx.insert(slaTargets).values(input.targets.map((t) => ({ ...t, tenantId: ctx.tenantId, slaPolicyId: policy!.id })));
+      await this.log(tx, ctx, "sla_policy.created", "sla_policy", policy!.id, { name: input.name });
+      return { ...policy!, targets: input.targets };
+    });
+  }
+}

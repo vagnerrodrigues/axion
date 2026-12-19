@@ -3,6 +3,8 @@ import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AuditModule } from "./audit/audit.module.js";
 import { AuthModule } from "./auth/auth.module.js";
+import { BusinessModule } from "./business/business.module.js";
+import { DeskModule } from "./desk/desk.module.js";
 import { DbModule } from "./db/db.module.js";
 import { HealthController } from "./health/health.controller.js";
 
@@ -12,6 +14,8 @@ import { HealthController } from "./health/health.controller.js";
     DbModule,
     AuditModule,
     AuthModule,
+    BusinessModule,
+    DeskModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

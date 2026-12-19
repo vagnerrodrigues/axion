@@ -4,7 +4,7 @@ import type { Request } from "express";
 import { Auth, AuthGuard, type AuthContext } from "./auth.guard.js";
 import { AuthService } from "./auth.service.js";
 import { discoverSchema, loginSchema, selectTenantSchema, signupSchema, type LoginInput, type SignupInput } from "./auth.schemas.js";
-import { ZodPipe } from "./zod.pipe.js";
+import { ZodPipe } from "../common/zod.pipe.js";
 
 const ipOf = (req: Request) => req.ip ?? null;
 
