@@ -44,7 +44,8 @@ COPY --from=build /repo/packages/db/src packages/db/src
 COPY --from=build /repo/packages/db/migrations packages/db/migrations
 COPY --from=build /repo/apps/api/dist apps/api/dist
 COPY deploy/api-entrypoint.sh /usr/local/bin/axion-api
-RUN chmod +x /usr/local/bin/axion-api
+# sed: tolera checkout com CRLF (Windows)
+RUN sed -i 's/\r$//' /usr/local/bin/axion-api && chmod +x /usr/local/bin/axion-api
 USER node
 EXPOSE 4000
 ENTRYPOINT ["axion-api"]

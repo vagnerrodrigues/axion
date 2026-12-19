@@ -19,7 +19,8 @@ Postgres e Redis não ficam expostos fora do Docker.
 | `docker-compose.prod.yml` | a stack completa |
 | `deploy/Caddyfile` | roteamento do proxy |
 | `deploy/env.prod.example` | modelo do `.env.prod` (senhas, IP, porta) |
-| `deploy/update.sh` | `git pull` + rebuild + up |
+| `deploy/update.sh` / `update.ps1` | `git pull` + rebuild + up (Linux / Windows) |
+| `deploy/init-env.ps1` | gera o `.env.prod` com senhas aleatórias (Windows) |
 
 ## Primeira subida
 
@@ -36,6 +37,27 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 
 O primeiro build leva alguns minutos. Depois, abra `http://<ip-do-servidor>` e use
 "Crie sua organização" para o primeiro acesso.
+
+## Servidor Windows
+
+Funciona com Docker Desktop usando o backend WSL2 (containers Linux). Confira com
+`docker info --format "{{.OSType}}"`: tem que responder `linux`. No PowerShell:
+
+```powershell
+git clone https://github.com/vagnerrodrigues/axion.git
+cd axion
+.\deploy\init-env.ps1 -PublicUrl http://<ip-do-servidor>
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+- `.gitattributes` força LF nos scripts que rodam no container, mesmo com `core.autocrlf=true`.
+- Se a porta 80 estiver ocupada (IIS, por exemplo), use `-HttpPort 8080` e acesse `http://<ip>:8080`.
+- Libere a porta no firewall do Windows (PowerShell como administrador):
+  `New-NetFirewallRule -DisplayName "AXION" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow`
+- Para atualizar: `.\deploy\update.ps1`. Se o PowerShell bloquear scripts, rode antes
+  `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- Para os containers voltarem sozinhos após reiniciar o Windows, deixe o Docker Desktop
+  configurado para iniciar com o login (Settings > General).
 
 ## Operação
 
