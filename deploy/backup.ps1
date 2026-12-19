@@ -1,0 +1,20 @@
+# Backup do banco do AXION (pg_dump em formato custom, comprimido).
+# Uso: .\deploy\backup.ps1 [-Dir D:\backups\axion] [-KeepDays 14]
+# Agendado pelo register-tasks.ps1 para rodar todo dia.
+param([string]$Dir = (Join-Path $PSScriptRoot "..\..\axion-backups"), [int]$KeepDays = 14)
+$ErrorActionPreference = "Stop"
+Set-Location (Join-Path $PSScriptRoot "..")
+New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+$Dir = (Resolve-Path $Dir).Path
+$file = Join-Path $Dir ("axion-{0:yyyy-MM-dd_HHmm}.dump" -f (Get-Date))
+$tmp = "$file.partial"
+# -T: sem TTY, para o binario sair intacto. -Fc: formato custom (pg_restore).
+$p = Start-Process docker -ArgumentList @("compose","-f","docker-compose.prod.yml","--env-file",".env.prod","exec","-T","postgres","pg_dump","-U","axion_owner","-d","axion","-Fc") `
+  -RedirectStandardOutput $tmp -NoNewWindow -Wait -PassThru
+if ($p.ExitCode -ne 0 -or (Get-Item $tmp).Length -lt 1024) {
+  Remove-Item $tmp -ErrorAction SilentlyContinue
+  throw "pg_dump falhou (codigo $($p.ExitCode))"
+}
+Move-Item $tmp $file
+Get-ChildItem $Dir -Filter "axion-*.dump" | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) } | Remove-Item
+Write-Host "Backup ok: $file ($([math]::Round((Get-Item $file).Length / 1KB)) KB)"

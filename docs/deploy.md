@@ -21,6 +21,8 @@ Postgres e Redis não ficam expostos fora do Docker.
 | `deploy/env.prod.example` | modelo do `.env.prod` (senhas, IP, porta) |
 | `deploy/update.sh` / `update.ps1` | `git pull` + rebuild + up (Linux / Windows) |
 | `deploy/init-env.ps1` | gera o `.env.prod` com senhas aleatórias (Windows) |
+| `deploy/backup.ps1` / `restore.ps1` | backup diário (pg_dump, retenção) e restauração (Windows) |
+| `deploy/register-tasks.ps1` | agenda backup diário e subida no logon (Windows, admin) |
 
 ## Primeira subida
 
@@ -56,6 +58,11 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
   `New-NetFirewallRule -DisplayName "AXION" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow`
 - Para atualizar: `.\deploy\update.ps1`. Se o PowerShell bloquear scripts, rode antes
   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- Backup e auto-start (PowerShell como administrador):
+  `.\deploy\register-tasks.ps1 -BackupDir E:\AXION-backups -BackupTime 03:00`.
+  Backup avulso: `.\deploy\backup.ps1 -Dir E:\AXION-backups`. Restaurar (apaga os dados atuais):
+  `.\deploy\restore.ps1 -File E:\AXION-backups\axion-AAAA-MM-DD_HHMM.dump`.
+  Guarde os backups em outro disco que não o do WSL e, de tempos em tempos, copie para fora da máquina.
 - Para os containers voltarem sozinhos após reiniciar o Windows, deixe o Docker Desktop
   configurado para iniciar com o login (Settings > General).
 
