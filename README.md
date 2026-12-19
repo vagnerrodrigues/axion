@@ -18,6 +18,11 @@ pnpm dev
 - Web: http://localhost:3000 (redireciona para /pt-BR, /en ou /es)
 - API: http://localhost:4000/v1/health
 
+## Rodando em um servidor (Docker)
+
+Stack completa (Postgres, Redis, migrações, API, web e proxy na porta 80) com um comando.
+Passo a passo em [docs/deploy.md](docs/deploy.md).
+
 ## API de autenticação (v1)
 
 | Método | Rota | O que faz |

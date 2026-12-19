@@ -1,0 +1,11 @@
+# Porta única para o navegador: /v1 vai para a API, o resto para o Next.js.
+# Mesma origem = sem CORS e sem URL da API embutida no build do front.
+:80 {
+	encode zstd gzip
+	handle /v1/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
