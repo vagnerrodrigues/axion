@@ -224,7 +224,11 @@
       "title": "Período de prueba finalizado",
       "body": "La prueba gratuita de {org} terminó. Contacta al soporte de AXION para elegir un plan y seguir donde lo dejaste. Tus datos se conservan."
     },
-    "trialBanner": "{n, plural, =0 {Tu prueba gratuita termina hoy.} one {Tu prueba gratuita termina en # día.} other {Tu prueba gratuita termina en # días.}}"
+    "trialBanner": "{n, plural, =0 {Tu prueba gratuita termina hoy.} one {Tu prueba gratuita termina en # día.} other {Tu prueba gratuita termina en # días.}}",
+    "supportMode": {
+      "banner": "Modo soporte en {org}: solo lectura, hasta {time}. Todo queda registrado en la auditoría de la organización.",
+      "exit": "Salir del modo soporte"
+    }
   },
   "desk": {
     "nav": {
@@ -493,7 +497,8 @@
       "organization": "Organización",
       "members": "Personas",
       "teams": "Equipos",
-      "categories": "Categorías"
+      "categories": "Categorías",
+      "privacy": "Soporte y datos"
     },
     "profile": {
       "title": "Mi perfil",
@@ -630,6 +635,41 @@
       "unavailable": "MFA no disponible: el servidor aún no tiene la clave de cifrado configurada.",
       "tooMany": "Demasiados intentos. Espera un minuto.",
       "error": "No se pudo completar."
+    },
+    "privacy": {
+      "error": "No se pudo completar.",
+      "granted": "Acceso habilitado para el soporte de AXION.",
+      "revoked": "Acceso del soporte finalizado.",
+      "exported": "Exportación descargada.",
+      "support": {
+        "title": "Acceso del soporte AXION",
+        "lead": "El soporte solo entra a tu organización con tu autorización, por tiempo limitado y solo lectura. Cada acceso queda en la auditoría.",
+        "duration": "Habilitar por",
+        "hours": {
+          "h1": "1 hora",
+          "h24": "24 horas",
+          "h72": "3 días",
+          "h168": "7 días"
+        },
+        "reason": "Motivo (opcional)",
+        "grant": "Habilitar acceso",
+        "activeUntil": "Acceso habilitado hasta {date}",
+        "revoke": "Finalizar ahora",
+        "by": "Habilitado por {name} el {date}",
+        "used": "Soporte ({name}) entró el {date}",
+        "status": {
+          "active": "vigente",
+          "revoked": "finalizado",
+          "expired": "vencido"
+        }
+      },
+      "data": {
+        "title": "Tus datos (LGPD)",
+        "lead": "Descarga una copia completa de los datos de la organización en JSON: personas, clientes, contratos, tickets, mensajes, horas, SLA y la auditoría del último año. Nunca se incluyen contraseñas ni tokens.",
+        "export": "Exportar datos",
+        "exporting": "Generando…",
+        "deletion": "Para eliminar la organización y todos sus datos, contacta al soporte de AXION. La eliminación ocurre tras 7 días de gracia y no se puede deshacer."
+      }
     }
   },
   "platform": {
@@ -810,14 +850,31 @@
       "danger": {
         "title": "Estado de la organización",
         "suspendLead": "Suspender cierra las sesiones y bloquea el acceso de todos los usuarios. Los datos se conservan.",
-        "reactivateLead": "La organización está suspendida. Reactivar restablece el acceso."
+        "reactivateLead": "La organización está suspendida. Reactivar restablece el acceso.",
+        "schedule": "Programar eliminación",
+        "notSuspended": "Suspende la organización antes de programar la eliminación.",
+        "scheduled": "Eliminación programada por {name} el {date}. La eliminación definitiva está disponible desde {after}.",
+        "cancel": "Cancelar eliminación",
+        "typeName": "Escribe \"{name}\" para confirmar la eliminación definitiva",
+        "purge": "Eliminar definitivamente",
+        "nameMismatch": "El nombre no coincide.",
+        "grace": "Aún está dentro del período de gracia de 7 días."
+      },
+      "noPermission": "Tu rol de operador no permite esta acción.",
+      "support": {
+        "title": "Acceso de soporte",
+        "lead": "Entrar a la organización requiere autorización de su admin (Configuración > Soporte y datos). El acceso es solo lectura y queda auditado.",
+        "granted": "Autorizado por {name} hasta {date}.",
+        "enter": "Entrar como soporte",
+        "none": "Sin autorización vigente."
       }
     },
     "tabs": {
       "label": "Secciones de la consola",
       "tenants": "Organizaciones",
       "audit": "Auditoría",
-      "system": "Sistema y avisos"
+      "system": "Sistema y avisos",
+      "operators": "Operadores"
     },
     "audit": {
       "lead": "Acciones de los operadores en todas las organizaciones y en la plataforma, últimos 90 días.",
@@ -912,6 +969,39 @@
           "ended": "Finalizado"
         }
       }
+    },
+    "operators": {
+      "lead": "Quién administra AXION. Las cuentas definidas en la configuración del servidor (PLATFORM_ADMIN_EMAILS) son dueñas y no se pueden cambiar aquí.",
+      "roles": {
+        "owner": "Dueño",
+        "admin": "Administrador",
+        "support": "Soporte",
+        "viewer": "Lectura"
+      },
+      "rolesDesc": {
+        "owner": "Todo, incluso operadores y eliminación definitiva de organizaciones.",
+        "admin": "Gestiona organizaciones, planes, módulos, avisos y suspensión.",
+        "support": "Consulta y realiza acciones de soporte: invitaciones, MFA, contraseña, modo soporte.",
+        "viewer": "Solo consulta la consola."
+      },
+      "email": "Correo de la cuenta",
+      "role": "Rol",
+      "add": "Agregar operador",
+      "addHint": "La persona ya debe tener cuenta en AXION. También tendrá que activar MFA para usar la consola.",
+      "person": "Persona",
+      "origin": "Origen",
+      "source": {
+        "env": "Configuración del servidor",
+        "console": "Consola"
+      },
+      "you": "tú",
+      "remove": "Quitar",
+      "added": "Operador agregado.",
+      "saved": "Rol actualizado.",
+      "removed": "Operador quitado.",
+      "noAccount": "No existe una cuenta con ese correo.",
+      "exists": "Esa persona ya es operadora.",
+      "locked": "Este operador no se puede cambiar aquí."
     }
   }
 }

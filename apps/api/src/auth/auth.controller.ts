@@ -1,7 +1,7 @@
 import { Body, Controller, ForbiddenException, Get, HttpCode, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
-import { clearSessionCookie, setSessionCookie } from "./session-cookie.js";
+import { clearSessionCookie, clearSupportCookie, setSessionCookie } from "./session-cookie.js";
 import { AllowMfaPending, Auth, AuthGuard, type AuthContext } from "./auth.guard.js";
 import { AuthService, signupMode } from "./auth.service.js";
 import {
@@ -59,7 +59,7 @@ export class AuthController {
   @Get("me")
   @UseGuards(AuthGuard)
   me(@Auth() a: AuthContext) {
-    return this.auth.me(a.identityId, a.tenantId);
+    return this.auth.me(a.identityId, a.tenantId, a.supportGrantId);
   }
 
   @Patch("me")
@@ -144,6 +144,8 @@ export class AuthController {
   @UseGuards(AuthGuard)
   async logout(@Auth() a: AuthContext, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(a.sessionId);
-    clearSessionCookie(res);
+    clearSupportCookie(res);
+    // Em modo suporte, "sair" encerra só o modo suporte: a sessão do operador continua.
+    if (!a.supportGrantId) clearSessionCookie(res);
   }
 }

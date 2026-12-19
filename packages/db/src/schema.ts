@@ -84,6 +84,7 @@ export const sessions = pgTable("sessions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   mfaPending: boolean("mfa_pending").notNull().default(false),
+  supportGrantId: uuid("support_grant_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -418,6 +419,21 @@ export const invitations = pgTable("invitations", {
 /** Operadores da plataforma (acima dos tenants). Mantida pelo migrate via PLATFORM_ADMIN_EMAILS. */
 export const platformAdmins = pgTable("platform_admins", {
   identityId: uuid("identity_id").primaryKey().references(() => identities.id),
+  role: text("role").$type<"owner" | "admin" | "support" | "viewer">().notNull().default("owner"),
+  source: text("source").$type<"env" | "console">().notNull().default("env"),
+  addedBy: uuid("added_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Autorização da organização para o suporte AXION entrar (somente leitura) até expires_at. */
+export const supportAccessGrants = pgTable("support_access_grants", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  grantedBy: uuid("granted_by").notNull(),
+  reason: text("reason"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revokedBy: uuid("revoked_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

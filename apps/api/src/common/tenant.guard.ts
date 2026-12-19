@@ -3,8 +3,8 @@ import {
   UnauthorizedException, UseGuards, applyDecorators,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { and, eq, isNull } from "drizzle-orm";
-import { memberships, tenants, withContext, type Db } from "@axion/db";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { memberships, supportAccessGrants, tenants, withContext, type Db } from "@axion/db";
 import type { Request } from "express";
 import { AuthGuard, type AuthContext } from "../auth/auth.guard.js";
 import { InjectDb } from "../db/db.module.js";
@@ -19,6 +19,7 @@ export interface TenantCtx {
   identityId: string;
   role: Role;
   ip: string | null;
+  support?: boolean;
 }
 
 const ROLES_KEY = "axion:roles";
@@ -34,6 +35,7 @@ export class TenantGuard implements CanActivate {
     const auth = req.auth;
     if (!auth) throw new UnauthorizedException({ code: "unauthenticated" });
     if (!auth.tenantId) throw new ForbiddenException({ code: "tenant_not_selected" });
+    if (auth.supportGrantId) return this.support(ctx, req, auth);
     const [m] = await withContext(this.db, { tenantId: auth.tenantId, identityId: auth.identityId }, (tx) =>
       tx.select({ role: memberships.role, status: tenants.status, plan: tenants.plan, trialEndsAt: tenants.trialEndsAt }).from(memberships)
         .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
@@ -45,6 +47,24 @@ export class TenantGuard implements CanActivate {
     const allowed = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (allowed && !allowed.includes(m.role as Role)) throw new ForbiddenException({ code: "forbidden_role" });
     req.tenant = { tenantId: auth.tenantId, identityId: auth.identityId, role: m.role as Role, ip: req.ip ?? null };
+    return true;
+  }
+
+  /** Sessão de suporte: vale enquanto a autorização da organização estiver vigente; só leitura, com visão de gestor. */
+  private async support(ctx: ExecutionContext, req: Req, auth: AuthContext) {
+    const tenantId = auth.tenantId!;
+    const [g] = await withContext(this.db, { tenantId, identityId: auth.identityId }, (tx) =>
+      tx.select({ id: supportAccessGrants.id, status: tenants.status }).from(supportAccessGrants)
+        .innerJoin(tenants, eq(tenants.id, supportAccessGrants.tenantId))
+        .where(and(eq(supportAccessGrants.id, auth.supportGrantId!), eq(supportAccessGrants.tenantId, tenantId),
+          isNull(supportAccessGrants.revokedAt), gt(supportAccessGrants.expiresAt, new Date())))
+        .limit(1));
+    if (!g) throw new UnauthorizedException({ code: "support_access_ended" });
+    if (g.status !== "active") throw new ForbiddenException({ code: "tenant_suspended" });
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) throw new ForbiddenException({ code: "support_read_only" });
+    const allowed = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
+    if (allowed && !allowed.includes("manager")) throw new ForbiddenException({ code: "forbidden_role" });
+    req.tenant = { tenantId, identityId: auth.identityId, role: "manager", ip: req.ip ?? null, support: true };
     return true;
   }
 }

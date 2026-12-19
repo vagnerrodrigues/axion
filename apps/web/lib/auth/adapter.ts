@@ -51,6 +51,9 @@ export interface Me {
   tenant: { id: string; name: string; plan?: string; trialEndsAt?: string | null; modules?: Record<string, boolean> } | null;
   role: Role | null;
   platformAdmin?: boolean;
+  platformRole?: "owner" | "admin" | "support" | "viewer" | null;
+  /** Modo suporte: operador dentro da organização, só leitura, até expiresAt. */
+  support?: { expiresAt: string };
 }
 
 export interface AuthAdapter {

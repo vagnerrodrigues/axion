@@ -224,7 +224,11 @@
       "title": "Trial period ended",
       "body": "The free trial for {org} has ended. Contact AXION support to choose a plan and pick up where you left off. Your data is kept."
     },
-    "trialBanner": "{n, plural, =0 {Your free trial ends today.} one {Your free trial ends in # day.} other {Your free trial ends in # days.}}"
+    "trialBanner": "{n, plural, =0 {Your free trial ends today.} one {Your free trial ends in # day.} other {Your free trial ends in # days.}}",
+    "supportMode": {
+      "banner": "Support mode in {org}: read-only, until {time}. Everything is recorded in the organization's audit log.",
+      "exit": "Exit support mode"
+    }
   },
   "desk": {
     "nav": {
@@ -493,7 +497,8 @@
       "organization": "Organization",
       "members": "People",
       "teams": "Teams",
-      "categories": "Categories"
+      "categories": "Categories",
+      "privacy": "Support and data"
     },
     "profile": {
       "title": "My profile",
@@ -630,6 +635,41 @@
       "unavailable": "MFA unavailable: the server has no encryption key configured yet.",
       "tooMany": "Too many attempts. Wait a minute.",
       "error": "Couldn't complete."
+    },
+    "privacy": {
+      "error": "Could not complete.",
+      "granted": "Access granted to AXION support.",
+      "revoked": "Support access ended.",
+      "exported": "Export downloaded.",
+      "support": {
+        "title": "AXION support access",
+        "lead": "Support only enters your organization with your authorization, for a limited time and read-only. Every access is recorded in the audit log.",
+        "duration": "Grant for",
+        "hours": {
+          "h1": "1 hour",
+          "h24": "24 hours",
+          "h72": "3 days",
+          "h168": "7 days"
+        },
+        "reason": "Reason (optional)",
+        "grant": "Grant access",
+        "activeUntil": "Access granted until {date}",
+        "revoke": "End now",
+        "by": "Granted by {name} on {date}",
+        "used": "Support ({name}) entered on {date}",
+        "status": {
+          "active": "active",
+          "revoked": "ended",
+          "expired": "expired"
+        }
+      },
+      "data": {
+        "title": "Your data (LGPD)",
+        "lead": "Download a full copy of the organization's data as JSON: people, clients, contracts, tickets, messages, hours, SLAs and the last year of audit log. Passwords and tokens are never included.",
+        "export": "Export data",
+        "exporting": "Generating…",
+        "deletion": "To delete the organization and all its data, contact AXION support. Deletion happens after a 7-day grace period and cannot be undone."
+      }
     }
   },
   "platform": {
@@ -810,14 +850,31 @@
       "danger": {
         "title": "Organization status",
         "suspendLead": "Suspending signs everyone out and blocks access for all users. Data is kept.",
-        "reactivateLead": "The organization is suspended. Reactivating restores access."
+        "reactivateLead": "The organization is suspended. Reactivating restores access.",
+        "schedule": "Schedule deletion",
+        "notSuspended": "Suspend the organization before scheduling deletion.",
+        "scheduled": "Deletion scheduled by {name} on {date}. Permanent deletion is available from {after}.",
+        "cancel": "Cancel deletion",
+        "typeName": "Type \"{name}\" to confirm permanent deletion",
+        "purge": "Delete permanently",
+        "nameMismatch": "The name doesn't match.",
+        "grace": "Still within the 7-day grace period."
+      },
+      "noPermission": "Your operator role doesn't allow this action.",
+      "support": {
+        "title": "Support access",
+        "lead": "Entering the organization requires authorization from its admin (Settings > Support and data). Access is read-only and audited.",
+        "granted": "Authorized by {name} until {date}.",
+        "enter": "Enter as support",
+        "none": "No active authorization."
       }
     },
     "tabs": {
       "label": "Console sections",
       "tenants": "Organizations",
       "audit": "Audit log",
-      "system": "System and notices"
+      "system": "System and notices",
+      "operators": "Operators"
     },
     "audit": {
       "lead": "Operator actions across all organizations and the platform, last 90 days.",
@@ -912,6 +969,39 @@
           "ended": "Ended"
         }
       }
+    },
+    "operators": {
+      "lead": "Who administers AXION. Accounts set in the server configuration (PLATFORM_ADMIN_EMAILS) are owners and can't be changed here.",
+      "roles": {
+        "owner": "Owner",
+        "admin": "Administrator",
+        "support": "Support",
+        "viewer": "Read-only"
+      },
+      "rolesDesc": {
+        "owner": "Everything, including operators and permanent deletion of organizations.",
+        "admin": "Manages organizations, plans, modules, notices and suspension.",
+        "support": "Views and runs support actions: invitations, MFA, password, support mode.",
+        "viewer": "Only views the Console."
+      },
+      "email": "Account email",
+      "role": "Role",
+      "add": "Add operator",
+      "addHint": "The person must already have an AXION account. They'll also need to turn on MFA to use the Console.",
+      "person": "Person",
+      "origin": "Origin",
+      "source": {
+        "env": "Server configuration",
+        "console": "Console"
+      },
+      "you": "you",
+      "remove": "Remove",
+      "added": "Operator added.",
+      "saved": "Role updated.",
+      "removed": "Operator removed.",
+      "noAccount": "No account with this email.",
+      "exists": "This person is already an operator.",
+      "locked": "This operator can't be changed here."
     }
   }
 }

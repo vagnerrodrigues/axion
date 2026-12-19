@@ -39,8 +39,17 @@ export async function migrate(
           await sql`INSERT INTO identities (email, name, password_hash, must_change_password) VALUES (${email}, ${"AXION Master"}, ${passwordHash}, true) ON CONFLICT DO NOTHING`;
         }
       }
-      await sql`INSERT INTO platform_admins (identity_id) SELECT id FROM identities WHERE lower(email::text) = ANY(${emails}) ON CONFLICT DO NOTHING`;
-      await sql`DELETE FROM platform_admins p USING identities i WHERE i.id = p.identity_id AND NOT (lower(i.email::text) = ANY(${emails}))`;
+      // A partir da 0011 há papéis: quem vem do ambiente é owner (source env). Operadores criados no Console (source console)
+      // não são tocados aqui. Antes da 0011 a coluna não existe e todos vêm do ambiente.
+      const [hasRole] = await sql<{ ok: boolean }[]>`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'platform_admins' AND column_name = 'source') AS ok`;
+      if (hasRole?.ok) {
+        await sql`INSERT INTO platform_admins (identity_id, role, source) SELECT id, 'owner', 'env' FROM identities WHERE lower(email::text) = ANY(${emails})
+                  ON CONFLICT (identity_id) DO UPDATE SET role = 'owner', source = 'env'`;
+        await sql`DELETE FROM platform_admins p USING identities i WHERE i.id = p.identity_id AND p.source = 'env' AND NOT (lower(i.email::text) = ANY(${emails}))`;
+      } else {
+        await sql`INSERT INTO platform_admins (identity_id) SELECT id FROM identities WHERE lower(email::text) = ANY(${emails}) ON CONFLICT DO NOTHING`;
+        await sql`DELETE FROM platform_admins p USING identities i WHERE i.id = p.identity_id AND NOT (lower(i.email::text) = ANY(${emails}))`;
+      }
     }
     if (appRolePassword) {
       // Só para desenvolvimento e CI: em produção o papel é provisionado fora daqui.

@@ -224,7 +224,11 @@
       "title": "Período de teste encerrado",
       "body": "O teste gratuito de {org} terminou. Fale com o suporte do AXION para escolher um plano e continuar de onde parou. Seus dados estão preservados."
     },
-    "trialBanner": "{n, plural, =0 {Seu teste gratuito termina hoje.} one {Seu teste gratuito termina em # dia.} other {Seu teste gratuito termina em # dias.}}"
+    "trialBanner": "{n, plural, =0 {Seu teste gratuito termina hoje.} one {Seu teste gratuito termina em # dia.} other {Seu teste gratuito termina em # dias.}}",
+    "supportMode": {
+      "banner": "Modo suporte em {org}: somente leitura, até {time}. Tudo fica registrado na auditoria da organização.",
+      "exit": "Sair do modo suporte"
+    }
   },
   "desk": {
     "nav": {
@@ -493,7 +497,8 @@
       "organization": "Organização",
       "members": "Pessoas",
       "teams": "Times",
-      "categories": "Categorias"
+      "categories": "Categorias",
+      "privacy": "Suporte e dados"
     },
     "profile": {
       "title": "Meu perfil",
@@ -630,6 +635,41 @@
       "unavailable": "MFA indisponível: o servidor ainda não tem a chave de cifra configurada.",
       "tooMany": "Muitas tentativas. Aguarde um minuto.",
       "error": "Não foi possível concluir."
+    },
+    "privacy": {
+      "error": "Não foi possível concluir.",
+      "granted": "Acesso liberado para o suporte AXION.",
+      "revoked": "Acesso do suporte encerrado.",
+      "exported": "Exportação baixada.",
+      "support": {
+        "title": "Acesso do suporte AXION",
+        "lead": "O suporte só entra na sua organização com a sua autorização, por tempo limitado e somente para leitura. Cada acesso fica na auditoria.",
+        "duration": "Liberar por",
+        "hours": {
+          "h1": "1 hora",
+          "h24": "24 horas",
+          "h72": "3 dias",
+          "h168": "7 dias"
+        },
+        "reason": "Motivo (opcional)",
+        "grant": "Liberar acesso",
+        "activeUntil": "Acesso liberado até {date}",
+        "revoke": "Encerrar agora",
+        "by": "Liberado por {name} em {date}",
+        "used": "Suporte ({name}) entrou em {date}",
+        "status": {
+          "active": "vigente",
+          "revoked": "encerrado",
+          "expired": "expirado"
+        }
+      },
+      "data": {
+        "title": "Seus dados (LGPD)",
+        "lead": "Baixe uma cópia completa dos dados da organização em JSON: pessoas, clientes, contratos, chamados, mensagens, horas, SLAs e auditoria do último ano. Senhas e tokens nunca são incluídos.",
+        "export": "Exportar dados",
+        "exporting": "Gerando…",
+        "deletion": "Para excluir a organização e todos os dados, fale com o suporte AXION. A exclusão é feita após 7 dias de carência e não pode ser desfeita."
+      }
     }
   },
   "platform": {
@@ -810,14 +850,31 @@
       "danger": {
         "title": "Status da organização",
         "suspendLead": "Suspender derruba as sessões e bloqueia o acesso de todos os usuários. Os dados ficam preservados.",
-        "reactivateLead": "A organização está suspensa. Reativar libera o acesso de novo."
+        "reactivateLead": "A organização está suspensa. Reativar libera o acesso de novo.",
+        "schedule": "Agendar exclusão",
+        "notSuspended": "Suspenda a organização antes de agendar a exclusão.",
+        "scheduled": "Exclusão agendada por {name} em {date}. A exclusão definitiva fica liberada a partir de {after}.",
+        "cancel": "Cancelar exclusão",
+        "typeName": "Digite \"{name}\" para confirmar a exclusão definitiva",
+        "purge": "Excluir definitivamente",
+        "nameMismatch": "O nome não confere.",
+        "grace": "Ainda está no prazo de carência de 7 dias."
+      },
+      "noPermission": "Seu papel de operador não permite esta ação.",
+      "support": {
+        "title": "Acesso de suporte",
+        "lead": "Entrar na organização exige autorização do admin dela (Configurações > Suporte e dados). O acesso é somente leitura e fica na auditoria.",
+        "granted": "Autorizado por {name} até {date}.",
+        "enter": "Entrar como suporte",
+        "none": "Sem autorização vigente."
       }
     },
     "tabs": {
       "label": "Seções do Console",
       "tenants": "Organizações",
       "audit": "Auditoria",
-      "system": "Sistema e avisos"
+      "system": "Sistema e avisos",
+      "operators": "Operadores"
     },
     "audit": {
       "lead": "Ações dos operadores em todas as organizações e na plataforma, últimos 90 dias.",
@@ -912,6 +969,39 @@
           "ended": "Encerrado"
         }
       }
+    },
+    "operators": {
+      "lead": "Quem administra o AXION. Contas definidas na configuração do servidor (PLATFORM_ADMIN_EMAILS) são donas e não podem ser alteradas aqui.",
+      "roles": {
+        "owner": "Dono",
+        "admin": "Administrador",
+        "support": "Suporte",
+        "viewer": "Leitura"
+      },
+      "rolesDesc": {
+        "owner": "Tudo, inclusive operadores e exclusão definitiva de organizações.",
+        "admin": "Gerencia organizações, planos, módulos, avisos e suspensão.",
+        "support": "Consulta e faz ações de suporte: convites, MFA, senha, modo suporte.",
+        "viewer": "Só consulta o Console."
+      },
+      "email": "E-mail da conta",
+      "role": "Papel",
+      "add": "Adicionar operador",
+      "addHint": "A pessoa precisa já ter conta no AXION. Ela também terá de ligar o MFA para usar o Console.",
+      "person": "Pessoa",
+      "origin": "Origem",
+      "source": {
+        "env": "Configuração do servidor",
+        "console": "Console"
+      },
+      "you": "você",
+      "remove": "Remover",
+      "added": "Operador adicionado.",
+      "saved": "Papel atualizado.",
+      "removed": "Operador removido.",
+      "noAccount": "Não existe conta com esse e-mail.",
+      "exists": "Essa pessoa já é operadora.",
+      "locked": "Este operador não pode ser alterado aqui."
     }
   }
 }

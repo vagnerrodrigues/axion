@@ -1,6 +1,6 @@
 "use client";
 
-import { useNow, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { AxionMark } from "@/components/auth/AxionMark";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
@@ -30,6 +30,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const ta = useTranslations("app");
   const [me, setMe] = useState<Me | null>(null);
   const nowMs = useNow({ updateInterval: 60_000 }).getTime();
+  const format = useFormatter();
+  const locale = useLocale();
   const [failed, setFailed] = useState<false | "error" | "busy">(false);
 
   useEffect(() => {
@@ -100,6 +102,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav className="flex gap-4 border-b border-ax-border px-4 py-3 text-sm md:hidden" aria-label={t("menu")}>
             {nav.map((n) => <Link key={n.href} href={n.href} className="text-ax-muted">{t(n.key)}</Link>)}
           </nav>
+          {me.support && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-accent/50 bg-ax-accent/15 px-6 py-2 text-sm">
+              <span>{ta("supportMode.banner", { org: me.tenant?.name ?? "", time: format.dateTime(new Date(me.support.expiresAt), { timeStyle: "short" }) })}</span>
+              <button type="button" className="rounded-ax border border-ax-border px-3 py-1 text-xs hover:bg-ax-surface-2"
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga completa: a sessão muda
+                onClick={async () => { await authAdapter.signOut(); location.assign(`/${locale}/platform`); }}>{ta("supportMode.exit")}</button>
+            </div>
+          )}
           <AnnouncementBar />
           {trialDays != null && trialDays >= 0 && trialDays <= 7 && (
             <div role="status" className="border-b border-ax-warning/40 bg-ax-warning/10 px-6 py-2 text-sm">{ta("trialBanner", { n: trialDays })}</div>

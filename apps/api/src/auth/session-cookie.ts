@@ -42,3 +42,31 @@ export function setSessionCookie(res: Response, token: string, maxAgeMs = ttlMs(
 export function clearSessionCookie(res: Response) {
   res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: "lax", secure: secure(), path: "/" });
 }
+
+/**
+ * Sessão de suporte (operador dentro de uma organização, com autorização dela). Fica num cookie à parte, que tem
+ * prioridade sobre o da sessão normal: ao sair do modo suporte (ou quando ele expira) a sessão do operador volta.
+ */
+export const SUPPORT_COOKIE = "axion_support";
+
+/** Tokens candidatos, em ordem: Bearer; ou cookie de suporte e depois o da sessão. */
+export function sessionTokensFrom(req: Request): { token: string; via: "bearer" | "cookie"; support?: boolean }[] {
+  const header = req.headers.authorization ?? "";
+  if (header.startsWith("Bearer ")) {
+    const token = header.slice(7).trim();
+    return token ? [{ token, via: "bearer" }] : [];
+  }
+  const out: { token: string; via: "cookie"; support?: boolean }[] = [];
+  const s = readCookie(req, SUPPORT_COOKIE);
+  if (s) out.push({ token: s, via: "cookie", support: true });
+  const c = readCookie(req, SESSION_COOKIE);
+  if (c) out.push({ token: c, via: "cookie" });
+  return out;
+}
+
+export function setSupportCookie(res: Response, token: string, maxAgeMs: number) {
+  res.cookie(SUPPORT_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: secure(), path: "/", maxAge: maxAgeMs });
+}
+export function clearSupportCookie(res: Response) {
+  res.clearCookie(SUPPORT_COOKIE, { httpOnly: true, sameSite: "lax", secure: secure(), path: "/" });
+}

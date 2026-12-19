@@ -4,13 +4,14 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { useMe } from "@/components/desk/AppShell";
+import { Privacy } from "./Privacy";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import {
   api, ApiError, PRIORITIES, ROLES,
   type Category, type Invitation, type Member, type Person, type Role, type Team, type TenantInfo,
 } from "@/lib/desk/api";
 
-type Tab = "profile" | "organization" | "members" | "teams" | "categories";
+type Tab = "profile" | "organization" | "members" | "teams" | "categories" | "privacy";
 const MANAGERS: Role[] = ["admin", "manager"];
 const LOCALES = ["pt-BR", "en", "es"] as const;
 
@@ -23,6 +24,7 @@ export function Settings() {
   if (role === "admin") tabs.push("organization");
   if (MANAGERS.includes(role)) tabs.push("members");
   if (role !== "requester") tabs.push("teams", "categories");
+  if (role === "admin") tabs.push("privacy");
   const [tab, setTab] = useState<Tab>("profile");
 
   return (
@@ -41,6 +43,7 @@ export function Settings() {
         {tab === "members" && <Members />}
         {tab === "teams" && <Teams canEdit={role !== "technician"} />}
         {tab === "categories" && <Categories canEdit={role !== "technician"} />}
+        {tab === "privacy" && <Privacy />}
       </div>
     </Page>
   );

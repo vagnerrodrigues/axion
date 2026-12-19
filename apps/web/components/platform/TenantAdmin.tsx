@@ -1,10 +1,10 @@
 "use client";
 
-import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMe } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { api, ApiError, type Role } from "@/lib/desk/api";
 import { PlatformTabs } from "./PlatformTabs";
 
@@ -24,6 +24,8 @@ interface Detail {
   id: string; name: string; slug: string; status: "active" | "suspended"; createdAt: string; suspendedAt: string | null;
   defaultLocale: string; timezone: string; currency: string; plan: Plan; trialEndsAt: string | null;
   maxUsers: number | null; aiDailyRuns: number | null; modules: Record<ModuleKey, boolean>; notes: string | null;
+  support: { id: string; expiresAt: string; reason: string | null; grantedBy: string; createdAt: string } | null;
+  lifecycle: { deletionRequestedAt: string | null; deletionRequestedBy: string | null; purgeAfter: string | null };
   usage: { members: number; openInvitations: number; tickets: number; openTickets: number; clients: number; aiRunsToday: number; hoursMonth: number };
 }
 interface MemberRow { identityId: string; name: string; email: string; role: Role; active: boolean; mfa: boolean; since: string; lastLogin: string | null }
@@ -72,6 +74,9 @@ export function TenantAdmin({ id }: { id: string }) {
   const [inv, setInv] = useState({ email: "", role: "admin" as Role });
   const [link, setLink] = useState<{ label: string; url: string } | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [purgeName, setPurgeName] = useState("");
+  const locale = useLocale();
+  const router = useRouter();
 
   const fill = useCallback((x: Detail) => {
     setD(x);
@@ -98,10 +103,12 @@ export function TenantAdmin({ id }: { id: string }) {
   if (missing) return <Page title={tp("title")}><Empty>{t("notFound")}</Empty></Page>;
   if (!d) return <Page title={tp("title")}><p className="text-sm text-ax-muted" aria-busy="true">…</p></Page>;
 
+  const errText = (x: unknown) => (x instanceof ApiError && x.code === "platform_role" ? t("noPermission") : tp("error"));
+
   async function save(patch: Record<string, unknown>, ok = t("saved")) {
     setMsg(null);
     try { fill(await api.patch<Detail>(`platform/tenants/${id}`, patch)); setMsg({ ok }); await loadSide(); }
-    catch (x) { setMsg({ err: x instanceof ApiError && x.status === 400 ? t("invalid") : tp("error") }); }
+    catch (x) { setMsg({ err: x instanceof ApiError && x.status === 400 ? t("invalid") : errText(x) }); }
   }
   function choosePlan(p: Plan) {
     const pre = PRESETS[p];
@@ -126,7 +133,7 @@ export function TenantAdmin({ id }: { id: string }) {
       setLink({ label: t("inviteLink", { email: r.email }), url: `${location.origin}/${d!.defaultLocale}/invite#${r.token}` });
       setInv({ email: "", role: "admin" });
       await loadSide();
-    } catch (x) { setMsg({ err: x instanceof ApiError && x.status === 400 ? t("invalid") : tp("error") }); }
+    } catch (x) { setMsg({ err: x instanceof ApiError && x.status === 400 ? t("invalid") : errText(x) }); }
   }
   function armed(key: string) {
     if (confirm === key) { setConfirm(null); return true; }
@@ -136,7 +143,7 @@ export function TenantAdmin({ id }: { id: string }) {
     if (!armed(`mfa:${m.identityId}`)) return;
     setMsg(null);
     try { await api.post(`platform/tenants/${id}/members/${m.identityId}/reset-mfa`, {}); setMsg({ ok: t("mfaResetDone", { name: m.name }) }); await loadSide(); }
-    catch { setMsg({ err: tp("error") }); }
+    catch (x) { setMsg({ err: errText(x) }); }
   }
   async function passwordLink(m: MemberRow) {
     if (!armed(`pw:${m.identityId}`)) return;
@@ -146,6 +153,28 @@ export function TenantAdmin({ id }: { id: string }) {
       setLink({ label: t("resetLink", { name: m.name }), url: `${location.origin}/${d!.defaultLocale}/reset#${r.token}` });
       await loadSide();
     } catch { setMsg({ err: tp("error") }); }
+  }
+  async function enterSupport() {
+    setMsg(null);
+    try {
+      await api.post(`platform/tenants/${id}/support-session`, {});
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga completa: a sessão muda
+      location.assign(`/${locale}`); // recarrega: a sessão de suporte passa a valer
+    } catch (x) { setMsg({ err: errText(x) }); }
+  }
+  async function deletion(schedule: boolean) {
+    if (schedule && !armed("delete")) return;
+    setMsg(null);
+    try { await api.post(`platform/tenants/${id}/deletion`, { schedule }); fill(await api.get<Detail>(`platform/tenants/${id}`)); await loadSide(); }
+    catch (x) { setMsg({ err: x instanceof ApiError && x.code === "not_suspended" ? t("danger.notSuspended") : errText(x) }); }
+  }
+  async function purge(e: FormEvent) {
+    e.preventDefault(); setMsg(null);
+    try { await api.post(`platform/tenants/${id}/purge`, { confirmName: purgeName }); router.replace("/platform"); }
+    catch (x) {
+      const code = x instanceof ApiError ? x.code : "";
+      setMsg({ err: code === "name_mismatch" ? t("danger.nameMismatch") : code === "grace_period" ? t("danger.grace") : errText(x) });
+    }
   }
   async function toggleStatus() {
     if (!armed("status")) return;
@@ -341,10 +370,41 @@ export function TenantAdmin({ id }: { id: string }) {
           )}
         </Card>
 
+        <Card title={t("support.title")} lead={t("support.lead")} id="support">
+          {d.support ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <p>{t("support.granted", { name: d.support.grantedBy, date: format.dateTime(new Date(d.support.expiresAt), { dateStyle: "short", timeStyle: "short" }) })}
+                {d.support.reason && <span className="block text-xs text-ax-muted">{d.support.reason}</span>}</p>
+              <button type="button" className={btn} onClick={enterSupport}>{t("support.enter")}</button>
+            </div>
+          ) : <p className="text-sm text-ax-muted">{t("support.none")}</p>}
+        </Card>
+
         <Card title={t("danger.title")} lead={t(d.status === "active" ? "danger.suspendLead" : "danger.reactivateLead")} id="danger">
-          <button type="button" className={`${ghostBtn} ${confirmCls("status")}`} onClick={toggleStatus} onBlur={() => setConfirm(null)}>
-            {confirm === "status" ? tp("confirm") : d.status === "active" ? tp("suspend") : tp("reactivate")}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={`${ghostBtn} ${confirmCls("status")}`} onClick={toggleStatus} onBlur={() => setConfirm(null)}>
+              {confirm === "status" ? tp("confirm") : d.status === "active" ? tp("suspend") : tp("reactivate")}
+            </button>
+            {d.status === "suspended" && !d.lifecycle.deletionRequestedAt && (
+              <button type="button" className={`${ghostBtn} border-ax-danger/50 text-ax-danger ${confirmCls("delete")}`} onClick={() => deletion(true)} onBlur={() => setConfirm(null)}>
+                {confirm === "delete" ? tp("confirm") : t("danger.schedule")}
+              </button>
+            )}
+          </div>
+          {d.lifecycle.deletionRequestedAt && (
+            <div className="mt-4 rounded-ax border border-ax-danger/40 bg-ax-danger/5 p-4 text-sm">
+              <p>{t("danger.scheduled", { name: d.lifecycle.deletionRequestedBy ?? "—", date: format.dateTime(new Date(d.lifecycle.deletionRequestedAt), { dateStyle: "medium" }),
+                after: format.dateTime(new Date(d.lifecycle.purgeAfter!), { dateStyle: "medium" }) })}</p>
+              <button type="button" className={`${ghostBtn} mt-3`} onClick={() => deletion(false)}>{t("danger.cancel")}</button>
+              {new Date(d.lifecycle.purgeAfter!).getTime() <= nowMs && me.platformRole === "owner" && (
+                <form onSubmit={purge} className="mt-4 flex flex-wrap items-end gap-3">
+                  <label className="grid min-w-64 flex-1 gap-1">{t("danger.typeName", { name: d.name })}
+                    <input className={input} value={purgeName} onChange={(e) => setPurgeName(e.target.value)} autoComplete="off" /></label>
+                  <button type="submit" className="rounded-ax bg-ax-danger px-3 py-2 text-sm font-medium text-white disabled:opacity-50" disabled={purgeName !== d.name}>{t("danger.purge")}</button>
+                </form>
+              )}
+            </div>
+          )}
         </Card>
       </div>
     </Page>

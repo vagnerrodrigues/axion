@@ -7,6 +7,7 @@ const TABS = [
   { href: "/platform", key: "tenants" },
   { href: "/platform/audit", key: "audit" },
   { href: "/platform/system", key: "system" },
+  { href: "/platform/operators", key: "operators" },
 ] as const;
 
 /** Abas do Console da plataforma. */

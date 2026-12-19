@@ -4,7 +4,7 @@ import {
 } from "@nestjs/common";
 import { hash, verify } from "@node-rs/argon2";
 import { and, eq, isNull, or, lt, sql } from "drizzle-orm";
-import { identities, invitations, memberships, sessions, tenantRequests, tenants, withContext, type Db } from "@axion/db";
+import { identities, invitations, memberships, sessions, supportAccessGrants, tenantRequests, tenants, withContext, type Db } from "@axion/db";
 import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js";
 import { assertSeat } from "../team/team.service.js";
 import { resolveModules, trialExpired } from "../platform/modules.js";
@@ -120,6 +120,11 @@ export class AuthService {
     return !!r?.ok;
   }
 
+  async platformRole(identityId: string) {
+    const [r] = await withContext(this.db, { identityId }, (tx) => tx.execute(sql`SELECT platform_role() AS role`)) as unknown as { role: string | null }[];
+    return (r?.role ?? null) as "owner" | "admin" | "support" | "viewer" | null;
+  }
+
   private tenantsOf(identityId: string) {
     return withContext(this.db, { identityId }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name })
@@ -170,21 +175,33 @@ export class AuthService {
     return { status: "ok" as const, tenantId };
   }
 
-  async me(identityId: string, tenantId: string | null) {
+  async me(identityId: string, tenantId: string | null, supportGrantId: string | null = null) {
     const [identity] = await this.db
       .select({ id: identities.id, email: identities.email, name: identities.name, locale: identities.locale, timezone: identities.timezone,
         mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL`, mustChangePassword: identities.mustChangePassword })
       .from(identities).where(eq(identities.id, identityId)).limit(1);
     const platformAdmin = await this.isPlatformAdmin(identityId);
-    if (!tenantId) return { identity, tenant: null, role: null, platformAdmin };
+    const platformRole = platformAdmin ? await this.platformRole(identityId) : null;
+    if (!tenantId) return { identity, tenant: null, role: null, platformAdmin, platformRole };
+    if (supportGrantId) {
+      // Modo suporte: o operador vê a organização como gestor, só leitura, até a autorização vencer.
+      const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
+        tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency,
+          plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules, expiresAt: supportAccessGrants.expiresAt })
+          .from(tenants).innerJoin(supportAccessGrants, eq(supportAccessGrants.tenantId, tenants.id))
+          .where(and(eq(tenants.id, tenantId), eq(supportAccessGrants.id, supportGrantId))).limit(1));
+      if (!row) return { identity, tenant: null, role: null, platformAdmin, platformRole };
+      const { modules, expiresAt, ...tenant } = row;
+      return { identity, tenant: { ...tenant, modules: resolveModules(modules) }, role: "manager" as const, platformAdmin, platformRole, support: { expiresAt } };
+    }
     const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency, role: memberships.role,
         plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules })
         .from(tenants).innerJoin(memberships, and(eq(memberships.tenantId, tenants.id), eq(memberships.identityId, identityId)))
         .where(eq(tenants.id, tenantId)).limit(1));
-    if (!row) return { identity, tenant: null, role: null, platformAdmin };
+    if (!row) return { identity, tenant: null, role: null, platformAdmin, platformRole };
     const { role, modules, ...tenant } = row;
-    return { identity, tenant: { ...tenant, modules: resolveModules(modules) }, role, platformAdmin };
+    return { identity, tenant: { ...tenant, modules: resolveModules(modules) }, role, platformAdmin, platformRole };
   }
 
   // ---- Convites ----
