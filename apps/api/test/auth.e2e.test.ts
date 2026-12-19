@@ -58,6 +58,11 @@ describe("auth", () => {
       .send({ tenantId: b.body.tenantId }).expect(403);
   });
 
+  it("/me não entra no limite estrito de login (a tela chama a cada carregamento)", async () => {
+    const r = await request(http).post("/v1/auth/signup").send({ tenantName: "Throttle Teste", name: "Bia", email: email(), password }).expect(201);
+    for (let i = 0; i < 15; i++) await request(http).get("/v1/auth/me").set("Authorization", `Bearer ${r.body.token}`).expect(200);
+  });
+
   it("logout revoga a sessão e rota protegida exige token", async () => {
     const r = await request(http).post("/v1/auth/signup").send({ tenantName: "Tenant T", name: "Fê", email: email(), password }).expect(201);
     const auth = { Authorization: `Bearer ${r.body.token}` };
