@@ -8,9 +8,10 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | # | Bloco | Itens | Status |
 |---|---|---|---|
 | — | Fundação | multi-tenant RLS, login, auditoria, i18n, deploy | ✓ |
-| — | Desk + Business | clientes, contratos, SLA, chamados, horas, cockpit | ✓ |
+| — | Desk + Business | empresas > pessoas, contratos, SLA, chamados, horas, cockpit | ✓ |
+| — | Business (finanças) | custo/hora por pessoa, banco de horas com saldo/rollover/avulsos, fechamento de período com trava e CSV, rentabilidade por empresa e pessoa | ✓ |
 | — | IA (1º caso) | gateway, ai_runs, aprovação, triagem | ✓ |
-| 1 | Equipe e administração | convite de usuários, papéis, perfil (idioma/fuso), times/filas, categorias, MFA TOTP, sessão em cookie httpOnly | ▶ |
+| 1 | Equipe e administração | convite de usuários, papéis, perfil (idioma/fuso), times/filas, categorias, MFA TOTP, sessão em cookie httpOnly, Console da plataforma | ✓ |
 | 2 | Canais | portal do cliente (solicitante), anexos, e-mail de entrada e saída, notificações | ○ |
 | 3 | Conhecimento | base de conhecimento (3 idiomas), CSAT ao fechar | ○ |
 | 4 | IA com fontes | RAG (artigos + chamados resolvidos), resposta com fontes, resumo, custo por tenant, conjunto de avaliação | ○ |

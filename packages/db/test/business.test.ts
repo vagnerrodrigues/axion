@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   clientOrgs, contractHourAdjustments, contractPeriods, contracts, createDb, identities, memberCosts, memberships, tenants, timeEntries, withContext,
 } from "../src/index.js";
-import { APP_URL } from "./env.js";
+import { APP_URL, OWNER_URL } from "./env.js";
 
 const { db, close } = createDb(APP_URL, { max: 2 });
-afterAll(async () => { await close(); });
+const owner = createDb(OWNER_URL, { max: 1 });
+afterAll(async () => { await close(); await owner.close(); });
 
 async function pgError(p: Promise<unknown>) {
   try { await p; } catch (e) { const err = e as { cause?: { message?: string }; message?: string }; return err.cause?.message ?? err.message ?? ""; }
@@ -79,5 +80,24 @@ describe("Business: isolamento e trava de período", () => {
     // fora do período fechado segue normal
     await withContext(db, { tenantId: A.tenantId }, (tx) =>
       tx.insert(timeEntries).values({ tenantId: A.tenantId, identityId: A.identityId, contractId: A.contractId, workDate: "2026-02-03", minutes: 30 }));
+  });
+
+  it("variável de expurgo forjada não libera DELETE direto em período fechado", async () => {
+    const msg = await pgError(withContext(db, { tenantId: A.tenantId }, async (tx) => {
+      await tx.execute(sql`SELECT set_config('axion.purging_tenant', ${A.tenantId}, true)`);
+      await tx.delete(timeEntries).where(eq(timeEntries.contractId, A.contractId));
+    }));
+    expect(msg).toMatch(/period_closed/);
+  });
+
+  it("expurgo da organização apaga apontamentos de período fechado", async () => {
+    const C = await seed("biz-purge");
+    await owner.db.execute(sql`INSERT INTO platform_admins (identity_id, role) VALUES (${B.identityId}, 'owner') ON CONFLICT (identity_id) DO UPDATE SET role = 'owner'`);
+    await owner.db.execute(sql`UPDATE tenants SET status = 'suspended', suspended_at = now(), deletion_requested_at = now() - interval '8 days' WHERE id = ${C.tenantId}`);
+    const r = await withContext(db, { identityId: B.identityId }, (tx) => tx.execute(sql`SELECT platform_purge_tenant(${C.tenantId}, 'Tenant biz-purge') AS r`)) as unknown as { r: string }[];
+    expect(r[0]!.r).toBe("ok");
+    const left = await owner.db.execute(sql`SELECT count(*)::int AS n FROM time_entries WHERE tenant_id = ${C.tenantId}`) as unknown as { n: number }[];
+    expect(left[0]!.n).toBe(0);
+    await owner.db.execute(sql`DELETE FROM platform_admins WHERE identity_id = ${B.identityId}`);
   });
 });

@@ -241,7 +241,8 @@
       "settings": "Configuración",
       "platform": "Plataforma",
       "master": "Operador de la plataforma",
-      "contacts": "Personas"
+      "contacts": "Personas",
+      "business": "Business"
     },
     "priority": {
       "critical": "Crítica",
@@ -1043,6 +1044,86 @@
       "noAccount": "No existe una cuenta con ese correo.",
       "exists": "Esa persona ya es operadora.",
       "locked": "Este operador no se puede cambiar aquí."
+    }
+  },
+  "business": {
+    "title": "Business",
+    "forbidden": "Área disponible solo para administradores y gerentes.",
+    "loading": "Cargando…",
+    "noData": "Sin datos en el período.",
+    "tabs": {
+      "label": "Secciones de Business",
+      "profitability": "Rentabilidad",
+      "hours": "Bolsa de horas",
+      "closing": "Cierre",
+      "costs": "Costos del equipo"
+    },
+    "from": "Desde",
+    "to": "Hasta",
+    "month": "Mes",
+    "revenue": "Ingresos",
+    "cost": "Costo",
+    "margin": "Margen",
+    "hoursLogged": "Horas registradas",
+    "internalHours": "Incluye {h} internas",
+    "uncosted": "{h} registradas sin costo/hora definido: el margen está sobreestimado. Defínelo en",
+    "byClient": "Por empresa",
+    "byPerson": "Por persona",
+    "client": "Empresa",
+    "person": "Persona",
+    "billableHours": "Horas facturables",
+    "billablePct": "% facturable",
+    "effectiveRate": "Valor hora efectivo",
+    "hoursLead": "Contratos activos con horas contratadas: consumo del período actual, saldo arrastrado y excedente. Haz clic para ver el extracto y cargar horas extra.",
+    "noBanks": "Ningún contrato activo con horas contratadas.",
+    "carriedIn": "Saldo anterior",
+    "balance": "Saldo",
+    "overage": "Excedente",
+    "pendingClose": "{n, plural, one {# período terminado sin cerrar} other {# períodos terminados sin cerrar}}",
+    "alert": {
+      "ok": "En el límite",
+      "warning": "Más del 80%",
+      "exceeded": "Excedido"
+    },
+    "status": {
+      "closed": "Cerrado",
+      "open": "Por cerrar",
+      "current": "En curso"
+    },
+    "includedPerPeriod": "{h} por período",
+    "noIncluded": "sin horas contratadas",
+    "rolloverOn": "el saldo pasa al período siguiente",
+    "rolloverOff": "el saldo no se acumula",
+    "period": "Período",
+    "included": "Incluidas",
+    "adjustments": "Horas extra",
+    "used": "Usadas",
+    "carriedOut": "Saldo siguiente",
+    "close": "Cerrar",
+    "reopen": "Reabrir",
+    "noAdjustments": "Sin cargas de horas extra.",
+    "addAdjustment": "Cargar horas extra",
+    "adjustmentHint": "Paquete extra vendido (positivo) o descuento/cortesía (negativo). No se acepta en un período cerrado.",
+    "effectiveOn": "Vigente desde",
+    "hoursField": "Horas (+/−)",
+    "reason": "Motivo",
+    "save": "Guardar",
+    "saved": "Guardado",
+    "exportCsv": "Exportar CSV",
+    "closingSummary": "{closed} de {total} cerrados · ingresos {revenue} · excedente {overage}",
+    "closingLead": "Cerrar un período congela su foto (horas, excedente, ingresos y costo), aprueba y marca como facturados los registros, y bloquea nuevas cargas en él. El CSV trae solo los períodos cerrados, listo para facturación o ERP.",
+    "noClosing": "Ningún período de contrato termina en este mes.",
+    "costsLead": "Costo por hora de cada persona (salario + cargas ÷ horas productivas). Entra en el margen y queda grabado en cada registro nuevo: cambiarlo después no altera el pasado. Visible solo para administradores y gerentes.",
+    "hourlyCost": "Costo/hora",
+    "noCost": "Sin costo definido",
+    "errors": {
+      "generic": "No se pudo completar.",
+      "period_closed": "Ese período ya está cerrado.",
+      "period_not_ended": "El período aún no terminó.",
+      "already_closed": "Ese período ya fue cerrado.",
+      "not_latest_closed": "Solo el último período cerrado puede reabrirse.",
+      "support_restricted": "Los costos del equipo no se muestran en modo soporte.",
+      "forbidden_role": "Tu rol no permite esta acción."
     }
   }
 }

@@ -18,6 +18,7 @@ const NAV = [
   // Empresas > Pessoas: as pessoas aparecem como subitem da empresa
   { href: "/contacts", key: "contacts", sub: true },
   { href: "/sla", key: "sla" },
+  { href: "/business", key: "business", managers: true },
   { href: "/settings", key: "settings" },
 ] as const;
 
@@ -77,7 +78,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const master = !me.tenant;
   if (master && !MASTER_PATHS.some((x) => pathname.startsWith(x))) return null; // o efeito acima leva ao Console
   const platformLink = { href: "/platform", key: "platform" } as const;
-  const nav = master ? [platformLink, { href: "/settings", key: "settings" } as const] : me.platformAdmin ? [...NAV, platformLink] : NAV;
+  // Business (dinheiro e custos) só para admin e gestor
+  const tenantNav = NAV.filter((n) => !("managers" in n) || ["admin", "manager"].includes(me.role ?? ""));
+  const nav = master ? [platformLink, { href: "/settings", key: "settings" } as const] : me.platformAdmin ? [...tenantNav, platformLink] : tenantNav;
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">

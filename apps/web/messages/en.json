@@ -241,7 +241,8 @@
       "settings": "Settings",
       "platform": "Platform",
       "master": "Platform operator",
-      "contacts": "People"
+      "contacts": "People",
+      "business": "Business"
     },
     "priority": {
       "critical": "Critical",
@@ -1043,6 +1044,86 @@
       "noAccount": "No account with this email.",
       "exists": "This person is already an operator.",
       "locked": "This operator can't be changed here."
+    }
+  },
+  "business": {
+    "title": "Business",
+    "forbidden": "Only admins and managers can access this area.",
+    "loading": "Loading…",
+    "noData": "No data for this period.",
+    "tabs": {
+      "label": "Business sections",
+      "profitability": "Profitability",
+      "hours": "Hour banks",
+      "closing": "Period closing",
+      "costs": "Team costs"
+    },
+    "from": "From",
+    "to": "To",
+    "month": "Month",
+    "revenue": "Revenue",
+    "cost": "Cost",
+    "margin": "Margin",
+    "hoursLogged": "Hours logged",
+    "internalHours": "Includes {h} internal",
+    "uncosted": "{h} logged without an hourly cost: margin is overstated. Set it in",
+    "byClient": "By company",
+    "byPerson": "By person",
+    "client": "Company",
+    "person": "Person",
+    "billableHours": "Billable hours",
+    "billablePct": "% billable",
+    "effectiveRate": "Effective hourly rate",
+    "hoursLead": "Active contracts with included hours: current period usage, carried-over balance and overage. Click to see the statement and add extra hours.",
+    "noBanks": "No active contracts with included hours.",
+    "carriedIn": "Carried in",
+    "balance": "Balance",
+    "overage": "Overage",
+    "pendingClose": "{n, plural, one {# ended period not closed} other {# ended periods not closed}}",
+    "alert": {
+      "ok": "Within limit",
+      "warning": "Above 80%",
+      "exceeded": "Exceeded"
+    },
+    "status": {
+      "closed": "Closed",
+      "open": "To close",
+      "current": "In progress"
+    },
+    "includedPerPeriod": "{h} per period",
+    "noIncluded": "no included hours",
+    "rolloverOn": "balance rolls over to the next period",
+    "rolloverOff": "balance does not roll over",
+    "period": "Period",
+    "included": "Included",
+    "adjustments": "Extra hours",
+    "used": "Used",
+    "carriedOut": "Carried out",
+    "close": "Close",
+    "reopen": "Reopen",
+    "noAdjustments": "No extra hours entries.",
+    "addAdjustment": "Add extra hours",
+    "adjustmentHint": "Extra package sold (positive) or discount/courtesy (negative). Not accepted in a closed period.",
+    "effectiveOn": "Effective on",
+    "hoursField": "Hours (+/−)",
+    "reason": "Reason",
+    "save": "Save",
+    "saved": "Saved",
+    "exportCsv": "Export CSV",
+    "closingSummary": "{closed} of {total} closed · revenue {revenue} · overage {overage}",
+    "closingLead": "Closing a period freezes its snapshot (hours, overage, revenue and cost), approves and marks its time entries as invoiced, and blocks new entries in it. The CSV includes closed periods only, ready for invoicing or your ERP.",
+    "noClosing": "No contract period ends in this month.",
+    "costsLead": "Hourly cost of each person (salary + charges ÷ productive hours). It feeds the margin and is stored on each new time entry: changing it later does not rewrite the past. Visible to admins and managers only.",
+    "hourlyCost": "Hourly cost",
+    "noCost": "No cost set",
+    "errors": {
+      "generic": "Could not complete.",
+      "period_closed": "This period is already closed.",
+      "period_not_ended": "The period has not ended yet.",
+      "already_closed": "This period was already closed.",
+      "not_latest_closed": "Only the latest closed period can be reopened.",
+      "support_restricted": "Team costs are hidden in support mode.",
+      "forbidden_role": "Your role does not allow this action."
     }
   }
 }

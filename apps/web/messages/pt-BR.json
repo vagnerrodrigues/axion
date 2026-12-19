@@ -241,7 +241,8 @@
       "settings": "Configurações",
       "platform": "Plataforma",
       "master": "Operador da plataforma",
-      "contacts": "Pessoas"
+      "contacts": "Pessoas",
+      "business": "Business"
     },
     "priority": {
       "critical": "Crítica",
@@ -1043,6 +1044,86 @@
       "noAccount": "Não existe conta com esse e-mail.",
       "exists": "Essa pessoa já é operadora.",
       "locked": "Este operador não pode ser alterado aqui."
+    }
+  },
+  "business": {
+    "title": "Business",
+    "forbidden": "Área disponível só para administradores e gestores.",
+    "loading": "Carregando…",
+    "noData": "Sem dados no período.",
+    "tabs": {
+      "label": "Seções do Business",
+      "profitability": "Rentabilidade",
+      "hours": "Banco de horas",
+      "closing": "Fechamento",
+      "costs": "Custos da equipe"
+    },
+    "from": "De",
+    "to": "Até",
+    "month": "Mês",
+    "revenue": "Receita",
+    "cost": "Custo",
+    "margin": "Margem",
+    "hoursLogged": "Horas apontadas",
+    "internalHours": "Inclui {h} internas",
+    "uncosted": "{h} apontadas sem custo/hora definido: a margem está superestimada. Defina em",
+    "byClient": "Por empresa",
+    "byPerson": "Por pessoa",
+    "client": "Empresa",
+    "person": "Pessoa",
+    "billableHours": "Horas faturáveis",
+    "billablePct": "% faturável",
+    "effectiveRate": "Valor hora efetivo",
+    "hoursLead": "Contratos ativos com horas contratadas: consumo do período atual, saldo transportado e excedente. Clique para ver o extrato e lançar avulsos.",
+    "noBanks": "Nenhum contrato ativo com horas contratadas.",
+    "carriedIn": "Saldo anterior",
+    "balance": "Saldo",
+    "overage": "Excedente",
+    "pendingClose": "{n, plural, one {# período encerrado sem fechar} other {# períodos encerrados sem fechar}}",
+    "alert": {
+      "ok": "No limite",
+      "warning": "Acima de 80%",
+      "exceeded": "Estourado"
+    },
+    "status": {
+      "closed": "Fechado",
+      "open": "A fechar",
+      "current": "Em curso"
+    },
+    "includedPerPeriod": "{h} por período",
+    "noIncluded": "sem horas contratadas",
+    "rolloverOn": "saldo passa para o período seguinte",
+    "rolloverOff": "saldo não acumula",
+    "period": "Período",
+    "included": "Incluídas",
+    "adjustments": "Avulsos",
+    "used": "Usadas",
+    "carriedOut": "Saldo seguinte",
+    "close": "Fechar",
+    "reopen": "Reabrir",
+    "noAdjustments": "Nenhum lançamento avulso.",
+    "addAdjustment": "Lançar horas avulsas",
+    "adjustmentHint": "Pacote extra vendido (positivo) ou desconto/cortesia (negativo). Não é aceito em período fechado.",
+    "effectiveOn": "Vale a partir de",
+    "hoursField": "Horas (+/−)",
+    "reason": "Motivo",
+    "save": "Salvar",
+    "saved": "Salvo",
+    "exportCsv": "Exportar CSV",
+    "closingSummary": "{closed} de {total} fechados · receita {revenue} · excedente {overage}",
+    "closingLead": "Fechar um período congela o retrato (horas, excedente, receita e custo), aprova e marca como faturados os apontamentos, e bloqueia novos lançamentos nele. O CSV traz só os períodos fechados, pronto para o faturamento ou ERP.",
+    "noClosing": "Nenhum período de contrato termina neste mês.",
+    "costsLead": "Custo por hora de cada pessoa (salário + encargos ÷ horas produtivas). Entra na margem e fica gravado em cada apontamento novo: mudar depois não altera o passado. Visível só para administradores e gestores.",
+    "hourlyCost": "Custo/hora",
+    "noCost": "Sem custo definido",
+    "errors": {
+      "generic": "Não foi possível concluir.",
+      "period_closed": "Esse período já está fechado.",
+      "period_not_ended": "O período ainda não terminou.",
+      "already_closed": "Esse período já foi fechado.",
+      "not_latest_closed": "Só o último período fechado pode ser reaberto.",
+      "support_restricted": "Custos da equipe não ficam visíveis no modo suporte.",
+      "forbidden_role": "Seu papel não permite essa ação."
     }
   }
 }
