@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { AxionMark } from "@/components/auth/AxionMark";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
 import { Link, useRouter } from "@/i18n/navigation";
-import { authAdapter, type Me } from "@/lib/auth/adapter";
+import { AuthError, authAdapter, type Me } from "@/lib/auth/adapter";
 import css from "./home.module.css";
 
 const STEPS = ["mfa", "team", "client", "ticket"] as const;
@@ -16,7 +16,7 @@ export function AppHome() {
   const t = useTranslations("app");
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | "error" | "busy">(false);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export function AppHome() {
         else if (!m.tenant) router.replace("/login"); // signed in but no organization picked
         else setMe(m);
       },
-      () => alive && setFailed(true),
+      (e) => alive && setFailed(e instanceof AuthError && e.code === "rate_limited" ? "busy" : "error"),
     );
     return () => { alive = false; };
   }, [router]);
@@ -42,7 +42,7 @@ export function AppHome() {
   if (failed)
     return (
       <main className={css.center}>
-        <p>{t("loadError")}</p>
+        <p>{t(failed === "busy" ? "busyError" : "loadError")}</p>
         <button className={css.btn} type="button" onClick={() => location.reload()}>{t("retry")}</button>
       </main>
     );

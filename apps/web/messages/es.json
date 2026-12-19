@@ -155,7 +155,8 @@
       "role": "Rol"
     },
     "open": "Abrir",
-    "goDesk": "Ir al Desk"
+    "goDesk": "Ir al Desk",
+    "busyError": "Demasiados intentos en poco tiempo. Espera un minuto e inténtalo de nuevo."
   },
   "desk": {
     "nav": {

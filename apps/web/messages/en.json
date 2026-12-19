@@ -155,7 +155,8 @@
       "role": "Role"
     },
     "open": "Open",
-    "goDesk": "Go to Desk"
+    "goDesk": "Go to Desk",
+    "busyError": "Too many attempts in a short time. Wait a minute and try again."
   },
   "desk": {
     "nav": {
