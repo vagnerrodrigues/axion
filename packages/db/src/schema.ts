@@ -433,3 +433,27 @@ export const tenantRequests = pgTable("tenant_requests", {
   createdTenantId: uuid("created_tenant_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Ações do operador fora de uma organização (append-only; só operadores leem). */
+export const platformAuditEvents = pgTable("platform_audit_events", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  actorId: uuid("actor_id").references(() => identities.id),
+  action: text("action").notNull(),
+  targetType: text("target_type"),
+  targetId: text("target_id"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+  ip: inet("ip"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Avisos da plataforma para todas as organizações (e a tela de login). */
+export const platformAnnouncements = pgTable("platform_announcements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: text("kind").$type<"info" | "warning" | "maintenance">().notNull(),
+  message: jsonb("message").$type<Partial<Record<"pt-BR" | "en" | "es", string>>>().notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull().defaultNow(),
+  endsAt: timestamp("ends_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => identities.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+});

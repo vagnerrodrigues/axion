@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useRef, type ReactNode } from "react";
+import { AnnouncementBar } from "@/components/desk/AnnouncementBar";
 import { AxionMark } from "./AxionMark";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import css from "./login.module.css";
@@ -34,6 +35,7 @@ export function LoginShell({ children }: { children: ReactNode }) {
       </section>
 
       <main className={css.panel}>
+        <AnnouncementBar />
         <header>
           <span className={css.stat}>{t("status")}</span>
           <LocaleSwitcher />

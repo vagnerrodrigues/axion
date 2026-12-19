@@ -6,6 +6,15 @@
       "pt-BR": "Português",
       "en": "English",
       "es": "Español"
+    },
+    "announcement": {
+      "info": "Notice",
+      "warning": "Attention",
+      "maintenance": "Maintenance in progress",
+      "scheduled": "Scheduled maintenance",
+      "window": "{from} to {to}",
+      "from": "from {from}",
+      "dismiss": "Dismiss notice"
     }
   },
   "auth": {
@@ -802,6 +811,106 @@
         "title": "Organization status",
         "suspendLead": "Suspending signs everyone out and blocks access for all users. Data is kept.",
         "reactivateLead": "The organization is suspended. Reactivating restores access."
+      }
+    },
+    "tabs": {
+      "label": "Console sections",
+      "tenants": "Organizations",
+      "audit": "Audit log",
+      "system": "System and notices"
+    },
+    "audit": {
+      "lead": "Operator actions across all organizations and the platform, last 90 days.",
+      "all": "Include every organization action",
+      "search": "Filter by action, organization or person",
+      "empty": "No events.",
+      "cols": {
+        "when": "When",
+        "where": "Where",
+        "who": "Who",
+        "action": "Action",
+        "ip": "IP"
+      },
+      "platformScope": "Platform",
+      "actor": {
+        "agent": "AI agent",
+        "system": "System"
+      }
+    },
+    "system": {
+      "title": "System health",
+      "checkedAt": "Checked at {time}",
+      "refresh": "Refresh",
+      "ok": "Normal",
+      "attention": "Needs attention",
+      "api": {
+        "title": "API",
+        "version": "Version",
+        "uptime": "Uptime",
+        "node": "Node.js",
+        "memory": "Memory"
+      },
+      "db": {
+        "title": "Database",
+        "latency": "Latency",
+        "size": "Size",
+        "connections": "Connections",
+        "migration": "Last migration",
+        "postgres": "PostgreSQL"
+      },
+      "ai": {
+        "title": "AI",
+        "status": "Status",
+        "on": "On ({provider})",
+        "off": "Off",
+        "model": "Model",
+        "runs": "Runs 24 h",
+        "failed": "Failures 24 h"
+      },
+      "usage": {
+        "title": "Usage",
+        "tenants": "Active organizations",
+        "identities": "Accounts",
+        "sessions": "Open sessions",
+        "tickets": "Tickets 24 h",
+        "audit": "Events 24 h"
+      },
+      "config": {
+        "title": "Configuration",
+        "signup": "Public sign-up",
+        "signupModes": {
+          "approval": "With approval",
+          "open": "Open",
+          "closed": "Closed"
+        },
+        "mfa": "MFA required for the Console",
+        "yes": "Yes",
+        "no": "No"
+      },
+      "published": "Notice published.",
+      "invalid": "Check the text and dates (the end must be after the start).",
+      "ann": {
+        "title": "Notices for organizations",
+        "lead": "Shown at the top of AXION and on the sign-in screen. Scheduled maintenance shows up to 72 h ahead.",
+        "kind": "Type",
+        "kinds": {
+          "info": "Information",
+          "warning": "Attention",
+          "maintenance": "Maintenance"
+        },
+        "startsAt": "Start (empty = now)",
+        "endsAt": "End (optional)",
+        "pt": "Message in Portuguese",
+        "en": "Message in English (optional)",
+        "es": "Message in Spanish (optional)",
+        "hint": "Without a translation, English and Spanish users see the Portuguese text.",
+        "submit": "Publish notice",
+        "end": "End",
+        "status": {
+          "live": "Live",
+          "scheduled": "Scheduled",
+          "ended": "Ended"
+        }
       }
     }
   }

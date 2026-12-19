@@ -7,6 +7,7 @@ import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError } from "@/lib/desk/api";
 import { PlanBadge, PLANS, usePastRelative } from "./TenantAdmin";
+import { PlatformTabs } from "./PlatformTabs";
 
 interface PlatformTenant {
   id: string; name: string; slug: string; status: "active" | "suspended"; createdAt: string; suspendedAt: string | null;
@@ -110,7 +111,8 @@ export function PlatformConsole() {
 
   return (
     <Page title={t("title")}>
-      <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("lead")}</p>
+      <PlatformTabs />
+      <p className="mb-6 text-sm text-ax-muted">{t("lead")}</p>
       <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-6">
         {kpis.map((k) => (
           <div key={k.label} className={`${card} p-4`}>

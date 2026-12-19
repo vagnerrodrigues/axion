@@ -6,6 +6,15 @@
       "pt-BR": "Português",
       "en": "English",
       "es": "Español"
+    },
+    "announcement": {
+      "info": "Aviso",
+      "warning": "Atenção",
+      "maintenance": "Manutenção em andamento",
+      "scheduled": "Manutenção programada",
+      "window": "{from} até {to}",
+      "from": "a partir de {from}",
+      "dismiss": "Dispensar aviso"
     }
   },
   "auth": {
@@ -802,6 +811,106 @@
         "title": "Status da organização",
         "suspendLead": "Suspender derruba as sessões e bloqueia o acesso de todos os usuários. Os dados ficam preservados.",
         "reactivateLead": "A organização está suspensa. Reativar libera o acesso de novo."
+      }
+    },
+    "tabs": {
+      "label": "Seções do Console",
+      "tenants": "Organizações",
+      "audit": "Auditoria",
+      "system": "Sistema e avisos"
+    },
+    "audit": {
+      "lead": "Ações dos operadores em todas as organizações e na plataforma, últimos 90 dias.",
+      "all": "Incluir todas as ações das organizações",
+      "search": "Filtrar por ação, organização ou pessoa",
+      "empty": "Nenhum evento.",
+      "cols": {
+        "when": "Quando",
+        "where": "Onde",
+        "who": "Quem",
+        "action": "Ação",
+        "ip": "IP"
+      },
+      "platformScope": "Plataforma",
+      "actor": {
+        "agent": "Agente de IA",
+        "system": "Sistema"
+      }
+    },
+    "system": {
+      "title": "Saúde do sistema",
+      "checkedAt": "Verificado às {time}",
+      "refresh": "Atualizar",
+      "ok": "Normal",
+      "attention": "Requer atenção",
+      "api": {
+        "title": "API",
+        "version": "Versão",
+        "uptime": "No ar há",
+        "node": "Node.js",
+        "memory": "Memória"
+      },
+      "db": {
+        "title": "Banco de dados",
+        "latency": "Latência",
+        "size": "Tamanho",
+        "connections": "Conexões",
+        "migration": "Última migração",
+        "postgres": "PostgreSQL"
+      },
+      "ai": {
+        "title": "IA",
+        "status": "Status",
+        "on": "Ligada ({provider})",
+        "off": "Desligada",
+        "model": "Modelo",
+        "runs": "Execuções 24 h",
+        "failed": "Falhas 24 h"
+      },
+      "usage": {
+        "title": "Uso",
+        "tenants": "Organizações ativas",
+        "identities": "Contas",
+        "sessions": "Sessões abertas",
+        "tickets": "Chamados 24 h",
+        "audit": "Eventos 24 h"
+      },
+      "config": {
+        "title": "Configuração",
+        "signup": "Cadastro público",
+        "signupModes": {
+          "approval": "Com aprovação",
+          "open": "Aberto",
+          "closed": "Fechado"
+        },
+        "mfa": "MFA obrigatório no Console",
+        "yes": "Sim",
+        "no": "Não"
+      },
+      "published": "Aviso publicado.",
+      "invalid": "Confira o texto e as datas (o fim precisa ser depois do início).",
+      "ann": {
+        "title": "Avisos para as organizações",
+        "lead": "Aparecem no topo do AXION e na tela de login. Manutenção programada aparece até 72 h antes.",
+        "kind": "Tipo",
+        "kinds": {
+          "info": "Informação",
+          "warning": "Atenção",
+          "maintenance": "Manutenção"
+        },
+        "startsAt": "Início (vazio = agora)",
+        "endsAt": "Fim (opcional)",
+        "pt": "Mensagem em português",
+        "en": "Mensagem em inglês (opcional)",
+        "es": "Mensagem em espanhol (opcional)",
+        "hint": "Sem tradução, quem usa inglês ou espanhol vê o texto em português.",
+        "submit": "Publicar aviso",
+        "end": "Encerrar",
+        "status": {
+          "live": "No ar",
+          "scheduled": "Agendado",
+          "ended": "Encerrado"
+        }
       }
     }
   }

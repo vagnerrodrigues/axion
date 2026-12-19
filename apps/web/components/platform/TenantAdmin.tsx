@@ -6,6 +6,7 @@ import { useMe } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError, type Role } from "@/lib/desk/api";
+import { PlatformTabs } from "./PlatformTabs";
 
 export const PLANS = ["trial", "starter", "pro", "enterprise"] as const;
 type Plan = (typeof PLANS)[number];
@@ -168,7 +169,8 @@ export function TenantAdmin({ id }: { id: string }) {
 
   return (
     <Page title={d.name} actions={<Link href="/platform" className={ghostBtn}>{t("back")}</Link>}>
-      <div className="-mt-4 mb-6 flex flex-wrap items-center gap-2 text-sm text-ax-muted">
+      <PlatformTabs />
+      <div className="mb-6 flex flex-wrap items-center gap-2 text-sm text-ax-muted">
         <span className={`rounded px-2 py-0.5 text-xs font-medium ${d.status === "active" ? "bg-ax-success/15 text-ax-success" : "bg-ax-danger/15 text-ax-danger"}`}>{tp(`status.${d.status}`)}</span>
         <PlanBadge plan={d.plan} trialEndsAt={d.trialEndsAt} />
         <span>{tp("since", { date: format.dateTime(new Date(d.createdAt), { dateStyle: "medium" }) })}</span>

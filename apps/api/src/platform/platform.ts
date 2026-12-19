@@ -3,8 +3,8 @@ import {
   Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { identities, invitations, memberships, tenants, withContext, type Db } from "@axion/db";
+import { and, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
+import { identities, invitations, memberships, platformAnnouncements, platformAuditEvents, tenants, withContext, type Db } from "@axion/db";
 import type { Request } from "express";
 import { z } from "zod";
 import { AuditService } from "../audit/audit.service.js";
@@ -16,6 +16,7 @@ import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js"
 import { ZodPipe } from "../common/zod.pipe.js";
 import { InjectDb } from "../db/db.module.js";
 import { MODULE_KEYS, resolveModules } from "./modules.js";
+import { AiGateway } from "../ai/ai.gateway.js";
 
 const INVITE_TTL_MS = 7 * 24 * 3_600_000;
 type Req = Request & { auth?: AuthContext };
@@ -66,6 +67,14 @@ export const adminInviteSchema = z.object({
 });
 type AdminInvite = z.infer<typeof adminInviteSchema>;
 
+export const announcementSchema = z.object({
+  kind: z.enum(["info", "warning", "maintenance"]),
+  message: z.object({ "pt-BR": z.string().trim().min(3).max(500), en: z.string().trim().max(500).optional(), es: z.string().trim().max(500).optional() }),
+  startsAt: z.iso.datetime({ offset: true }).optional(),
+  endsAt: z.iso.datetime({ offset: true }).nullable().optional(),
+}).refine((v) => !v.endsAt || new Date(v.endsAt) > new Date(v.startsAt ?? Date.now()), { message: "endsAt", path: ["endsAt"] });
+type Announcement = z.infer<typeof announcementSchema>;
+
 interface TenantRow {
   id: string; name: string; slug: string; status: "active" | "suspended"; created_at: Date; suspended_at: Date | null;
   members: string; admins: string; tickets: string; open_tickets: string; tickets_30d: string; ai_runs_30d: string; last_activity: Date | null;
@@ -80,7 +89,59 @@ interface DetailRow {
 
 @Injectable()
 export class PlatformService {
-  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService) {}
+  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly ai: AiGateway) {}
+
+  /** Auditoria de ações do operador que não pertencem a uma organização. */
+  private platformAudit(identityId: string, action: string, targetType: string, targetId: string, metadata: Record<string, unknown>, ip: string | null) {
+    return this.asOperator(identityId, (tx) => tx.insert(platformAuditEvents).values({ actorId: identityId, action, targetType, targetId, metadata, ip }));
+  }
+
+  // ---- Auditoria global, saúde e avisos ----
+  async globalAudit(identityId: string, all: boolean, lim: number) {
+    const rows = await this.asOperator(identityId, (tx) => tx.execute(sql`SELECT * FROM platform_audit(${all}, ${lim})`)) as unknown as {
+      scope: string; tenant_id: string | null; tenant_name: string | null; actor_type: string; actor_name: string | null; action: string;
+      target_type: string | null; target_id: string | null; metadata: unknown; ip: string | null; created_at: Date;
+    }[];
+    return rows.map((r) => ({
+      scope: r.scope, tenant: r.tenant_id ? { id: r.tenant_id, name: r.tenant_name } : null, actorType: r.actor_type, actorName: r.actor_name,
+      action: r.action, targetType: r.target_type, targetId: r.target_id, metadata: r.metadata, ip: r.ip, at: r.created_at,
+    }));
+  }
+
+  async health(identityId: string) {
+    const t0 = performance.now();
+    const [r] = await this.asOperator(identityId, (tx) => tx.execute(sql`SELECT platform_health() AS h`)) as unknown as { h: Record<string, unknown> }[];
+    const dbMs = Math.round((performance.now() - t0) * 10) / 10;
+    const mem = process.memoryUsage();
+    return {
+      checkedAt: new Date(), version: process.env.APP_VERSION ?? null,
+      api: { uptimeSeconds: Math.round(process.uptime()), node: process.version, rssBytes: mem.rss, heapUsedBytes: mem.heapUsed },
+      db: { latencyMs: dbMs, ...r!.h },
+      ai: { enabled: this.ai.enabled, provider: this.ai.provider, model: this.ai.enabled ? this.ai.model : null },
+      config: { signupMode: process.env.SIGNUP_MODE ?? "approval", requireMfa: process.env.PLATFORM_REQUIRE_MFA !== "false" },
+    };
+  }
+
+  announcements(identityId: string) {
+    return this.asOperator(identityId, (tx) => tx.select().from(platformAnnouncements).orderBy(desc(platformAnnouncements.createdAt)).limit(50));
+  }
+
+  async announce(identityId: string, input: Announcement, ip: string | null) {
+    const [a] = await this.asOperator(identityId, (tx) => tx.insert(platformAnnouncements).values({
+      kind: input.kind, message: input.message, createdBy: identityId,
+      ...(input.startsAt ? { startsAt: new Date(input.startsAt) } : {}), endsAt: input.endsAt ? new Date(input.endsAt) : null,
+    }).returning());
+    await this.platformAudit(identityId, "platform.announcement_created", "announcement", a!.id, { kind: input.kind, startsAt: a!.startsAt, endsAt: a!.endsAt }, ip);
+    return a!;
+  }
+
+  async endAnnouncement(identityId: string, id: string, ip: string | null) {
+    const [a] = await this.asOperator(identityId, (tx) => tx.update(platformAnnouncements).set({ endedAt: new Date() })
+      .where(and(eq(platformAnnouncements.id, id), isNull(platformAnnouncements.endedAt))).returning());
+    if (!a) throw new NotFoundException({ code: "not_found" });
+    await this.platformAudit(identityId, "platform.announcement_ended", "announcement", id, {}, ip);
+    return a;
+  }
 
   private asOperator<T>(identityId: string, fn: Parameters<typeof withContext<T>>[2]) {
     return withContext(this.db, { identityId }, fn);
@@ -227,16 +288,18 @@ export class PlatformService {
       const sla = await insertSlaPolicy(tx, tenantId, standardSlaPolicy(req.locale));
       const [d] = await tx.execute(sql`SELECT platform_decide_tenant_request(${requestId}, 'approved', ${tenantId}) AS ok`) as unknown as { ok: boolean }[];
       if (!d?.ok) throw new ConflictException({ code: "already_decided" });
+      await tx.insert(platformAuditEvents).values({ actorId: identityId, action: "platform.request_approved", targetType: "tenant_request", targetId: requestId, metadata: { tenantId, organizationName: req.organization_name }, ip });
       await this.audit.record(tx, { tenantId, actorType: "user", actorId: identityId, action: "tenant.created", targetType: "tenant", targetId: tenantId, metadata: { platform: true, requestId }, ip });
       await this.audit.record(tx, { tenantId, actorType: "system", actorId: null, action: "sla_policy.created", targetType: "sla_policy", targetId: sla.id, metadata: { standard: true }, ip });
       return { id: requestId, status: "approved", tenantId };
     });
   }
 
-  async reject(identityId: string, requestId: string) {
+  async reject(identityId: string, requestId: string, ip: string | null) {
     const [d] = await this.asOperator(identityId, (tx) =>
       tx.execute(sql`SELECT platform_decide_tenant_request(${requestId}, 'rejected', NULL) AS ok`)) as unknown as { ok: boolean }[];
     if (!d?.ok) throw new NotFoundException({ code: "not_found" });
+    await this.platformAudit(identityId, "platform.request_rejected", "tenant_request", requestId, {}, ip);
     return { id: requestId, status: "rejected" };
   }
 
@@ -277,7 +340,17 @@ export class PlatformController {
   @Post("requests/:id/approve") @HttpCode(200)
   approve(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Req() req: Request) { return this.svc.approve(a.identityId, id, ipOf(req)); }
   @Post("requests/:id/reject") @HttpCode(200)
-  reject(@Auth() a: AuthContext, @Param("id", uuid) id: string) { return this.svc.reject(a.identityId, id); }
+  reject(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Req() req: Request) { return this.svc.reject(a.identityId, id, ipOf(req)); }
+  @Get("audit")
+  globalAudit(@Auth() a: AuthContext, @Query("all") all?: string, @Query("limit") l?: string) {
+    return this.svc.globalAudit(a.identityId, all === "1" || all === "true", Math.min(Number(l) || 100, 500));
+  }
+  @Get("health") health(@Auth() a: AuthContext) { return this.svc.health(a.identityId); }
+  @Get("announcements") announcements(@Auth() a: AuthContext) { return this.svc.announcements(a.identityId); }
+  @Post("announcements")
+  announce(@Auth() a: AuthContext, @Body(new ZodPipe(announcementSchema)) b: Announcement, @Req() req: Request) { return this.svc.announce(a.identityId, b, ipOf(req)); }
+  @Post("announcements/:id/end") @HttpCode(200)
+  endAnnouncement(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Req() req: Request) { return this.svc.endAnnouncement(a.identityId, id, ipOf(req)); }
   @Get("tenants/:id") detail(@Auth() a: AuthContext, @Param("id", uuid) id: string) { return this.svc.detail(a.identityId, id); }
   @Patch("tenants/:id")
   update(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Body(new ZodPipe(updateTenantSchema)) b: UpdateTenant, @Req() req: Request) {
@@ -306,5 +379,23 @@ export class PlatformController {
   reactivate(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Req() req: Request) { return this.svc.setStatus(a.identityId, id, "active", ipOf(req)); }
 }
 
-@Module({ imports: [AuthModule], controllers: [PlatformController], providers: [PlatformService, PlatformGuard] })
+/** Público (inclusive na tela de login): avisos vigentes e manutenções que começam nas próximas 72 h. */
+@Controller("announcements")
+export class AnnouncementsController {
+  constructor(@InjectDb() private readonly db: Db) {}
+  @Get()
+  active() {
+    const soon = new Date(Date.now() + 72 * 3_600_000);
+    return withContext(this.db, {}, (tx) => tx.select({
+      id: platformAnnouncements.id, kind: platformAnnouncements.kind, message: platformAnnouncements.message,
+      startsAt: platformAnnouncements.startsAt, endsAt: platformAnnouncements.endsAt,
+    }).from(platformAnnouncements).where(and(
+      isNull(platformAnnouncements.endedAt),
+      or(isNull(platformAnnouncements.endsAt), gt(platformAnnouncements.endsAt, new Date())),
+      or(lte(platformAnnouncements.startsAt, new Date()), and(eq(platformAnnouncements.kind, "maintenance"), lte(platformAnnouncements.startsAt, soon))),
+    )).orderBy(platformAnnouncements.startsAt).limit(5));
+  }
+}
+
+@Module({ imports: [AuthModule], controllers: [PlatformController, AnnouncementsController], providers: [PlatformService, PlatformGuard, AiGateway] })
 export class PlatformModule {}

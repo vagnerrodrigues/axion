@@ -6,6 +6,7 @@ import { AxionMark } from "@/components/auth/AxionMark";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { AuthError, authAdapter, type Me } from "@/lib/auth/adapter";
+import { AnnouncementBar } from "./AnnouncementBar";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext)!;
@@ -99,6 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav className="flex gap-4 border-b border-ax-border px-4 py-3 text-sm md:hidden" aria-label={t("menu")}>
             {nav.map((n) => <Link key={n.href} href={n.href} className="text-ax-muted">{t(n.key)}</Link>)}
           </nav>
+          <AnnouncementBar />
           {trialDays != null && trialDays >= 0 && trialDays <= 7 && (
             <div role="status" className="border-b border-ax-warning/40 bg-ax-warning/10 px-6 py-2 text-sm">{ta("trialBanner", { n: trialDays })}</div>
           )}
