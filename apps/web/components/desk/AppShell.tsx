@@ -18,6 +18,9 @@ const NAV = [
   { href: "/settings", key: "settings" },
 ] as const;
 
+/** Telas que a conta master (sem organização) usa: Console e o próprio perfil (senha, MFA). */
+const MASTER_PATHS = ["/platform", "/settings"];
+
 /** Moldura das telas logadas: confere a sessão, mostra navegação e organização. */
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTranslations("desk.nav");
@@ -38,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [router]);
 
   useEffect(() => {
-    if (me && !me.tenant && !pathname.startsWith("/platform")) router.replace("/platform");
+    if (me && !me.tenant && !MASTER_PATHS.some((x) => pathname.startsWith(x))) router.replace("/platform");
   }, [me, pathname, router]);
 
   if (failed && !me)
@@ -52,9 +55,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Conta master (sem organização) só usa o Console.
   const master = !me.tenant;
-  if (master && !pathname.startsWith("/platform")) return null; // o efeito acima leva ao Console
+  if (master && !MASTER_PATHS.some((x) => pathname.startsWith(x))) return null; // o efeito acima leva ao Console
   const platformLink = { href: "/platform", key: "platform" } as const;
-  const nav = master ? [platformLink] : me.platformAdmin ? [...NAV, platformLink] : NAV;
+  const nav = master ? [platformLink, { href: "/settings", key: "settings" } as const] : me.platformAdmin ? [...NAV, platformLink] : NAV;
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">
