@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
-import { API_URL, setSessionToken } from "@/lib/auth/adapter";
+import { API_INIT, API_URL } from "@/lib/auth/adapter";
 import css from "./login.module.css";
 
 const MIN_PASSWORD = 12; // mesma regra da API
@@ -28,7 +28,7 @@ export function InviteForm() {
     const token = decodeURIComponent(location.hash.slice(1));
     const done = (s: State) => alive && setState(s);
     if (!token) { queueMicrotask(() => done({ kind: "invalid", reason: "missing" })); return () => { alive = false; }; }
-    fetch(`${API_URL}/v1/auth/invitations/${encodeURIComponent(token)}`).then(async (r) => {
+    fetch(`${API_URL}/v1/auth/invitations/${encodeURIComponent(token)}`, API_INIT).then(async (r) => {
       if (r.ok) done({ kind: "ready", token, inv: await r.json() });
       else done({ kind: "invalid", reason: r.status === 410 ? "expired" : r.status === 404 ? "notFound" : "error" });
     }, () => done({ kind: "invalid", reason: "error" }));
@@ -53,11 +53,10 @@ export function InviteForm() {
     setBusy(true);
     try {
       const r = await fetch(`${API_URL}/v1/auth/invitations/${encodeURIComponent(token)}/accept`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        ...API_INIT, method: "POST",
         body: JSON.stringify(inv.existingAccount ? { password, locale, ...(code ? { code: code.trim() } : {}) } : { name: name.trim(), password, locale }),
       });
       if (r.ok) {
-        setSessionToken((await r.json()).token);
         history.replaceState(null, "", location.pathname); // tira o token da barra de endereço
         router.replace("/");
         return;

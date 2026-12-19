@@ -1,4 +1,4 @@
-import { API_URL, getSessionToken } from "@/lib/auth/adapter";
+import { API_INIT, API_URL } from "@/lib/auth/adapter";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public body: unknown) {
@@ -7,12 +7,9 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const token = getSessionToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/v1/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${API_URL}/v1/${path}`, { ...API_INIT, method, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, "network", null);
   }

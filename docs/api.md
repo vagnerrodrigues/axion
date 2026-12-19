@@ -72,3 +72,9 @@ Limite estrito (10/min por IP, `AUTH_RATE_LIMIT_PER_MIN`) em signup, login, troc
 
 Segredo cifrado com AES-256-GCM (`APP_ENCRYPTION_KEY`, 32 bytes hex); códigos de recuperação só como hash.
 O mesmo passo de 30 s não é aceito duas vezes. Aceitar convite com conta que tem MFA exige `code`.
+
+## Sessão do navegador
+
+Login, cadastro, aceite de convite e `mfa/verify` gravam o cookie `axion_session` (httpOnly, SameSite=Lax,
+Secure quando `PUBLIC_URL` é https ou `COOKIE_SECURE=true`). Com cookie, toda escrita exige o cabeçalho
+`x-axion-csrf: 1` (senão 403 `csrf`). Integrações usam `Authorization: Bearer <token>` e não precisam dele.

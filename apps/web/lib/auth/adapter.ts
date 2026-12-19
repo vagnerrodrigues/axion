@@ -65,16 +65,16 @@ export interface AuthAdapter {
 }
 
 /**
- * Interim: the session token lives in sessionStorage until the web app gets a
- * same-site BFF that keeps it in an httpOnly cookie.
+ * The browser session lives in an httpOnly cookie set by the API (same origin in production):
+ * page JavaScript never sees the token. Writes send `x-axion-csrf: 1`, which other sites cannot forge.
+ * Only the mock adapter keeps a marker in sessionStorage.
  */
-export const SESSION_KEY = "axion.session";
-const getToken = () => { try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; } };
-const setToken = (t: string) => { try { sessionStorage.setItem(SESSION_KEY, t); } catch {} };
-const clearToken = () => { try { sessionStorage.removeItem(SESSION_KEY); } catch {} };
-export const hasSession = () => !!getToken();
-export const getSessionToken = getToken;
-export const setSessionToken = setToken;
+const MOCK_KEY = "axion.session";
+const getToken = () => { try { return sessionStorage.getItem(MOCK_KEY); } catch { return null; } };
+const setToken = (t: string) => { try { sessionStorage.setItem(MOCK_KEY, t); } catch {} };
+const clearToken = () => { try { sessionStorage.removeItem(MOCK_KEY); } catch {} };
+/** Headers and credentials for every call to the API from the browser. */
+export const API_INIT = { credentials: "include" as const, headers: { "Content-Type": "application/json", "x-axion-csrf": "1" } };
 
 /* ------------------------------------------------------------------ */
 /* Mock: any email + password of 8+ chars, any 6-digit code.            */
@@ -168,10 +168,7 @@ const KNOWN: AuthErrorCode[] = ["invalid_credentials", "invalid_code", "email_ta
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown, auth = false): Promise<T> {
   let res: Response;
   try {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    const token = auth ? getToken() : null;
-    if (token) headers.Authorization = `Bearer ${token}`;
-    res = await fetch(`${API_URL}/v1/auth/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${API_URL}/v1/auth/${path}`, { ...API_INIT, method, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new AuthError("network");
   }
@@ -200,7 +197,6 @@ export const httpAuthAdapter: AuthAdapter = {
   },
   async signInWithPassword(email, password) {
     const r = await post<ApiLogin>("login", { email, password });
-    setToken(r.token);
     if (r.status === "mfa_required") return { status: "mfa_required", mfaToken: r.token };
     return r.status === "select_tenant" ? { status: "select_tenant", tenants: r.tenants } : { status: "ok" };
   },
@@ -215,22 +211,19 @@ export const httpAuthAdapter: AuthAdapter = {
   },
   requestPasswordReset: mockAuthAdapter.requestPasswordReset,
   async signUp(input) {
-    const r = await post<{ token: string; tenantId: string }>("signup", input);
-    setToken(r.token);
+    await post<{ token: string; tenantId: string }>("signup", input);
     return { status: "ok" };
   },
   async me() {
-    if (!getToken()) return null;
     try {
       return await call<Me>("GET", "me", undefined, true);
     } catch (e) {
-      if (e instanceof AuthError && e.code === "unauthenticated") { clearToken(); return null; }
+      if (e instanceof AuthError && e.code === "unauthenticated") return null;
       throw e;
     }
   },
   async signOut() {
-    try { if (getToken()) await post("logout", {}, true); } catch { /* the session ends locally anyway */ }
-    clearToken();
+    try { await post("logout", {}, true); } catch { /* the cookie expires anyway */ }
   },
 };
 

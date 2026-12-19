@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
-import type { Request } from "express";
+import type { Request, Response } from "express";
+import { clearSessionCookie, setSessionCookie } from "./session-cookie.js";
 import { AllowMfaPending, Auth, AuthGuard, type AuthContext } from "./auth.guard.js";
 import { AuthService } from "./auth.service.js";
 import {
@@ -22,8 +23,10 @@ export class AuthController {
 
   @Post("signup")
   @strict
-  signup(@Body(new ZodPipe(signupSchema)) body: SignupInput, @Req() req: Request) {
-    return this.auth.signup(body, ipOf(req));
+  async signup(@Body(new ZodPipe(signupSchema)) body: SignupInput, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const r = await this.auth.signup(body, ipOf(req));
+    setSessionCookie(res, r.token);
+    return r;
   }
 
   @Post("discover")
@@ -36,8 +39,10 @@ export class AuthController {
   @Post("login")
   @strict
   @HttpCode(200)
-  login(@Body(new ZodPipe(loginSchema)) body: LoginInput, @Req() req: Request) {
-    return this.auth.login(body, ipOf(req));
+  async login(@Body(new ZodPipe(loginSchema)) body: LoginInput, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const r = await this.auth.login(body, ipOf(req));
+    setSessionCookie(res, r.token, r.status === "mfa_required" ? 10 * 60_000 : undefined);
+    return r;
   }
 
   @Post("select-tenant")
@@ -76,8 +81,10 @@ export class AuthController {
 
   @Post("invitations/:token/accept")
   @strict
-  accept(@Param("token") token: string, @Body(new ZodPipe(acceptInvitationSchema)) body: AcceptInvitationInput, @Req() req: Request) {
-    return this.auth.acceptInvitation(token.slice(0, 200), body, ipOf(req));
+  async accept(@Param("token") token: string, @Body(new ZodPipe(acceptInvitationSchema)) body: AcceptInvitationInput, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const r = await this.auth.acceptInvitation(token.slice(0, 200), body, ipOf(req));
+    setSessionCookie(res, r.token);
+    return r;
   }
 
   // ---- MFA ----
@@ -86,9 +93,10 @@ export class AuthController {
   @HttpCode(200)
   @AllowMfaPending()
   @UseGuards(AuthGuard)
-  verifyMfa(@Auth() a: AuthContext, @Body(new ZodPipe(mfaCodeSchema)) body: MfaCodeInput, @Req() req: Request) {
-    const header = req.headers.authorization ?? "";
-    return this.auth.verifyMfa(a.sessionId, a.identityId, header.slice(7).trim(), body.code, ipOf(req));
+  async verifyMfa(@Auth() a: AuthContext, @Body(new ZodPipe(mfaCodeSchema)) body: MfaCodeInput, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const r = await this.auth.verifyMfa(a.sessionId, a.identityId, a.token, body.code, ipOf(req));
+    setSessionCookie(res, a.token);
+    return r;
   }
 
   @Post("mfa/setup")
@@ -119,7 +127,8 @@ export class AuthController {
   @HttpCode(204)
   @AllowMfaPending()
   @UseGuards(AuthGuard)
-  async logout(@Auth() a: AuthContext) {
+  async logout(@Auth() a: AuthContext, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(a.sessionId);
+    clearSessionCookie(res);
   }
 }

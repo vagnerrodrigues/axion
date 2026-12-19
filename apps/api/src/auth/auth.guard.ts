@@ -1,13 +1,15 @@
-import { createParamDecorator, type CanActivate, type ExecutionContext, Injectable, SetMetadata, UnauthorizedException } from "@nestjs/common";
+import { createParamDecorator, type CanActivate, type ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { sessions, type Db } from "@axion/db";
 import type { Request } from "express";
 import { InjectDb } from "../db/db.module.js";
+import { CSRF_HEADER, sessionTokenFrom } from "./session-cookie.js";
 import { hashToken } from "./tokens.js";
 
 export interface AuthContext {
   sessionId: string;
+  token: string;
   identityId: string;
   tenantId: string | null;
   mfaPending: boolean;
@@ -25,9 +27,11 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
-    const header = req.headers.authorization ?? "";
-    const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-    if (!token) throw new UnauthorizedException({ code: "unauthenticated" });
+    const found = sessionTokenFrom(req);
+    if (!found) throw new UnauthorizedException({ code: "unauthenticated" });
+    const { token } = found;
+    if (found.via === "cookie" && !["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers[CSRF_HEADER] !== "1")
+      throw new ForbiddenException({ code: "csrf" });
     const [s] = await this.db
       .select({ id: sessions.id, identityId: sessions.identityId, tenantId: sessions.tenantId, mfaPending: sessions.mfaPending })
       .from(sessions)
@@ -36,7 +40,7 @@ export class AuthGuard implements CanActivate {
     if (!s) throw new UnauthorizedException({ code: "unauthenticated" });
     if (s.mfaPending && !this.reflector.getAllAndOverride<boolean>(MFA_PENDING_KEY, [ctx.getHandler(), ctx.getClass()]))
       throw new UnauthorizedException({ code: "mfa_required" });
-    req.auth = { sessionId: s.id, identityId: s.identityId, tenantId: s.tenantId, mfaPending: s.mfaPending };
+    req.auth = { sessionId: s.id, token, identityId: s.identityId, tenantId: s.tenantId, mfaPending: s.mfaPending };
     return true;
   }
 }
