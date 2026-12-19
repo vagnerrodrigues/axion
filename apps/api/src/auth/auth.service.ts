@@ -3,6 +3,7 @@ import { ConflictException, ForbiddenException, Injectable, UnauthorizedExceptio
 import { hash, verify } from "@node-rs/argon2";
 import { and, eq } from "drizzle-orm";
 import { identities, memberships, sessions, tenants, withContext, type Db } from "@axion/db";
+import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js";
 import { AuditService } from "../audit/audit.service.js";
 import { InjectDb } from "../db/db.module.js";
 import type { LoginInput, SignupInput } from "./auth.schemas.js";
@@ -40,6 +41,9 @@ export class AuthService {
           await tx.insert(tenants).values({ id: tenantId, name: input.tenantName, slug: slugify(input.tenantName), defaultLocale: input.locale });
           await tx.insert(memberships).values({ tenantId, identityId: identity.id, role: "admin" });
           await this.audit.record(tx, { tenantId, actorType: "user", actorId: identity.id, action: "tenant.created", targetType: "tenant", targetId: tenantId, ip });
+          // Toda organização nasce com SLA de horário comercial, para os chamados já terem prazo.
+          const sla = await insertSlaPolicy(tx, tenantId, standardSlaPolicy(input.locale));
+          await this.audit.record(tx, { tenantId, actorType: "system", actorId: null, action: "sla_policy.created", targetType: "sla_policy", targetId: sla.id, metadata: { name: sla.name, standard: true }, ip });
         });
         const token = newSessionToken();
         await outer.insert(sessions).values({ tokenHash: hashToken(token), identityId: identity.id, tenantId, expiresAt: new Date(Date.now() + SESSION_TTL_MS) });

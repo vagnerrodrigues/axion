@@ -2,8 +2,8 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from 
 import { Ctx, MANAGERS, Roles, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import {
-  createClientSchema, createContactSchema, createContractSchema, createSlaPolicySchema, updateClientSchema, updateContractSchema,
-  type CreateClient, type CreateContact, type CreateContract, type CreateSlaPolicy, type UpdateClient, type UpdateContract,
+  createClientSchema, createContactSchema, createContractSchema, createSlaPolicySchema, standardSlaSchema, updateClientSchema, updateContractSchema,
+  type CreateClient, type CreateContact, type CreateContract, type CreateSlaPolicy, type StandardSla, type UpdateClient, type UpdateContract,
 } from "./business.schemas.js";
 import { BusinessService } from "./business.service.js";
 
@@ -45,4 +45,6 @@ export class SlaController {
   @Get() list(@Ctx() c: TenantCtx) { return this.svc.listSlaPolicies(c); }
   @Post() @Roles(...MANAGERS)
   create(@Ctx() c: TenantCtx, @Body(new ZodPipe(createSlaPolicySchema)) b: CreateSlaPolicy) { return this.svc.createSlaPolicy(c, b); }
+  @Post("standard") @Roles(...MANAGERS)
+  standard(@Ctx() c: TenantCtx, @Body(new ZodPipe(standardSlaSchema)) b: StandardSla) { return this.svc.createStandardSla(c, b.locale); }
 }

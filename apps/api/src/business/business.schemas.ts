@@ -72,6 +72,9 @@ export const createSlaPolicySchema = z.object({
   })).min(1),
 });
 
+export const standardSlaSchema = z.object({ locale: z.enum(["pt-BR", "en", "es"]).default("pt-BR") });
+
+export type StandardSla = z.infer<typeof standardSlaSchema>;
 export type CreateClient = z.infer<typeof createClientSchema>;
 export type UpdateClient = z.infer<typeof updateClientSchema>;
 export type CreateContact = z.infer<typeof createContactSchema>;

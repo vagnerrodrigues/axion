@@ -142,3 +142,27 @@ describe("Desk e Business", () => {
     }
   });
 });
+
+describe("SLA padrão", () => {
+  it("organização nova já nasce com SLA de horário comercial e o chamado ganha prazo", async () => {
+    const B = await signup("Prestador SLA");
+    const list = await request(http).get("/v1/sla-policies").set(B.auth).expect(200);
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0]).toMatchObject({ isDefault: true, name: "Padrão (horário comercial)" });
+    expect(list.body[0].calendarId).toBeTruthy();
+    expect(list.body[0].targets).toHaveLength(4);
+
+    const t = await request(http).post("/v1/tickets").set(B.auth).send({ subject: "Sem contrato", priority: "high" }).expect(201);
+    expect(t.body.resolutionDueAt).toBeTruthy();
+    expect(t.body.firstResponseDueAt).toBeTruthy();
+
+    await request(http).post("/v1/sla-policies/standard").set(B.auth).send({ locale: "en" }).expect(409);
+  });
+
+  it("padrão pode ser recriado quando a organização não tem nenhum", async () => {
+    const C = await signup("Prestador Sem SLA");
+    await owner`DELETE FROM sla_policies WHERE tenant_id = ${C.tenantId}`;
+    const r = await request(http).post("/v1/sla-policies/standard").set(C.auth).send({ locale: "es" }).expect(201);
+    expect(r.body).toMatchObject({ isDefault: true, name: "Estándar (horario laboral)" });
+  });
+});

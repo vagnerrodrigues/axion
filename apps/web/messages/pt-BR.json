@@ -163,7 +163,8 @@
       "tickets": "Chamados",
       "clients": "Clientes",
       "signOut": "Sair",
-      "menu": "Menu"
+      "menu": "Menu",
+      "sla": "SLA"
     },
     "priority": {
       "critical": "Crítica",
@@ -308,6 +309,30 @@
         "fixed_fee": "Valor fixo",
         "time_and_materials": "Por hora",
         "support_plan": "Plano de suporte"
+      }
+    },
+    "slaPolicies": {
+      "title": "Políticas de SLA",
+      "lead": "Prazos de primeira resposta e solução por prioridade. Um contrato pode usar uma política própria; sem isso, vale a padrão.",
+      "createStandard": "Criar SLA padrão",
+      "error": "Não foi possível criar a política.",
+      "empty": "Nenhuma política de SLA. Crie a padrão para os chamados terem prazo.",
+      "default": "Padrão",
+      "allDay": "24x7 (todos os dias, o dia todo)",
+      "priority": "Prioridade",
+      "firstResponse": "1ª resposta",
+      "resolution": "Solução",
+      "hours": "{n} h úteis",
+      "minutes": "{n} min úteis",
+      "businessNote": "Prazos contados só dentro do horário de atendimento do calendário.",
+      "days": {
+        "mon": "Seg",
+        "tue": "Ter",
+        "wed": "Qua",
+        "thu": "Qui",
+        "fri": "Sex",
+        "sat": "Sáb",
+        "sun": "Dom"
       }
     }
   }

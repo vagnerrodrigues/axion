@@ -163,7 +163,8 @@
       "tickets": "Tickets",
       "clients": "Clients",
       "signOut": "Sign out",
-      "menu": "Menu"
+      "menu": "Menu",
+      "sla": "SLA"
     },
     "priority": {
       "critical": "Critical",
@@ -308,6 +309,30 @@
         "fixed_fee": "Fixed fee",
         "time_and_materials": "Time and materials",
         "support_plan": "Support plan"
+      }
+    },
+    "slaPolicies": {
+      "title": "SLA policies",
+      "lead": "First response and resolution targets by priority. A contract can use its own policy; otherwise the default applies.",
+      "createStandard": "Create default SLA",
+      "error": "Could not create the policy.",
+      "empty": "No SLA policy yet. Create the default one so tickets get due dates.",
+      "default": "Default",
+      "allDay": "24x7 (every day, all day)",
+      "priority": "Priority",
+      "firstResponse": "First response",
+      "resolution": "Resolution",
+      "hours": "{n} business h",
+      "minutes": "{n} business min",
+      "businessNote": "Targets only count time within the calendar's service hours.",
+      "days": {
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat",
+        "sun": "Sun"
       }
     }
   }

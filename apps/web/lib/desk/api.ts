@@ -56,3 +56,9 @@ export interface Usage {
   hoursIncluded: number | null; usageRatio: number | null; alert: "ok" | "warning" | "exceeded" | null;
   revenue?: string; cost?: string; margin?: string; currency?: string;
 }
+export interface SlaTarget { priority: Priority; firstResponseMinutes: number; resolutionMinutes: number }
+export interface SlaPolicy {
+  id: string; name: string; isDefault: boolean; calendarId: string | null;
+  calendar: { name: string; timezone: string; hours: Record<string, [string, string][]> } | null;
+  targets: SlaTarget[];
+}

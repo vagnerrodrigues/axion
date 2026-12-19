@@ -163,7 +163,8 @@
       "tickets": "Tickets",
       "clients": "Clientes",
       "signOut": "Cerrar sesión",
-      "menu": "Menú"
+      "menu": "Menú",
+      "sla": "SLA"
     },
     "priority": {
       "critical": "Crítica",
@@ -308,6 +309,30 @@
         "fixed_fee": "Tarifa fija",
         "time_and_materials": "Por hora",
         "support_plan": "Plan de soporte"
+      }
+    },
+    "slaPolicies": {
+      "title": "Políticas de SLA",
+      "lead": "Plazos de primera respuesta y solución por prioridad. Un contrato puede usar su propia política; si no, se aplica la predeterminada.",
+      "createStandard": "Crear SLA predeterminado",
+      "error": "No se pudo crear la política.",
+      "empty": "No hay políticas de SLA. Cree la predeterminada para que los tickets tengan plazo.",
+      "default": "Predeterminada",
+      "allDay": "24x7 (todos los días, todo el día)",
+      "priority": "Prioridad",
+      "firstResponse": "1.ª respuesta",
+      "resolution": "Solución",
+      "hours": "{n} h hábiles",
+      "minutes": "{n} min hábiles",
+      "businessNote": "Los plazos solo cuentan dentro del horario de atención del calendario.",
+      "days": {
+        "mon": "Lun",
+        "tue": "Mar",
+        "wed": "Mié",
+        "thu": "Jue",
+        "fri": "Vie",
+        "sat": "Sáb",
+        "sun": "Dom"
       }
     }
   }

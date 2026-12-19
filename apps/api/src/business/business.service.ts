@@ -1,13 +1,14 @@
-import { Injectable } from "@nestjs/common";
+import { ConflictException, Injectable } from "@nestjs/common";
 import { and, asc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 import {
-  businessCalendars, calendarHolidays, clientContacts, clientOrgs, contracts, slaPolicies, slaTargets, timeEntries,
+  businessCalendars, clientContacts, clientOrgs, contracts, slaPolicies, slaTargets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
+import { insertSlaPolicy, standardSlaPolicy } from "./sla-defaults.js";
 import type { CreateClient, CreateContact, CreateContract, CreateSlaPolicy, UpdateClient, UpdateContract } from "./business.schemas.js";
 
 /** Período corrente de cobrança do contrato, em datas YYYY-MM-DD. */
@@ -145,27 +146,31 @@ export class BusinessService {
     return this.tx(ctx, async (tx) => {
       const policies = await tx.select().from(slaPolicies).orderBy(asc(slaPolicies.name));
       const targets = await tx.select().from(slaTargets);
-      return policies.map((p) => ({ ...p, targets: targets.filter((t) => t.slaPolicyId === p.id) }));
+      const calendars = await tx.select({ id: businessCalendars.id, name: businessCalendars.name, timezone: businessCalendars.timezone, hours: businessCalendars.hours }).from(businessCalendars);
+      return policies.map((p) => ({
+        ...p,
+        calendar: calendars.find((c) => c.id === p.calendarId) ?? null,
+        targets: targets.filter((t) => t.slaPolicyId === p.id),
+      }));
     });
   }
 
   createSlaPolicy(ctx: TenantCtx, input: CreateSlaPolicy) {
     return this.tx(ctx, async (tx) => {
-      let calendarId: string | null = null;
-      if (input.calendar) {
-        const [cal] = await tx.insert(businessCalendars).values({
-          tenantId: ctx.tenantId, name: input.calendar.name, timezone: input.calendar.timezone, hours: input.calendar.hours,
-        }).returning();
-        calendarId = cal!.id;
-        if (input.calendar.holidays.length) {
-          await tx.insert(calendarHolidays).values(input.calendar.holidays.map((h) => ({ tenantId: ctx.tenantId, calendarId: cal!.id, day: h.day, name: h.name })));
-        }
-      }
-      if (input.isDefault) await tx.update(slaPolicies).set({ isDefault: false }).where(eq(slaPolicies.isDefault, true));
-      const [policy] = await tx.insert(slaPolicies).values({ tenantId: ctx.tenantId, name: input.name, calendarId, isDefault: input.isDefault }).returning();
-      await tx.insert(slaTargets).values(input.targets.map((t) => ({ ...t, tenantId: ctx.tenantId, slaPolicyId: policy!.id })));
-      await this.log(tx, ctx, "sla_policy.created", "sla_policy", policy!.id, { name: input.name });
-      return { ...policy!, targets: input.targets };
+      const policy = await insertSlaPolicy(tx, ctx.tenantId, input);
+      await this.log(tx, ctx, "sla_policy.created", "sla_policy", policy.id, { name: input.name });
+      return policy;
+    });
+  }
+
+  /** Cria a política padrão de horário comercial, se a organização ainda não tem padrão. */
+  createStandardSla(ctx: TenantCtx, locale: "pt-BR" | "en" | "es") {
+    return this.tx(ctx, async (tx) => {
+      const [existing] = await tx.select({ id: slaPolicies.id }).from(slaPolicies).where(eq(slaPolicies.isDefault, true)).limit(1);
+      if (existing) throw new ConflictException({ code: "default_exists" });
+      const policy = await insertSlaPolicy(tx, ctx.tenantId, standardSlaPolicy(locale));
+      await this.log(tx, ctx, "sla_policy.created", "sla_policy", policy.id, { name: policy.name, standard: true });
+      return policy;
     });
   }
 }

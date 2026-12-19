@@ -14,6 +14,7 @@ Papéis: `admin`, `manager`, `coordinator`, `technician` (equipe). Valores finan
 | POST / PATCH | /v1/contracts[/:id] | admin, gestor | Cria ou altera contrato |
 | GET | /v1/contracts/:id/usage | equipe | Consumo do período (alerta 80%/100%); receita, custo e margem só para gestão |
 | GET / POST | /v1/sla-policies | equipe / admin, gestor | Políticas de SLA com metas por prioridade e calendário opcional |
+| POST | /v1/sla-policies/standard | admin, gestor | Cria a política padrão (seg–sex 08–18, America/Sao_Paulo) se não houver padrão; `{ locale }` define o nome. Toda organização nova já nasce com ela |
 | GET | /v1/tickets?status=active&assignee=me&q=&before= | equipe | Fila com filtros, busca por `#número` ou texto, paginação por `before` |
 | POST | /v1/tickets | equipe | Abre chamado; SLA vem do contrato ou da política padrão, em horas úteis |
 | GET | /v1/tickets/:id | equipe | Chamado com mensagens e horas |
