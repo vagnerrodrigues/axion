@@ -19,6 +19,7 @@ export function InviteForm() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState<string | null>(null); // aparece quando a conta existente tem MFA
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -53,7 +54,7 @@ export function InviteForm() {
     try {
       const r = await fetch(`${API_URL}/v1/auth/invitations/${encodeURIComponent(token)}/accept`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(inv.existingAccount ? { password, locale } : { name: name.trim(), password, locale }),
+        body: JSON.stringify(inv.existingAccount ? { password, locale, ...(code ? { code: code.trim() } : {}) } : { name: name.trim(), password, locale }),
       });
       if (r.ok) {
         setSessionToken((await r.json()).token);
@@ -61,6 +62,9 @@ export function InviteForm() {
         router.replace("/");
         return;
       }
+      const body = (await r.json().catch(() => ({}))) as { code?: string };
+      if (body.code === "mfa_required") { setCode(""); setBusy(false); return; }
+      if (body.code === "invalid_code") { setErr(t("errors.code")); setBusy(false); return; }
       setErr(r.status === 401 ? t("invite.wrongPassword") : r.status === 410 ? t("invite.invalid.expired") : r.status === 429 ? t("invite.tooMany") : t("errors.generic"));
     } catch { setErr(t("errors.generic")); }
     setBusy(false);
@@ -82,6 +86,12 @@ export function InviteForm() {
           <input id="password" type="password" autoComplete={inv.existingAccount ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby="password-help" />
           {!inv.existingAccount && <div className={css.hint} id="password-help">{t("signup.passwordHelp", { min: MIN_PASSWORD, count: password.length })}</div>}
         </div>
+        {code !== null && (
+          <div className={css.field}>
+            <label htmlFor="code">{t("invite.mfaCode")}</label>
+            <input id="code" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
+          </div>
+        )}
         {err && <div className={`${css.hint} ${css.err}`} role="alert">{err}</div>}
         <button className={`${css.btn} ${css.pri}`} type="submit" disabled={busy} style={{ marginTop: 8 }}>
           {busy ? <span className={css.spin} aria-hidden="true" /> : null}{t("invite.submit")}

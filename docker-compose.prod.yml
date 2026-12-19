@@ -82,6 +82,7 @@ services:
       API_PORT: "4000"
       WEB_ORIGIN: ${PUBLIC_URL:-http://localhost}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
       # IA (ADR-010). Sem chave e sem AI_PROVIDER, a IA fica desligada.
       AI_PROVIDER: ${AI_PROVIDER:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

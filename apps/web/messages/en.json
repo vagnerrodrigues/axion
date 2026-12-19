@@ -64,9 +64,11 @@
       "title": "Two-step verification",
       "lead": "Enter the 6-digit code from your authenticator app for {email}.",
       "digit": "Digit {n}",
-      "trust": "Trust this device for 30 days",
       "submit": "Verify",
-      "verifying": "Verifying…"
+      "verifying": "Verifying…",
+      "recoveryLabel": "Recovery code",
+      "useRecovery": "Use a recovery code",
+      "useApp": "Use the authenticator app"
     },
     "tenant": {
       "autoTitle": "Opening your organization",
@@ -138,7 +140,8 @@
         "coordinator": "Coordinator",
         "technician": "Technician",
         "requester": "Requester"
-      }
+      },
+      "mfaCode": "Authenticator code (or recovery code)"
     }
   },
   "app": {
@@ -559,6 +562,34 @@
       "coordinator": "Coordinator",
       "technician": "Technician",
       "requester": "Requester"
+    },
+    "mfa": {
+      "title": "Two-step verification (MFA)",
+      "lead": "Besides your password, asks for a 6-digit code from your phone (Google Authenticator, Microsoft Authenticator, 1Password…).",
+      "statusOff": "Off.",
+      "statusOn": "On",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "confirmPassword": "Confirm your password to continue.",
+      "password": "Password",
+      "continue": "Continue",
+      "cancel": "Cancel",
+      "qrAlt": "QR code for the authenticator app",
+      "scan": "Scan the QR code with your authenticator app and enter the code it shows.",
+      "manual": "No camera? Enter the key:",
+      "code": "6-digit code",
+      "activate": "Turn on MFA",
+      "enabledNow": "MFA is on.",
+      "codesLead": "Keep these recovery codes somewhere safe. Each works once if you lose your phone. They won't be shown again.",
+      "download": "Download .txt",
+      "done": "I saved them",
+      "disableLead": "To turn it off, confirm your password and a code from the app (or a recovery code).",
+      "codeOrRecovery": "App or recovery code",
+      "wrongPassword": "Wrong password.",
+      "wrongCode": "Invalid code. Check your phone's clock and try the next code.",
+      "unavailable": "MFA unavailable: the server has no encryption key configured yet.",
+      "tooMany": "Too many attempts. Wait a minute.",
+      "error": "Couldn't complete."
     }
   }
 }

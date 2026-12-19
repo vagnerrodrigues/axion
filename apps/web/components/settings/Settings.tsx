@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import QRCode from "qrcode";
 import { useMe } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import {
@@ -112,9 +113,118 @@ function Profile() {
           <div className="flex items-center gap-3"><button className={btn} type="submit" disabled={busy}>{t("changePassword")}</button><Status ok={pmsg.ok} err={pmsg.err} /></div>
         </form>
       </Section>
+      <Mfa />
     </>
   );
 }
+// ---------------- MFA ----------------
+type MfaStep =
+  | { k: "off" } | { k: "password" } | { k: "scan"; secret: string; qr: string }
+  | { k: "codes"; codes: string[] } | { k: "on" } | { k: "disable" };
+
+function Mfa() {
+  const t = useTranslations("settings.mfa");
+  const me = useMe();
+  const [step, setStep] = useState<MfaStep>(me.identity.mfaEnabled ? { k: "on" } : { k: "off" });
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const errorText = (x: unknown) => {
+    const c = x instanceof ApiError ? x.code : "";
+    if (c === "invalid_credentials") return t("wrongPassword");
+    if (c === "invalid_code") return t("wrongCode");
+    if (c === "mfa_unavailable") return t("unavailable");
+    if (x instanceof ApiError && x.status === 429) return t("tooMany");
+    return t("error");
+  };
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true); setErr(null);
+    try { await fn(); } catch (x) { setErr(errorText(x)); }
+    setBusy(false);
+  };
+
+  const start = (e: FormEvent) => { e.preventDefault(); void run(async () => {
+    const r = await api.post<{ secret: string; otpauthUrl: string }>("auth/mfa/setup", { password });
+    setPassword(""); setCode("");
+    setStep({ k: "scan", secret: r.secret, qr: await QRCode.toDataURL(r.otpauthUrl, { margin: 1, width: 200 }) });
+  }); };
+  const confirm = (e: FormEvent) => { e.preventDefault(); void run(async () => {
+    const r = await api.post<{ recoveryCodes: string[] }>("auth/mfa/enable", { code: code.trim() });
+    setCode(""); setStep({ k: "codes", codes: r.recoveryCodes });
+  }); };
+  const disable = (e: FormEvent) => { e.preventDefault(); void run(async () => {
+    await api.post("auth/mfa/disable", { password, code: code.trim() });
+    setPassword(""); setCode(""); setStep({ k: "off" });
+  }); };
+  const download = (codes: string[]) => {
+    const url = URL.createObjectURL(new Blob([`AXION · ${me.identity.email}\n\n${codes.join("\n")}\n`], { type: "text/plain" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: "axion-recovery-codes.txt" });
+    a.click(); URL.revokeObjectURL(url);
+  };
+
+  const pwdField = (
+    <label className={field}>{t("password")}<input className={input} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+  );
+  return (
+    <Section title={t("title")} lead={t("lead")}>
+      {step.k === "off" && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm text-ax-muted">{t("statusOff")}</span>
+          <button className={btn} type="button" onClick={() => setStep({ k: "password" })}>{t("enable")}</button>
+        </div>
+      )}
+      {step.k === "password" && (
+        <form onSubmit={start} className="grid max-w-md gap-4">
+          <p className="text-sm">{t("confirmPassword")}</p>
+          {pwdField}
+          <div className="flex gap-2"><button className={btn} type="submit" disabled={busy}>{t("continue")}</button><button className={ghostBtn} type="button" onClick={() => setStep({ k: "off" })}>{t("cancel")}</button></div>
+        </form>
+      )}
+      {step.k === "scan" && (
+        <form onSubmit={confirm} className="grid gap-4 md:grid-cols-[auto_1fr] md:items-start">
+          {/* eslint-disable-next-line @next/next/no-img-element -- QR gerado localmente (data URL) */}
+          <img src={step.qr} alt={t("qrAlt")} width={200} height={200} className="rounded-ax bg-white p-2" />
+          <div className="grid max-w-md gap-4">
+            <p className="text-sm">{t("scan")}</p>
+            <p className="text-xs text-ax-muted">{t("manual")} <code className="break-all rounded bg-ax-surface-2 px-1 py-0.5 font-mono text-ax-text">{step.secret}</code></p>
+            <label className={field}>{t("code")}<input className={input} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} required /></label>
+            <div className="flex gap-2"><button className={btn} type="submit" disabled={busy || code.length !== 6}>{t("activate")}</button><button className={ghostBtn} type="button" onClick={() => setStep({ k: "off" })}>{t("cancel")}</button></div>
+          </div>
+        </form>
+      )}
+      {step.k === "codes" && (
+        <div className="grid max-w-lg gap-4">
+          <p className="text-sm font-medium text-ax-success">{t("enabledNow")}</p>
+          <p className="text-sm">{t("codesLead")}</p>
+          <ul className="grid grid-cols-2 gap-2 rounded-ax border border-ax-border bg-ax-bg p-4 font-mono text-sm">
+            {step.codes.map((c) => <li key={c}>{c}</li>)}
+          </ul>
+          <div className="flex gap-2">
+            <button className={ghostBtn} type="button" onClick={() => download(step.codes)}>{t("download")}</button>
+            <button className={btn} type="button" onClick={() => setStep({ k: "on" })}>{t("done")}</button>
+          </div>
+        </div>
+      )}
+      {step.k === "on" && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="rounded bg-ax-success/15 px-2 py-0.5 text-xs font-medium text-ax-success">{t("statusOn")}</span>
+          <button className={ghostBtn} type="button" onClick={() => setStep({ k: "disable" })}>{t("disable")}</button>
+        </div>
+      )}
+      {step.k === "disable" && (
+        <form onSubmit={disable} className="grid max-w-md gap-4">
+          <p className="text-sm">{t("disableLead")}</p>
+          {pwdField}
+          <label className={field}>{t("codeOrRecovery")}<input className={input} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
+          <div className="flex gap-2"><button className={btn} type="submit" disabled={busy}>{t("disable")}</button><button className={ghostBtn} type="button" onClick={() => setStep({ k: "on" })}>{t("cancel")}</button></div>
+        </form>
+      )}
+      {err && <div className="mt-3"><Status err={err} /></div>}
+    </Section>
+  );
+}
+
 
 // ---------------- Organização ----------------
 function Organization() {

@@ -43,7 +43,7 @@ export class TeamService {
     return this.tx(ctx, (tx) =>
       tx.select({
         identityId: memberships.identityId, role: memberships.role, deactivatedAt: memberships.deactivatedAt, createdAt: memberships.createdAt,
-        name: identities.name, email: identities.email, mfa: sql<boolean>`${identities.mfaSecret} IS NOT NULL`,
+        name: identities.name, email: identities.email, mfa: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL`,
       }).from(memberships).innerJoin(identities, eq(identities.id, memberships.identityId))
         .where(eq(memberships.tenantId, ctx.tenantId)).orderBy(asc(identities.name)));
   }

@@ -16,5 +16,7 @@ if ($p.ExitCode -ne 0 -or (Get-Item $tmp).Length -lt 1024) {
   throw "pg_dump falhou (codigo $($p.ExitCode))"
 }
 Move-Item $tmp $file
+# A chave APP_ENCRYPTION_KEY esta no .env.prod: sem ela o MFA do banco restaurado nao funciona.
+Copy-Item ".env.prod" (Join-Path $Dir "env.prod.latest") -Force
 Get-ChildItem $Dir -Filter "axion-*.dump" | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) } | Remove-Item
 Write-Host "Backup ok: $file ($([math]::Round((Get-Item $file).Length / 1KB)) KB)"

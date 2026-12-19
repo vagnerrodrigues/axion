@@ -33,7 +33,7 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPwd, setShowPwd] = useState(false);
   const [remember, setRemember] = useState(false);
-  const [trust, setTrust] = useState(false);
+  const [recovery, setRecovery] = useState<string | null>(null); // null = 6 dígitos; string = código de recuperação
   const [busy, setBusy] = useState<string | null>(null);
   const [emailMsg, setEmailMsg] = useState<Msg>(null);
   const [pwdMsg, setPwdMsg] = useState<Msg>(null);
@@ -165,11 +165,11 @@ export function LoginForm() {
 
   async function onMfa(e?: FormEvent, digits = otp) {
     e?.preventDefault();
-    const code = digits.join("");
-    if (code.length < 6) { setFormMsg({ key: "errors.codeIncomplete", tone: "err" }); return; }
+    const code = recovery !== null ? recovery.trim() : digits.join("");
+    if (recovery === null ? code.length < 6 : code.length < 10) { setFormMsg({ key: "errors.codeIncomplete", tone: "err" }); return; }
     setBusy("mfa"); setFormMsg(null);
-    try { handleResult(await authAdapter.verifyMfa(mfaToken, code, { trustDevice: trust })); }
-    catch (err) { fail(err, setFormMsg); setOtp(Array(6).fill("")); otpRefs.current[0]?.focus(); }
+    try { handleResult(await authAdapter.verifyMfa(mfaToken, code)); }
+    catch (err) { fail(err, setFormMsg); if (recovery === null) { setOtp(Array(6).fill("")); otpRefs.current[0]?.focus(); } }
     finally { setBusy(null); }
   }
 
@@ -244,27 +244,34 @@ export function LoginForm() {
         <h2>{t("mfa.title")}</h2>
         <p className={css.lead}>{t("mfa.lead", { email })}</p>
         <form onSubmit={onMfa} noValidate>
-          <div className={css.otp}>
-            {otp.map((v, i) => (
-              <input
-                key={i}
-                ref={(el) => { otpRefs.current[i] = el; }}
-                type="text"
-                inputMode="numeric"
-                autoComplete={i ? "off" : "one-time-code"}
-                maxLength={i ? 1 : 6}
-                aria-label={t("mfa.digit", { n: i + 1 })}
-                value={v}
-                onChange={(e) => setDigits(i, e.target.value)}
-                onKeyDown={onOtpKey(i)}
-                onPaste={onOtpPaste(i)}
-              />
-            ))}
-          </div>
+          {recovery === null ? (
+            <div className={css.otp}>
+              {otp.map((v, i) => (
+                <input
+                  key={i}
+                  ref={(el) => { otpRefs.current[i] = el; }}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete={i ? "off" : "one-time-code"}
+                  maxLength={i ? 1 : 6}
+                  aria-label={t("mfa.digit", { n: i + 1 })}
+                  value={v}
+                  onChange={(e) => setDigits(i, e.target.value)}
+                  onKeyDown={onOtpKey(i)}
+                  onPaste={onOtpPaste(i)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className={css.field}>
+              <label htmlFor="recovery">{t("mfa.recoveryLabel")}</label>
+              <input id="recovery" type="text" autoComplete="off" autoFocus placeholder="xxxxx-xxxxx" value={recovery} onChange={(e) => setRecovery(e.target.value)} />
+            </div>
+          )}
           {hint(formMsg)}
-          <label className={css.chk}>
-            <input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} /> {t("mfa.trust")}
-          </label>
+          <button type="button" className={css.link} style={{ margin: "0 0 16px" }} onClick={() => { setRecovery((r) => (r === null ? "" : null)); setFormMsg(null); }}>
+            {t(recovery === null ? "mfa.useRecovery" : "mfa.useApp")}
+          </button>
           <button className={`${css.btn} ${css.pri}`} type="submit" disabled={busy === "mfa"}>
             {busy === "mfa" ? <><Spinner />{t("mfa.verifying")}</> : <>{t("mfa.submit")} <Arrow /></>}
           </button>

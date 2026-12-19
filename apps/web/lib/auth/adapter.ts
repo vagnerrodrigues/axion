@@ -46,7 +46,7 @@ export interface SignUpInput {
 }
 
 export interface Me {
-  identity: { id: string; email: string; name: string; locale: string | null };
+  identity: { id: string; email: string; name: string; locale: string | null; mfaEnabled?: boolean };
   tenant: { id: string; name: string } | null;
   role: Role | null;
 }
@@ -54,7 +54,7 @@ export interface Me {
 export interface AuthAdapter {
   discover(email: string): Promise<DiscoverResult>;
   signInWithPassword(email: string, password: string, opts?: { remember?: boolean }): Promise<AuthResult>;
-  verifyMfa(mfaToken: string, code: string, opts?: { trustDevice?: boolean }): Promise<AuthResult>;
+  verifyMfa(mfaToken: string, code: string): Promise<AuthResult>;
   selectTenant(tenantId: string): Promise<{ status: "ok" }>;
   requestPasswordReset(email: string): Promise<void>;
   /** First access: creates the organization and its admin, and signs in. */
@@ -159,11 +159,11 @@ export const mockAuthAdapter: AuthAdapter = {
 
 /* ------------------------------------------------------------------ */
 /* HTTP: apps/api /v1/auth/*.                                           */
-/* MFA and password reset have no endpoint yet, so they use the mock.   */
+/* Password reset has no endpoint yet, so it uses the mock.            */
 /* ------------------------------------------------------------------ */
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-const KNOWN: AuthErrorCode[] = ["invalid_credentials", "email_taken", "validation_failed", "unauthenticated"];
+const KNOWN: AuthErrorCode[] = ["invalid_credentials", "invalid_code", "email_taken", "validation_failed", "unauthenticated"];
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown, auth = false): Promise<T> {
   let res: Response;
@@ -190,6 +190,7 @@ const post = <T,>(path: string, body: unknown, auth = false) => call<T>("POST", 
 
 type ApiLogin =
   | { status: "ok"; token: string; tenantId: string }
+  | { status: "mfa_required"; token: string }
   | { status: "select_tenant"; token: string; tenants: Tenant[] };
 
 export const httpAuthAdapter: AuthAdapter = {
@@ -200,9 +201,14 @@ export const httpAuthAdapter: AuthAdapter = {
   async signInWithPassword(email, password) {
     const r = await post<ApiLogin>("login", { email, password });
     setToken(r.token);
+    if (r.status === "mfa_required") return { status: "mfa_required", mfaToken: r.token };
     return r.status === "select_tenant" ? { status: "select_tenant", tenants: r.tenants } : { status: "ok" };
   },
-  verifyMfa: mockAuthAdapter.verifyMfa,
+  async verifyMfa(_mfaToken, code) {
+    // A sessão pendente já está guardada; o código a promove a sessão completa.
+    const r = await post<ApiLogin>("mfa/verify", { code }, true);
+    return r.status === "select_tenant" ? { status: "select_tenant", tenants: r.tenants } : { status: "ok" };
+  },
   async selectTenant(tenantId) {
     await post("select-tenant", { tenantId }, true);
     return { status: "ok" };

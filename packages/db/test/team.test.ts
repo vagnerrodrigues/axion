@@ -60,3 +60,11 @@ describe("Convites", () => {
     await expect(bad).rejects.toThrow();
   });
 });
+
+describe("MFA (0005)", () => {
+  it("segredo ativo só existe com MFA ligado", async () => {
+    await expect(db.update(identities).set({ mfaSecret: "v1.x.y.z" }).where(sql`${identities.id} = ${A.identityId}`)).rejects.toThrow();
+    await db.update(identities).set({ mfaSecret: "v1.x.y.z", mfaEnabledAt: new Date() }).where(sql`${identities.id} = ${A.identityId}`);
+    await db.update(identities).set({ mfaSecret: null, mfaEnabledAt: null }).where(sql`${identities.id} = ${A.identityId}`);
+  });
+});

@@ -7,6 +7,16 @@ function Invoke-Step([string]$Name, [scriptblock]$Cmd) {
   if ($LASTEXITCODE -ne 0) { throw "$Name falhou (codigo $LASTEXITCODE). Nada foi trocado se o erro foi no build." }
 }
 Invoke-Step "git pull" { git pull --ff-only }
+# Chave de cifra (MFA): gera uma vez se o .env.prod ainda nao tiver.
+$envFile = Join-Path (Get-Location) ".env.prod"
+if (-not (Select-String -Path $envFile -Pattern '^APP_ENCRYPTION_KEY=[0-9a-fA-F]{64}' -Quiet)) {
+  $bytes = New-Object byte[] 32
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  $key = -join ($bytes | ForEach-Object { '{0:x2}' -f $_ })
+  $lines = @(Get-Content $envFile | Where-Object { $_ -notmatch '^APP_ENCRYPTION_KEY=' }) + "APP_ENCRYPTION_KEY=$key"
+  [System.IO.File]::WriteAllLines($envFile, $lines)
+  Write-Host "APP_ENCRYPTION_KEY gerada no .env.prod (guarde junto com o backup)."
+}
 Invoke-Step "build" { docker compose -f docker-compose.prod.yml --env-file .env.prod build }
 Invoke-Step "up" { docker compose -f docker-compose.prod.yml --env-file .env.prod up -d }
 docker image prune -f | Out-Null

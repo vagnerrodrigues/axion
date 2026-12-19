@@ -64,9 +64,11 @@
       "title": "Verificación en dos pasos",
       "lead": "Introduce el código de 6 dígitos de tu app de autenticación para {email}.",
       "digit": "Dígito {n}",
-      "trust": "Confiar en este dispositivo durante 30 días",
       "submit": "Verificar",
-      "verifying": "Verificando…"
+      "verifying": "Verificando…",
+      "recoveryLabel": "Código de recuperación",
+      "useRecovery": "Usar un código de recuperación",
+      "useApp": "Usar la app autenticadora"
     },
     "tenant": {
       "autoTitle": "Entrando en tu organización",
@@ -138,7 +140,8 @@
         "coordinator": "Coordinador",
         "technician": "Técnico",
         "requester": "Solicitante"
-      }
+      },
+      "mfaCode": "Código del autenticador (o de recuperación)"
     }
   },
   "app": {
@@ -559,6 +562,34 @@
       "coordinator": "Coordinador",
       "technician": "Técnico",
       "requester": "Solicitante"
+    },
+    "mfa": {
+      "title": "Verificación en dos pasos (MFA)",
+      "lead": "Además de la contraseña, pide un código de 6 dígitos de tu celular (Google Authenticator, Microsoft Authenticator, 1Password…).",
+      "statusOff": "Desactivada.",
+      "statusOn": "Activa",
+      "enable": "Activar",
+      "disable": "Desactivar",
+      "confirmPassword": "Confirma tu contraseña para continuar.",
+      "password": "Contraseña",
+      "continue": "Continuar",
+      "cancel": "Cancelar",
+      "qrAlt": "Código QR para la app autenticadora",
+      "scan": "Escanea el código QR con la app autenticadora e ingresa el código que aparece.",
+      "manual": "¿Sin cámara? Ingresa la clave:",
+      "code": "Código de 6 dígitos",
+      "activate": "Activar MFA",
+      "enabledNow": "MFA activado.",
+      "codesLead": "Guarda estos códigos de recuperación en un lugar seguro. Cada uno sirve una vez si pierdes el celular. No se volverán a mostrar.",
+      "download": "Descargar .txt",
+      "done": "Ya los guardé",
+      "disableLead": "Para desactivarlo, confirma tu contraseña y un código de la app (o de recuperación).",
+      "codeOrRecovery": "Código de la app o de recuperación",
+      "wrongPassword": "Contraseña incorrecta.",
+      "wrongCode": "Código no válido. Revisa la hora del celular y prueba el siguiente código.",
+      "unavailable": "MFA no disponible: el servidor aún no tiene la clave de cifrado configurada.",
+      "tooMany": "Demasiados intentos. Espera un minuto.",
+      "error": "No se pudo completar."
     }
   }
 }

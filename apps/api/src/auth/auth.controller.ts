@@ -1,17 +1,18 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Request } from "express";
-import { Auth, AuthGuard, type AuthContext } from "./auth.guard.js";
+import { AllowMfaPending, Auth, AuthGuard, type AuthContext } from "./auth.guard.js";
 import { AuthService } from "./auth.service.js";
 import {
-  acceptInvitationSchema, changePasswordSchema, discoverSchema, loginSchema, profileSchema, selectTenantSchema, signupSchema,
-  type AcceptInvitationInput, type ChangePasswordInput, type LoginInput, type ProfileInput, type SignupInput,
+  acceptInvitationSchema, changePasswordSchema, discoverSchema, loginSchema, mfaCodeSchema, mfaDisableSchema, mfaSetupSchema,
+  profileSchema, selectTenantSchema, signupSchema,
+  type AcceptInvitationInput, type ChangePasswordInput, type LoginInput, type MfaCodeInput, type MfaDisableInput, type MfaSetupInput,
+  type ProfileInput, type SignupInput,
 } from "./auth.schemas.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 
 const ipOf = (req: Request) => req.ip ?? null;
 
-/** Limite estrito só onde há senha ou criação de conta (força bruta). /me e logout ficam no limite geral. */
 // Limite estrito nas rotas de credencial (força bruta). Configurável só para testes e ambientes controlados.
 const strict = Throttle({ default: { limit: Number(process.env.AUTH_RATE_LIMIT_PER_MIN ?? 10), ttl: 60_000 } });
 
@@ -79,8 +80,44 @@ export class AuthController {
     return this.auth.acceptInvitation(token.slice(0, 200), body, ipOf(req));
   }
 
+  // ---- MFA ----
+  @Post("mfa/verify")
+  @strict
+  @HttpCode(200)
+  @AllowMfaPending()
+  @UseGuards(AuthGuard)
+  verifyMfa(@Auth() a: AuthContext, @Body(new ZodPipe(mfaCodeSchema)) body: MfaCodeInput, @Req() req: Request) {
+    const header = req.headers.authorization ?? "";
+    return this.auth.verifyMfa(a.sessionId, a.identityId, header.slice(7).trim(), body.code, ipOf(req));
+  }
+
+  @Post("mfa/setup")
+  @strict
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  mfaSetup(@Auth() a: AuthContext, @Body(new ZodPipe(mfaSetupSchema)) body: MfaSetupInput) {
+    return this.auth.mfaSetup(a.identityId, body.password);
+  }
+
+  @Post("mfa/enable")
+  @strict
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  mfaEnable(@Auth() a: AuthContext, @Body(new ZodPipe(mfaCodeSchema)) body: MfaCodeInput, @Req() req: Request) {
+    return this.auth.mfaEnable(a.identityId, a.tenantId, body.code, ipOf(req));
+  }
+
+  @Post("mfa/disable")
+  @strict
+  @HttpCode(204)
+  @UseGuards(AuthGuard)
+  async mfaDisable(@Auth() a: AuthContext, @Body(new ZodPipe(mfaDisableSchema)) body: MfaDisableInput, @Req() req: Request) {
+    await this.auth.mfaDisable(a.identityId, a.tenantId, body, ipOf(req));
+  }
+
   @Post("logout")
   @HttpCode(204)
+  @AllowMfaPending()
   @UseGuards(AuthGuard)
   async logout(@Auth() a: AuthContext) {
     await this.auth.logout(a.sessionId);

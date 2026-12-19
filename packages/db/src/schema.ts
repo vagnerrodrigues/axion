@@ -42,6 +42,10 @@ export const identities = pgTable("identities", {
   locale: localeCode("locale").notNull().default("pt-BR"),
   timezone: text("timezone").notNull().default("America/Sao_Paulo"),
   mfaSecret: text("mfa_secret"),
+  mfaPendingSecret: text("mfa_pending_secret"),
+  mfaEnabledAt: timestamp("mfa_enabled_at", { withTimezone: true }),
+  mfaLastStep: bigint("mfa_last_step", { mode: "number" }),
+  mfaRecoveryHashes: text("mfa_recovery_hashes").array().notNull().default(sql`'{}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -71,6 +75,7 @@ export const sessions = pgTable("sessions", {
   tenantId: uuid("tenant_id").references(() => tenants.id),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  mfaPending: boolean("mfa_pending").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

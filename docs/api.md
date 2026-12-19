@@ -59,3 +59,16 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | POST | /v1/auth/password | logado | `{ currentPassword, newPassword }`. 204; encerra as outras sessões |
 
 Limite estrito (10/min por IP, `AUTH_RATE_LIMIT_PER_MIN`) em signup, login, troca de senha e convites.
+
+## MFA TOTP (migração 0005)
+
+| Método | Rota | Quem | O quê |
+|---|---|---|---|
+| POST | /v1/auth/login | público | Com MFA ligado devolve `{ status: "mfa_required", token }`: sessão pendente (10 min) que só serve para `mfa/verify` e `logout` (demais rotas: 401 `mfa_required`) |
+| POST | /v1/auth/mfa/verify | sessão pendente | `{ code }` (6 dígitos ou código de recuperação). Promove a sessão e segue como o login (`ok` ou `select_tenant`). 401 `invalid_code` |
+| POST | /v1/auth/mfa/setup | logado | `{ password }` → `{ secret, otpauthUrl }` (pendente até confirmar). 503 `mfa_unavailable` sem `APP_ENCRYPTION_KEY` |
+| POST | /v1/auth/mfa/enable | logado | `{ code }` → `{ recoveryCodes }` (10, uso único, mostrados uma vez) |
+| POST | /v1/auth/mfa/disable | logado | `{ password, code }`. 204 |
+
+Segredo cifrado com AES-256-GCM (`APP_ENCRYPTION_KEY`, 32 bytes hex); códigos de recuperação só como hash.
+O mesmo passo de 30 s não é aceito duas vezes. Aceitar convite com conta que tem MFA exige `code`.

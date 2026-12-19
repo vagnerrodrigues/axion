@@ -1,12 +1,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException,
+} from "@nestjs/common";
 import { hash, verify } from "@node-rs/argon2";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, or, lt, sql } from "drizzle-orm";
 import { identities, invitations, memberships, sessions, tenants, withContext, type Db } from "@axion/db";
 import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js";
 import { AuditService } from "../audit/audit.service.js";
 import { InjectDb } from "../db/db.module.js";
-import type { AcceptInvitationInput, ChangePasswordInput, LoginInput, ProfileInput, SignupInput } from "./auth.schemas.js";
+import type { AcceptInvitationInput, ChangePasswordInput, LoginInput, MfaDisableInput, ProfileInput, SignupInput } from "./auth.schemas.js";
+import { encryptionKey, newRecoveryCodes, newTotpSecret, normalizeRecovery, open, otpauthUrl, seal, verifyTotp } from "./totp.js";
 import { hashToken, newSessionToken } from "./tokens.js";
 
 const SESSION_TTL_MS = Number(process.env.SESSION_TTL_HOURS ?? 12) * 3_600_000;
@@ -15,6 +18,7 @@ const DUMMY_HASH_PROMISE = hash("axion-dummy-password-for-timing");
 
 export type LoginResult =
   | { status: "ok"; token: string; tenantId: string }
+  | { status: "mfa_required"; token: string }
   | { status: "select_tenant"; token: string; tenants: { id: string; name: string }[] };
 
 function slugify(name: string): string {
@@ -67,22 +71,41 @@ export class AuthService {
       ? await verify(identity.passwordHash, input.password)
       : (await verify(await DUMMY_HASH_PROMISE, input.password), false);
     if (!identity || !ok) throw new UnauthorizedException({ code: "invalid_credentials" });
-
-    const mine = await withContext(this.db, { identityId: identity.id }, (tx) =>
-      tx.select({ id: tenants.id, name: tenants.name })
-        .from(memberships).innerJoin(tenants, eq(tenants.id, memberships.tenantId))
-        .where(and(eq(memberships.identityId, identity.id), isNull(memberships.deactivatedAt))));
-    if (mine.length === 0) throw new ForbiddenException({ code: "no_tenant" });
+    if (!(await this.tenantsOf(identity.id)).length) throw new ForbiddenException({ code: "no_tenant" });
 
     const token = newSessionToken();
+    if (identity.mfaEnabledAt) {
+      // Senha certa, mas a sessão só vale depois do código (POST /auth/mfa/verify).
+      await this.db.insert(sessions).values({
+        tokenHash: hashToken(token), identityId: identity.id, tenantId: null, mfaPending: true,
+        expiresAt: new Date(Date.now() + 10 * 60_000),
+      });
+      return { status: "mfa_required", token };
+    }
+    return this.openSession(identity.id, token, null, ip);
+  }
+
+  private tenantsOf(identityId: string) {
+    return withContext(this.db, { identityId }, (tx) =>
+      tx.select({ id: tenants.id, name: tenants.name })
+        .from(memberships).innerJoin(tenants, eq(tenants.id, memberships.tenantId))
+        .where(and(eq(memberships.identityId, identityId), isNull(memberships.deactivatedAt))));
+  }
+
+  /** Abre (ou promove, após o MFA) a sessão e resolve o tenant: entra direto se só houver um. */
+  private async openSession(identityId: string, token: string, pendingSessionId: string | null, ip: string | null): Promise<LoginResult> {
+    const mine = await this.tenantsOf(identityId);
+    if (mine.length === 0) throw new ForbiddenException({ code: "no_tenant" });
     const only = mine.length === 1 ? mine[0]! : null;
-    await this.db.insert(sessions).values({
-      tokenHash: hashToken(token), identityId: identity.id, tenantId: only?.id ?? null,
-      expiresAt: new Date(Date.now() + SESSION_TTL_MS),
-    });
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    if (pendingSessionId) {
+      await this.db.update(sessions).set({ mfaPending: false, tenantId: only?.id ?? null, expiresAt }).where(eq(sessions.id, pendingSessionId));
+    } else {
+      await this.db.insert(sessions).values({ tokenHash: hashToken(token), identityId, tenantId: only?.id ?? null, expiresAt });
+    }
     if (!only) return { status: "select_tenant", token, tenants: mine };
     await withContext(this.db, { tenantId: only.id }, (tx) =>
-      this.audit.record(tx, { tenantId: only.id, actorType: "user", actorId: identity.id, action: "auth.login", ip }));
+      this.audit.record(tx, { tenantId: only.id, actorType: "user", actorId: identityId, action: "auth.login", metadata: pendingSessionId ? { mfa: true } : undefined, ip }));
     return { status: "ok", token, tenantId: only.id };
   }
 
@@ -99,7 +122,8 @@ export class AuthService {
 
   async me(identityId: string, tenantId: string | null) {
     const [identity] = await this.db
-      .select({ id: identities.id, email: identities.email, name: identities.name, locale: identities.locale, timezone: identities.timezone })
+      .select({ id: identities.id, email: identities.email, name: identities.name, locale: identities.locale, timezone: identities.timezone,
+        mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL` })
       .from(identities).where(eq(identities.id, identityId)).limit(1);
     if (!tenantId) return { identity, tenant: null, role: null };
     const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
@@ -141,6 +165,10 @@ export class AuthService {
     if (identity) {
       const ok = identity.passwordHash ? await verify(identity.passwordHash, input.password) : false;
       if (!ok) throw new UnauthorizedException({ code: "invalid_credentials" });
+      if (identity.mfaEnabledAt) {
+        if (!input.code) throw new UnauthorizedException({ code: "mfa_required" });
+        await this.checkMfaCode(identity.id, input.code);
+      }
     } else {
       if (!input.name) throw new BadRequestException({ code: "validation_failed", issues: [{ path: "name" }] });
       if (input.password.length < 12) throw new BadRequestException({ code: "validation_failed", issues: [{ path: "password" }] });
@@ -185,6 +213,95 @@ export class AuthService {
     // Troca de senha encerra as outras sessões da pessoa.
     await this.db.update(sessions).set({ revokedAt: new Date() })
       .where(and(eq(sessions.identityId, identityId), isNull(sessions.revokedAt), sql`${sessions.id} <> ${sessionId}`));
+  }
+
+  // ---- MFA (TOTP) ----
+  private key() {
+    const k = encryptionKey();
+    if (!k) throw new ServiceUnavailableException({ code: "mfa_unavailable" });
+    return k;
+  }
+
+  private async checkPassword(identityId: string, password: string) {
+    const [identity] = await this.db.select().from(identities).where(eq(identities.id, identityId)).limit(1);
+    const ok = identity?.passwordHash ? await verify(identity.passwordHash, password) : false;
+    if (!identity || !ok) throw new UnauthorizedException({ code: "invalid_credentials" });
+    return identity;
+  }
+
+  /**
+   * Confere código TOTP (recusa reuso do mesmo passo) ou código de recuperação (uso único).
+   * As duas baixas são condicionais no UPDATE, então duas requisições simultâneas não usam o mesmo código.
+   */
+  private async checkMfaCode(identityId: string, code: string): Promise<"totp" | "recovery"> {
+    const [identity] = await this.db.select().from(identities).where(eq(identities.id, identityId)).limit(1);
+    if (!identity?.mfaSecret) throw new UnauthorizedException({ code: "invalid_code" });
+    const clean = code.replace(/\s/g, "");
+    if (/^\d{6}$/.test(clean)) {
+      const step = verifyTotp(open(identity.mfaSecret, this.key()), clean, identity.mfaLastStep);
+      if (step != null) {
+        const [u] = await this.db.update(identities).set({ mfaLastStep: step })
+          .where(and(eq(identities.id, identityId), or(isNull(identities.mfaLastStep), lt(identities.mfaLastStep, step)))).returning({ id: identities.id });
+        if (u) return "totp";
+      }
+      throw new UnauthorizedException({ code: "invalid_code" });
+    }
+    const h = hashToken(normalizeRecovery(clean));
+    if (identity.mfaRecoveryHashes.includes(h)) {
+      const [u] = await this.db.update(identities).set({ mfaRecoveryHashes: sql`array_remove(${identities.mfaRecoveryHashes}, ${h})` })
+        .where(and(eq(identities.id, identityId), sql`${h} = ANY(${identities.mfaRecoveryHashes})`)).returning({ id: identities.id });
+      if (u) return "recovery";
+    }
+    throw new UnauthorizedException({ code: "invalid_code" });
+  }
+
+  /** Segundo passo do login. */
+  async verifyMfa(sessionId: string, identityId: string, token: string, code: string, ip: string | null) {
+    const [s] = await this.db.select({ mfaPending: sessions.mfaPending }).from(sessions).where(eq(sessions.id, sessionId)).limit(1);
+    if (!s?.mfaPending) throw new ConflictException({ code: "mfa_not_pending" });
+    await this.checkMfaCode(identityId, code);
+    return this.openSession(identityId, token, sessionId, ip);
+  }
+
+  private async auditIdentity(tenantId: string | null, identityId: string, action: string, ip: string | null) {
+    if (!tenantId) return;
+    await withContext(this.db, { tenantId, identityId }, (tx) =>
+      this.audit.record(tx, { tenantId, actorType: "user", actorId: identityId, action, targetType: "identity", targetId: identityId, ip }));
+  }
+
+  /** Gera o segredo (pendente até a confirmação com um código). Pede a senha de novo. */
+  async mfaSetup(identityId: string, password: string) {
+    const key = this.key();
+    const identity = await this.checkPassword(identityId, password);
+    if (identity.mfaEnabledAt) throw new ConflictException({ code: "mfa_already_enabled" });
+    const secret = newTotpSecret();
+    await this.db.update(identities).set({ mfaPendingSecret: seal(secret, key) }).where(eq(identities.id, identityId));
+    return { secret, otpauthUrl: otpauthUrl(secret, identity.email) };
+  }
+
+  /** Confirma com o primeiro código e liga o MFA. Os códigos de recuperação aparecem só aqui. */
+  async mfaEnable(identityId: string, tenantId: string | null, code: string, ip: string | null) {
+    const key = this.key();
+    const [identity] = await this.db.select().from(identities).where(eq(identities.id, identityId)).limit(1);
+    if (!identity?.mfaPendingSecret) throw new ConflictException({ code: "mfa_setup_required" });
+    if (identity.mfaEnabledAt) throw new ConflictException({ code: "mfa_already_enabled" });
+    const step = verifyTotp(open(identity.mfaPendingSecret, key), code.replace(/\s/g, ""), null);
+    if (step == null) throw new UnauthorizedException({ code: "invalid_code" });
+    const recoveryCodes = newRecoveryCodes();
+    await this.db.update(identities).set({
+      mfaSecret: identity.mfaPendingSecret, mfaPendingSecret: null, mfaEnabledAt: new Date(), mfaLastStep: step,
+      mfaRecoveryHashes: recoveryCodes.map((c) => hashToken(normalizeRecovery(c))),
+    }).where(eq(identities.id, identityId));
+    await this.auditIdentity(tenantId, identityId, "auth.mfa_enabled", ip);
+    return { recoveryCodes };
+  }
+
+  async mfaDisable(identityId: string, tenantId: string | null, input: MfaDisableInput, ip: string | null) {
+    await this.checkPassword(identityId, input.password);
+    await this.checkMfaCode(identityId, input.code);
+    await this.db.update(identities).set({ mfaSecret: null, mfaPendingSecret: null, mfaEnabledAt: null, mfaLastStep: null, mfaRecoveryHashes: [] })
+      .where(eq(identities.id, identityId));
+    await this.auditIdentity(tenantId, identityId, "auth.mfa_disabled", ip);
   }
 
   async logout(sessionId: string) {
