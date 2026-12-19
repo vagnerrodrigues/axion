@@ -7,6 +7,7 @@ export function mapDbError(e: unknown): never {
   const err = e as { cause?: { code?: string; constraint_name?: string }; code?: string };
   const code = err.cause?.code ?? err.code;
   if (code === "23505") throw new ConflictException({ code: "duplicate", constraint: err.cause?.constraint_name });
+  if (code === "AXP01") throw new ConflictException({ code: "period_closed" });
   if (code === "23503") throw new ConflictException({ code: "invalid_reference", constraint: err.cause?.constraint_name });
   throw e;
 }

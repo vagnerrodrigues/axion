@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import {
-  businessCalendars, calendarHolidays, contracts, slaPolicies, slaTargets, ticketMessages, tickets, timeEntries,
+  businessCalendars, calendarHolidays, contracts, memberCosts, slaPolicies, slaTargets, ticketMessages, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -189,6 +189,8 @@ export class TicketsService {
         const [c] = await tx.select({ hourlyRate: contracts.hourlyRate }).from(contracts).where(eq(contracts.id, t.contractId)).limit(1);
         billRate = c?.hourlyRate ?? null;
       }
+      // custo/hora vigente da pessoa fica gravado no apontamento (a margem histórica não muda se o custo mudar depois)
+      const [mc] = await tx.select({ hourlyCost: memberCosts.hourlyCost }).from(memberCosts).where(eq(memberCosts.identityId, ctx.identityId)).limit(1);
       // Sem data: "hoje" no fuso da organização (não em UTC, que vira o dia às 21h em São Paulo).
       const workDate = input.workDate ?? String(((await tx.execute(
         sql`SELECT to_char(now() AT TIME ZONE timezone, 'YYYY-MM-DD') AS d FROM tenants WHERE id = ${ctx.tenantId}`,
@@ -196,7 +198,7 @@ export class TicketsService {
       const [row] = await tx.insert(timeEntries).values({
         tenantId: ctx.tenantId, identityId: ctx.identityId, ticketId, clientOrgId: t.clientOrgId, contractId: t.contractId,
         workDate, minutes: input.minutes, billable: input.billable,
-        description: input.description, billRate,
+        description: input.description, billRate, costRate: mc?.hourlyCost ?? null,
       }).returning();
       await this.log(tx, ctx, "time_entry.created", ticketId, { timeEntryId: row!.id, minutes: input.minutes, contractId: t.contractId });
       return row!;

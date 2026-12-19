@@ -473,3 +473,45 @@ export const platformAnnouncements = pgTable("platform_announcements", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   endedAt: timestamp("ended_at", { withTimezone: true }),
 });
+
+/** Custo/hora de cada pessoa (confidencial: só gestores). */
+export const memberCosts = pgTable("member_costs", {
+  tenantId: uuid("tenant_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  hourlyCost: numeric("hourly_cost", { precision: 12, scale: 2 }).notNull(),
+  updatedBy: uuid("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.identityId] })]);
+
+/** Créditos/débitos avulsos no banco de horas de um contrato. */
+export const contractHourAdjustments = pgTable("contract_hour_adjustments", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  contractId: uuid("contract_id").notNull(),
+  effectiveOn: date("effective_on").notNull(),
+  hours: numeric("hours", { precision: 10, scale: 2 }).notNull(),
+  reason: text("reason").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Período de contrato fechado (retrato para faturar); trava os apontamentos do período. */
+export const contractPeriods = pgTable("contract_periods", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  contractId: uuid("contract_id").notNull(),
+  periodStart: date("period_start").notNull(),
+  periodEnd: date("period_end").notNull(),
+  includedHours: numeric("included_hours", { precision: 10, scale: 2 }),
+  carriedIn: numeric("carried_in", { precision: 10, scale: 2 }).notNull(),
+  adjustmentHours: numeric("adjustment_hours", { precision: 10, scale: 2 }).notNull(),
+  usedHours: numeric("used_hours", { precision: 10, scale: 2 }).notNull(),
+  totalHours: numeric("total_hours", { precision: 10, scale: 2 }).notNull(),
+  overageHours: numeric("overage_hours", { precision: 10, scale: 2 }).notNull(),
+  carriedOut: numeric("carried_out", { precision: 10, scale: 2 }).notNull(),
+  revenue: numeric("revenue", { precision: 14, scale: 2 }).notNull(),
+  cost: numeric("cost", { precision: 14, scale: 2 }).notNull(),
+  currency: char("currency", { length: 3 }).notNull(),
+  closedBy: uuid("closed_by"),
+  closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
+});
