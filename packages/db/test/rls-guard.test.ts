@@ -14,7 +14,7 @@ describe("RLS guard", () => {
              (SELECT count(*)::int FROM pg_policies p WHERE p.tablename = c.relname) AS policies
       FROM pg_class c
       JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
-      WHERE c.relkind = 'r'
+      WHERE c.relkind IN ('r', 'p')  -- 'p' = tabela particionada (as partições também são checadas)
         AND (EXISTS (SELECT 1 FROM information_schema.columns col
                      WHERE col.table_schema = 'public' AND col.table_name = c.relname AND col.column_name = 'tenant_id')
              OR c.relname = 'tenants')

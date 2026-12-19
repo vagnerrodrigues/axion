@@ -10,9 +10,11 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate": "node --env-file-if-exists=../../.env --experimental-strip-types src/migrate-cli.ts",
+    "seed": "node --env-file-if-exists=../../.env --experimental-strip-types --no-warnings src/seed-cli.ts",
     "test": "vitest run"
   },
   "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
     "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.7"
   },

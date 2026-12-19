@@ -22,6 +22,9 @@ export async function migrate(databaseUrl: string, dir: string, appRolePassword?
       });
       ran.push(file);
     }
+    // Partições mensais à frente (auditoria etc.). Idempotente: roda em todo deploy.
+    const [maint] = await sql<{ fn: string | null }[]>`SELECT to_regproc('maintain_partitions')::text AS fn`;
+    if (maint?.fn) await sql`SELECT maintain_partitions()`;
     if (appRolePassword) {
       // Só para desenvolvimento e CI: em produção o papel é provisionado fora daqui.
       await sql.unsafe(`ALTER ROLE axion_app LOGIN PASSWORD '${appRolePassword.replaceAll("'", "''")}'`);

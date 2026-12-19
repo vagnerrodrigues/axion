@@ -15,6 +15,8 @@ governada para prestadores de serviço de TI. Visão e decisões: ver `docs/`.
 
 1. **Multi-tenant:** toda tabela com `tenant_id` precisa de RLS `ENABLE` + `FORCE` + política.
    O teste `packages/db/test/rls-guard.test.ts` quebra o CI se faltar.
+   Referência entre tabelas de tenant é FK composta `(tenant_id, x_id)` (FK comum ignora RLS);
+   pessoa atribuída referencia `memberships (tenant_id, identity_id)`. Ver `docs/database.md`.
 2. **Acesso a dados de tenant só via `withContext(db, { tenantId, identityId }, fn)`.** A API conecta
    com o papel `axion_app` (sem BYPASSRLS). `DATABASE_URL` (dono) é só para migrações.
 3. **Auditoria append-only:** ações relevantes de pessoas, agentes de IA e sistema chamam

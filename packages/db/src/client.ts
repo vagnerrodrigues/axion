@@ -13,8 +13,36 @@ export interface DbContext {
   identityId?: string | null;
 }
 
-export function createDb(url: string, options: { max?: number } = {}) {
-  const client = postgres(url, { max: options.max ?? 10, onnotice: () => {} });
+export interface DbOptions {
+  /** Conexões por processo. Some com o nº de réplicas da API: fique abaixo do max_connections. */
+  max?: number;
+  /** false quando passar pelo PgBouncer em modo transaction (sem prepared statements nomeados). */
+  prepare?: boolean;
+  /** Aparece em pg_stat_activity: separa api, worker, migrate na hora de investigar. */
+  applicationName?: string;
+}
+
+/** Lê as opções de pool das variáveis de ambiente (ver .env.example). */
+export function dbOptionsFromEnv(env: NodeJS.ProcessEnv = process.env, applicationName = "axion"): DbOptions {
+  return {
+    max: env.DB_POOL_MAX ? Number(env.DB_POOL_MAX) : undefined,
+    prepare: env.DB_PREPARE ? env.DB_PREPARE !== "false" : undefined,
+    applicationName,
+  };
+}
+
+export function createDb(url: string, options: DbOptions = {}) {
+  const client = postgres(url, {
+    max: options.max ?? 10,
+    prepare: options.prepare ?? true,
+    idle_timeout: 60,
+    max_lifetime: 60 * 30,
+    connect_timeout: 10,
+    onnotice: () => {},
+    // Só application_name: o PgBouncer recusa outros parâmetros de conexão. Limites como
+    // statement_timeout ficam no papel axion_app (migração 0002), valendo com ou sem pool.
+    connection: { application_name: options.applicationName ?? "axion" },
+  });
   const db = drizzle(client, { schema });
   return { db, close: () => client.end() };
 }
