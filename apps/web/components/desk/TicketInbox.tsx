@@ -1,0 +1,157 @@
+"use client";
+
+import { useFormatter, useTranslations } from "next-intl";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link, useRouter } from "@/i18n/navigation";
+import { api, ApiError, PRIORITIES, type Client, type Contract, type Priority, type TicketRow } from "@/lib/desk/api";
+import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, SlaDue, StatusBadge } from "./ui";
+
+const VIEWS = ["active", "mine", "unassigned", "all"] as const;
+type View = (typeof VIEWS)[number];
+
+function query(view: View, q: string, before?: string) {
+  const p = new URLSearchParams();
+  if (view === "active") p.set("status", "active");
+  if (view === "mine") { p.set("status", "active"); p.set("assignee", "me"); }
+  if (view === "unassigned") { p.set("status", "active"); p.set("assignee", "none"); }
+  if (q.trim()) p.set("q", q.trim());
+  if (before) p.set("before", before);
+  return `tickets?${p}`;
+}
+
+export function TicketInbox() {
+  const t = useTranslations("desk.tickets");
+  const format = useFormatter();
+  const [view, setView] = useState<View>("active");
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<TicketRow[] | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  const load = useCallback(async (append?: string) => {
+    setError(false);
+    try {
+      const r = await api.get<{ items: TicketRow[]; nextBefore: string | null }>(query(view, q, append));
+      setRows((cur) => (append && cur ? [...cur, ...r.items] : r.items));
+      setNext(r.nextBefore);
+    } catch { setError(true); }
+  }, [view, q]);
+
+  useEffect(() => { const id = setTimeout(() => void load(), q ? 250 : 0); return () => clearTimeout(id); }, [load, q]);
+
+  return (
+    <Page title={t("title")} actions={<button className={btn} type="button" onClick={() => setCreating(true)}>{t("new")}</button>}>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div role="tablist" className="flex gap-1 rounded-ax bg-ax-surface p-1">
+          {VIEWS.map((v) => (
+            <button key={v} role="tab" aria-selected={view === v} type="button" onClick={() => setView(v)}
+              className={`rounded-ax-sm px-3 py-1.5 text-sm ${view === v ? "bg-ax-surface-2 font-medium" : "text-ax-muted hover:text-ax-text"}`}>
+              {t(`views.${v}`)}
+            </button>
+          ))}
+        </div>
+        <input className={`${input} max-w-xs`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} />
+      </div>
+
+      {creating && <NewTicket onClose={() => setCreating(false)} />}
+
+      {error ? <Empty>{t("loadError")} <button className="underline" type="button" onClick={() => load()}>{t("retry")}</button></Empty>
+        : rows === null ? <Empty>{t("loading")}</Empty>
+        : rows.length === 0 ? <Empty>{t("empty")}</Empty>
+        : (
+          <div className={`${card} overflow-hidden`}>
+            <table className="w-full text-sm">
+              <thead className="border-b border-ax-border text-left text-xs text-ax-muted">
+                <tr>
+                  <th className="px-4 py-2 font-medium">#</th>
+                  <th className="px-4 py-2 font-medium">{t("cols.subject")}</th>
+                  <th className="px-4 py-2 font-medium">{t("cols.priority")}</th>
+                  <th className="px-4 py-2 font-medium">{t("cols.status")}</th>
+                  <th className="px-4 py-2 font-medium">{t("cols.sla")}</th>
+                  <th className="hidden px-4 py-2 font-medium md:table-cell">{t("cols.created")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-b border-ax-border last:border-0 hover:bg-ax-surface-2">
+                    <td className="px-4 py-3 text-ax-muted">{r.number}</td>
+                    <td className="max-w-md truncate px-4 py-3"><Link href={`/tickets/${r.id}`} className="font-medium hover:text-ax-accent">{r.subject}</Link></td>
+                    <td className="px-4 py-3"><PriorityBadge p={r.priority} /></td>
+                    <td className="px-4 py-3"><StatusBadge s={r.status} /></td>
+                    <td className="px-4 py-3"><SlaDue t={r} /></td>
+                    <td className="hidden px-4 py-3 text-xs text-ax-muted md:table-cell">{format.dateTime(new Date(r.createdAt), { dateStyle: "short", timeStyle: "short" })}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      {next && <div className="mt-4 text-center"><button className={ghostBtn} type="button" onClick={() => load(next)}>{t("more")}</button></div>}
+    </Page>
+  );
+}
+
+function NewTicket({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("desk.tickets.form");
+  const tp = useTranslations("desk.priority");
+  const router = useRouter();
+  const [clients, setClients] = useState<Client[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [clientId, setClientId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => { api.get<Client[]>("clients").then(setClients, () => {}); }, []);
+  useEffect(() => {
+    if (!clientId) return;
+    api.get<Contract[]>(`contracts?clientId=${clientId}`).then((c) => setContracts(c.filter((x) => x.status === "active")), () => {});
+  }, [clientId]);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true); setError(null);
+    try {
+      const body = {
+        subject: String(f.get("subject")), description: String(f.get("description") || "") || undefined,
+        priority: f.get("priority") as Priority, clientOrgId: clientId || undefined, contractId: String(f.get("contractId") || "") || undefined,
+      };
+      const created = await api.post<{ id: string }>("tickets", body);
+      router.push(`/tickets/${created.id}`);
+    } catch (err) {
+      setError(err instanceof ApiError && err.code === "validation_failed" ? t("invalid") : t("error"));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className={`${card} mb-6 grid gap-3 p-4 md:grid-cols-2`} aria-label={t("title")}>
+      <h2 className="font-semibold md:col-span-2">{t("title")}</h2>
+      <label className="grid gap-1 text-sm md:col-span-2">{t("subject")}<input className={input} name="subject" required maxLength={300} autoFocus /></label>
+      <label className="grid gap-1 text-sm md:col-span-2">{t("description")}<textarea className={`${input} min-h-24`} name="description" /></label>
+      <label className="grid gap-1 text-sm">{t("client")}
+        <select className={input} value={clientId} onChange={(e) => { setContracts([]); setClientId(e.target.value); }}>
+          <option value="">{t("noClient")}</option>
+          {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm">{t("contract")}
+        <select className={input} name="contractId" disabled={!contracts.length}>
+          <option value="">{t("noContract")}</option>
+          {contracts.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm">{t("priority")}
+        <select className={input} name="priority" defaultValue="medium">
+          {PRIORITIES.map((p) => <option key={p} value={p}>{tp(p)}</option>)}
+        </select>
+      </label>
+      {error && <p role="alert" className="text-sm text-ax-danger md:col-span-2">{error}</p>}
+      <div className="flex gap-2 md:col-span-2">
+        <button className={btn} disabled={busy} type="submit">{t("submit")}</button>
+        <button className={ghostBtn} type="button" onClick={onClose}>{t("cancel")}</button>
+      </div>
+    </form>
+  );
+}

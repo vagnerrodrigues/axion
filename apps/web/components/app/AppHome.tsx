@@ -4,11 +4,12 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AxionMark } from "@/components/auth/AxionMark";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { authAdapter, type Me } from "@/lib/auth/adapter";
 import css from "./home.module.css";
 
 const STEPS = ["mfa", "team", "client", "ticket"] as const;
+const LINKS: Partial<Record<(typeof STEPS)[number], string>> = { client: "/clients", ticket: "/tickets" };
 
 /** First screen after sign-in. Without a session it sends the person to /login. */
 export function AppHome() {
@@ -56,6 +57,7 @@ export function AppHome() {
         <div className={css.brand}><AxionMark size={30} /><b>AXION</b></div>
         <div className={css.org} title={me.tenant!.name}>{me.tenant!.name}</div>
         <div className={css.right}>
+          <Link className={css.ghost} href="/tickets">{t("goDesk")}</Link>
           <LocaleSwitcher />
           <button className={css.ghost} type="button" onClick={signOut} disabled={leaving}>{t("signOut")}</button>
         </div>
@@ -77,7 +79,11 @@ export function AppHome() {
                   <b>{t(`steps.${s}.title`)}</b>
                   <p>{t(`steps.${s}.body`)}</p>
                 </div>
-                <span className={css.soon}>{t("soon")}</span>
+                {LINKS[s] ? (
+                  <Link className={css.go} href={LINKS[s]!}>{t("open")}</Link>
+                ) : (
+                  <span className={css.soon}>{t("soon")}</span>
+                )}
               </li>
             ))}
           </ol>

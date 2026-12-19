@@ -153,6 +153,162 @@
       "email": "Correo",
       "org": "Organización",
       "role": "Rol"
+    },
+    "open": "Abrir",
+    "goDesk": "Ir al Desk"
+  },
+  "desk": {
+    "nav": {
+      "home": "Inicio",
+      "tickets": "Tickets",
+      "clients": "Clientes",
+      "signOut": "Cerrar sesión",
+      "menu": "Menú"
+    },
+    "priority": {
+      "critical": "Crítica",
+      "high": "Alta",
+      "medium": "Media",
+      "low": "Baja"
+    },
+    "status": {
+      "new": "Nuevo",
+      "open": "En atención",
+      "pending_customer": "Esperando al cliente",
+      "pending_vendor": "Esperando al proveedor",
+      "on_hold": "En espera",
+      "resolved": "Resuelto",
+      "closed": "Cerrado",
+      "cancelled": "Cancelado"
+    },
+    "sla": {
+      "none": "Sin SLA",
+      "breached": "Vencido {ago}"
+    },
+    "tickets": {
+      "title": "Tickets",
+      "new": "Nuevo ticket",
+      "search": "Buscar por # o texto",
+      "loading": "Cargando tickets…",
+      "loadError": "No fue posible cargar los tickets.",
+      "retry": "Reintentar",
+      "empty": "No hay tickets aquí.",
+      "more": "Cargar más",
+      "views": {
+        "active": "Abiertos",
+        "mine": "Míos",
+        "unassigned": "Sin responsable",
+        "all": "Todos"
+      },
+      "cols": {
+        "subject": "Asunto",
+        "priority": "Prioridad",
+        "status": "Estado",
+        "sla": "Plazo SLA",
+        "created": "Abierto el"
+      },
+      "form": {
+        "title": "Abrir ticket",
+        "subject": "Asunto",
+        "description": "Descripción",
+        "client": "Cliente",
+        "noClient": "Sin cliente",
+        "contract": "Contrato",
+        "noContract": "Sin contrato",
+        "priority": "Prioridad",
+        "submit": "Abrir ticket",
+        "cancel": "Cancelar",
+        "invalid": "Revisa los campos.",
+        "error": "No fue posible abrir el ticket."
+      }
+    },
+    "ticket": {
+      "title": "Ticket",
+      "loading": "Cargando…",
+      "notFound": "Ticket no encontrado.",
+      "loadError": "No fue posible cargar el ticket.",
+      "back": "Volver",
+      "conversation": "Conversación",
+      "you": "Tú",
+      "internal": "nota interna",
+      "author": {
+        "user": "Equipo",
+        "agent": "Agente de IA",
+        "system": "Sistema",
+        "contact": "Cliente"
+      },
+      "status": "Estado",
+      "priority": "Prioridad",
+      "assignee": "Responsable",
+      "assignMe": "Asumir",
+      "sla": "Plazo de solución",
+      "paused": "SLA en pausa mientras espera.",
+      "priorityNow": "Prioridad actual",
+      "client": "Cliente",
+      "noClient": "Sin cliente vinculado.",
+      "usage": "Consumo del contrato",
+      "alert": {
+        "warning": "Contrato por encima del 80% de las horas.",
+        "exceeded": "Horas del contrato excedidas."
+      },
+      "reply": "Respuesta",
+      "replyPlaceholder": "Escribe la respuesta para el cliente…",
+      "notePlaceholder": "Nota visible solo para el equipo…",
+      "internalNote": "Nota interna",
+      "addNote": "Agregar nota",
+      "send": "Enviar respuesta",
+      "time": "Horas",
+      "minutes": "Minutos",
+      "timeDescription": "Qué se hizo",
+      "billable": "Facturable",
+      "logTime": "Registrar horas",
+      "conflict": "Alguien cambió este ticket al mismo tiempo. Recargamos la versión más reciente.",
+      "saveError": "No fue posible guardar el cambio."
+    },
+    "clients": {
+      "title": "Clientes",
+      "new": "Nuevo cliente",
+      "search": "Buscar cliente",
+      "loading": "Cargando…",
+      "empty": "Aún no hay clientes.",
+      "name": "Nombre",
+      "domain": "Dominio de correo",
+      "taxId": "Documento fiscal",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "duplicate": "Ya existe un cliente con ese documento o dominio.",
+      "error": "No fue posible guardar.",
+      "notFound": "Cliente no encontrado.",
+      "tickets": "Ver tickets",
+      "contacts": "Contactos",
+      "noContacts": "Aún no hay contactos."
+    },
+    "contracts": {
+      "title": "Contratos",
+      "new": "Nuevo contrato",
+      "empty": "Sin contratos.",
+      "code": "Código",
+      "name": "Nombre",
+      "type": "Tipo",
+      "startsOn": "Inicio",
+      "hoursIncluded": "Horas por período",
+      "recurringFee": "Cuota recurrente",
+      "hourlyRate": "Valor por hora",
+      "overageRate": "Hora excedente",
+      "save": "Guardar contrato",
+      "cancel": "Cancelar",
+      "duplicate": "Ya existe un contrato con ese código.",
+      "error": "No fue posible guardar el contrato.",
+      "period": "Período {from} a {to}",
+      "revenue": "Ingresos",
+      "cost": "Costo",
+      "margin": "Margen",
+      "types": {
+        "hours_bank": "Bolsa de horas",
+        "fixed_fee": "Tarifa fija",
+        "time_and_materials": "Por hora",
+        "support_plan": "Plan de soporte"
+      }
     }
   }
 }

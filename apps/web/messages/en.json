@@ -153,6 +153,162 @@
       "email": "Email",
       "org": "Organization",
       "role": "Role"
+    },
+    "open": "Open",
+    "goDesk": "Go to Desk"
+  },
+  "desk": {
+    "nav": {
+      "home": "Home",
+      "tickets": "Tickets",
+      "clients": "Clients",
+      "signOut": "Sign out",
+      "menu": "Menu"
+    },
+    "priority": {
+      "critical": "Critical",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "status": {
+      "new": "New",
+      "open": "In progress",
+      "pending_customer": "Waiting on customer",
+      "pending_vendor": "Waiting on vendor",
+      "on_hold": "On hold",
+      "resolved": "Resolved",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "sla": {
+      "none": "No SLA",
+      "breached": "Breached {ago}"
+    },
+    "tickets": {
+      "title": "Tickets",
+      "new": "New ticket",
+      "search": "Search by # or text",
+      "loading": "Loading tickets…",
+      "loadError": "Could not load tickets.",
+      "retry": "Try again",
+      "empty": "No tickets here.",
+      "more": "Load more",
+      "views": {
+        "active": "Open",
+        "mine": "Mine",
+        "unassigned": "Unassigned",
+        "all": "All"
+      },
+      "cols": {
+        "subject": "Subject",
+        "priority": "Priority",
+        "status": "Status",
+        "sla": "SLA due",
+        "created": "Opened"
+      },
+      "form": {
+        "title": "Open a ticket",
+        "subject": "Subject",
+        "description": "Description",
+        "client": "Client",
+        "noClient": "No client",
+        "contract": "Contract",
+        "noContract": "No contract",
+        "priority": "Priority",
+        "submit": "Open ticket",
+        "cancel": "Cancel",
+        "invalid": "Check the fields.",
+        "error": "Could not open the ticket."
+      }
+    },
+    "ticket": {
+      "title": "Ticket",
+      "loading": "Loading…",
+      "notFound": "Ticket not found.",
+      "loadError": "Could not load the ticket.",
+      "back": "Back",
+      "conversation": "Conversation",
+      "you": "You",
+      "internal": "internal note",
+      "author": {
+        "user": "Team",
+        "agent": "AI agent",
+        "system": "System",
+        "contact": "Customer"
+      },
+      "status": "Status",
+      "priority": "Priority",
+      "assignee": "Assignee",
+      "assignMe": "Take it",
+      "sla": "Resolution due",
+      "paused": "SLA paused while waiting.",
+      "priorityNow": "Current priority",
+      "client": "Client",
+      "noClient": "No client linked.",
+      "usage": "Contract usage",
+      "alert": {
+        "warning": "Contract above 80% of its hours.",
+        "exceeded": "Contract hours exceeded."
+      },
+      "reply": "Reply",
+      "replyPlaceholder": "Write the reply to the customer…",
+      "notePlaceholder": "Note visible to the team only…",
+      "internalNote": "Internal note",
+      "addNote": "Add note",
+      "send": "Send reply",
+      "time": "Time",
+      "minutes": "Minutes",
+      "timeDescription": "What was done",
+      "billable": "Billable",
+      "logTime": "Log time",
+      "conflict": "Someone changed this ticket at the same time. We reloaded the latest version.",
+      "saveError": "Could not save the change."
+    },
+    "clients": {
+      "title": "Clients",
+      "new": "New client",
+      "search": "Search clients",
+      "loading": "Loading…",
+      "empty": "No clients yet.",
+      "name": "Name",
+      "domain": "Email domain",
+      "taxId": "Tax ID",
+      "save": "Save",
+      "cancel": "Cancel",
+      "duplicate": "A client with this tax ID or domain already exists.",
+      "error": "Could not save.",
+      "notFound": "Client not found.",
+      "tickets": "See tickets",
+      "contacts": "Contacts",
+      "noContacts": "No contacts yet."
+    },
+    "contracts": {
+      "title": "Contracts",
+      "new": "New contract",
+      "empty": "No contracts.",
+      "code": "Code",
+      "name": "Name",
+      "type": "Type",
+      "startsOn": "Start",
+      "hoursIncluded": "Hours per period",
+      "recurringFee": "Recurring fee",
+      "hourlyRate": "Hourly rate",
+      "overageRate": "Overage rate",
+      "save": "Save contract",
+      "cancel": "Cancel",
+      "duplicate": "A contract with this code already exists.",
+      "error": "Could not save the contract.",
+      "period": "Period {from} to {to}",
+      "revenue": "Revenue",
+      "cost": "Cost",
+      "margin": "Margin",
+      "types": {
+        "hours_bank": "Hours bank",
+        "fixed_fee": "Fixed fee",
+        "time_and_materials": "Time and materials",
+        "support_plan": "Support plan"
+      }
     }
   }
 }

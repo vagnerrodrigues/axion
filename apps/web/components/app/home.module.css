@@ -26,3 +26,4 @@
 @keyframes sp { to { transform: rotate(360deg); } }
 @media (max-width: 640px) { .org { display: none; } .steps li { flex-wrap: wrap; } .soon { margin-inline-start: 48px; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.go { margin-inline-start: auto; flex: none; font-size: 13px; font-weight: 700; color: var(--ax-accent-contrast); background: var(--ax-accent); border-radius: 999px; padding: 5px 14px; text-decoration: none; }
