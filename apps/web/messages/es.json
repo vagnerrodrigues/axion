@@ -2,11 +2,157 @@
   "common": {
     "tagline": "La inteligencia detrás de cada operación.",
     "language": "Idioma",
-    "languages": { "pt-BR": "Português", "en": "English", "es": "Español" }
+    "languages": {
+      "pt-BR": "Português",
+      "en": "English",
+      "es": "Español"
+    }
   },
-  "home": {
-    "foundation": "Base de la plataforma en construcción: multi-tenant, identidad, auditoría e i18n.",
-    "signIn": "Iniciar sesión"
+  "auth": {
+    "meta": {
+      "title": "Acceder · AXION",
+      "description": "Accede a AXION, la Autonomous Operations Platform."
+    },
+    "brand": {
+      "tagline": "The intelligence behind every operation.",
+      "sub": "Personas y agentes inteligentes operando juntos, con datos integrados y decisiones trazables.",
+      "platform": "Autonomous Operations Platform"
+    },
+    "status": "Estado del servicio",
+    "language": "Idioma",
+    "login": {
+      "title": "Bienvenido de nuevo.",
+      "lead": "Accede a tu cuenta para continuar.",
+      "email": "Correo corporativo",
+      "emailPlaceholder": "nombre@empresa.com",
+      "password": "Contraseña",
+      "passwordPlaceholder": "Tu contraseña",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
+      "remember": "Mantener sesión iniciada",
+      "forgot": "¿Olvidaste tu contraseña?",
+      "submit": "Acceder a la plataforma",
+      "continueWith": "Continuar con {provider}",
+      "or": "o",
+      "sso": "Acceder con SSO empresarial",
+      "secure": "Acceso protegido · MFA según la política de tu empresa",
+      "ssoNotice": "{domain} usa inicio de sesión único con {provider}. Te redirigiremos al proveedor de tu empresa.",
+      "signingIn": "Autenticando…",
+      "redirecting": "Redirigiendo a {provider}…",
+      "firstAccess": "¿Primer acceso?",
+      "createOrg": "Crea tu organización"
+    },
+    "errors": {
+      "email": "Introduce un correo corporativo válido.",
+      "capsLock": "Bloq Mayús activado.",
+      "credentials": "Correo o contraseña incorrectos. {left, plural, one {Queda # intento.} other {Quedan # intentos.}}",
+      "rateLimited": "Demasiados intentos. Por seguridad, espera {seconds} s.",
+      "code": "Código inválido o caducado.",
+      "codeIncomplete": "Introduce los 6 dígitos.",
+      "generic": "No pudimos completarlo ahora. Inténtalo de nuevo en unos instantes.",
+      "ssoNotFound": "No encontramos SSO configurado para {domain}. Usa correo y contraseña o contacta al administrador.",
+      "credentialsPlain": "Correo o contraseña incorrectos."
+    },
+    "sso": {
+      "back": "Volver",
+      "title": "SSO empresarial",
+      "lead": "Introduce tu correo de trabajo. Identificaremos el proveedor de identidad de tu organización.",
+      "submit": "Continuar",
+      "protocols": "SAML 2.0 · OpenID Connect · Microsoft Entra ID · Okta · Google Workspace"
+    },
+    "mfa": {
+      "title": "Verificación en dos pasos",
+      "lead": "Introduce el código de 6 dígitos de tu app de autenticación para {email}.",
+      "digit": "Dígito {n}",
+      "trust": "Confiar en este dispositivo durante 30 días",
+      "submit": "Verificar",
+      "verifying": "Verificando…"
+    },
+    "tenant": {
+      "autoTitle": "Entrando en tu organización",
+      "autoLead": "Tienes acceso a {count, plural, one {# organización} other {# organizaciones}}. Abriendo la última que usaste.",
+      "pickTitle": "Elige la organización",
+      "pickLead": "Tu acceso y tus permisos cambian según la organización.",
+      "switch": "Cambiar de organización",
+      "entering": "Entrando en {name}…"
+    },
+    "forgot": {
+      "back": "Volver",
+      "title": "Recuperar acceso",
+      "lead": "Te enviaremos un enlace de restablecimiento válido durante 15 minutos.",
+      "submit": "Enviar enlace",
+      "sending": "Enviando…",
+      "sent": "Si existe una cuenta con ese correo, recibirás el enlace en unos instantes. Las cuentas con SSO restablecen la contraseña en el proveedor de la empresa."
+    },
+    "footer": {
+      "security": "Seguridad",
+      "privacy": "Privacidad",
+      "support": "Soporte"
+    },
+    "signup": {
+      "meta": {
+        "title": "Primer acceso · AXION",
+        "description": "Crea tu organización en AXION."
+      },
+      "title": "Primer acceso",
+      "lead": "Crea tu organización y la cuenta de administrador. Toma menos de un minuto.",
+      "name": "Tu nombre",
+      "email": "Correo corporativo",
+      "tenantName": "Nombre de la organización",
+      "passwordHelp": "Mínimo {min} caracteres ({count}/{min}).",
+      "submit": "Crear organización",
+      "creating": "Creando tu organización…",
+      "haveAccount": "¿Ya tienes cuenta?",
+      "signIn": "Acceder",
+      "errors": {
+        "name": "Introduce tu nombre.",
+        "org": "Introduce el nombre de la organización.",
+        "password": "Usa al menos {min} caracteres.",
+        "emailTaken": "Ya existe una cuenta con este correo. Accede con él o usa otro.",
+        "invalid": "Revisa los datos e inténtalo de nuevo."
+      }
+    }
   },
-  "auth": {}
+  "app": {
+    "hello": "Hola, {name}.",
+    "lead": "Estás en {org} como {role}. Empieza por aquí:",
+    "loading": "Cargando",
+    "loadError": "No pudimos cargar tu sesión.",
+    "retry": "Reintentar",
+    "signOut": "Salir",
+    "soon": "Próximamente",
+    "roles": {
+      "admin": "administrador",
+      "manager": "gestor",
+      "coordinator": "coordinador",
+      "technician": "técnico",
+      "requester": "solicitante"
+    },
+    "steps": {
+      "title": "Primeros pasos",
+      "mfa": {
+        "title": "Activa la verificación en dos pasos",
+        "body": "Protege tu cuenta con una app de autenticación."
+      },
+      "team": {
+        "title": "Invita a tu equipo",
+        "body": "Añade técnicos y gestores con el rol adecuado para cada uno."
+      },
+      "client": {
+        "title": "Registra tu primer cliente",
+        "body": "Clientes, contratos y horas contratadas en un solo lugar."
+      },
+      "ticket": {
+        "title": "Abre el primer ticket",
+        "body": "Mira cómo la IA clasifica, prioriza y sugiere la respuesta."
+      }
+    },
+    "account": {
+      "title": "Tu cuenta",
+      "name": "Nombre",
+      "email": "Correo",
+      "org": "Organización",
+      "role": "Rol"
+    }
+  }
 }

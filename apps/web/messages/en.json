@@ -2,11 +2,157 @@
   "common": {
     "tagline": "The intelligence behind every operation.",
     "language": "Language",
-    "languages": { "pt-BR": "Português", "en": "English", "es": "Español" }
+    "languages": {
+      "pt-BR": "Português",
+      "en": "English",
+      "es": "Español"
+    }
   },
-  "home": {
-    "foundation": "Platform foundation under construction: multi-tenancy, identity, audit and i18n.",
-    "signIn": "Sign in"
+  "auth": {
+    "meta": {
+      "title": "Sign in · AXION",
+      "description": "Sign in to AXION, the Autonomous Operations Platform."
+    },
+    "brand": {
+      "tagline": "The intelligence behind every operation.",
+      "sub": "People and intelligent agents operating together, with integrated data and traceable decisions.",
+      "platform": "Autonomous Operations Platform"
+    },
+    "status": "Service status",
+    "language": "Language",
+    "login": {
+      "title": "Welcome back.",
+      "lead": "Sign in to your account to continue.",
+      "email": "Work email",
+      "emailPlaceholder": "name@company.com",
+      "password": "Password",
+      "passwordPlaceholder": "Your password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "remember": "Keep me signed in",
+      "forgot": "Forgot password?",
+      "submit": "Sign in",
+      "continueWith": "Continue with {provider}",
+      "or": "or",
+      "sso": "Sign in with enterprise SSO",
+      "secure": "Protected access · MFA per your company's policy",
+      "ssoNotice": "{domain} uses single sign-on via {provider}. You'll be redirected to your company's provider.",
+      "signingIn": "Signing in…",
+      "redirecting": "Redirecting to {provider}…",
+      "firstAccess": "First time here?",
+      "createOrg": "Create your organization"
+    },
+    "errors": {
+      "email": "Enter a valid work email.",
+      "capsLock": "Caps Lock is on.",
+      "credentials": "Incorrect email or password. {left, plural, one {# attempt left.} other {# attempts left.}}",
+      "rateLimited": "Too many attempts. For your security, wait {seconds} s.",
+      "code": "Invalid or expired code.",
+      "codeIncomplete": "Enter all 6 digits.",
+      "generic": "We couldn't finish that right now. Try again in a moment.",
+      "ssoNotFound": "No SSO is set up for {domain}. Use email and password or contact your administrator.",
+      "credentialsPlain": "Incorrect email or password."
+    },
+    "sso": {
+      "back": "Back",
+      "title": "Enterprise SSO",
+      "lead": "Enter your work email. We'll find your organization's identity provider.",
+      "submit": "Continue",
+      "protocols": "SAML 2.0 · OpenID Connect · Microsoft Entra ID · Okta · Google Workspace"
+    },
+    "mfa": {
+      "title": "Two-step verification",
+      "lead": "Enter the 6-digit code from your authenticator app for {email}.",
+      "digit": "Digit {n}",
+      "trust": "Trust this device for 30 days",
+      "submit": "Verify",
+      "verifying": "Verifying…"
+    },
+    "tenant": {
+      "autoTitle": "Opening your organization",
+      "autoLead": "You have access to {count, plural, one {# organization} other {# organizations}}. Opening the one you used last.",
+      "pickTitle": "Choose an organization",
+      "pickLead": "Your access and permissions depend on the organization.",
+      "switch": "Switch organization",
+      "entering": "Opening {name}…"
+    },
+    "forgot": {
+      "back": "Back",
+      "title": "Recover access",
+      "lead": "We'll send a reset link that's valid for 15 minutes.",
+      "submit": "Send link",
+      "sending": "Sending…",
+      "sent": "If an account exists for that email, you'll get the link shortly. SSO accounts reset their password with the company's provider."
+    },
+    "footer": {
+      "security": "Security",
+      "privacy": "Privacy",
+      "support": "Support"
+    },
+    "signup": {
+      "meta": {
+        "title": "First access · AXION",
+        "description": "Create your organization on AXION."
+      },
+      "title": "First access",
+      "lead": "Create your organization and the administrator account. It takes less than a minute.",
+      "name": "Your name",
+      "email": "Work email",
+      "tenantName": "Organization name",
+      "passwordHelp": "At least {min} characters ({count}/{min}).",
+      "submit": "Create organization",
+      "creating": "Creating your organization…",
+      "haveAccount": "Already have an account?",
+      "signIn": "Sign in",
+      "errors": {
+        "name": "Enter your name.",
+        "org": "Enter the organization name.",
+        "password": "Use at least {min} characters.",
+        "emailTaken": "An account with this email already exists. Sign in with it or use another one.",
+        "invalid": "Check your details and try again."
+      }
+    }
   },
-  "auth": {}
+  "app": {
+    "hello": "Hi, {name}.",
+    "lead": "You're in {org} as {role}. Start here:",
+    "loading": "Loading",
+    "loadError": "We couldn't load your session.",
+    "retry": "Try again",
+    "signOut": "Sign out",
+    "soon": "Coming soon",
+    "roles": {
+      "admin": "administrator",
+      "manager": "manager",
+      "coordinator": "coordinator",
+      "technician": "technician",
+      "requester": "requester"
+    },
+    "steps": {
+      "title": "First steps",
+      "mfa": {
+        "title": "Turn on two-step verification",
+        "body": "Protect your account with an authenticator app."
+      },
+      "team": {
+        "title": "Invite your team",
+        "body": "Add technicians and managers with the right role for each."
+      },
+      "client": {
+        "title": "Add your first client",
+        "body": "Clients, contracts and contracted hours in one place."
+      },
+      "ticket": {
+        "title": "Open the first ticket",
+        "body": "Watch the AI classify, prioritize and suggest the reply."
+      }
+    },
+    "account": {
+      "title": "Your account",
+      "name": "Name",
+      "email": "Email",
+      "org": "Organization",
+      "role": "Role"
+    }
+  }
 }
