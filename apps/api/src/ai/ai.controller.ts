@@ -1,0 +1,32 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from "@nestjs/common";
+import { z } from "zod";
+import { Ctx, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
+import { ZodPipe } from "../common/zod.pipe.js";
+import { AiService } from "./ai.service.js";
+
+const uuid = new ParseUUIDPipe({ version: undefined });
+const decideSchema = z.object({ reason: z.string().trim().max(500).optional() });
+
+@Controller()
+@Tenant(...STAFF)
+export class AiController {
+  constructor(private readonly ai: AiService) {}
+
+  @Get("ai/status") status() { return this.ai.status(); }
+
+  @Get("tickets/:id/ai")
+  forTicket(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.ai.forTicket(c, id); }
+
+  @Post("tickets/:id/ai/triage")
+  triage(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.ai.triageTicket(c, id); }
+
+  @Post("ai/approvals/:id/approve") @HttpCode(200)
+  approve(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(decideSchema)) b: { reason?: string }) {
+    return this.ai.decide(c, id, true, b.reason);
+  }
+
+  @Post("ai/approvals/:id/reject") @HttpCode(200)
+  reject(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(decideSchema)) b: { reason?: string }) {
+    return this.ai.decide(c, id, false, b.reason);
+  }
+}

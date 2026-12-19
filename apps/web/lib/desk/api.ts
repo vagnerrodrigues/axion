@@ -62,3 +62,13 @@ export interface SlaPolicy {
   calendar: { name: string; timezone: string; hours: Record<string, [string, string][]> } | null;
   targets: SlaTarget[];
 }
+export interface AiTriageOutput {
+  summary: string; priority: Priority; type: string; category: string | null; language: string;
+  suggestedReply: string; confidence: number; rationale: string;
+}
+export interface AiRun { id: string; status: "succeeded" | "failed" | "refused"; model: string; provider: string; output: AiTriageOutput | null; error: string | null; createdAt: string; latencyMs: number }
+export interface AiApproval {
+  id: string; runId: string; action: string; status: "pending" | "approved" | "rejected" | "expired";
+  payload: { priority: Priority; type: string; categoryId: string | null }; decidedAt: string | null; createdAt: string;
+}
+export interface TicketAi { enabled: boolean; provider: string; model: string | null; runs: AiRun[]; approvals: AiApproval[] }

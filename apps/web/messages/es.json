@@ -265,7 +265,14 @@
       "billable": "Facturable",
       "logTime": "Registrar horas",
       "conflict": "Alguien cambió este ticket al mismo tiempo. Recargamos la versión más reciente.",
-      "saveError": "No fue posible guardar el cambio."
+      "saveError": "No fue posible guardar el cambio.",
+      "types": {
+        "incident": "Incidente",
+        "service_request": "Solicitud",
+        "problem": "Problema",
+        "change": "Cambio",
+        "question": "Consulta"
+      }
     },
     "clients": {
       "title": "Clientes",
@@ -335,6 +342,33 @@
         "sat": "Sáb",
         "sun": "Dom"
       }
+    },
+    "ai": {
+      "title": "IA del ticket",
+      "run": "Analizar con IA",
+      "rerun": "Analizar de nuevo",
+      "running": "Analizando…",
+      "hint": "La IA sugiere prioridad, tipo y un borrador de respuesta. Nada cambia sin su aprobación.",
+      "disabled": "IA no configurada en este entorno.",
+      "failed": "El análisis falló. Inténtelo de nuevo.",
+      "refused": "La IA no analizó este contenido.",
+      "quota": "Límite diario de análisis alcanzado.",
+      "decideError": "No se pudo registrar la decisión.",
+      "priority": "Prioridad sugerida",
+      "type": "Tipo",
+      "category": "Categoría",
+      "confidence": "Confianza",
+      "approve": "Aplicar sugerencia",
+      "reject": "Descartar",
+      "decided": {
+        "approved": "Sugerencia aplicada.",
+        "rejected": "Sugerencia descartada.",
+        "expired": "Reemplazada por un análisis más reciente.",
+        "pending": "Esperando decisión."
+      },
+      "draft": "Borrador de respuesta",
+      "useDraft": "Usar en la respuesta",
+      "footer": "Generado por {model}. Revise antes de enviar."
     }
   }
 }

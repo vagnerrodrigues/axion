@@ -348,3 +348,41 @@ export const kbChunks = pgTable("kb_chunks", {
   embeddingModel: text("embedding_model"),
   createdAt: ts("created_at"),
 });
+
+// ---- AI Core (0003) ----
+export const aiRunStatus = pgEnum("ai_run_status", ["succeeded", "failed", "refused"]);
+export const aiApprovalStatus = pgEnum("ai_approval_status", ["pending", "approved", "rejected", "expired"]);
+
+export const aiRuns = pgTable("ai_runs", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  kind: text("kind").notNull(),
+  targetType: text("target_type").notNull(),
+  targetId: uuid("target_id").notNull(),
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  promptVersion: text("prompt_version").notNull(),
+  status: aiRunStatus("status").notNull(),
+  output: jsonb("output"),
+  error: text("error"),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  latencyMs: integer("latency_ms").notNull().default(0),
+  requestedBy: uuid("requested_by"),
+  createdAt: ts("created_at"),
+});
+
+export const aiApprovals = pgTable("ai_approvals", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  runId: uuid("run_id").notNull(),
+  action: text("action").notNull(),
+  targetType: text("target_type").notNull(),
+  targetId: uuid("target_id").notNull(),
+  payload: jsonb("payload").notNull(),
+  status: aiApprovalStatus("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by"),
+  decidedAt: tsNull("decided_at"),
+  reason: text("reason"),
+  createdAt: ts("created_at"),
+});

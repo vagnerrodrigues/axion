@@ -82,6 +82,12 @@ services:
       API_PORT: "4000"
       WEB_ORIGIN: ${PUBLIC_URL:-http://localhost}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      # IA (ADR-010). Sem chave e sem AI_PROVIDER, a IA fica desligada.
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-claude-opus-5-5}
+      AI_EFFORT: ${AI_EFFORT:-low}
+      AI_DAILY_RUNS_PER_TENANT: ${AI_DAILY_RUNS_PER_TENANT:-500}
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

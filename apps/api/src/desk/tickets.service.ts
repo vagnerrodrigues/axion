@@ -114,7 +114,12 @@ export class TicketsService {
   }
 
   update(ctx: TenantCtx, id: string, input: UpdateTicket) {
-    return this.tx(ctx, async (tx) => {
+    return this.tx(ctx, (tx) => this.updateInTx(tx, ctx, id, input));
+  }
+
+  /** Mesma regra de update, dentro de uma transação já aberta (ex.: aprovar sugestão da IA). */
+  async updateInTx(tx: Tx, ctx: TenantCtx, id: string, input: UpdateTicket, meta?: Record<string, unknown>) {
+    {
       const [cur] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
       if (!cur) throw notFound("ticket");
       if (cur.version !== input.version) throw new ConflictException({ code: "version_conflict", currentVersion: cur.version });
@@ -149,11 +154,12 @@ export class TicketsService {
       const [row] = await tx.update(tickets).set(patch).where(and(eq(tickets.id, id), eq(tickets.version, input.version))).returning();
       if (!row) throw new ConflictException({ code: "version_conflict" });
       await this.log(tx, ctx, "ticket.updated", id, {
+        ...meta,
         changes: Object.fromEntries(Object.keys(changes).map((k) => [k, { from: (cur as Record<string, unknown>)[k], to: (changes as Record<string, unknown>)[k] }])),
       });
       const { search: _s, ...ticket } = row as typeof row & { search?: unknown };
       return ticket;
-    });
+    }
   }
 
   addMessage(ctx: TenantCtx, ticketId: string, input: CreateMessage) {

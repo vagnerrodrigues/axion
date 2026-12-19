@@ -1,0 +1,135 @@
+import { ConflictException, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { aiApprovals, aiRuns, clientOrgs, serviceCategories, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
+import { AuditService } from "../audit/audit.service.js";
+import { mapDbError, notFound } from "../common/errors.js";
+import type { TenantCtx } from "../common/tenant.guard.js";
+import { InjectDb } from "../db/db.module.js";
+import { TicketsService } from "../desk/tickets.service.js";
+import { AiGateway } from "./ai.gateway.js";
+
+const MAX_MSG = 4000;
+/** Mudança proposta pela triagem: só campos que a aprovação pode aplicar no chamado. */
+interface TriagePayload { priority: string; type: string; categoryId: string | null }
+
+@Injectable()
+export class AiService {
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly audit: AuditService,
+    private readonly gateway: AiGateway,
+    private readonly tickets: TicketsService,
+  ) {}
+
+  private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
+    return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
+  }
+
+  status() {
+    return { enabled: this.gateway.enabled, provider: this.gateway.provider, model: this.gateway.enabled ? this.gateway.model : null };
+  }
+
+  /** Roda a triagem. A chamada ao modelo fica fora da transação para não segurar conexão. */
+  async triageTicket(ctx: TenantCtx, ticketId: string) {
+    if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
+    const limit = Number(process.env.AI_DAILY_RUNS_PER_TENANT ?? 500);
+
+    const input = await this.tx(ctx, async (tx) => {
+      const [t] = await tx.select({ subject: tickets.subject, description: tickets.description, clientOrgId: tickets.clientOrgId })
+        .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+      if (!t) throw notFound("ticket");
+      const since = new Date(Date.now() - 24 * 3600_000);
+      const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(aiRuns).where(gte(aiRuns.createdAt, since)) as [{ n: number }];
+      if (n >= limit) throw new HttpException({ code: "ai_quota" }, HttpStatus.TOO_MANY_REQUESTS);
+      const msgs = await tx.select({ body: ticketMessages.body }).from(ticketMessages)
+        .where(and(eq(ticketMessages.ticketId, ticketId), eq(ticketMessages.visibility, "public")))
+        .orderBy(asc(ticketMessages.createdAt)).limit(5);
+      const cats = await tx.select({ id: serviceCategories.id, name: serviceCategories.name }).from(serviceCategories).limit(100);
+      const [client] = t.clientOrgId
+        ? await tx.select({ name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)).limit(1)
+        : [];
+      return {
+        cats,
+        triage: {
+          subject: t.subject,
+          description: t.description?.slice(0, MAX_MSG) ?? null,
+          customerMessages: msgs.map((m) => m.body.slice(0, MAX_MSG)),
+          clientName: client?.name ?? null,
+          categories: cats.map((c) => c.name),
+        },
+      };
+    });
+
+    const r = await this.gateway.triage(input.triage);
+
+    return this.tx(ctx, async (tx) => {
+      const [run] = await tx.insert(aiRuns).values({
+        tenantId: ctx.tenantId, kind: "ticket_triage", targetType: "ticket", targetId: ticketId,
+        provider: r.provider, model: r.model, promptVersion: r.promptVersion, status: r.status,
+        output: r.output, error: r.error, inputTokens: r.inputTokens, outputTokens: r.outputTokens,
+        latencyMs: r.latencyMs, requestedBy: ctx.identityId,
+      }).returning();
+      await this.audit.record(tx, {
+        tenantId: ctx.tenantId, actorType: "agent", actorId: null, action: "ai.ticket_triage", targetType: "ticket", targetId: ticketId,
+        metadata: { runId: run!.id, status: r.status, model: r.model, requestedBy: ctx.identityId }, ip: ctx.ip,
+      });
+      if (r.status !== "succeeded" || !r.output) return { run: run!, approval: null };
+
+      // Sugestão nova substitui a pendente anterior do mesmo chamado.
+      await tx.update(aiApprovals).set({ status: "expired", decidedAt: new Date() })
+        .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId), eq(aiApprovals.status, "pending")));
+      const catId = input.cats.find((c) => c.name === r.output!.category)?.id ?? null;
+      const payload: TriagePayload = { priority: r.output.priority, type: r.output.type, categoryId: catId };
+      const [approval] = await tx.insert(aiApprovals).values({
+        tenantId: ctx.tenantId, runId: run!.id, action: "ticket.apply_triage", targetType: "ticket", targetId: ticketId, payload,
+      }).returning();
+      return { run: run!, approval: approval! };
+    });
+  }
+
+  forTicket(ctx: TenantCtx, ticketId: string) {
+    return this.tx(ctx, async (tx) => {
+      const runs = await tx.select().from(aiRuns)
+        .where(and(eq(aiRuns.targetType, "ticket"), eq(aiRuns.targetId, ticketId))).orderBy(desc(aiRuns.createdAt)).limit(5);
+      const approvals = await tx.select().from(aiApprovals)
+        .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId))).orderBy(desc(aiApprovals.createdAt)).limit(10);
+      return { ...this.status(), runs, approvals };
+    });
+  }
+
+  /** Decisão humana. Aprovar aplica a mudança no chamado na mesma transação, com auditoria. */
+  decide(ctx: TenantCtx, approvalId: string, approve: boolean, reason?: string) {
+    return this.tx(ctx, async (tx) => {
+      const [ap] = await tx.select().from(aiApprovals).where(eq(aiApprovals.id, approvalId)).limit(1).for("update");
+      if (!ap) throw notFound("approval");
+      if (ap.status !== "pending") throw new ConflictException({ code: "already_decided", status: ap.status });
+      const now = new Date();
+      let ticket: unknown = null;
+      if (approve && ap.action === "ticket.apply_triage") {
+        const p = ap.payload as TriagePayload;
+        const [cur] = await tx.select({ version: tickets.version, priority: tickets.priority, type: tickets.type, categoryId: tickets.categoryId })
+          .from(tickets).where(eq(tickets.id, ap.targetId)).limit(1);
+        if (!cur) throw notFound("ticket");
+        const [run] = await tx.select({ model: aiRuns.model, output: aiRuns.output }).from(aiRuns).where(eq(aiRuns.id, ap.runId)).limit(1);
+        const changes: Record<string, unknown> = {};
+        if (p.priority !== cur.priority) changes.priority = p.priority;
+        if (p.type !== cur.type) changes.type = p.type;
+        if (p.categoryId && p.categoryId !== cur.categoryId) changes.categoryId = p.categoryId;
+        const confidence = (run?.output as { confidence?: number } | null)?.confidence ?? 0;
+        ticket = await this.tickets.updateInTx(tx, ctx, ap.targetId, { version: cur.version, ...changes } as never, { via: "ai_approval", approvalId });
+        await tx.update(tickets).set({
+          aiTriage: { model: run?.model ?? "", suggested: { ...p, categoryId: p.categoryId ?? undefined }, confidence, applied: true, at: now.toISOString() },
+        }).where(eq(tickets.id, ap.targetId));
+      }
+      const [row] = await tx.update(aiApprovals).set({
+        status: approve ? "approved" : "rejected", decidedBy: ctx.identityId, decidedAt: now, reason: reason ?? null,
+      }).where(eq(aiApprovals.id, approvalId)).returning();
+      await this.audit.record(tx, {
+        tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId,
+        action: approve ? "ai.approval.approved" : "ai.approval.rejected", targetType: ap.targetType, targetId: ap.targetId,
+        metadata: { approvalId, action: ap.action, payload: ap.payload, reason }, ip: ctx.ip,
+      });
+      return { approval: row!, ticket };
+    });
+  }
+}

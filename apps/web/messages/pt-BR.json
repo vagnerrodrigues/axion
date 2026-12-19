@@ -265,7 +265,14 @@
       "billable": "Faturável",
       "logTime": "Apontar horas",
       "conflict": "Alguém alterou este chamado ao mesmo tempo. Recarregamos a versão mais nova.",
-      "saveError": "Não foi possível salvar a alteração."
+      "saveError": "Não foi possível salvar a alteração.",
+      "types": {
+        "incident": "Incidente",
+        "service_request": "Requisição",
+        "problem": "Problema",
+        "change": "Mudança",
+        "question": "Dúvida"
+      }
     },
     "clients": {
       "title": "Clientes",
@@ -335,6 +342,33 @@
         "sat": "Sáb",
         "sun": "Dom"
       }
+    },
+    "ai": {
+      "title": "IA do chamado",
+      "run": "Analisar com IA",
+      "rerun": "Analisar de novo",
+      "running": "Analisando…",
+      "hint": "A IA sugere prioridade, tipo e um rascunho de resposta. Nada muda sem a sua aprovação.",
+      "disabled": "IA não configurada neste ambiente.",
+      "failed": "A análise falhou. Tente de novo.",
+      "refused": "A IA não analisou este conteúdo.",
+      "quota": "Limite diário de análises atingido.",
+      "decideError": "Não foi possível registrar a decisão.",
+      "priority": "Prioridade sugerida",
+      "type": "Tipo",
+      "category": "Categoria",
+      "confidence": "Confiança",
+      "approve": "Aplicar sugestão",
+      "reject": "Descartar",
+      "decided": {
+        "approved": "Sugestão aplicada.",
+        "rejected": "Sugestão descartada.",
+        "expired": "Substituída por uma análise mais nova.",
+        "pending": "Aguardando decisão."
+      },
+      "draft": "Rascunho de resposta",
+      "useDraft": "Usar na resposta",
+      "footer": "Gerado por {model}. Revise antes de enviar."
     }
   }
 }

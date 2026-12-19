@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError, PRIORITIES, STATUSES, type Client, type TicketDetail as T, type Usage } from "@/lib/desk/api";
+import { AiPanel } from "./AiPanel";
 import { useMe } from "./AppShell";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, SlaDue } from "./ui";
 
@@ -18,6 +19,7 @@ export function TicketDetail({ id }: { id: string }) {
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
 
   const apply = useCallback((tk: T) => {
     setTicket(tk);
@@ -64,10 +66,11 @@ export function TicketDetail({ id }: { id: string }) {
               <p className="whitespace-pre-wrap">{m.body}</p>
             </article>
           ))}
-          <Reply id={id} onDone={load} />
+          <Reply id={id} onDone={load} draft={draft} setDraft={setDraft} />
         </section>
 
         <aside className="space-y-4">
+          <AiPanel ticketId={id} onApplied={load} onUseDraft={setDraft} />
           <div className={`${card} space-y-3 p-4 text-sm`}>
             <label className="grid gap-1">{t("status")}
               <select className={input} value={ticket.status} onChange={(e) => patch({ status: e.target.value })}>
@@ -114,22 +117,21 @@ export function TicketDetail({ id }: { id: string }) {
   );
 }
 
-function Reply({ id, onDone }: { id: string; onDone: () => Promise<void> }) {
+function Reply({ id, onDone, draft, setDraft }: { id: string; onDone: () => Promise<void>; draft: string; setDraft: (v: string) => void }) {
   const t = useTranslations("desk.ticket");
   const [busy, setBusy] = useState(false);
   const [internal, setInternal] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const body = String(new FormData(form).get("body") ?? "").trim();
+    const body = draft.trim();
     if (!body) return;
     setBusy(true);
-    try { await api.post(`tickets/${id}/messages`, { body, visibility: internal ? "internal" : "public" }); form.reset(); await onDone(); }
+    try { await api.post(`tickets/${id}/messages`, { body, visibility: internal ? "internal" : "public" }); setDraft(""); await onDone(); }
     finally { setBusy(false); }
   }
   return (
     <form onSubmit={submit} className={`${card} space-y-3 p-4`}>
-      <textarea name="body" className={`${input} min-h-28`} placeholder={internal ? t("notePlaceholder") : t("replyPlaceholder")} aria-label={t("reply")} required />
+      <textarea name="body" value={draft} onChange={(e) => setDraft(e.target.value)} className={`${input} min-h-28`} placeholder={internal ? t("notePlaceholder") : t("replyPlaceholder")} aria-label={t("reply")} required />
       <div className="flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />{t("internalNote")}</label>
         <button className={btn} disabled={busy} type="submit">{internal ? t("addNote") : t("send")}</button>

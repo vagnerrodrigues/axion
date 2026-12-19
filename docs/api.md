@@ -24,3 +24,13 @@ Papéis: `admin`, `manager`, `coordinator`, `technician` (equipe). Valores finan
 
 Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `duplicate`,
 `invalid_reference`, `forbidden_role`, `tenant_not_selected`.
+
+## IA (ADR-010)
+
+| Método | Rota | Quem | O quê |
+|---|---|---|---|
+| GET | /v1/ai/status | equipe | IA ligada?, provedor e modelo |
+| GET | /v1/tickets/:id/ai | equipe | Últimas execuções e sugestões do chamado |
+| POST | /v1/tickets/:id/ai/triage | equipe | Roda a triagem; cria execução + sugestão pendente. 503 `ai_disabled`, 429 `ai_quota` |
+| POST | /v1/ai/approvals/:id/approve | equipe | Aplica a sugestão no chamado (mesma transação, auditado) |
+| POST | /v1/ai/approvals/:id/reject | equipe | Descarta a sugestão. `{ reason? }` |

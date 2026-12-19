@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@axion/db": "workspace:*",
     "@nestjs/common": "^12.7.2",
     "@nestjs/core": "^12.7.2",
