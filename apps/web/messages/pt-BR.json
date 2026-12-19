@@ -111,6 +111,34 @@
         "emailTaken": "Já existe uma conta com este e-mail. Entre com ele ou use outro.",
         "invalid": "Confira os dados e tente de novo."
       }
+    },
+    "invite": {
+      "meta": {
+        "title": "Convite · AXION",
+        "description": "Aceite o convite para entrar na organização."
+      },
+      "loading": "Verificando convite…",
+      "invalidTitle": "Convite indisponível",
+      "invalid": {
+        "missing": "O link está incompleto. Peça um novo convite a quem te convidou.",
+        "expired": "Este convite já foi usado, revogado ou expirou.",
+        "notFound": "Convite não encontrado. Confira o link.",
+        "error": "Não foi possível verificar o convite agora. Tente de novo."
+      },
+      "goLogin": "Ir para o login",
+      "title": "Entrar em {org}",
+      "leadNew": "Você foi convidado como {role} ({email}). Crie sua senha para começar.",
+      "leadExisting": "Você foi convidado como {role}. A conta {email} já existe: confirme sua senha para entrar.",
+      "wrongPassword": "Senha incorreta.",
+      "tooMany": "Muitas tentativas. Aguarde um minuto.",
+      "submit": "Aceitar convite",
+      "roles": {
+        "admin": "Administrador",
+        "manager": "Gerente",
+        "coordinator": "Coordenador",
+        "technician": "Técnico",
+        "requester": "Solicitante"
+      }
     }
   },
   "app": {
@@ -165,7 +193,8 @@
       "clients": "Clientes",
       "signOut": "Sair",
       "menu": "Menu",
-      "sla": "SLA"
+      "sla": "SLA",
+      "settings": "Configurações"
     },
     "priority": {
       "critical": "Crítica",
@@ -272,7 +301,9 @@
         "problem": "Problema",
         "change": "Mudança",
         "question": "Dúvida"
-      }
+      },
+      "unassigned": "Sem responsável",
+      "formerMember": "Ex-membro"
     },
     "clients": {
       "title": "Clientes",
@@ -411,6 +442,123 @@
           "body": "Prazos por prioridade e horário de atendimento."
         }
       }
+    }
+  },
+  "settings": {
+    "title": "Configurações",
+    "tabs": {
+      "profile": "Meu perfil",
+      "organization": "Organização",
+      "members": "Pessoas",
+      "teams": "Times",
+      "categories": "Categorias"
+    },
+    "profile": {
+      "title": "Meu perfil",
+      "name": "Nome",
+      "language": "Idioma",
+      "save": "Salvar",
+      "saved": "Salvo.",
+      "error": "Não foi possível salvar.",
+      "locales": {
+        "pt-BR": "Português (Brasil)",
+        "en": "English",
+        "es": "Español"
+      },
+      "passwordTitle": "Senha",
+      "passwordLead": "Ao trocar a senha, suas outras sessões são encerradas.",
+      "currentPassword": "Senha atual",
+      "newPassword": "Nova senha",
+      "changePassword": "Trocar senha",
+      "passwordChanged": "Senha alterada.",
+      "passwordWrong": "Senha atual incorreta.",
+      "passwordShort": "A nova senha precisa de pelo menos {min} caracteres.",
+      "tooMany": "Muitas tentativas. Aguarde um minuto."
+    },
+    "organization": {
+      "title": "Organização",
+      "lead": "Nome, idioma padrão, fuso horário (usado no SLA e nos indicadores) e moeda.",
+      "name": "Nome",
+      "defaultLocale": "Idioma padrão",
+      "timezone": "Fuso horário (IANA)",
+      "currency": "Moeda (ISO)",
+      "save": "Salvar",
+      "saved": "Salvo.",
+      "invalid": "Confira os campos: fuso ou moeda inválidos.",
+      "error": "Não foi possível salvar."
+    },
+    "members": {
+      "title": "Pessoas",
+      "inviteTitle": "Convidar pessoa",
+      "inviteLead": "Gere um link de convite válido por 7 dias e envie para a pessoa.",
+      "email": "E-mail",
+      "role": "Papel",
+      "invite": "Gerar convite",
+      "linkReady": "Convite criado. Copie o link e envie para a pessoa:",
+      "link": "Link do convite",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "linkOnce": "Por segurança, o link só aparece agora. Se perder, revogue e gere outro.",
+      "expires": "expira em {when}",
+      "revoke": "Revogar",
+      "name": "Nome",
+      "mfa": "MFA",
+      "mfaOn": "Ativo",
+      "mfaOff": "Desligado",
+      "status": "Status",
+      "active": "Ativo",
+      "inactive": "Desativado",
+      "you": "você",
+      "roleOf": "Papel de {name}",
+      "deactivate": "Desativar",
+      "reactivate": "Reativar",
+      "updated": "Atualizado.",
+      "empty": "Ninguém por aqui ainda.",
+      "lastAdmin": "A organização precisa de pelo menos um administrador ativo.",
+      "alreadyMember": "Essa pessoa já faz parte da organização.",
+      "forbiddenRole": "Só administradores podem mexer no papel de administrador.",
+      "duplicateInvite": "Já existe um convite aberto para esse e-mail.",
+      "error": "Não foi possível concluir."
+    },
+    "teams": {
+      "title": "Times",
+      "lead": "Filas de atendimento. Líderes recebem a visão do time.",
+      "new": "Novo time",
+      "name": "Nome",
+      "description": "Descrição",
+      "members": "Membros",
+      "lead_": "líder",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "edit": "Editar",
+      "empty": "Nenhum time criado.",
+      "noMembers": "Sem membros.",
+      "duplicate": "Já existe um time com esse nome.",
+      "error": "Não foi possível salvar."
+    },
+    "categories": {
+      "title": "Categorias",
+      "lead": "Classificação dos chamados, com time e prioridade padrão.",
+      "new": "Nova categoria",
+      "name": "Nome",
+      "parent": "Categoria pai",
+      "team": "Time padrão",
+      "priority": "Prioridade padrão",
+      "none": "Nenhum",
+      "active": "Ativa",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "edit": "Editar",
+      "empty": "Nenhuma categoria criada.",
+      "duplicate": "Já existe uma categoria com esse nome.",
+      "error": "Não foi possível salvar."
+    },
+    "roles": {
+      "admin": "Administrador",
+      "manager": "Gerente",
+      "coordinator": "Coordenador",
+      "technician": "Técnico",
+      "requester": "Solicitante"
     }
   }
 }

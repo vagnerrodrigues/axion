@@ -111,6 +111,34 @@
         "emailTaken": "Ya existe una cuenta con este correo. Accede con él o usa otro.",
         "invalid": "Revisa los datos e inténtalo de nuevo."
       }
+    },
+    "invite": {
+      "meta": {
+        "title": "Invitación · AXION",
+        "description": "Acepta la invitación para unirte a la organización."
+      },
+      "loading": "Verificando invitación…",
+      "invalidTitle": "Invitación no disponible",
+      "invalid": {
+        "missing": "El enlace está incompleto. Pide una nueva invitación a quien te invitó.",
+        "expired": "Esta invitación ya se usó, fue revocada o expiró.",
+        "notFound": "Invitación no encontrada. Revisa el enlace.",
+        "error": "No pudimos verificar la invitación ahora. Inténtalo de nuevo."
+      },
+      "goLogin": "Ir al inicio de sesión",
+      "title": "Unirte a {org}",
+      "leadNew": "Te invitaron como {role} ({email}). Crea tu contraseña para empezar.",
+      "leadExisting": "Te invitaron como {role}. La cuenta {email} ya existe: confirma tu contraseña para entrar.",
+      "wrongPassword": "Contraseña incorrecta.",
+      "tooMany": "Demasiados intentos. Espera un minuto.",
+      "submit": "Aceptar invitación",
+      "roles": {
+        "admin": "Administrador",
+        "manager": "Gerente",
+        "coordinator": "Coordinador",
+        "technician": "Técnico",
+        "requester": "Solicitante"
+      }
     }
   },
   "app": {
@@ -165,7 +193,8 @@
       "clients": "Clientes",
       "signOut": "Cerrar sesión",
       "menu": "Menú",
-      "sla": "SLA"
+      "sla": "SLA",
+      "settings": "Configuración"
     },
     "priority": {
       "critical": "Crítica",
@@ -272,7 +301,9 @@
         "problem": "Problema",
         "change": "Cambio",
         "question": "Consulta"
-      }
+      },
+      "unassigned": "Sin responsable",
+      "formerMember": "Exmiembro"
     },
     "clients": {
       "title": "Clientes",
@@ -411,6 +442,123 @@
           "body": "Plazos por prioridad y horario de atención."
         }
       }
+    }
+  },
+  "settings": {
+    "title": "Configuración",
+    "tabs": {
+      "profile": "Mi perfil",
+      "organization": "Organización",
+      "members": "Personas",
+      "teams": "Equipos",
+      "categories": "Categorías"
+    },
+    "profile": {
+      "title": "Mi perfil",
+      "name": "Nombre",
+      "language": "Idioma",
+      "save": "Guardar",
+      "saved": "Guardado.",
+      "error": "No se pudo guardar.",
+      "locales": {
+        "pt-BR": "Português (Brasil)",
+        "en": "English",
+        "es": "Español"
+      },
+      "passwordTitle": "Contraseña",
+      "passwordLead": "Al cambiar la contraseña, se cierran tus otras sesiones.",
+      "currentPassword": "Contraseña actual",
+      "newPassword": "Nueva contraseña",
+      "changePassword": "Cambiar contraseña",
+      "passwordChanged": "Contraseña cambiada.",
+      "passwordWrong": "La contraseña actual es incorrecta.",
+      "passwordShort": "La nueva contraseña necesita al menos {min} caracteres.",
+      "tooMany": "Demasiados intentos. Espera un minuto."
+    },
+    "organization": {
+      "title": "Organización",
+      "lead": "Nombre, idioma predeterminado, zona horaria (usada en SLA e indicadores) y moneda.",
+      "name": "Nombre",
+      "defaultLocale": "Idioma predeterminado",
+      "timezone": "Zona horaria (IANA)",
+      "currency": "Moneda (ISO)",
+      "save": "Guardar",
+      "saved": "Guardado.",
+      "invalid": "Revisa los campos: zona horaria o moneda no válidas.",
+      "error": "No se pudo guardar."
+    },
+    "members": {
+      "title": "Personas",
+      "inviteTitle": "Invitar persona",
+      "inviteLead": "Genera un enlace de invitación válido por 7 días y envíalo a la persona.",
+      "email": "Correo",
+      "role": "Rol",
+      "invite": "Generar invitación",
+      "linkReady": "Invitación creada. Copia el enlace y envíalo a la persona:",
+      "link": "Enlace de invitación",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "linkOnce": "Por seguridad, el enlace solo aparece ahora. Si lo pierdes, revócalo y genera otro.",
+      "expires": "expira el {when}",
+      "revoke": "Revocar",
+      "name": "Nombre",
+      "mfa": "MFA",
+      "mfaOn": "Activo",
+      "mfaOff": "Desactivado",
+      "status": "Estado",
+      "active": "Activo",
+      "inactive": "Desactivado",
+      "you": "tú",
+      "roleOf": "Rol de {name}",
+      "deactivate": "Desactivar",
+      "reactivate": "Reactivar",
+      "updated": "Actualizado.",
+      "empty": "Todavía no hay nadie.",
+      "lastAdmin": "La organización necesita al menos un administrador activo.",
+      "alreadyMember": "Esta persona ya forma parte de la organización.",
+      "forbiddenRole": "Solo los administradores pueden cambiar el rol de administrador.",
+      "duplicateInvite": "Ya existe una invitación abierta para este correo.",
+      "error": "No se pudo completar."
+    },
+    "teams": {
+      "title": "Equipos",
+      "lead": "Colas de atención. Los líderes ven el equipo.",
+      "new": "Nuevo equipo",
+      "name": "Nombre",
+      "description": "Descripción",
+      "members": "Miembros",
+      "lead_": "líder",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "edit": "Editar",
+      "empty": "No hay equipos.",
+      "noMembers": "Sin miembros.",
+      "duplicate": "Ya existe un equipo con ese nombre.",
+      "error": "No se pudo guardar."
+    },
+    "categories": {
+      "title": "Categorías",
+      "lead": "Clasificación de tickets, con equipo y prioridad predeterminados.",
+      "new": "Nueva categoría",
+      "name": "Nombre",
+      "parent": "Categoría padre",
+      "team": "Equipo predeterminado",
+      "priority": "Prioridad predeterminada",
+      "none": "Ninguno",
+      "active": "Activa",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "edit": "Editar",
+      "empty": "No hay categorías.",
+      "duplicate": "Ya existe una categoría con ese nombre.",
+      "error": "No se pudo guardar."
+    },
+    "roles": {
+      "admin": "Administrador",
+      "manager": "Gerente",
+      "coordinator": "Coordinador",
+      "technician": "Técnico",
+      "requester": "Solicitante"
     }
   }
 }

@@ -15,6 +15,7 @@ const NAV = [
   { href: "/tickets", key: "tickets" },
   { href: "/clients", key: "clients" },
   { href: "/sla", key: "sla" },
+  { href: "/settings", key: "settings" },
 ] as const;
 
 /** Moldura das telas logadas: confere a sessão, mostra navegação e organização. */

@@ -26,6 +26,8 @@ export const api = {
   get: <T,>(p: string) => request<T>("GET", p),
   post: <T,>(p: string, b: unknown) => request<T>("POST", p, b),
   patch: <T,>(p: string, b: unknown) => request<T>("PATCH", p, b),
+  put: <T,>(p: string, b: unknown) => request<T>("PUT", p, b),
+  del: (p: string) => request<void>("DELETE", p),
 };
 
 export type Priority = "critical" | "high" | "medium" | "low";
@@ -86,3 +88,13 @@ export interface Cockpit {
   topClients: { id: string; name: string; open: number }[];
   urgent: { id: string; number: number; subject: string; priority: Priority; status: Status; resolutionDueAt: string; resolutionBreached: boolean }[];
 }
+
+// ---- Equipe e administração ----
+export type Role = "admin" | "manager" | "coordinator" | "technician" | "requester";
+export const ROLES: Role[] = ["admin", "manager", "coordinator", "technician", "requester"];
+export interface Person { identityId: string; name: string; role: Role }
+export interface Member { identityId: string; name: string; email: string; role: Role; deactivatedAt: string | null; createdAt: string; mfa: boolean }
+export interface Invitation { id: string; email: string; role: Role; expiresAt: string; createdAt: string; token?: string }
+export interface Team { id: string; name: string; description: string | null; members: { identityId: string; isLead: boolean }[] }
+export interface Category { id: string; name: string; description: string | null; parentId: string | null; defaultTeamId: string | null; defaultPriority: Priority | null; active: boolean }
+export interface TenantInfo { id: string; name: string; defaultLocale: string; timezone: string; currency: string }

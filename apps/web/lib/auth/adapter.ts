@@ -74,6 +74,7 @@ const setToken = (t: string) => { try { sessionStorage.setItem(SESSION_KEY, t); 
 const clearToken = () => { try { sessionStorage.removeItem(SESSION_KEY); } catch {} };
 export const hasSession = () => !!getToken();
 export const getSessionToken = getToken;
+export const setSessionToken = setToken;
 
 /* ------------------------------------------------------------------ */
 /* Mock: any email + password of 8+ chars, any 6-digit code.            */

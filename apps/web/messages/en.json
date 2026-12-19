@@ -111,6 +111,34 @@
         "emailTaken": "An account with this email already exists. Sign in with it or use another one.",
         "invalid": "Check your details and try again."
       }
+    },
+    "invite": {
+      "meta": {
+        "title": "Invitation · AXION",
+        "description": "Accept the invitation to join the organization."
+      },
+      "loading": "Checking invitation…",
+      "invalidTitle": "Invitation unavailable",
+      "invalid": {
+        "missing": "The link is incomplete. Ask whoever invited you for a new one.",
+        "expired": "This invitation was already used, revoked or has expired.",
+        "notFound": "Invitation not found. Check the link.",
+        "error": "We couldn't check the invitation right now. Try again."
+      },
+      "goLogin": "Go to sign in",
+      "title": "Join {org}",
+      "leadNew": "You were invited as {role} ({email}). Create your password to get started.",
+      "leadExisting": "You were invited as {role}. The account {email} already exists: confirm your password to join.",
+      "wrongPassword": "Wrong password.",
+      "tooMany": "Too many attempts. Wait a minute.",
+      "submit": "Accept invitation",
+      "roles": {
+        "admin": "Administrator",
+        "manager": "Manager",
+        "coordinator": "Coordinator",
+        "technician": "Technician",
+        "requester": "Requester"
+      }
     }
   },
   "app": {
@@ -165,7 +193,8 @@
       "clients": "Clients",
       "signOut": "Sign out",
       "menu": "Menu",
-      "sla": "SLA"
+      "sla": "SLA",
+      "settings": "Settings"
     },
     "priority": {
       "critical": "Critical",
@@ -272,7 +301,9 @@
         "problem": "Problem",
         "change": "Change",
         "question": "Question"
-      }
+      },
+      "unassigned": "Unassigned",
+      "formerMember": "Former member"
     },
     "clients": {
       "title": "Clients",
@@ -411,6 +442,123 @@
           "body": "Targets by priority and service hours."
         }
       }
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "tabs": {
+      "profile": "My profile",
+      "organization": "Organization",
+      "members": "People",
+      "teams": "Teams",
+      "categories": "Categories"
+    },
+    "profile": {
+      "title": "My profile",
+      "name": "Name",
+      "language": "Language",
+      "save": "Save",
+      "saved": "Saved.",
+      "error": "Couldn't save.",
+      "locales": {
+        "pt-BR": "Português (Brasil)",
+        "en": "English",
+        "es": "Español"
+      },
+      "passwordTitle": "Password",
+      "passwordLead": "Changing your password signs out your other sessions.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "changePassword": "Change password",
+      "passwordChanged": "Password changed.",
+      "passwordWrong": "Current password is wrong.",
+      "passwordShort": "The new password needs at least {min} characters.",
+      "tooMany": "Too many attempts. Wait a minute."
+    },
+    "organization": {
+      "title": "Organization",
+      "lead": "Name, default language, time zone (used for SLA and indicators) and currency.",
+      "name": "Name",
+      "defaultLocale": "Default language",
+      "timezone": "Time zone (IANA)",
+      "currency": "Currency (ISO)",
+      "save": "Save",
+      "saved": "Saved.",
+      "invalid": "Check the fields: invalid time zone or currency.",
+      "error": "Couldn't save."
+    },
+    "members": {
+      "title": "People",
+      "inviteTitle": "Invite someone",
+      "inviteLead": "Create an invitation link valid for 7 days and send it to the person.",
+      "email": "Email",
+      "role": "Role",
+      "invite": "Create invitation",
+      "linkReady": "Invitation created. Copy the link and send it to the person:",
+      "link": "Invitation link",
+      "copy": "Copy",
+      "copied": "Copied",
+      "linkOnce": "For security, the link is shown only now. If you lose it, revoke and create another.",
+      "expires": "expires {when}",
+      "revoke": "Revoke",
+      "name": "Name",
+      "mfa": "MFA",
+      "mfaOn": "On",
+      "mfaOff": "Off",
+      "status": "Status",
+      "active": "Active",
+      "inactive": "Deactivated",
+      "you": "you",
+      "roleOf": "Role of {name}",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "updated": "Updated.",
+      "empty": "No one here yet.",
+      "lastAdmin": "The organization needs at least one active administrator.",
+      "alreadyMember": "This person is already in the organization.",
+      "forbiddenRole": "Only administrators can change the administrator role.",
+      "duplicateInvite": "There is already an open invitation for this email.",
+      "error": "Couldn't complete."
+    },
+    "teams": {
+      "title": "Teams",
+      "lead": "Service queues. Leads get the team view.",
+      "new": "New team",
+      "name": "Name",
+      "description": "Description",
+      "members": "Members",
+      "lead_": "lead",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "empty": "No teams yet.",
+      "noMembers": "No members.",
+      "duplicate": "A team with this name already exists.",
+      "error": "Couldn't save."
+    },
+    "categories": {
+      "title": "Categories",
+      "lead": "Ticket classification, with default team and priority.",
+      "new": "New category",
+      "name": "Name",
+      "parent": "Parent category",
+      "team": "Default team",
+      "priority": "Default priority",
+      "none": "None",
+      "active": "Active",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "empty": "No categories yet.",
+      "duplicate": "A category with this name already exists.",
+      "error": "Couldn't save."
+    },
+    "roles": {
+      "admin": "Administrator",
+      "manager": "Manager",
+      "coordinator": "Coordinator",
+      "technician": "Technician",
+      "requester": "Requester"
     }
   }
 }

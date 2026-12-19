@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "@/i18n/navigation";
-import { api, ApiError, PRIORITIES, STATUSES, type Client, type TicketDetail as T, type Usage } from "@/lib/desk/api";
+import { api, ApiError, PRIORITIES, STATUSES, type Client, type Person, type TicketDetail as T, type Usage } from "@/lib/desk/api";
 import { AiPanel } from "./AiPanel";
 import { useMe } from "./AppShell";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, SlaDue } from "./ui";
@@ -20,6 +20,7 @@ export function TicketDetail({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [people, setPeople] = useState<Person[]>([]);
 
   const apply = useCallback((tk: T) => {
     setTicket(tk);
@@ -28,6 +29,11 @@ export function TicketDetail({ id }: { id: string }) {
   }, []);
   const fail = useCallback((e: unknown) => setError(e instanceof ApiError && e.status === 404 ? t("notFound") : t("loadError")), [t]);
   const load = useCallback(() => api.get<T>(`tickets/${id}`).then(apply, fail), [id, apply, fail]);
+  useEffect(() => {
+    let alive = true;
+    api.get<Person[]>("people").then((p) => alive && setPeople(p.filter((x) => x.role !== "requester")), () => {});
+    return () => { alive = false; };
+  }, []);
   useEffect(() => {
     let alive = true;
     api.get<T>(`tickets/${id}`).then((tk) => alive && apply(tk), (e) => alive && fail(e));
@@ -82,11 +88,16 @@ export function TicketDetail({ id }: { id: string }) {
                 {PRIORITIES.map((p) => <option key={p} value={p}>{tp(p)}</option>)}
               </select>
             </label>
-            <div className="flex items-center justify-between">
-              <span className="text-ax-muted">{t("assignee")}</span>
-              {ticket.assigneeId === me.identity.id ? <span>{t("you")}</span>
-                : <button className="text-ax-accent hover:underline" type="button" onClick={() => patch({ assigneeId: me.identity.id })}>{t("assignMe")}</button>}
-            </div>
+            <label className="grid gap-1">
+              <span className="flex items-center justify-between">{t("assignee")}
+                {ticket.assigneeId !== me.identity.id && <button className="text-xs text-ax-accent hover:underline" type="button" onClick={() => patch({ assigneeId: me.identity.id })}>{t("assignMe")}</button>}
+              </span>
+              <select className={input} value={ticket.assigneeId ?? ""} onChange={(e) => patch({ assigneeId: e.target.value || null })}>
+                <option value="">{t("unassigned")}</option>
+                {people.map((p) => <option key={p.identityId} value={p.identityId}>{p.identityId === me.identity.id ? `${p.name} (${t("you")})` : p.name}</option>)}
+                {ticket.assigneeId && !people.some((p) => p.identityId === ticket.assigneeId) && <option value={ticket.assigneeId}>{t("formerMember")}</option>}
+              </select>
+            </label>
             <div className="flex items-center justify-between"><span className="text-ax-muted">{t("sla")}</span><SlaDue t={ticket} /></div>
             {ticket.slaPausedAt && <p className="text-xs text-ax-muted">{t("paused")}</p>}
             <div className="flex items-center justify-between"><span className="text-ax-muted">{t("priorityNow")}</span><PriorityBadge p={ticket.priority} /></div>
