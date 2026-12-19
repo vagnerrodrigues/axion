@@ -125,6 +125,7 @@ export function LoginForm() {
       if (err.code === "invalid_code") return target({ key: "errors.code", tone: "err" });
       if (err.code === "tenant_pending") return target({ key: "errors.tenantPending", tone: "err" });
       if (err.code === "tenant_rejected") return target({ key: "errors.tenantRejected", tone: "err" });
+      if (err.code === "trial_expired") return target({ key: "errors.trialExpired", tone: "err" });
       if (err.code === "no_tenant") return target({ key: "errors.noTenant", tone: "err" });
     }
     target({ key: "errors.generic", tone: "err" });

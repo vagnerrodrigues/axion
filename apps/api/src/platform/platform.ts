@@ -1,9 +1,9 @@
 import {
   type CanActivate, Body, ConflictException, Controller, type ExecutionContext, ForbiddenException, Get, HttpCode, Injectable,
-  Module, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, UseGuards,
+  Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { identities, invitations, memberships, tenants, withContext, type Db } from "@axion/db";
 import type { Request } from "express";
 import { z } from "zod";
@@ -15,6 +15,7 @@ import { hashToken, newSessionToken } from "../auth/tokens.js";
 import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import { InjectDb } from "../db/db.module.js";
+import { MODULE_KEYS, resolveModules } from "./modules.js";
 
 const INVITE_TTL_MS = 7 * 24 * 3_600_000;
 type Req = Request & { auth?: AuthContext };
@@ -45,9 +46,36 @@ export const createTenantSchema = z.object({
 });
 type CreateTenant = z.infer<typeof createTenantSchema>;
 
+const limit = z.number().int().min(0).max(1_000_000).nullable();
+export const updateTenantSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  defaultLocale: z.enum(["pt-BR", "en", "es"]),
+  timezone: z.string().trim().min(1).max(64),
+  plan: z.enum(["trial", "starter", "pro", "enterprise"]),
+  trialEndsAt: z.iso.datetime({ offset: true }).nullable(),
+  maxUsers: limit.refine((v) => v !== 0, "min 1"),
+  aiDailyRuns: limit,
+  modules: z.partialRecord(z.enum(MODULE_KEYS as [string, ...string[]]), z.boolean()),
+  notes: z.string().max(4000).nullable(),
+}).partial().refine((v) => Object.keys(v).length > 0, "empty");
+type UpdateTenant = z.infer<typeof updateTenantSchema>;
+
+export const adminInviteSchema = z.object({
+  email: z.email().max(254),
+  role: z.enum(["admin", "manager", "coordinator", "technician", "requester"]).default("admin"),
+});
+type AdminInvite = z.infer<typeof adminInviteSchema>;
+
 interface TenantRow {
   id: string; name: string; slug: string; status: "active" | "suspended"; created_at: Date; suspended_at: Date | null;
   members: string; admins: string; tickets: string; open_tickets: string; tickets_30d: string; ai_runs_30d: string; last_activity: Date | null;
+  plan: string; trial_ends_at: Date | null; max_users: number | null;
+}
+interface DetailRow {
+  id: string; name: string; slug: string; status: string; created_at: Date; suspended_at: Date | null; default_locale: string;
+  timezone: string; currency: string; plan: string; trial_ends_at: Date | null; max_users: number | null; ai_daily_runs: number | null;
+  modules: Record<string, boolean>; platform_notes: string | null; members: string; open_invitations: string; tickets: string;
+  open_tickets: string; clients: string; ai_runs_today: string; hours_month: string;
 }
 
 @Injectable()
@@ -64,7 +92,98 @@ export class PlatformService {
       id: r.id, name: r.name, slug: r.slug, status: r.status, createdAt: r.created_at, suspendedAt: r.suspended_at,
       members: Number(r.members), admins: Number(r.admins), tickets: Number(r.tickets), openTickets: Number(r.open_tickets),
       tickets30d: Number(r.tickets_30d), aiRuns30d: Number(r.ai_runs_30d), lastActivity: r.last_activity,
+      plan: r.plan, trialEndsAt: r.trial_ends_at, maxUsers: r.max_users,
     }));
+  }
+
+  // ---- Detalhe e gestão de uma organização ----
+  async detail(identityId: string, tenantId: string) {
+    const [r] = await this.asOperator(identityId, (tx) => tx.execute(sql`SELECT * FROM platform_tenant_detail(${tenantId})`)) as unknown as DetailRow[];
+    if (!r) throw new NotFoundException({ code: "not_found" });
+    return {
+      id: r.id, name: r.name, slug: r.slug, status: r.status, createdAt: r.created_at, suspendedAt: r.suspended_at,
+      defaultLocale: r.default_locale, timezone: r.timezone, currency: r.currency, plan: r.plan, trialEndsAt: r.trial_ends_at,
+      maxUsers: r.max_users, aiDailyRuns: r.ai_daily_runs, modules: resolveModules(r.modules), notes: r.platform_notes,
+      usage: {
+        members: Number(r.members), openInvitations: Number(r.open_invitations), tickets: Number(r.tickets), openTickets: Number(r.open_tickets),
+        clients: Number(r.clients), aiRunsToday: Number(r.ai_runs_today), hoursMonth: Math.round(Number(r.hours_month) * 10) / 10,
+      },
+    };
+  }
+
+  async update(identityId: string, tenantId: string, input: UpdateTenant, ip: string | null) {
+    const before = await this.detail(identityId, tenantId);
+    await this.asOperator(identityId, (tx) => tx.execute(sql`SELECT platform_update_tenant(${tenantId}, ${JSON.stringify(input)}::jsonb)`));
+    // A nota interna não vai para a auditoria do cliente (só registra que mudou).
+    const { notes, ...changes } = input;
+    const from = Object.fromEntries(Object.keys(changes).map((k) => [k, (before as Record<string, unknown>)[k]]));
+    await withContext(this.db, { tenantId, identityId }, (tx) => this.audit.record(tx, {
+      tenantId, actorType: "user", actorId: identityId, action: "platform.tenant_updated", targetType: "tenant", targetId: tenantId,
+      metadata: { platform: true, from, to: changes, notesChanged: notes !== undefined }, ip,
+    }));
+    return this.detail(identityId, tenantId);
+  }
+
+  async members(identityId: string, tenantId: string) {
+    const rows = await this.asOperator(identityId, (tx) => tx.execute(sql`SELECT * FROM platform_tenant_members(${tenantId})`)) as unknown as {
+      identity_id: string; name: string; email: string; role: string; deactivated_at: Date | null; mfa: boolean; created_at: Date; last_login: Date | null;
+    }[];
+    return rows.map((r) => ({ identityId: r.identity_id, name: r.name, email: r.email, role: r.role, active: !r.deactivated_at, mfa: r.mfa, since: r.created_at, lastLogin: r.last_login }));
+  }
+
+  async auditLog(identityId: string, tenantId: string, lim: number) {
+    const rows = await this.asOperator(identityId, (tx) => tx.execute(sql`SELECT * FROM platform_tenant_audit(${tenantId}, ${lim})`)) as unknown as {
+      id: string; actor_type: string; actor_name: string | null; action: string; target_type: string | null; target_id: string | null; metadata: unknown; created_at: Date;
+    }[];
+    return rows.map((r) => ({ id: String(r.id), actorType: r.actor_type, actorName: r.actor_name, action: r.action, targetType: r.target_type, targetId: r.target_id, metadata: r.metadata, at: r.created_at }));
+  }
+
+  private async assertTenant(identityId: string, tenantId: string) { await this.detail(identityId, tenantId); }
+
+  async invitations(identityId: string, tenantId: string) {
+    await this.assertTenant(identityId, tenantId);
+    return withContext(this.db, { tenantId, identityId }, (tx) =>
+      tx.select({ id: invitations.id, email: invitations.email, role: invitations.role, expiresAt: invitations.expiresAt, createdAt: invitations.createdAt })
+        .from(invitations)
+        .where(and(eq(invitations.tenantId, tenantId), isNull(invitations.acceptedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date())))
+        .orderBy(desc(invitations.createdAt)).limit(100));
+  }
+
+  /** Gera (ou regenera) o convite de uma pessoa: o convite aberto anterior para o mesmo e-mail é revogado. */
+  async invite(identityId: string, tenantId: string, input: AdminInvite, ip: string | null) {
+    await this.assertTenant(identityId, tenantId);
+    const token = newSessionToken();
+    const inv = await withContext(this.db, { tenantId, identityId }, async (tx) => {
+      await tx.update(invitations).set({ revokedAt: new Date() })
+        .where(and(eq(invitations.tenantId, tenantId), eq(invitations.email, input.email), isNull(invitations.acceptedAt), isNull(invitations.revokedAt)));
+      const [i] = await tx.insert(invitations).values({
+        tenantId, email: input.email, role: input.role, tokenHash: hashToken(token), invitedBy: null, expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+      }).returning({ id: invitations.id, expiresAt: invitations.expiresAt });
+      await this.audit.record(tx, { tenantId, actorType: "user", actorId: identityId, action: "platform.invitation_created", targetType: "invitation", targetId: i!.id, metadata: { platform: true, email: input.email, role: input.role }, ip });
+      return i!;
+    });
+    return { id: inv.id, email: input.email, role: input.role, token, expiresAt: inv.expiresAt };
+  }
+
+  async resetMfa(identityId: string, tenantId: string, target: string, ip: string | null) {
+    const [r] = await this.asOperator(identityId, (tx) => tx.execute(sql`SELECT platform_reset_mfa(${tenantId}, ${target}) AS ok`)) as unknown as { ok: boolean }[];
+    if (!r?.ok) throw new NotFoundException({ code: "not_found" });
+    await withContext(this.db, { tenantId, identityId }, (tx) => this.audit.record(tx, {
+      tenantId, actorType: "user", actorId: identityId, action: "platform.mfa_reset", targetType: "identity", targetId: target, metadata: { platform: true }, ip,
+    }));
+    return { identityId: target, mfa: false };
+  }
+
+  /** Link de redefinição (24 h, uso único). O token volta só aqui; o banco guarda o hash. */
+  async passwordReset(identityId: string, tenantId: string, target: string, ip: string | null) {
+    const token = newSessionToken();
+    const [r] = await this.asOperator(identityId, (tx) =>
+      tx.execute(sql`SELECT platform_create_password_reset(${tenantId}, ${target}, ${hashToken(token)}) AS ok`)) as unknown as { ok: boolean }[];
+    if (!r?.ok) throw new NotFoundException({ code: "not_found" });
+    await withContext(this.db, { tenantId, identityId }, (tx) => this.audit.record(tx, {
+      tenantId, actorType: "user", actorId: identityId, action: "platform.password_reset_link", targetType: "identity", targetId: target, metadata: { platform: true }, ip,
+    }));
+    return { identityId: target, token, expiresAt: new Date(Date.now() + 24 * 3_600_000) };
   }
 
   async admins(identityId: string, tenantId: string) {
@@ -159,6 +278,27 @@ export class PlatformController {
   approve(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Req() req: Request) { return this.svc.approve(a.identityId, id, ipOf(req)); }
   @Post("requests/:id/reject") @HttpCode(200)
   reject(@Auth() a: AuthContext, @Param("id", uuid) id: string) { return this.svc.reject(a.identityId, id); }
+  @Get("tenants/:id") detail(@Auth() a: AuthContext, @Param("id", uuid) id: string) { return this.svc.detail(a.identityId, id); }
+  @Patch("tenants/:id")
+  update(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Body(new ZodPipe(updateTenantSchema)) b: UpdateTenant, @Req() req: Request) {
+    return this.svc.update(a.identityId, id, b, ipOf(req));
+  }
+  @Get("tenants/:id/members") members(@Auth() a: AuthContext, @Param("id", uuid) id: string) { return this.svc.members(a.identityId, id); }
+  @Get("tenants/:id/audit")
+  audit(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Query("limit") l?: string) { return this.svc.auditLog(a.identityId, id, Math.min(Number(l) || 100, 500)); }
+  @Get("tenants/:id/invitations") invites(@Auth() a: AuthContext, @Param("id", uuid) id: string) { return this.svc.invitations(a.identityId, id); }
+  @Post("tenants/:id/invitations")
+  invite(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Body(new ZodPipe(adminInviteSchema)) b: AdminInvite, @Req() req: Request) {
+    return this.svc.invite(a.identityId, id, b, ipOf(req));
+  }
+  @Post("tenants/:id/members/:identityId/reset-mfa") @HttpCode(200)
+  resetMfa(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Param("identityId", uuid) who: string, @Req() req: Request) {
+    return this.svc.resetMfa(a.identityId, id, who, ipOf(req));
+  }
+  @Post("tenants/:id/members/:identityId/password-reset") @HttpCode(200)
+  pwReset(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Param("identityId", uuid) who: string, @Req() req: Request) {
+    return this.svc.passwordReset(a.identityId, id, who, ipOf(req));
+  }
   @Get("tenants/:id/admins") admins(@Auth() a: AuthContext, @Param("id", uuid) id: string) { return this.svc.admins(a.identityId, id); }
   @Post("tenants/:id/suspend") @HttpCode(200)
   suspend(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Req() req: Request) { return this.svc.setStatus(a.identityId, id, "suspended", ipOf(req)); }

@@ -8,6 +8,7 @@ import { memberships, tenants, withContext, type Db } from "@axion/db";
 import type { Request } from "express";
 import { AuthGuard, type AuthContext } from "../auth/auth.guard.js";
 import { InjectDb } from "../db/db.module.js";
+import { trialExpired } from "../platform/modules.js";
 
 export type Role = "admin" | "manager" | "coordinator" | "technician" | "requester";
 export const STAFF: Role[] = ["admin", "manager", "coordinator", "technician"];
@@ -34,12 +35,13 @@ export class TenantGuard implements CanActivate {
     if (!auth) throw new UnauthorizedException({ code: "unauthenticated" });
     if (!auth.tenantId) throw new ForbiddenException({ code: "tenant_not_selected" });
     const [m] = await withContext(this.db, { tenantId: auth.tenantId, identityId: auth.identityId }, (tx) =>
-      tx.select({ role: memberships.role, status: tenants.status }).from(memberships)
+      tx.select({ role: memberships.role, status: tenants.status, plan: tenants.plan, trialEndsAt: tenants.trialEndsAt }).from(memberships)
         .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
         .where(and(eq(memberships.tenantId, auth.tenantId!), eq(memberships.identityId, auth.identityId), isNull(memberships.deactivatedAt)))
         .limit(1));
     if (!m) throw new ForbiddenException({ code: "not_a_member" });
     if (m.status !== "active") throw new ForbiddenException({ code: "tenant_suspended" });
+    if (trialExpired(m)) throw new ForbiddenException({ code: "trial_expired" });
     const allowed = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (allowed && !allowed.includes(m.role as Role)) throw new ForbiddenException({ code: "forbidden_role" });
     req.tenant = { tenantId: auth.tenantId, identityId: auth.identityId, role: m.role as Role, ip: req.ip ?? null };

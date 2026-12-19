@@ -6,7 +6,7 @@ import { AllowMfaPending, Auth, AuthGuard, type AuthContext } from "./auth.guard
 import { AuthService, signupMode } from "./auth.service.js";
 import {
   acceptInvitationSchema, changePasswordSchema, discoverSchema, loginSchema, mfaCodeSchema, mfaDisableSchema, mfaSetupSchema,
-  profileSchema, selectTenantSchema, signupSchema,
+  passwordResetSchema, profileSchema, selectTenantSchema, signupSchema,
   type AcceptInvitationInput, type ChangePasswordInput, type LoginInput, type MfaCodeInput, type MfaDisableInput, type MfaSetupInput,
   type ProfileInput, type SignupInput,
 } from "./auth.schemas.js";
@@ -88,6 +88,18 @@ export class AuthController {
     const r = await this.auth.acceptInvitation(token.slice(0, 200), body, ipOf(req));
     setSessionCookie(res, r.token);
     return r;
+  }
+
+  // ---- Redefinição de senha ----
+  @Get("password-reset/:token")
+  @strict
+  resetPeek(@Param("token") token: string) { return this.auth.passwordResetPeek(token.slice(0, 200)); }
+
+  @Post("password-reset/:token")
+  @strict
+  @HttpCode(204)
+  async resetComplete(@Param("token") token: string, @Body(new ZodPipe(passwordResetSchema)) body: { newPassword: string }) {
+    await this.auth.passwordResetComplete(token.slice(0, 200), body.newPassword);
   }
 
   // ---- MFA ----

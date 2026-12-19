@@ -50,3 +50,5 @@ export const mfaDisableSchema = z.object({ password: z.string().min(1).max(256),
 export type MfaCodeInput = z.infer<typeof mfaCodeSchema>;
 export type MfaSetupInput = z.infer<typeof mfaSetupSchema>;
 export type MfaDisableInput = z.infer<typeof mfaDisableSchema>;
+
+export const passwordResetSchema = z.object({ newPassword: z.string().min(12).max(256) });

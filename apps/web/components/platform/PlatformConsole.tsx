@@ -1,15 +1,17 @@
 "use client";
 
-import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useMe } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError } from "@/lib/desk/api";
+import { PlanBadge, PLANS, usePastRelative } from "./TenantAdmin";
 
 interface PlatformTenant {
   id: string; name: string; slug: string; status: "active" | "suspended"; createdAt: string; suspendedAt: string | null;
   members: number; admins: number; tickets: number; openTickets: number; tickets30d: number; aiRuns30d: number; lastActivity: string | null;
+  plan: (typeof PLANS)[number]; trialEndsAt: string | null; maxUsers: number | null;
 }
 interface TenantRequest {
   id: string; organizationName: string; locale: string; status: "pending" | "approved" | "rejected"; createdAt: string; decidedAt: string | null;
@@ -21,7 +23,7 @@ interface TenantAdmin { identityId: string; name: string; email: string; mfa: bo
 export function PlatformConsole() {
   const t = useTranslations("platform");
   const format = useFormatter();
-  const now = useNow({ updateInterval: 60_000 });
+  const ago = usePastRelative();
   const me = useMe();
   const [rows, setRows] = useState<PlatformTenant[] | null>(null);
   const [q, setQ] = useState("");
@@ -127,7 +129,7 @@ export function PlatformConsole() {
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   <div className="font-medium">{r.organizationName}</div>
-                  <div className="text-xs text-ax-muted">{r.requester.name} · {r.requester.email} · {format.relativeTime(new Date(r.createdAt), now)}</div>
+                  <div className="text-xs text-ax-muted">{r.requester.name} · {r.requester.email} · {ago(r.createdAt)}</div>
                 </div>
                 <div className="flex gap-2">
                   <button className={btn} type="button" disabled={deciding === `approve:${r.id}`} onClick={() => decide(r, "approve")}>{t("requests.approve")}</button>
@@ -186,17 +188,18 @@ export function PlatformConsole() {
                 return [
                   <tr key={tn.id} className="border-t border-ax-border">
                     <td className="px-4 py-3">
-                      <div className="font-medium">{tn.name}</div>
+                      <Link href={`/platform/tenants/${tn.id}`} className="font-medium hover:text-ax-accent hover:underline">{tn.name}</Link>
                       <div className="text-xs text-ax-muted">{t("since", { date: format.dateTime(new Date(tn.createdAt), { dateStyle: "medium" }) })}</div>
                     </td>
                     <td className="px-2 py-3">
+                      <span className="mr-1.5"><PlanBadge plan={tn.plan} trialEndsAt={tn.trialEndsAt} /></span>
                       <span className={`rounded px-2 py-0.5 text-xs font-medium ${tn.status === "active" ? "bg-ax-success/15 text-ax-success" : "bg-ax-danger/15 text-ax-danger"}`}>{t(`status.${tn.status}`)}</span>
                     </td>
-                    <td className="px-2 py-3 text-right tabular-nums">{tn.members}</td>
+                    <td className="px-2 py-3 text-right tabular-nums">{tn.members}{tn.maxUsers != null && <span className="text-ax-muted">/{tn.maxUsers}</span>}</td>
                     <td className="px-2 py-3 text-right tabular-nums">{tn.openTickets}</td>
                     <td className="px-2 py-3 text-right tabular-nums">{tn.tickets30d}</td>
                     <td className="px-2 py-3 text-right tabular-nums">{tn.aiRuns30d}</td>
-                    <td className="px-2 py-3 text-xs text-ax-muted">{tn.lastActivity ? format.relativeTime(new Date(tn.lastActivity), now) : "—"}</td>
+                    <td className="px-2 py-3 text-xs text-ax-muted">{tn.lastActivity ? ago(tn.lastActivity) : "—"}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <button className="mr-3 text-xs text-ax-accent hover:underline" type="button" aria-expanded={!!admins} onClick={() => toggleAdmins(tn.id)}>{t("admins", { n: tn.admins })}</button>
                       <button className={`${ghostBtn} ${confirm === tn.id ? "border-ax-danger text-ax-danger" : ""}`} type="button" onClick={() => setStatus(tn)} onBlur={() => setConfirm(null)}>

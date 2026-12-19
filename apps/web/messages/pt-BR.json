@@ -54,7 +54,8 @@
       "credentialsPlain": "E-mail ou senha incorretos.",
       "tenantPending": "Sua solicitação de organização está em análise. Você recebe acesso assim que ela for aprovada.",
       "tenantRejected": "Sua solicitação de organização não foi aprovada. Fale com o suporte do AXION.",
-      "noTenant": "Sua conta não está ligada a nenhuma organização ativa."
+      "noTenant": "Sua conta não está ligada a nenhuma organização ativa.",
+      "trialExpired": "O período de teste da sua organização terminou. Fale com o suporte do AXION para continuar."
     },
     "sso": {
       "back": "Voltar",
@@ -148,6 +149,22 @@
         "requester": "Solicitante"
       },
       "mfaCode": "Código do autenticador (ou de recuperação)"
+    },
+    "reset": {
+      "meta": {
+        "title": "Redefinir senha · AXION",
+        "description": "Defina uma nova senha para sua conta AXION."
+      },
+      "title": "Defina sua nova senha",
+      "lead": "Conta {email}. Ao salvar, as sessões abertas são encerradas.",
+      "password": "Nova senha",
+      "confirm": "Repita a nova senha",
+      "submit": "Salvar nova senha",
+      "mismatch": "As senhas não conferem.",
+      "invalidTitle": "Link inválido",
+      "invalid": "Este link de redefinição expirou ou já foi usado. Peça um novo ao suporte.",
+      "doneTitle": "Senha alterada",
+      "done": "Pronto. Entre com a nova senha."
     }
   },
   "app": {
@@ -193,7 +210,12 @@
     },
     "open": "Abrir",
     "goDesk": "Ir para o Desk",
-    "busyError": "Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo."
+    "busyError": "Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo.",
+    "trialExpired": {
+      "title": "Período de teste encerrado",
+      "body": "O teste gratuito de {org} terminou. Fale com o suporte do AXION para escolher um plano e continuar de onde parou. Seus dados estão preservados."
+    },
+    "trialBanner": "{n, plural, =0 {Seu teste gratuito termina hoje.} one {Seu teste gratuito termina em # dia.} other {Seu teste gratuito termina em # dias.}}"
   },
   "desk": {
     "nav": {
@@ -529,7 +551,8 @@
       "alreadyMember": "Essa pessoa já faz parte da organização.",
       "forbiddenRole": "Só administradores podem mexer no papel de administrador.",
       "duplicateInvite": "Já existe um convite aberto para esse e-mail.",
-      "error": "Não foi possível concluir."
+      "error": "Não foi possível concluir.",
+      "userLimit": "O plano permite até {n} usuários (contando convites abertos). Fale com o suporte para ampliar."
     },
     "teams": {
       "title": "Times",
@@ -662,6 +685,124 @@
       "password": "Troque a senha inicial (Meu perfil > Senha).",
       "mfa": "Ligue a verificação em duas etapas (Meu perfil > MFA).",
       "go": "Ir para Meu perfil"
+    },
+    "plans": {
+      "trial": "Teste",
+      "starter": "Starter",
+      "pro": "Pro",
+      "enterprise": "Enterprise"
+    },
+    "trialExpiredBadge": "Teste vencido",
+    "detail": {
+      "back": "← Console",
+      "notFound": "Organização não encontrada.",
+      "saved": "Alterações salvas.",
+      "invalid": "Confira os valores informados.",
+      "save": "Salvar",
+      "linkOnce": "O link aparece só agora. Envie por um canal seguro.",
+      "inviteLink": "Convite para {email}:",
+      "resetLink": "Link de redefinição de senha de {name} (vale 24 h):",
+      "mfaResetDone": "MFA de {name} zerado. A pessoa foi desconectada e reconfigura no próximo acesso.",
+      "trialLeft": "{n, plural, =0 {O teste termina hoje.} one {Faltam # dia de teste.} other {Faltam # dias de teste.}}",
+      "trialExpired": "Teste vencido: a organização está bloqueada até mudar o plano ou estender a data.",
+      "usage": {
+        "users": "Usuários",
+        "aiToday": "IA nas últimas 24 h",
+        "openTickets": "Chamados abertos",
+        "clients": "Clientes",
+        "hoursMonth": "Horas no mês",
+        "invites": "{n, plural, one {+ # convite aberto} other {+ # convites abertos}}",
+        "aiOff": "Módulo desligado",
+        "totalTickets": "{n} no total"
+      },
+      "plan": {
+        "title": "Plano e limites",
+        "lead": "Ao trocar o plano, os limites sugeridos são preenchidos; ajuste se precisar.",
+        "plan": "Plano",
+        "trialEndsAt": "Fim do teste",
+        "maxUsers": "Máximo de usuários",
+        "aiDailyRuns": "Execuções de IA por dia",
+        "unlimited": "Sem limite",
+        "hint": "Campo vazio = sem limite. Convites abertos contam no limite de usuários."
+      },
+      "modules": {
+        "title": "Módulos",
+        "lead": "Liga ou desliga recursos para esta organização. Vale na hora.",
+        "saved": "Módulos atualizados.",
+        "ai": {
+          "name": "IA Service Desk",
+          "desc": "Triagem, prioridade e rascunho de resposta com aprovação humana."
+        },
+        "portal": {
+          "name": "Portal do cliente",
+          "desc": "Clientes abrem e acompanham chamados."
+        },
+        "kb": {
+          "name": "Base de conhecimento",
+          "desc": "Artigos internos e públicos."
+        },
+        "flow": {
+          "name": "AXION Flow",
+          "desc": "Orquestração de processos (BPMN)."
+        },
+        "projects": {
+          "name": "Projetos",
+          "desc": "Projetos, fases e apontamento de horas."
+        },
+        "assets": {
+          "name": "Ativos / CMDB",
+          "desc": "Inventário e itens de configuração."
+        },
+        "itsm": {
+          "name": "ITSM",
+          "desc": "Mudanças, problemas e catálogo de serviços."
+        }
+      },
+      "data": {
+        "title": "Dados da organização",
+        "name": "Nome",
+        "locale": "Idioma padrão",
+        "timezone": "Fuso horário"
+      },
+      "notes": {
+        "title": "Notas internas",
+        "lead": "Visíveis só para operadores. Não aparecem para o cliente nem na auditoria dele."
+      },
+      "members": {
+        "title": "Usuários",
+        "lead": "Ações de suporte ficam registradas na auditoria da organização.",
+        "empty": "Nenhum usuário.",
+        "name": "Pessoa",
+        "role": "Papel",
+        "mfa": "MFA",
+        "lastLogin": "Último acesso",
+        "inactive": "inativo",
+        "resetMfa": "Zerar MFA",
+        "resetPassword": "Link de senha"
+      },
+      "invites": {
+        "title": "Convites",
+        "lead": "Gere um novo convite (por exemplo, quando o admin perdeu o link). Um convite aberto para o mesmo e-mail é cancelado.",
+        "email": "E-mail",
+        "role": "Papel",
+        "submit": "Gerar convite",
+        "expires": "vence em {date}"
+      },
+      "audit": {
+        "title": "Auditoria",
+        "lead": "Últimos 50 eventos desta organização.",
+        "empty": "Nenhum evento.",
+        "operator": "operador",
+        "actor": {
+          "agent": "Agente de IA",
+          "system": "Sistema"
+        }
+      },
+      "danger": {
+        "title": "Status da organização",
+        "suspendLead": "Suspender derruba as sessões e bloqueia o acesso de todos os usuários. Os dados ficam preservados.",
+        "reactivateLead": "A organização está suspensa. Reativar libera o acesso de novo."
+      }
     }
   }
 }

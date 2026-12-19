@@ -1,4 +1,4 @@
-import { ConflictException, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { ForbiddenException, ConflictException, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { aiApprovals, aiRuns, clientOrgs, serviceCategories, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -6,6 +6,7 @@ import { mapDbError, notFound } from "../common/errors.js";
 import type { TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { TicketsService } from "../desk/tickets.service.js";
+import { tenantLimits } from "../platform/modules.js";
 import { AiGateway } from "./ai.gateway.js";
 
 const MAX_MSG = 4000;
@@ -29,12 +30,20 @@ export class AiService {
     return { enabled: this.gateway.enabled, provider: this.gateway.provider, model: this.gateway.enabled ? this.gateway.model : null };
   }
 
+  /** Status visto pela organização: IA do servidor ligada E módulo ligado pelo operador. */
+  async tenantStatus(ctx: TenantCtx) {
+    const lim = await this.tx(ctx, (tx) => tenantLimits(tx, ctx.tenantId));
+    const base = this.status();
+    return { ...base, enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai };
+  }
+
   /** Roda a triagem. A chamada ao modelo fica fora da transação para não segurar conexão. */
   async triageTicket(ctx: TenantCtx, ticketId: string) {
     if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
-    const limit = Number(process.env.AI_DAILY_RUNS_PER_TENANT ?? 500);
-
     const input = await this.tx(ctx, async (tx) => {
+      const lim = await tenantLimits(tx, ctx.tenantId);
+      if (!lim.modules.ai) throw new ForbiddenException({ code: "module_disabled", module: "ai" });
+      const limit = lim.aiDailyRuns ?? Number(process.env.AI_DAILY_RUNS_PER_TENANT ?? 500);
       const [t] = await tx.select({ subject: tickets.subject, description: tickets.description, clientOrgId: tickets.clientOrgId })
         .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
       if (!t) throw notFound("ticket");
@@ -93,7 +102,8 @@ export class AiService {
         .where(and(eq(aiRuns.targetType, "ticket"), eq(aiRuns.targetId, ticketId))).orderBy(desc(aiRuns.createdAt)).limit(5);
       const approvals = await tx.select().from(aiApprovals)
         .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId))).orderBy(desc(aiApprovals.createdAt)).limit(10);
-      return { ...this.status(), runs, approvals };
+      const lim = await tenantLimits(tx, ctx.tenantId);
+      return { ...this.status(), enabled: this.gateway.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, runs, approvals };
     });
   }
 

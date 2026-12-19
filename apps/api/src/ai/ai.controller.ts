@@ -12,7 +12,7 @@ const decideSchema = z.object({ reason: z.string().trim().max(500).optional() })
 export class AiController {
   constructor(private readonly ai: AiService) {}
 
-  @Get("ai/status") status() { return this.ai.status(); }
+  @Get("ai/status") status(@Ctx() c: TenantCtx) { return this.ai.tenantStatus(c); }
 
   @Get("tickets/:id/ai")
   forTicket(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.ai.forTicket(c, id); }

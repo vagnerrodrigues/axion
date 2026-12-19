@@ -25,7 +25,7 @@ export type AuthResult =
 
 export type AuthErrorCode =
   | "invalid_credentials" | "rate_limited" | "invalid_code" | "email_taken" | "validation_failed" | "unauthenticated" | "network"
-  | "tenant_pending" | "tenant_rejected" | "no_tenant" | "signup_closed";
+  | "tenant_pending" | "tenant_rejected" | "no_tenant" | "signup_closed" | "trial_expired";
 
 export class AuthError extends Error {
   constructor(
@@ -48,7 +48,7 @@ export interface SignUpInput {
 
 export interface Me {
   identity: { id: string; email: string; name: string; locale: string | null; mfaEnabled?: boolean };
-  tenant: { id: string; name: string } | null;
+  tenant: { id: string; name: string; plan?: string; trialEndsAt?: string | null; modules?: Record<string, boolean> } | null;
   role: Role | null;
   platformAdmin?: boolean;
 }
@@ -165,7 +165,7 @@ export const mockAuthAdapter: AuthAdapter = {
 /* ------------------------------------------------------------------ */
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-const KNOWN: AuthErrorCode[] = ["invalid_credentials", "invalid_code", "email_taken", "validation_failed", "unauthenticated", "tenant_pending", "tenant_rejected", "no_tenant", "signup_closed"];
+const KNOWN: AuthErrorCode[] = ["invalid_credentials", "invalid_code", "email_taken", "validation_failed", "unauthenticated", "tenant_pending", "tenant_rejected", "no_tenant", "signup_closed", "trial_expired"];
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown, auth = false): Promise<T> {
   let res: Response;

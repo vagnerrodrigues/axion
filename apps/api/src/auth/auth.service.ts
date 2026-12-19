@@ -6,6 +6,8 @@ import { hash, verify } from "@node-rs/argon2";
 import { and, eq, isNull, or, lt, sql } from "drizzle-orm";
 import { identities, invitations, memberships, sessions, tenantRequests, tenants, withContext, type Db } from "@axion/db";
 import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js";
+import { assertSeat } from "../team/team.service.js";
+import { resolveModules, trialExpired } from "../platform/modules.js";
 import { AuditService } from "../audit/audit.service.js";
 import { InjectDb } from "../db/db.module.js";
 import type { AcceptInvitationInput, ChangePasswordInput, LoginInput, MfaDisableInput, ProfileInput, SignupInput } from "./auth.schemas.js";
@@ -97,6 +99,7 @@ export class AuthService {
     if (!(await this.tenantsOf(identity.id)).length && !operator) {
       const [req] = await withContext(this.db, { identityId: identity.id }, (tx) =>
         tx.select({ status: tenantRequests.status }).from(tenantRequests).orderBy(sql`${tenantRequests.createdAt} DESC`).limit(1));
+      if (await this.hasExpiredTrial(identity.id)) throw new ForbiddenException({ code: "trial_expired" });
       throw new ForbiddenException({ code: req?.status === "pending" ? "tenant_pending" : req?.status === "rejected" ? "tenant_rejected" : "no_tenant" });
     }
 
@@ -121,7 +124,15 @@ export class AuthService {
     return withContext(this.db, { identityId }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name })
         .from(memberships).innerJoin(tenants, eq(tenants.id, memberships.tenantId))
+        .where(and(eq(memberships.identityId, identityId), isNull(memberships.deactivatedAt), eq(tenants.status, "active"),
+          sql`NOT (${tenants.plan} = 'trial' AND ${tenants.trialEndsAt} IS NOT NULL AND ${tenants.trialEndsAt} < now())`)));
+  }
+
+  private async hasExpiredTrial(identityId: string) {
+    const rows = await withContext(this.db, { identityId }, (tx) =>
+      tx.select({ plan: tenants.plan, trialEndsAt: tenants.trialEndsAt }).from(memberships).innerJoin(tenants, eq(tenants.id, memberships.tenantId))
         .where(and(eq(memberships.identityId, identityId), isNull(memberships.deactivatedAt), eq(tenants.status, "active"))));
+    return rows.some(trialExpired);
   }
 
   /** Abre (ou promove, após o MFA) a sessão e resolve o tenant: entra direto se só houver um. */
@@ -167,12 +178,13 @@ export class AuthService {
     const platformAdmin = await this.isPlatformAdmin(identityId);
     if (!tenantId) return { identity, tenant: null, role: null, platformAdmin };
     const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
-      tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency, role: memberships.role })
+      tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency, role: memberships.role,
+        plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules })
         .from(tenants).innerJoin(memberships, and(eq(memberships.tenantId, tenants.id), eq(memberships.identityId, identityId)))
         .where(eq(tenants.id, tenantId)).limit(1));
     if (!row) return { identity, tenant: null, role: null, platformAdmin };
-    const { role, ...tenant } = row;
-    return { identity, tenant, role, platformAdmin };
+    const { role, modules, ...tenant } = row;
+    return { identity, tenant: { ...tenant, modules: resolveModules(modules) }, role, platformAdmin };
   }
 
   // ---- Convites ----
@@ -221,6 +233,7 @@ export class AuthService {
     await withContext(this.db, { tenantId, identityId }, async (tx) => {
       const [m] = await tx.select().from(memberships)
         .where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, identityId))).limit(1);
+      if (!m || m.deactivatedAt) await assertSeat(tx, tenantId, false);
       if (m) {
         await tx.update(memberships).set({ role: inv.role as never, deactivatedAt: null })
           .where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, identityId)));
@@ -342,6 +355,21 @@ export class AuthService {
     await this.db.update(identities).set({ mfaSecret: null, mfaPendingSecret: null, mfaEnabledAt: null, mfaLastStep: null, mfaRecoveryHashes: [] })
       .where(eq(identities.id, identityId));
     await this.auditIdentity(tenantId, identityId, "auth.mfa_disabled", ip);
+  }
+
+  // ---- Redefinição de senha por link (uso único) ----
+  async passwordResetPeek(token: string) {
+    const [r] = await withContext(this.db, {}, (tx) => tx.execute(sql`SELECT password_reset_peek(${hashToken(token)}) AS email`)) as unknown as { email: string | null }[];
+    if (!r?.email) throw new GoneException({ code: "reset_invalid" });
+    return { email: r.email };
+  }
+
+  async passwordResetComplete(token: string, newPassword: string) {
+    const passwordHash = await hash(newPassword);
+    const [r] = await withContext(this.db, {}, (tx) => tx.execute(sql`SELECT password_reset_consume(${hashToken(token)}) AS id`)) as unknown as { id: string | null }[];
+    if (!r?.id) throw new GoneException({ code: "reset_invalid" });
+    await this.db.update(identities).set({ passwordHash, mustChangePassword: false, updatedAt: new Date() }).where(eq(identities.id, r.id));
+    await this.db.update(sessions).set({ revokedAt: new Date() }).where(and(eq(sessions.identityId, r.id), isNull(sessions.revokedAt)));
   }
 
   async logout(sessionId: string) {

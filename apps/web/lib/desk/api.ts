@@ -70,7 +70,7 @@ export interface AiApproval {
   id: string; runId: string; action: string; status: "pending" | "approved" | "rejected" | "expired";
   payload: { priority: Priority; type: string; categoryId: string | null }; decidedAt: string | null; createdAt: string;
 }
-export interface TicketAi { enabled: boolean; provider: string; model: string | null; runs: AiRun[]; approvals: AiApproval[] }
+export interface TicketAi { enabled: boolean; moduleEnabled?: boolean; provider: string; model: string | null; runs: AiRun[]; approvals: AiApproval[] }
 export interface Cockpit {
   timezone: string;
   tickets: {

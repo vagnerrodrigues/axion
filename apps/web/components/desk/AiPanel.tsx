@@ -47,7 +47,7 @@ export function AiPanel({ ticketId, onApplied, onUseDraft }: {
     setBusy(false);
   }
 
-  if (!data) return null;
+  if (!data || data.moduleEnabled === false) return null; // módulo desligado pelo operador
   const last = data.runs[0];
   const out = last?.status === "succeeded" ? last.output : null;
   const approval = last ? data.approvals.find((a) => a.runId === last.id) : undefined;

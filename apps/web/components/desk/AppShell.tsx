@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useNow, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { AxionMark } from "@/components/auth/AxionMark";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
@@ -28,6 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const ta = useTranslations("app");
   const [me, setMe] = useState<Me | null>(null);
+  const nowMs = useNow({ updateInterval: 60_000 }).getTime();
   const [failed, setFailed] = useState<false | "error" | "busy">(false);
 
   useEffect(() => {
@@ -52,6 +53,20 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
     );
   if (!me) return <main className="grid min-h-screen place-items-center" aria-busy="true"><span className="size-6 animate-spin rounded-full border-2 border-ax-border border-t-ax-accent" /></main>;
+
+  // Teste gratuito vencido: a API já recusa; aqui a pessoa entende o porquê.
+  const trialEnd = me.tenant?.plan === "trial" && me.tenant.trialEndsAt ? new Date(me.tenant.trialEndsAt).getTime() : null;
+  if (trialEnd != null && trialEnd < nowMs && !me.platformAdmin)
+    return (
+      <main className="grid min-h-screen place-items-center content-center gap-4 p-6 text-center">
+        <AxionMark size={36} />
+        <h1 className="text-lg font-semibold">{ta("trialExpired.title")}</h1>
+        <p className="max-w-md text-sm text-ax-muted">{ta("trialExpired.body", { org: me.tenant!.name })}</p>
+        <button type="button" className="rounded-ax border border-ax-border px-4 py-2 text-sm"
+          onClick={async () => { await authAdapter.signOut(); router.replace("/login"); }}>{ta("signOut")}</button>
+      </main>
+    );
+  const trialDays = trialEnd != null ? Math.ceil((trialEnd - nowMs) / 86_400_000) : null;
 
   // Conta master (sem organização) só usa o Console.
   const master = !me.tenant;
@@ -84,6 +99,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav className="flex gap-4 border-b border-ax-border px-4 py-3 text-sm md:hidden" aria-label={t("menu")}>
             {nav.map((n) => <Link key={n.href} href={n.href} className="text-ax-muted">{t(n.key)}</Link>)}
           </nav>
+          {trialDays != null && trialDays >= 0 && trialDays <= 7 && (
+            <div role="status" className="border-b border-ax-warning/40 bg-ax-warning/10 px-6 py-2 text-sm">{ta("trialBanner", { n: trialDays })}</div>
+          )}
           {children}
         </div>
       </div>

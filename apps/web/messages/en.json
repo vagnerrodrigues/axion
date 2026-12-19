@@ -54,7 +54,8 @@
       "credentialsPlain": "Incorrect email or password.",
       "tenantPending": "Your organization request is under review. You'll get access as soon as it's approved.",
       "tenantRejected": "Your organization request was not approved. Contact AXION support.",
-      "noTenant": "Your account isn't linked to any active organization."
+      "noTenant": "Your account isn't linked to any active organization.",
+      "trialExpired": "Your organization's trial has ended. Contact AXION support to continue."
     },
     "sso": {
       "back": "Back",
@@ -148,6 +149,22 @@
         "requester": "Requester"
       },
       "mfaCode": "Authenticator code (or recovery code)"
+    },
+    "reset": {
+      "meta": {
+        "title": "Reset password · AXION",
+        "description": "Set a new password for your AXION account."
+      },
+      "title": "Set your new password",
+      "lead": "Account {email}. Saving signs out every open session.",
+      "password": "New password",
+      "confirm": "Repeat the new password",
+      "submit": "Save new password",
+      "mismatch": "Passwords don't match.",
+      "invalidTitle": "Invalid link",
+      "invalid": "This reset link has expired or was already used. Ask support for a new one.",
+      "doneTitle": "Password changed",
+      "done": "Done. Sign in with your new password."
     }
   },
   "app": {
@@ -193,7 +210,12 @@
     },
     "open": "Open",
     "goDesk": "Go to Desk",
-    "busyError": "Too many attempts in a short time. Wait a minute and try again."
+    "busyError": "Too many attempts in a short time. Wait a minute and try again.",
+    "trialExpired": {
+      "title": "Trial period ended",
+      "body": "The free trial for {org} has ended. Contact AXION support to choose a plan and pick up where you left off. Your data is kept."
+    },
+    "trialBanner": "{n, plural, =0 {Your free trial ends today.} one {Your free trial ends in # day.} other {Your free trial ends in # days.}}"
   },
   "desk": {
     "nav": {
@@ -529,7 +551,8 @@
       "alreadyMember": "This person is already in the organization.",
       "forbiddenRole": "Only administrators can change the administrator role.",
       "duplicateInvite": "There is already an open invitation for this email.",
-      "error": "Couldn't complete."
+      "error": "Couldn't complete.",
+      "userLimit": "Your plan allows up to {n} users (open invitations included). Contact support to increase it."
     },
     "teams": {
       "title": "Teams",
@@ -662,6 +685,124 @@
       "password": "Change the initial password (My profile > Password).",
       "mfa": "Turn on two-step verification (My profile > MFA).",
       "go": "Go to My profile"
+    },
+    "plans": {
+      "trial": "Trial",
+      "starter": "Starter",
+      "pro": "Pro",
+      "enterprise": "Enterprise"
+    },
+    "trialExpiredBadge": "Trial expired",
+    "detail": {
+      "back": "← Console",
+      "notFound": "Organization not found.",
+      "saved": "Changes saved.",
+      "invalid": "Check the values you entered.",
+      "save": "Save",
+      "linkOnce": "This link is shown only now. Send it over a secure channel.",
+      "inviteLink": "Invitation for {email}:",
+      "resetLink": "Password reset link for {name} (valid 24 h):",
+      "mfaResetDone": "MFA for {name} was reset. They were signed out and will set it up again on next sign-in.",
+      "trialLeft": "{n, plural, =0 {The trial ends today.} one {# trial day left.} other {# trial days left.}}",
+      "trialExpired": "Trial expired: the organization is blocked until the plan changes or the date is extended.",
+      "usage": {
+        "users": "Users",
+        "aiToday": "AI in the last 24 h",
+        "openTickets": "Open tickets",
+        "clients": "Clients",
+        "hoursMonth": "Hours this month",
+        "invites": "{n, plural, one {+ # open invitation} other {+ # open invitations}}",
+        "aiOff": "Module off",
+        "totalTickets": "{n} in total"
+      },
+      "plan": {
+        "title": "Plan and limits",
+        "lead": "Changing the plan fills in suggested limits; adjust them if needed.",
+        "plan": "Plan",
+        "trialEndsAt": "Trial ends",
+        "maxUsers": "Maximum users",
+        "aiDailyRuns": "AI runs per day",
+        "unlimited": "Unlimited",
+        "hint": "Empty = unlimited. Open invitations count toward the user limit."
+      },
+      "modules": {
+        "title": "Modules",
+        "lead": "Turn features on or off for this organization. Takes effect immediately.",
+        "saved": "Modules updated.",
+        "ai": {
+          "name": "AI Service Desk",
+          "desc": "Triage, priority and reply drafts with human approval."
+        },
+        "portal": {
+          "name": "Customer portal",
+          "desc": "Customers open and follow tickets."
+        },
+        "kb": {
+          "name": "Knowledge base",
+          "desc": "Internal and public articles."
+        },
+        "flow": {
+          "name": "AXION Flow",
+          "desc": "Process orchestration (BPMN)."
+        },
+        "projects": {
+          "name": "Projects",
+          "desc": "Projects, phases and time tracking."
+        },
+        "assets": {
+          "name": "Assets / CMDB",
+          "desc": "Inventory and configuration items."
+        },
+        "itsm": {
+          "name": "ITSM",
+          "desc": "Changes, problems and service catalog."
+        }
+      },
+      "data": {
+        "title": "Organization details",
+        "name": "Name",
+        "locale": "Default language",
+        "timezone": "Time zone"
+      },
+      "notes": {
+        "title": "Internal notes",
+        "lead": "Visible to operators only. Not shown to the customer or in their audit log."
+      },
+      "members": {
+        "title": "Users",
+        "lead": "Support actions are recorded in the organization's audit log.",
+        "empty": "No users.",
+        "name": "Person",
+        "role": "Role",
+        "mfa": "MFA",
+        "lastLogin": "Last sign-in",
+        "inactive": "inactive",
+        "resetMfa": "Reset MFA",
+        "resetPassword": "Password link"
+      },
+      "invites": {
+        "title": "Invitations",
+        "lead": "Generate a new invitation (for example, when the admin lost the link). An open invitation for the same email is cancelled.",
+        "email": "Email",
+        "role": "Role",
+        "submit": "Generate invitation",
+        "expires": "expires {date}"
+      },
+      "audit": {
+        "title": "Audit log",
+        "lead": "Latest 50 events for this organization.",
+        "empty": "No events.",
+        "operator": "operator",
+        "actor": {
+          "agent": "AI agent",
+          "system": "System"
+        }
+      },
+      "danger": {
+        "title": "Organization status",
+        "suspendLead": "Suspending signs everyone out and blocks access for all users. Data is kept.",
+        "reactivateLead": "The organization is suspended. Reactivating restores access."
+      }
     }
   }
 }

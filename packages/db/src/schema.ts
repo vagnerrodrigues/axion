@@ -60,6 +60,11 @@ export const tenants = pgTable("tenants", {
   currency: char("currency", { length: 3 }).notNull().default("BRL"),
   status: text("status").$type<"active" | "suspended">().notNull().default("active"),
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  plan: text("plan").$type<"trial" | "starter" | "pro" | "enterprise">().notNull().default("trial"),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  maxUsers: integer("max_users"),
+  aiDailyRuns: integer("ai_daily_runs"),
+  modules: jsonb("modules").$type<Record<string, boolean>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

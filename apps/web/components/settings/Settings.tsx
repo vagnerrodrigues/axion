@@ -295,6 +295,7 @@ function Members() {
     if (code === "already_member") return t("alreadyMember");
     if (code === "forbidden_role") return t("forbiddenRole");
     if (code === "duplicate") return t("duplicateInvite");
+    if (code === "user_limit") return t("userLimit", { n: (x as ApiError).body && typeof (x as ApiError).body === "object" ? Number(((x as ApiError).body as { limit?: number }).limit ?? 0) : 0 });
     return t("error");
   };
 
