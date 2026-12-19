@@ -68,3 +68,11 @@ describe("MFA (0005)", () => {
     await db.update(identities).set({ mfaSecret: null, mfaEnabledAt: null }).where(sql`${identities.id} = ${A.identityId}`);
   });
 });
+
+describe("Funções da plataforma (0006)", () => {
+  it("recusam quem não é operador, mesmo chamadas direto pelo papel da app", async () => {
+    await expect(withContext(db, { identityId: A.identityId }, (tx) => tx.execute(sql`SELECT * FROM platform_tenants()`))).rejects.toThrow();
+    await expect(withContext(db, { identityId: A.identityId }, (tx) => tx.execute(sql`SELECT platform_set_tenant_status(${B.tenantId}, 'suspended')`))).rejects.toThrow();
+    await expect(db.execute(sql`INSERT INTO platform_admins (identity_id) VALUES (${A.identityId})`)).rejects.toThrow();
+  });
+});

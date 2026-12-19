@@ -4,7 +4,7 @@ import { join } from "node:path";
 import postgres from "postgres";
 
 /** Aplica migrações SQL em ordem, uma vez cada, dentro de transação. */
-export async function migrate(databaseUrl: string, dir: string, appRolePassword?: string): Promise<string[]> {
+export async function migrate(databaseUrl: string, dir: string, appRolePassword?: string, platformAdminEmails: string[] = []): Promise<string[]> {
   const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
   try {
     // Trava entre processos: CI e testes podem migrar em paralelo.
@@ -25,6 +25,13 @@ export async function migrate(databaseUrl: string, dir: string, appRolePassword?
     // Partições mensais à frente (auditoria etc.). Idempotente: roda em todo deploy.
     const [maint] = await sql<{ fn: string | null }[]>`SELECT to_regproc('maintain_partitions')::text AS fn`;
     if (maint?.fn) await sql`SELECT maintain_partitions()`;
+    // Operadores da plataforma: a lista do ambiente é a fonte da verdade (quem sai da lista perde o acesso).
+    // Só pessoas que já têm conta entram; quem ainda não tem entra no próximo deploy.
+    if (platformAdminEmails.length) {
+      const emails = platformAdminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean);
+      await sql`INSERT INTO platform_admins (identity_id) SELECT id FROM identities WHERE lower(email::text) = ANY(${emails}) ON CONFLICT DO NOTHING`;
+      await sql`DELETE FROM platform_admins p USING identities i WHERE i.id = p.identity_id AND NOT (lower(i.email::text) = ANY(${emails}))`;
+    }
     if (appRolePassword) {
       // Só para desenvolvimento e CI: em produção o papel é provisionado fora daqui.
       await sql.unsafe(`ALTER ROLE axion_app LOGIN PASSWORD '${appRolePassword.replaceAll("'", "''")}'`);

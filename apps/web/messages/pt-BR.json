@@ -197,7 +197,8 @@
       "signOut": "Sair",
       "menu": "Menu",
       "sla": "SLA",
-      "settings": "Configurações"
+      "settings": "Configurações",
+      "platform": "Plataforma"
     },
     "priority": {
       "critical": "Crítica",
@@ -591,5 +592,55 @@
       "tooMany": "Muitas tentativas. Aguarde um minuto.",
       "error": "Não foi possível concluir."
     }
+  },
+  "platform": {
+    "title": "Console da plataforma",
+    "lead": "Todas as organizações do AXION. Visível só para operadores da plataforma.",
+    "forbidden": "Acesso restrito aos operadores da plataforma.",
+    "kpi": {
+      "tenants": "Organizações",
+      "active": "Ativas",
+      "users": "Usuários",
+      "tickets30d": "Chamados (30 dias)",
+      "ai30d": "Execuções de IA (30 dias)"
+    },
+    "create": {
+      "title": "Nova organização",
+      "lead": "Cria a organização com SLA padrão e gera o convite para o administrador do cliente.",
+      "name": "Nome da organização",
+      "adminEmail": "E-mail do administrador",
+      "locale": "Idioma",
+      "submit": "Criar e gerar convite",
+      "done": "{name} criada. Envie este link ao administrador:",
+      "link": "Link do convite",
+      "once": "O link aparece só agora e vale 7 dias."
+    },
+    "list": "Organizações",
+    "search": "Buscar organização",
+    "empty": "Nenhuma organização encontrada.",
+    "cols": {
+      "name": "Organização",
+      "status": "Status",
+      "users": "Usuários",
+      "open": "Abertos",
+      "tickets30d": "Chamados 30d",
+      "ai30d": "IA 30d",
+      "lastActivity": "Última atividade"
+    },
+    "status": {
+      "active": "Ativa",
+      "suspended": "Suspensa"
+    },
+    "since": "desde {date}",
+    "admins": "{n, plural, one {# admin} other {# admins}}",
+    "noAdmins": "Sem administradores ativos.",
+    "mfaOn": "MFA ligado",
+    "mfaOff": "sem MFA",
+    "suspend": "Suspender",
+    "reactivate": "Reativar",
+    "confirm": "Confirmar?",
+    "invalid": "Confira o nome e o e-mail.",
+    "error": "Não foi possível concluir.",
+    "more": "Mostrar mais ({shown} de {total})"
   }
 }

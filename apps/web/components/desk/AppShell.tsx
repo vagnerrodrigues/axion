@@ -46,12 +46,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   if (!me) return <main className="grid min-h-screen place-items-center" aria-busy="true"><span className="size-6 animate-spin rounded-full border-2 border-ax-border border-t-ax-accent" /></main>;
 
+  const nav = me.platformAdmin ? [...NAV, { href: "/platform", key: "platform" } as const] : NAV;
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">
         <aside className="hidden w-56 shrink-0 flex-col gap-1 border-r border-ax-border bg-ax-surface p-4 md:flex">
           <div className="mb-6 flex items-center gap-2 font-semibold"><AxionMark size={26} />AXION</div>
-          {NAV.map((n) => {
+          {nav.map((n) => {
             const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
             return (
               <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}
@@ -70,7 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
         <div className="min-w-0 flex-1">
           <nav className="flex gap-4 border-b border-ax-border px-4 py-3 text-sm md:hidden" aria-label={t("menu")}>
-            {NAV.map((n) => <Link key={n.href} href={n.href} className="text-ax-muted">{t(n.key)}</Link>)}
+            {nav.map((n) => <Link key={n.href} href={n.href} className="text-ax-muted">{t(n.key)}</Link>)}
           </nav>
           {children}
         </div>

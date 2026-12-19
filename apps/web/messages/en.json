@@ -197,7 +197,8 @@
       "signOut": "Sign out",
       "menu": "Menu",
       "sla": "SLA",
-      "settings": "Settings"
+      "settings": "Settings",
+      "platform": "Platform"
     },
     "priority": {
       "critical": "Critical",
@@ -591,5 +592,55 @@
       "tooMany": "Too many attempts. Wait a minute.",
       "error": "Couldn't complete."
     }
+  },
+  "platform": {
+    "title": "Platform console",
+    "lead": "Every AXION organization. Visible to platform operators only.",
+    "forbidden": "Restricted to platform operators.",
+    "kpi": {
+      "tenants": "Organizations",
+      "active": "Active",
+      "users": "Users",
+      "tickets30d": "Tickets (30 days)",
+      "ai30d": "AI runs (30 days)"
+    },
+    "create": {
+      "title": "New organization",
+      "lead": "Creates the organization with the default SLA and an invitation for the customer's administrator.",
+      "name": "Organization name",
+      "adminEmail": "Administrator email",
+      "locale": "Language",
+      "submit": "Create and invite",
+      "done": "{name} created. Send this link to the administrator:",
+      "link": "Invitation link",
+      "once": "The link is shown only now and is valid for 7 days."
+    },
+    "list": "Organizations",
+    "search": "Search organization",
+    "empty": "No organizations found.",
+    "cols": {
+      "name": "Organization",
+      "status": "Status",
+      "users": "Users",
+      "open": "Open",
+      "tickets30d": "Tickets 30d",
+      "ai30d": "AI 30d",
+      "lastActivity": "Last activity"
+    },
+    "status": {
+      "active": "Active",
+      "suspended": "Suspended"
+    },
+    "since": "since {date}",
+    "admins": "{n, plural, one {# admin} other {# admins}}",
+    "noAdmins": "No active administrators.",
+    "mfaOn": "MFA on",
+    "mfaOff": "no MFA",
+    "suspend": "Suspend",
+    "reactivate": "Reactivate",
+    "confirm": "Confirm?",
+    "invalid": "Check the name and email.",
+    "error": "Couldn't complete.",
+    "more": "Show more ({shown} of {total})"
   }
 }

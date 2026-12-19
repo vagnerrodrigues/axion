@@ -57,6 +57,8 @@ export const tenants = pgTable("tenants", {
   defaultLocale: localeCode("default_locale").notNull().default("pt-BR"),
   timezone: text("timezone").notNull().default("America/Sao_Paulo"),
   currency: char("currency", { length: 3 }).notNull().default("BRL"),
+  status: text("status").$type<"active" | "suspended">().notNull().default("active"),
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -405,4 +407,10 @@ export const invitations = pgTable("invitations", {
   acceptedBy: uuid("accepted_by"),
   revokedAt: tsNull("revoked_at"),
   createdAt: ts("created_at"),
+});
+
+/** Operadores da plataforma (acima dos tenants). Mantida pelo migrate via PLATFORM_ADMIN_EMAILS. */
+export const platformAdmins = pgTable("platform_admins", {
+  identityId: uuid("identity_id").primaryKey().references(() => identities.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

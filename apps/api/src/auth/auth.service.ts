@@ -21,7 +21,7 @@ export type LoginResult =
   | { status: "mfa_required"; token: string }
   | { status: "select_tenant"; token: string; tenants: { id: string; name: string }[] };
 
-function slugify(name: string): string {
+export function slugify(name: string): string {
   const base = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "tenant";
   return `${base}-${randomBytes(3).toString("hex")}`;
@@ -89,7 +89,7 @@ export class AuthService {
     return withContext(this.db, { identityId }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name })
         .from(memberships).innerJoin(tenants, eq(tenants.id, memberships.tenantId))
-        .where(and(eq(memberships.identityId, identityId), isNull(memberships.deactivatedAt))));
+        .where(and(eq(memberships.identityId, identityId), isNull(memberships.deactivatedAt), eq(tenants.status, "active"))));
   }
 
   /** Abre (ou promove, após o MFA) a sessão e resolve o tenant: entra direto se só houver um. */
@@ -114,6 +114,7 @@ export class AuthService {
       tx.select().from(memberships)
         .where(and(eq(memberships.identityId, identityId), eq(memberships.tenantId, tenantId), isNull(memberships.deactivatedAt))).limit(1));
     if (!m) throw new ForbiddenException({ code: "not_a_member" });
+    if (!(await this.tenantsOf(identityId)).some((t) => t.id === tenantId)) throw new ForbiddenException({ code: "tenant_suspended" });
     await this.db.update(sessions).set({ tenantId }).where(eq(sessions.id, sessionId));
     await withContext(this.db, { tenantId }, (tx) =>
       this.audit.record(tx, { tenantId, actorType: "user", actorId: identityId, action: "auth.login", ip }));
@@ -125,14 +126,16 @@ export class AuthService {
       .select({ id: identities.id, email: identities.email, name: identities.name, locale: identities.locale, timezone: identities.timezone,
         mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL` })
       .from(identities).where(eq(identities.id, identityId)).limit(1);
-    if (!tenantId) return { identity, tenant: null, role: null };
+    const [pa] = await withContext(this.db, { identityId }, (tx) => tx.execute(sql`SELECT is_platform_admin() AS ok`)) as unknown as { ok: boolean }[];
+    const platformAdmin = !!pa?.ok;
+    if (!tenantId) return { identity, tenant: null, role: null, platformAdmin };
     const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency, role: memberships.role })
         .from(tenants).innerJoin(memberships, and(eq(memberships.tenantId, tenants.id), eq(memberships.identityId, identityId)))
         .where(eq(tenants.id, tenantId)).limit(1));
-    if (!row) return { identity, tenant: null, role: null };
+    if (!row) return { identity, tenant: null, role: null, platformAdmin };
     const { role, ...tenant } = row;
-    return { identity, tenant, role };
+    return { identity, tenant, role, platformAdmin };
   }
 
   // ---- Convites ----

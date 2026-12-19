@@ -78,3 +78,17 @@ O mesmo passo de 30 s não é aceito duas vezes. Aceitar convite com conta que t
 Login, cadastro, aceite de convite e `mfa/verify` gravam o cookie `axion_session` (httpOnly, SameSite=Lax,
 Secure quando `PUBLIC_URL` é https ou `COOKIE_SECURE=true`). Com cookie, toda escrita exige o cabeçalho
 `x-axion-csrf: 1` (senão 403 `csrf`). Integrações usam `Authorization: Bearer <token>` e não precisam dele.
+
+## Console da plataforma (migração 0006)
+
+Só para operadores (`platform_admins`, mantida pelo migrate a partir de `PLATFORM_ADMIN_EMAILS`). As leituras entre
+tenants passam por funções `SECURITY DEFINER` que conferem o operador; o papel `axion_app` segue sem BYPASSRLS.
+
+| Método | Rota | O quê |
+|---|---|---|
+| GET | /v1/platform/tenants | Todas as organizações com status, usuários, chamados abertos e de 30 dias, IA 30 dias, última atividade |
+| POST | /v1/platform/tenants | `{ name, adminEmail, locale }`: cria com SLA padrão e devolve `inviteToken` (uma vez) |
+| GET | /v1/platform/tenants/:id/admins | Administradores ativos e se têm MFA |
+| POST | /v1/platform/tenants/:id/suspend · /reactivate | Suspensa: ninguém entra e as sessões abertas caem (403 `tenant_suspended`) |
+
+`GET /v1/auth/me` devolve `platformAdmin: boolean`.

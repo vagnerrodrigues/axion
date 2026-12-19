@@ -49,6 +49,7 @@ export interface Me {
   identity: { id: string; email: string; name: string; locale: string | null; mfaEnabled?: boolean };
   tenant: { id: string; name: string } | null;
   role: Role | null;
+  platformAdmin?: boolean;
 }
 
 export interface AuthAdapter {

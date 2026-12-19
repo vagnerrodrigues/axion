@@ -64,7 +64,10 @@ services:
     build: { context: ., target: api }
     image: axion-api:latest
     command: ["migrate"]
-    environment: *db-urls
+    environment:
+      <<: *db-urls
+      # Operadores da plataforma (Console). E-mails separados por vírgula; a conta precisa existir.
+      PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"

@@ -197,7 +197,8 @@
       "signOut": "Cerrar sesión",
       "menu": "Menú",
       "sla": "SLA",
-      "settings": "Configuración"
+      "settings": "Configuración",
+      "platform": "Plataforma"
     },
     "priority": {
       "critical": "Crítica",
@@ -591,5 +592,55 @@
       "tooMany": "Demasiados intentos. Espera un minuto.",
       "error": "No se pudo completar."
     }
+  },
+  "platform": {
+    "title": "Consola de la plataforma",
+    "lead": "Todas las organizaciones de AXION. Visible solo para operadores de la plataforma.",
+    "forbidden": "Acceso restringido a los operadores de la plataforma.",
+    "kpi": {
+      "tenants": "Organizaciones",
+      "active": "Activas",
+      "users": "Usuarios",
+      "tickets30d": "Tickets (30 días)",
+      "ai30d": "Ejecuciones de IA (30 días)"
+    },
+    "create": {
+      "title": "Nueva organización",
+      "lead": "Crea la organización con SLA predeterminado y genera la invitación para el administrador del cliente.",
+      "name": "Nombre de la organización",
+      "adminEmail": "Correo del administrador",
+      "locale": "Idioma",
+      "submit": "Crear e invitar",
+      "done": "{name} creada. Envía este enlace al administrador:",
+      "link": "Enlace de invitación",
+      "once": "El enlace solo aparece ahora y vale 7 días."
+    },
+    "list": "Organizaciones",
+    "search": "Buscar organización",
+    "empty": "No se encontraron organizaciones.",
+    "cols": {
+      "name": "Organización",
+      "status": "Estado",
+      "users": "Usuarios",
+      "open": "Abiertos",
+      "tickets30d": "Tickets 30d",
+      "ai30d": "IA 30d",
+      "lastActivity": "Última actividad"
+    },
+    "status": {
+      "active": "Activa",
+      "suspended": "Suspendida"
+    },
+    "since": "desde {date}",
+    "admins": "{n, plural, one {# admin} other {# admins}}",
+    "noAdmins": "Sin administradores activos.",
+    "mfaOn": "MFA activo",
+    "mfaOff": "sin MFA",
+    "suspend": "Suspender",
+    "reactivate": "Reactivar",
+    "confirm": "¿Confirmar?",
+    "invalid": "Revisa el nombre y el correo.",
+    "error": "No se pudo completar.",
+    "more": "Mostrar más ({shown} de {total})"
   }
 }
