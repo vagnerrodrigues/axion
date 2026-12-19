@@ -88,6 +88,8 @@ services:
       WEB_ORIGIN: ${PUBLIC_URL:-http://localhost}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      # Versão mostrada em Console > Sistema (ex.: hash do commit; update.ps1/update.sh podem preencher).
+      APP_VERSION: ${APP_VERSION:-}
       # Cadastro público: approval (pedido aprovado no Console), open ou closed.
       SIGNUP_MODE: ${SIGNUP_MODE:-approval}
       # IA (ADR-010). Sem chave e sem AI_PROVIDER, a IA fica desligada.

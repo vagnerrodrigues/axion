@@ -17,6 +17,8 @@ if (-not (Select-String -Path $envFile -Pattern '^APP_ENCRYPTION_KEY=[0-9a-fA-F]
   [System.IO.File]::WriteAllLines($envFile, $lines)
   Write-Host "APP_ENCRYPTION_KEY gerada no .env.prod (guarde junto com o backup)."
 }
+# Versão no Console > Sistema: o hash do commit (a variável do processo vale mais que o .env.prod).
+$env:APP_VERSION = (git rev-parse --short HEAD)
 Invoke-Step "build" { docker compose -f docker-compose.prod.yml --env-file .env.prod build }
 Invoke-Step "up" { docker compose -f docker-compose.prod.yml --env-file .env.prod up -d }
 docker image prune -f | Out-Null
