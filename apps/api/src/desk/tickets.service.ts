@@ -189,9 +189,13 @@ export class TicketsService {
         const [c] = await tx.select({ hourlyRate: contracts.hourlyRate }).from(contracts).where(eq(contracts.id, t.contractId)).limit(1);
         billRate = c?.hourlyRate ?? null;
       }
+      // Sem data: "hoje" no fuso da organização (não em UTC, que vira o dia às 21h em São Paulo).
+      const workDate = input.workDate ?? String(((await tx.execute(
+        sql`SELECT to_char(now() AT TIME ZONE timezone, 'YYYY-MM-DD') AS d FROM tenants WHERE id = ${ctx.tenantId}`,
+      )) as unknown as { d: string }[])[0]?.d ?? new Date().toISOString().slice(0, 10));
       const [row] = await tx.insert(timeEntries).values({
         tenantId: ctx.tenantId, identityId: ctx.identityId, ticketId, clientOrgId: t.clientOrgId, contractId: t.contractId,
-        workDate: input.workDate ?? new Date().toISOString().slice(0, 10), minutes: input.minutes, billable: input.billable,
+        workDate, minutes: input.minutes, billable: input.billable,
         description: input.description, billRate,
       }).returning();
       await this.log(tx, ctx, "time_entry.created", ticketId, { timeEntryId: row!.id, minutes: input.minutes, contractId: t.contractId });

@@ -369,6 +369,48 @@
       "draft": "Rascunho de resposta",
       "useDraft": "Usar na resposta",
       "footer": "Gerado por {model}. Revise antes de enviar."
+    },
+    "cockpit": {
+      "hello": "Olá, {name}",
+      "error": "Não foi possível carregar os indicadores.",
+      "kpis": "Indicadores",
+      "open": "Chamados ativos",
+      "unassigned": "{n} sem responsável",
+      "openedToday": "Abertos hoje",
+      "closedToday": "Resolvidos hoje",
+      "month": "{n} no mês",
+      "breached": "SLA estourado",
+      "dueSoon": "{n} vencem em 4 h",
+      "clients": "Clientes ativos",
+      "clientsTotal": "{n} cadastrados",
+      "hoursToday": "Horas apontadas hoje",
+      "hoursMonth": "{h} h no mês · {b} h faturáveis",
+      "trend": "Abertos x resolvidos (14 dias)",
+      "opened": "Abertos",
+      "closed": "Resolvidos",
+      "day": "Dia",
+      "byPriority": "Ativos por prioridade",
+      "aiPending": "{n, plural, one {# sugestão da IA aguarda aprovação} other {# sugestões da IA aguardam aprovação}}",
+      "urgent": "Atenção agora (prazo de SLA)",
+      "urgentEmpty": "Nenhum chamado com prazo correndo.",
+      "topClients": "Clientes com mais chamados ativos",
+      "topClientsEmpty": "Nenhum chamado ativo vinculado a cliente.",
+      "openN": "{n} ativos",
+      "steps": {
+        "title": "Primeiros passos",
+        "client": {
+          "title": "Cadastre um cliente",
+          "body": "Com contrato e horas contratadas."
+        },
+        "ticket": {
+          "title": "Abra um chamado",
+          "body": "E veja a IA sugerir prioridade e resposta."
+        },
+        "sla": {
+          "title": "Revise o SLA",
+          "body": "Prazos por prioridade e horário de atendimento."
+        }
+      }
     }
   }
 }

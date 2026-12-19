@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { AxionMark } from "@/components/auth/AxionMark";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { authAdapter, type Me } from "@/lib/auth/adapter";
+import { AuthError, authAdapter, type Me } from "@/lib/auth/adapter";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext)!;
@@ -22,7 +22,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const t = useTranslations("desk.nav");
   const router = useRouter();
   const pathname = usePathname();
+  const ta = useTranslations("app");
   const [me, setMe] = useState<Me | null>(null);
+  const [failed, setFailed] = useState<false | "error" | "busy">(false);
 
   useEffect(() => {
     let alive = true;
@@ -30,10 +32,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (!alive) return;
       if (!m?.tenant) router.replace("/login");
       else setMe(m);
-    }, () => router.replace("/login"));
+    }, (e) => alive && setFailed(e instanceof AuthError && e.code === "rate_limited" ? "busy" : "error"));
     return () => { alive = false; };
   }, [router]);
 
+  if (failed && !me)
+    return (
+      <main className="grid min-h-screen place-items-center content-center gap-4">
+        <p>{ta(failed === "busy" ? "busyError" : "loadError")}</p>
+        <button className="rounded-ax bg-ax-accent px-4 py-2 font-semibold text-ax-accent-contrast" type="button" onClick={() => location.reload()}>{ta("retry")}</button>
+      </main>
+    );
   if (!me) return <main className="grid min-h-screen place-items-center" aria-busy="true"><span className="size-6 animate-spin rounded-full border-2 border-ax-border border-t-ax-accent" /></main>;
 
   return (

@@ -34,3 +34,9 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | POST | /v1/tickets/:id/ai/triage | equipe | Roda a triagem; cria execução + sugestão pendente. 503 `ai_disabled`, 429 `ai_quota` |
 | POST | /v1/ai/approvals/:id/approve | equipe | Aplica a sugestão no chamado (mesma transação, auditado) |
 | POST | /v1/ai/approvals/:id/reject | equipe | Descarta a sugestão. `{ reason? }` |
+
+## Insights
+
+| Método | Rota | Quem | O quê |
+|---|---|---|---|
+| GET | /v1/insights/cockpit | equipe | Indicadores da tela inicial: chamados ativos/sem responsável, abertos e resolvidos hoje e no mês, SLA estourado e a vencer em 4 h, por prioridade, clientes, horas (hoje, mês, faturáveis), sugestões de IA pendentes, série de 14 dias, top clientes e fila urgente. "Hoje" no fuso da organização |

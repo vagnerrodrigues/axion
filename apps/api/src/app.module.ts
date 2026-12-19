@@ -7,6 +7,7 @@ import { BusinessModule } from "./business/business.module.js";
 import { AiModule } from "./ai/ai.module.js";
 import { DeskModule } from "./desk/desk.module.js";
 import { DbModule } from "./db/db.module.js";
+import { InsightsModule } from "./insights/insights.module.js";
 import { HealthController } from "./health/health.controller.js";
 
 @Module({
@@ -18,6 +19,7 @@ import { HealthController } from "./health/health.controller.js";
     BusinessModule,
     DeskModule,
     AiModule,
+    InsightsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

@@ -72,3 +72,17 @@ export interface AiApproval {
   payload: { priority: Priority; type: string; categoryId: string | null }; decidedAt: string | null; createdAt: string;
 }
 export interface TicketAi { enabled: boolean; provider: string; model: string | null; runs: AiRun[]; approvals: AiApproval[] }
+export interface Cockpit {
+  timezone: string;
+  tickets: {
+    open: number; unassigned: number; mine: number; openedToday: number; closedToday: number;
+    openedMonth: number; closedMonth: number; breached: number; dueSoon: number; total: number;
+    byPriority: Record<Priority, number>;
+  };
+  clients: { active: number; total: number };
+  hours: { today: number; month: number; monthBillable: number; monthMine: number };
+  ai: { pendingApprovals: number };
+  series: { day: string; opened: number; closed: number }[];
+  topClients: { id: string; name: string; open: number }[];
+  urgent: { id: string; number: number; subject: string; priority: Priority; status: Status; resolutionDueAt: string; resolutionBreached: boolean }[];
+}

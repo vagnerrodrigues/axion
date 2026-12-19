@@ -369,6 +369,48 @@
       "draft": "Borrador de respuesta",
       "useDraft": "Usar en la respuesta",
       "footer": "Generado por {model}. Revise antes de enviar."
+    },
+    "cockpit": {
+      "hello": "Hola, {name}",
+      "error": "No se pudieron cargar los indicadores.",
+      "kpis": "Indicadores",
+      "open": "Tickets activos",
+      "unassigned": "{n} sin responsable",
+      "openedToday": "Abiertos hoy",
+      "closedToday": "Resueltos hoy",
+      "month": "{n} en el mes",
+      "breached": "SLA vencido",
+      "dueSoon": "{n} vencen en 4 h",
+      "clients": "Clientes activos",
+      "clientsTotal": "{n} registrados",
+      "hoursToday": "Horas registradas hoy",
+      "hoursMonth": "{h} h en el mes · {b} h facturables",
+      "trend": "Abiertos vs resueltos (14 días)",
+      "opened": "Abiertos",
+      "closed": "Resueltos",
+      "day": "Día",
+      "byPriority": "Activos por prioridad",
+      "aiPending": "{n, plural, one {# sugerencia de IA espera aprobación} other {# sugerencias de IA esperan aprobación}}",
+      "urgent": "Atención ahora (plazo de SLA)",
+      "urgentEmpty": "Ningún ticket con plazo corriendo.",
+      "topClients": "Clientes con más tickets activos",
+      "topClientsEmpty": "Ningún ticket activo vinculado a un cliente.",
+      "openN": "{n} activos",
+      "steps": {
+        "title": "Primeros pasos",
+        "client": {
+          "title": "Registre un cliente",
+          "body": "Con contrato y horas contratadas."
+        },
+        "ticket": {
+          "title": "Abra un ticket",
+          "body": "Y vea a la IA sugerir prioridad y respuesta."
+        },
+        "sla": {
+          "title": "Revise el SLA",
+          "body": "Plazos por prioridad y horario de atención."
+        }
+      }
     }
   }
 }
