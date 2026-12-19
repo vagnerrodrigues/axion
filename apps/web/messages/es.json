@@ -8,10 +8,6 @@
       "es": "Español"
     }
   },
-  "home": {
-    "foundation": "Base de la plataforma en construcción: multi-tenant, identidad, auditoría e i18n.",
-    "signIn": "Iniciar sesión"
-  },
   "auth": {
     "meta": {
       "title": "Acceder · AXION",

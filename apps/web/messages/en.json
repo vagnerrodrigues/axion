@@ -8,10 +8,6 @@
       "es": "Español"
     }
   },
-  "home": {
-    "foundation": "Platform foundation under construction: multi-tenancy, identity, audit and i18n.",
-    "signIn": "Sign in"
-  },
   "auth": {
     "meta": {
       "title": "Sign in · AXION",
