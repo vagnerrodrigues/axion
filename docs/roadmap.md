@@ -1,0 +1,34 @@
+# Roadmap de construção (escopo completo do Blueprint)
+
+Pedido do Vagner em 2026-12-19: implementar a ferramenta toda. Ordem: fechar o MVP do PRD, depois os
+módulos do Blueprint na ordem das fases (seção 11). Cada bloco vai para a `main` com testes e a thread
+de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fazer.
+
+## MVP (PRD)
+| # | Bloco | Itens | Status |
+|---|---|---|---|
+| — | Fundação | multi-tenant RLS, login, auditoria, i18n, deploy | ✓ |
+| — | Desk + Business | clientes, contratos, SLA, chamados, horas, cockpit | ✓ |
+| — | IA (1º caso) | gateway, ai_runs, aprovação, triagem | ✓ |
+| 1 | Equipe e administração | convite de usuários, papéis, perfil (idioma/fuso), times/filas, categorias, MFA TOTP, sessão em cookie httpOnly | ▶ |
+| 2 | Canais | portal do cliente (solicitante), anexos, e-mail de entrada e saída, notificações | ○ |
+| 3 | Conhecimento | base de conhecimento (3 idiomas), CSAT ao fechar | ○ |
+| 4 | IA com fontes | RAG (artigos + chamados resolvidos), resposta com fontes, resumo, custo por tenant, conjunto de avaliação | ○ |
+| 5 | Automação | Flow persistido (escalonamento de SLA, aprovação de IA) em fila, webhooks, tokens de API, OpenAPI | ○ |
+| 6 | Insights e governança | relatório mensal por cliente, margem, tempos de atendimento, tela de auditoria | ○ |
+
+## Depois do MVP (fases 2 a 5 do Blueprint)
+| # | Bloco | Itens |
+|---|---|---|
+| 7 | ITSM | catálogo de serviços, requisições, problemas, mudanças com aprovação, releases |
+| 8 | Projects | projetos, tarefas, marcos, cronograma, horas e orçamento ligados ao contrato |
+| 9 | Assets / CMDB | inventário, licenças, ciclo de vida, relacionamentos |
+| 10 | Flow Builder e Studio | editor BPMN visual, campos e formulários configuráveis |
+| 11 | Inteligência ampliada | Command Center, busca universal, Predict (risco de SLA), agentes configuráveis |
+| 12 | Connect | WhatsApp, SAP B1 Service Layer, SSO/SAML, SCIM, marketplace |
+| 13 | Enterprise | Ops/AIOps, ESM, Security/Governance, billing e planos SaaS |
+
+## Dependências externas (pedir na hora do bloco)
+- Chave da API da Anthropic no `.env.prod` (IA real).
+- Conta de e-mail (IMAP/SMTP ou provedor transacional) para o bloco 2.
+- Provedor de embeddings para o bloco 4 (decisão a registrar em ADR).
