@@ -73,6 +73,7 @@ const getToken = () => { try { return sessionStorage.getItem(SESSION_KEY); } cat
 const setToken = (t: string) => { try { sessionStorage.setItem(SESSION_KEY, t); } catch {} };
 const clearToken = () => { try { sessionStorage.removeItem(SESSION_KEY); } catch {} };
 export const hasSession = () => !!getToken();
+export const getSessionToken = getToken;
 
 /* ------------------------------------------------------------------ */
 /* Mock: any email + password of 8+ chars, any 6-digit code.            */
@@ -160,7 +161,7 @@ export const mockAuthAdapter: AuthAdapter = {
 /* MFA and password reset have no endpoint yet, so they use the mock.   */
 /* ------------------------------------------------------------------ */
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 const KNOWN: AuthErrorCode[] = ["invalid_credentials", "email_taken", "validation_failed", "unauthenticated"];
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown, auth = false): Promise<T> {

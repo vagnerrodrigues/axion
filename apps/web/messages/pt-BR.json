@@ -153,6 +153,162 @@
       "email": "E-mail",
       "org": "Organização",
       "role": "Papel"
+    },
+    "open": "Abrir",
+    "goDesk": "Ir para o Desk"
+  },
+  "desk": {
+    "nav": {
+      "home": "Início",
+      "tickets": "Chamados",
+      "clients": "Clientes",
+      "signOut": "Sair",
+      "menu": "Menu"
+    },
+    "priority": {
+      "critical": "Crítica",
+      "high": "Alta",
+      "medium": "Média",
+      "low": "Baixa"
+    },
+    "status": {
+      "new": "Novo",
+      "open": "Em atendimento",
+      "pending_customer": "Aguardando cliente",
+      "pending_vendor": "Aguardando fornecedor",
+      "on_hold": "Em espera",
+      "resolved": "Resolvido",
+      "closed": "Fechado",
+      "cancelled": "Cancelado"
+    },
+    "sla": {
+      "none": "Sem SLA",
+      "breached": "Estourado {ago}"
+    },
+    "tickets": {
+      "title": "Chamados",
+      "new": "Novo chamado",
+      "search": "Buscar por # ou texto",
+      "loading": "Carregando chamados…",
+      "loadError": "Não foi possível carregar os chamados.",
+      "retry": "Tentar de novo",
+      "empty": "Nenhum chamado por aqui.",
+      "more": "Carregar mais",
+      "views": {
+        "active": "Em aberto",
+        "mine": "Meus",
+        "unassigned": "Sem responsável",
+        "all": "Todos"
+      },
+      "cols": {
+        "subject": "Assunto",
+        "priority": "Prioridade",
+        "status": "Status",
+        "sla": "Prazo SLA",
+        "created": "Aberto em"
+      },
+      "form": {
+        "title": "Abrir chamado",
+        "subject": "Assunto",
+        "description": "Descrição",
+        "client": "Cliente",
+        "noClient": "Sem cliente",
+        "contract": "Contrato",
+        "noContract": "Sem contrato",
+        "priority": "Prioridade",
+        "submit": "Abrir chamado",
+        "cancel": "Cancelar",
+        "invalid": "Confira os campos.",
+        "error": "Não foi possível abrir o chamado."
+      }
+    },
+    "ticket": {
+      "title": "Chamado",
+      "loading": "Carregando…",
+      "notFound": "Chamado não encontrado.",
+      "loadError": "Não foi possível carregar o chamado.",
+      "back": "Voltar",
+      "conversation": "Conversa",
+      "you": "Você",
+      "internal": "nota interna",
+      "author": {
+        "user": "Equipe",
+        "agent": "Agente de IA",
+        "system": "Sistema",
+        "contact": "Cliente"
+      },
+      "status": "Status",
+      "priority": "Prioridade",
+      "assignee": "Responsável",
+      "assignMe": "Assumir",
+      "sla": "Prazo de solução",
+      "paused": "SLA pausado enquanto aguarda.",
+      "priorityNow": "Prioridade atual",
+      "client": "Cliente",
+      "noClient": "Sem cliente vinculado.",
+      "usage": "Consumo do contrato",
+      "alert": {
+        "warning": "Contrato acima de 80% das horas.",
+        "exceeded": "Horas do contrato excedidas."
+      },
+      "reply": "Resposta",
+      "replyPlaceholder": "Escreva a resposta para o cliente…",
+      "notePlaceholder": "Nota visível só para a equipe…",
+      "internalNote": "Nota interna",
+      "addNote": "Adicionar nota",
+      "send": "Enviar resposta",
+      "time": "Horas",
+      "minutes": "Minutos",
+      "timeDescription": "O que foi feito",
+      "billable": "Faturável",
+      "logTime": "Apontar horas",
+      "conflict": "Alguém alterou este chamado ao mesmo tempo. Recarregamos a versão mais nova.",
+      "saveError": "Não foi possível salvar a alteração."
+    },
+    "clients": {
+      "title": "Clientes",
+      "new": "Novo cliente",
+      "search": "Buscar cliente",
+      "loading": "Carregando…",
+      "empty": "Nenhum cliente cadastrado.",
+      "name": "Nome",
+      "domain": "Domínio de e-mail",
+      "taxId": "CNPJ / documento",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "duplicate": "Já existe um cliente com esse documento ou domínio.",
+      "error": "Não foi possível salvar.",
+      "notFound": "Cliente não encontrado.",
+      "tickets": "Ver chamados",
+      "contacts": "Contatos",
+      "noContacts": "Nenhum contato cadastrado."
+    },
+    "contracts": {
+      "title": "Contratos",
+      "new": "Novo contrato",
+      "empty": "Nenhum contrato.",
+      "code": "Código",
+      "name": "Nome",
+      "type": "Tipo",
+      "startsOn": "Início",
+      "hoursIncluded": "Horas por período",
+      "recurringFee": "Mensalidade",
+      "hourlyRate": "Valor da hora",
+      "overageRate": "Hora excedente",
+      "save": "Salvar contrato",
+      "cancel": "Cancelar",
+      "duplicate": "Já existe um contrato com esse código.",
+      "error": "Não foi possível salvar o contrato.",
+      "period": "Período {from} a {to}",
+      "revenue": "Receita",
+      "cost": "Custo",
+      "margin": "Margem",
+      "types": {
+        "hours_bank": "Banco de horas",
+        "fixed_fee": "Valor fixo",
+        "time_and_materials": "Por hora",
+        "support_plan": "Plano de suporte"
+      }
     }
   }
 }

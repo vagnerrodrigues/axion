@@ -1,0 +1,58 @@
+import { API_URL, getSessionToken } from "@/lib/auth/adapter";
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, public body: unknown) {
+    super(code);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = getSessionToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/v1/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new ApiError(0, "network", null);
+  }
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { code?: string }).code ?? "error", data);
+  return data as T;
+}
+
+export const api = {
+  get: <T,>(p: string) => request<T>("GET", p),
+  post: <T,>(p: string, b: unknown) => request<T>("POST", p, b),
+  patch: <T,>(p: string, b: unknown) => request<T>("PATCH", p, b),
+};
+
+export type Priority = "critical" | "high" | "medium" | "low";
+export type Status = "new" | "open" | "pending_customer" | "pending_vendor" | "on_hold" | "resolved" | "closed" | "cancelled";
+export const PRIORITIES: Priority[] = ["critical", "high", "medium", "low"];
+export const STATUSES: Status[] = ["new", "open", "pending_customer", "pending_vendor", "on_hold", "resolved", "closed", "cancelled"];
+
+export interface TicketRow {
+  id: string; number: number; subject: string; status: Status; priority: Priority; type: string; channel: string;
+  clientOrgId: string | null; assigneeId: string | null; contractId: string | null;
+  resolutionDueAt: string | null; firstResponseDueAt: string | null; firstRespondedAt: string | null;
+  resolutionBreached: boolean; firstResponseBreached: boolean; createdAt: string; version: number;
+}
+export interface Message { id: string; visibility: "public" | "internal"; authorType: string; authorId: string | null; body: string; createdAt: string }
+export interface TimeEntry { id: string; minutes: number; workDate: string; billable: boolean; description: string | null; identityId: string }
+export interface TicketDetail extends TicketRow {
+  description: string | null; slaPausedAt: string | null; resolvedAt: string | null; tags: string[];
+  messages: Message[]; timeEntries: TimeEntry[];
+}
+export interface Client { id: string; name: string; domain: string | null; taxId: string | null; status: string; tier: string | null }
+export interface Contract {
+  id: string; clientOrgId: string; code: string; name: string; type: string; status: string; startsOn: string; endsOn: string | null;
+  hoursIncluded: string | null; recurringFee?: string | null; hourlyRate?: string | null; overageRate?: string | null; currency: string;
+}
+export interface ClientDetail extends Client { contacts: { id: string; name: string; email: string | null; jobTitle: string | null }[]; contracts: Contract[] }
+export interface Usage {
+  contractId: string; period: { from: string; to: string }; totalHours: number; billableHours: number;
+  hoursIncluded: number | null; usageRatio: number | null; alert: "ok" | "warning" | "exceeded" | null;
+  revenue?: string; cost?: string; margin?: string; currency?: string;
+}

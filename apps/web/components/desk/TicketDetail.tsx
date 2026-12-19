@@ -1,0 +1,164 @@
+"use client";
+
+import { useFormatter, useTranslations } from "next-intl";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link } from "@/i18n/navigation";
+import { api, ApiError, PRIORITIES, STATUSES, type Client, type TicketDetail as T, type Usage } from "@/lib/desk/api";
+import { useMe } from "./AppShell";
+import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, SlaDue } from "./ui";
+
+export function TicketDetail({ id }: { id: string }) {
+  const t = useTranslations("desk.ticket");
+  const ts = useTranslations("desk.status");
+  const tp = useTranslations("desk.priority");
+  const format = useFormatter();
+  const me = useMe();
+  const [ticket, setTicket] = useState<T | null>(null);
+  const [client, setClient] = useState<Client | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const apply = useCallback((tk: T) => {
+    setTicket(tk);
+    if (tk.clientOrgId) api.get<Client>(`clients/${tk.clientOrgId}`).then(setClient, () => {});
+    if (tk.contractId) api.get<Usage>(`contracts/${tk.contractId}/usage`).then(setUsage, () => {});
+  }, []);
+  const fail = useCallback((e: unknown) => setError(e instanceof ApiError && e.status === 404 ? t("notFound") : t("loadError")), [t]);
+  const load = useCallback(() => api.get<T>(`tickets/${id}`).then(apply, fail), [id, apply, fail]);
+  useEffect(() => {
+    let alive = true;
+    api.get<T>(`tickets/${id}`).then((tk) => alive && apply(tk), (e) => alive && fail(e));
+    return () => { alive = false; };
+  }, [id, apply, fail]);
+
+  async function patch(change: Record<string, unknown>) {
+    if (!ticket) return;
+    try {
+      await api.patch(`tickets/${id}`, { version: ticket.version, ...change });
+      setNotice(null);
+    } catch (e) {
+      setNotice(e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : t("saveError"));
+    }
+    await load();
+  }
+
+  if (error) return <Page title={t("title")}><Empty>{error}</Empty></Page>;
+  if (!ticket) return <Page title={t("title")}><Empty>{t("loading")}</Empty></Page>;
+
+  const minutes = ticket.timeEntries.reduce((s, e) => s + e.minutes, 0);
+
+  return (
+    <Page title={<span><span className="text-ax-muted">#{ticket.number}</span> {ticket.subject}</span>}
+      actions={<Link href="/tickets" className={ghostBtn}>{t("back")}</Link>}>
+      {notice && <p role="status" className="mb-4 rounded-ax bg-ax-warning/15 px-3 py-2 text-sm text-ax-warning">{notice}</p>}
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+        <section className="space-y-4" aria-label={t("conversation")}>
+          {ticket.description && <article className={`${card} whitespace-pre-wrap p-4 text-sm`}>{ticket.description}</article>}
+          {ticket.messages.map((m) => (
+            <article key={m.id} className={`${card} p-4 text-sm ${m.visibility === "internal" ? "border-ax-warning/40 bg-ax-warning/5" : ""}`}>
+              <header className="mb-2 flex justify-between text-xs text-ax-muted">
+                <span>{m.authorId === me.identity.id ? t("you") : t(`author.${m.authorType as "user"}`)}{m.visibility === "internal" && ` · ${t("internal")}`}</span>
+                <time dateTime={m.createdAt}>{format.dateTime(new Date(m.createdAt), { dateStyle: "short", timeStyle: "short" })}</time>
+              </header>
+              <p className="whitespace-pre-wrap">{m.body}</p>
+            </article>
+          ))}
+          <Reply id={id} onDone={load} />
+        </section>
+
+        <aside className="space-y-4">
+          <div className={`${card} space-y-3 p-4 text-sm`}>
+            <label className="grid gap-1">{t("status")}
+              <select className={input} value={ticket.status} onChange={(e) => patch({ status: e.target.value })}>
+                {STATUSES.map((s) => <option key={s} value={s}>{ts(s)}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1">{t("priority")}
+              <select className={input} value={ticket.priority} onChange={(e) => patch({ priority: e.target.value })}>
+                {PRIORITIES.map((p) => <option key={p} value={p}>{tp(p)}</option>)}
+              </select>
+            </label>
+            <div className="flex items-center justify-between">
+              <span className="text-ax-muted">{t("assignee")}</span>
+              {ticket.assigneeId === me.identity.id ? <span>{t("you")}</span>
+                : <button className="text-ax-accent hover:underline" type="button" onClick={() => patch({ assigneeId: me.identity.id })}>{t("assignMe")}</button>}
+            </div>
+            <div className="flex items-center justify-between"><span className="text-ax-muted">{t("sla")}</span><SlaDue t={ticket} /></div>
+            {ticket.slaPausedAt && <p className="text-xs text-ax-muted">{t("paused")}</p>}
+            <div className="flex items-center justify-between"><span className="text-ax-muted">{t("priorityNow")}</span><PriorityBadge p={ticket.priority} /></div>
+          </div>
+
+          <div className={`${card} space-y-2 p-4 text-sm`}>
+            <h2 className="font-semibold">{t("client")}</h2>
+            {client ? <Link href={`/clients/${client.id}`} className="hover:text-ax-accent">{client.name}</Link> : <p className="text-ax-muted">{t("noClient")}</p>}
+            {usage && (
+              <div className="space-y-1 pt-2">
+                <div className="flex justify-between text-xs text-ax-muted"><span>{t("usage")}</span>
+                  <span>{format.number(usage.billableHours, { maximumFractionDigits: 1 })}{usage.hoursIncluded !== null && ` / ${usage.hoursIncluded}`} h</span></div>
+                {usage.usageRatio !== null && (
+                  <div className="h-2 overflow-hidden rounded bg-ax-surface-2" role="progressbar" aria-valuenow={Math.round(usage.usageRatio * 100)} aria-valuemin={0} aria-valuemax={100}>
+                    <div className={`h-full ${usage.alert === "exceeded" ? "bg-ax-danger" : usage.alert === "warning" ? "bg-ax-warning" : "bg-ax-success"}`}
+                      style={{ width: `${Math.min(100, usage.usageRatio * 100)}%` }} />
+                  </div>
+                )}
+                {usage.alert && usage.alert !== "ok" && <p className="text-xs text-ax-warning">{t(`alert.${usage.alert}`)}</p>}
+              </div>
+            )}
+          </div>
+
+          <TimeBox id={id} minutes={minutes} onDone={load} />
+        </aside>
+      </div>
+    </Page>
+  );
+}
+
+function Reply({ id, onDone }: { id: string; onDone: () => Promise<void> }) {
+  const t = useTranslations("desk.ticket");
+  const [busy, setBusy] = useState(false);
+  const [internal, setInternal] = useState(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const body = String(new FormData(form).get("body") ?? "").trim();
+    if (!body) return;
+    setBusy(true);
+    try { await api.post(`tickets/${id}/messages`, { body, visibility: internal ? "internal" : "public" }); form.reset(); await onDone(); }
+    finally { setBusy(false); }
+  }
+  return (
+    <form onSubmit={submit} className={`${card} space-y-3 p-4`}>
+      <textarea name="body" className={`${input} min-h-28`} placeholder={internal ? t("notePlaceholder") : t("replyPlaceholder")} aria-label={t("reply")} required />
+      <div className="flex items-center justify-between">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />{t("internalNote")}</label>
+        <button className={btn} disabled={busy} type="submit">{internal ? t("addNote") : t("send")}</button>
+      </div>
+    </form>
+  );
+}
+
+function TimeBox({ id, minutes, onDone }: { id: string; minutes: number; onDone: () => Promise<void> }) {
+  const t = useTranslations("desk.ticket");
+  const format = useFormatter();
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    const m = Number(f.get("minutes"));
+    if (!m) return;
+    setBusy(true);
+    try { await api.post(`tickets/${id}/time-entries`, { minutes: m, description: String(f.get("description") || "") || undefined, billable: f.get("billable") === "on" }); form.reset(); await onDone(); }
+    finally { setBusy(false); }
+  }
+  return (
+    <form onSubmit={submit} className={`${card} space-y-2 p-4 text-sm`}>
+      <h2 className="flex justify-between font-semibold">{t("time")}<span className="font-normal text-ax-muted">{format.number(minutes / 60, { maximumFractionDigits: 2 })} h</span></h2>
+      <input className={input} name="minutes" type="number" min={1} max={1440} placeholder={t("minutes")} aria-label={t("minutes")} required />
+      <input className={input} name="description" placeholder={t("timeDescription")} aria-label={t("timeDescription")} />
+      <label className="flex items-center gap-2"><input type="checkbox" name="billable" defaultChecked />{t("billable")}</label>
+      <button className={ghostBtn} disabled={busy} type="submit">{t("logTime")}</button>
+    </form>
+  );
+}
