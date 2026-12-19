@@ -17,8 +17,11 @@ if (-not (Select-String -Path $envFile -Pattern '^APP_ENCRYPTION_KEY=[0-9a-fA-F]
   [System.IO.File]::WriteAllLines($envFile, $lines)
   Write-Host "APP_ENCRYPTION_KEY gerada no .env.prod (guarde junto com o backup)."
 }
-# Versão no Console > Sistema: o hash do commit (a variável do processo vale mais que o .env.prod).
+# Versao no Console > Sistema: o hash do commit. Fica gravada no .env.prod para que um
+# `up -d` fora deste script (tarefa "AXION Start" no logon) nao suba a API com versao vazia.
 $env:APP_VERSION = (git rev-parse --short HEAD)
+$lines = @(Get-Content $envFile | Where-Object { $_ -notmatch '^APP_VERSION=' }) + "APP_VERSION=$($env:APP_VERSION)"
+[System.IO.File]::WriteAllLines($envFile, $lines)
 Invoke-Step "build" { docker compose -f docker-compose.prod.yml --env-file .env.prod build }
 Invoke-Step "up" { docker compose -f docker-compose.prod.yml --env-file .env.prod up -d }
 docker image prune -f | Out-Null

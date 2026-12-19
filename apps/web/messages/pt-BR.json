@@ -234,13 +234,14 @@
     "nav": {
       "home": "Início",
       "tickets": "Chamados",
-      "clients": "Clientes",
+      "clients": "Empresas",
       "signOut": "Sair",
       "menu": "Menu",
       "sla": "SLA",
       "settings": "Configurações",
       "platform": "Plataforma",
-      "master": "Operador da plataforma"
+      "master": "Operador da plataforma",
+      "contacts": "Pessoas"
     },
     "priority": {
       "critical": "Crítica",
@@ -288,15 +289,18 @@
         "title": "Abrir chamado",
         "subject": "Assunto",
         "description": "Descrição",
-        "client": "Cliente",
-        "noClient": "Sem cliente",
+        "client": "Empresa",
+        "noClient": "Sem empresa",
         "contract": "Contrato",
         "noContract": "Sem contrato",
         "priority": "Prioridade",
         "submit": "Abrir chamado",
         "cancel": "Cancelar",
         "invalid": "Confira os campos.",
-        "error": "Não foi possível abrir o chamado."
+        "error": "Não foi possível abrir o chamado.",
+        "contact": "Pessoa",
+        "noContact": "Sem pessoa",
+        "contactMismatch": "A pessoa não pertence a essa empresa."
       }
     },
     "ticket": {
@@ -321,8 +325,8 @@
       "sla": "Prazo de solução",
       "paused": "SLA pausado enquanto aguarda.",
       "priorityNow": "Prioridade atual",
-      "client": "Cliente",
-      "noClient": "Sem cliente vinculado.",
+      "client": "Empresa e pessoa",
+      "noClient": "Sem empresa vinculada.",
       "usage": "Consumo do contrato",
       "alert": {
         "warning": "Contrato acima de 80% das horas.",
@@ -349,25 +353,29 @@
         "question": "Dúvida"
       },
       "unassigned": "Sem responsável",
-      "formerMember": "Ex-membro"
+      "formerMember": "Ex-membro",
+      "contact": "Pessoa",
+      "noContact": "Sem pessoa"
     },
     "clients": {
-      "title": "Clientes",
-      "new": "Novo cliente",
-      "search": "Buscar cliente",
+      "title": "Empresas",
+      "new": "Nova empresa",
+      "search": "Buscar empresa",
       "loading": "Carregando…",
-      "empty": "Nenhum cliente cadastrado.",
+      "empty": "Nenhuma empresa cadastrada.",
       "name": "Nome",
       "domain": "Domínio de e-mail",
       "taxId": "CNPJ / documento",
       "save": "Salvar",
       "cancel": "Cancelar",
-      "duplicate": "Já existe um cliente com esse documento ou domínio.",
+      "duplicate": "Já existe uma empresa com esse documento ou domínio.",
       "error": "Não foi possível salvar.",
-      "notFound": "Cliente não encontrado.",
+      "notFound": "Empresa não encontrada.",
       "tickets": "Ver chamados",
-      "contacts": "Contatos",
-      "noContacts": "Nenhum contato cadastrado."
+      "contacts": "Pessoas",
+      "noContacts": "Nenhuma pessoa cadastrada nesta empresa.",
+      "addPerson": "Adicionar pessoa",
+      "people": "{n, plural, =0 {sem pessoas} one {# pessoa} other {# pessoas}}"
     },
     "contracts": {
       "title": "Contratos",
@@ -488,6 +496,39 @@
           "body": "Prazos por prioridade e horário de atendimento."
         }
       }
+    },
+    "people": {
+      "title": "Pessoas",
+      "lead": "Quem abre e acompanha chamados em cada empresa cliente.",
+      "new": "Nova pessoa",
+      "search": "Buscar por nome, e-mail, telefone ou empresa",
+      "allCompanies": "Todas as empresas",
+      "company": "Empresa",
+      "chooseCompany": "Escolha a empresa",
+      "name": "Nome",
+      "email": "E-mail",
+      "phone": "Telefone",
+      "jobTitle": "Cargo",
+      "vip": "VIP",
+      "locale": "Idioma",
+      "localeDefault": "Padrão da organização",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "edit": "Editar",
+      "loading": "Carregando…",
+      "empty": "Nenhuma pessoa encontrada.",
+      "error": "Não foi possível salvar.",
+      "duplicateEmail": "Já existe uma pessoa com esse e-mail.",
+      "notFound": "Pessoa não encontrada.",
+      "openTickets": "{n, plural, =0 {nenhum chamado aberto} one {# chamado aberto} other {# chamados abertos}}",
+      "inactive": "Inativa",
+      "showInactive": "Mostrar inativas",
+      "deactivate": "Inativar",
+      "reactivate": "Reativar",
+      "moveHint": "Mudar a empresa não altera os chamados antigos.",
+      "tickets": "Chamados",
+      "noTickets": "Nenhum chamado desta pessoa.",
+      "newTicket": "Abrir chamado"
     }
   },
   "settings": {

@@ -2,8 +2,8 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from 
 import { Ctx, MANAGERS, Roles, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import {
-  createClientSchema, createContactSchema, createContractSchema, createSlaPolicySchema, standardSlaSchema, updateClientSchema, updateContractSchema,
-  type CreateClient, type CreateContact, type CreateContract, type CreateSlaPolicy, type StandardSla, type UpdateClient, type UpdateContract,
+  createClientSchema, createContactSchema, listContactsSchema, updateContactSchema, createContractSchema, createSlaPolicySchema, standardSlaSchema, updateClientSchema, updateContractSchema,
+  type CreateClient, type CreateContact, type ListContacts, type UpdateContact, type CreateContract, type CreateSlaPolicy, type StandardSla, type UpdateClient, type UpdateContract,
 } from "./business.schemas.js";
 import { BusinessService } from "./business.service.js";
 
@@ -22,6 +22,18 @@ export class ClientsController {
   update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateClientSchema)) b: UpdateClient) { return this.svc.updateClient(c, id, b); }
   @Post(":id/contacts")
   contact(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(createContactSchema)) b: CreateContact) { return this.svc.createContact(c, id, b); }
+}
+
+/** Pessoas das empresas clientes (solicitantes e contatos). */
+@Controller("contacts")
+@Tenant(...STAFF)
+export class ContactsController {
+  constructor(private readonly svc: BusinessService) {}
+
+  @Get() list(@Ctx() c: TenantCtx, @Query(new ZodPipe(listContactsSchema)) q: ListContacts) { return this.svc.listContacts(c, q); }
+  @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.getContact(c, id); }
+  @Patch(":id")
+  update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateContactSchema)) b: UpdateContact) { return this.svc.updateContact(c, id, b); }
 }
 
 @Controller("contracts")

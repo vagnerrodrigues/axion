@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
-import { api, ApiError, PRIORITIES, type Client, type Contract, type Priority, type TicketRow } from "@/lib/desk/api";
+import { api, ApiError, PRIORITIES, type Client, type Contact, type Contract, type Priority, type TicketRow } from "@/lib/desk/api";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, SlaDue, StatusBadge } from "./ui";
 
 const VIEWS = ["active", "mine", "unassigned", "all"] as const;
@@ -76,7 +76,8 @@ export function TicketInbox() {
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b border-ax-border last:border-0 hover:bg-ax-surface-2">
                     <td className="px-4 py-3 text-ax-muted">{r.number}</td>
-                    <td className="max-w-md truncate px-4 py-3"><Link href={`/tickets/${r.id}`} className="font-medium hover:text-ax-accent">{r.subject}</Link></td>
+                    <td className="max-w-md truncate px-4 py-3"><Link href={`/tickets/${r.id}`} className="font-medium hover:text-ax-accent">{r.subject}</Link>
+                      {r.clientName && <div className="truncate text-xs text-ax-muted">{r.clientName}{r.contactName && ` › ${r.contactName}`}</div>}</td>
                     <td className="px-4 py-3"><PriorityBadge p={r.priority} /></td>
                     <td className="px-4 py-3"><StatusBadge s={r.status} /></td>
                     <td className="px-4 py-3"><SlaDue t={r} /></td>
@@ -99,6 +100,7 @@ function NewTicket({ onClose }: { onClose: () => void }) {
   const [clients, setClients] = useState<Client[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [clientId, setClientId] = useState("");
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,6 +108,7 @@ function NewTicket({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!clientId) return;
     api.get<Contract[]>(`contracts?clientId=${clientId}`).then((c) => setContracts(c.filter((x) => x.status === "active")), () => {});
+    api.get<Contact[]>(`contacts?clientId=${clientId}`).then(setContacts, () => {});
   }, [clientId]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -115,12 +118,13 @@ function NewTicket({ onClose }: { onClose: () => void }) {
     try {
       const body = {
         subject: String(f.get("subject")), description: String(f.get("description") || "") || undefined,
-        priority: f.get("priority") as Priority, clientOrgId: clientId || undefined, contractId: String(f.get("contractId") || "") || undefined,
+        priority: f.get("priority") as Priority, clientOrgId: clientId || undefined, contactId: String(f.get("contactId") || "") || undefined, contractId: String(f.get("contractId") || "") || undefined,
       };
       const created = await api.post<{ id: string }>("tickets", body);
       router.push(`/tickets/${created.id}`);
     } catch (err) {
-      setError(err instanceof ApiError && err.code === "validation_failed" ? t("invalid") : t("error"));
+      setError(err instanceof ApiError && err.code === "validation_failed" ? t("invalid")
+        : err instanceof ApiError && err.code === "contact_client_mismatch" ? t("contactMismatch") : t("error"));
       setBusy(false);
     }
   }
@@ -131,9 +135,15 @@ function NewTicket({ onClose }: { onClose: () => void }) {
       <label className="grid gap-1 text-sm md:col-span-2">{t("subject")}<input className={input} name="subject" required maxLength={300} autoFocus /></label>
       <label className="grid gap-1 text-sm md:col-span-2">{t("description")}<textarea className={`${input} min-h-24`} name="description" /></label>
       <label className="grid gap-1 text-sm">{t("client")}
-        <select className={input} value={clientId} onChange={(e) => { setContracts([]); setClientId(e.target.value); }}>
+        <select className={input} value={clientId} onChange={(e) => { setContracts([]); setContacts([]); setClientId(e.target.value); }}>
           <option value="">{t("noClient")}</option>
           {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm">{t("contact")}
+        <select className={input} name="contactId" disabled={!contacts.length}>
+          <option value="">{t("noContact")}</option>
+          {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.jobTitle ? ` · ${c.jobTitle}` : ""}</option>)}
         </select>
       </label>
       <label className="grid gap-1 text-sm">{t("contract")}

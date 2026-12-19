@@ -15,6 +15,8 @@ const NAV = [
   { href: "/", key: "home" },
   { href: "/tickets", key: "tickets" },
   { href: "/clients", key: "clients" },
+  // Empresas > Pessoas: as pessoas aparecem como subitem da empresa
+  { href: "/contacts", key: "contacts", sub: true },
   { href: "/sla", key: "sla" },
   { href: "/settings", key: "settings" },
 ] as const;
@@ -85,7 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
             return (
               <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}
-                className={`rounded-ax-sm px-3 py-2 text-sm ${active ? "bg-ax-surface-2 font-medium text-ax-text" : "text-ax-muted hover:bg-ax-surface-2 hover:text-ax-text"}`}>
+                className={`rounded-ax-sm py-2 text-sm ${"sub" in n && n.sub ? "ml-3 border-l border-ax-border pl-4" : "px-3"} ${active ? "bg-ax-surface-2 font-medium text-ax-text" : "text-ax-muted hover:bg-ax-surface-2 hover:text-ax-text"}`}>
                 {t(n.key)}
               </Link>
             );

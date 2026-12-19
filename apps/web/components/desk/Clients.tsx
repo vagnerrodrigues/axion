@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError, type Client, type ClientDetail as CD, type Usage } from "@/lib/desk/api";
 import { useMe } from "./AppShell";
+import { NewPerson, PersonTags } from "./People";
 import { btn, card, Empty, ghostBtn, input, Page } from "./ui";
 
 export function ClientList() {
@@ -70,7 +71,9 @@ export function ClientDetail({ id }: { id: string }) {
   const [client, setClient] = useState<CD | null>(null);
   const [usage, setUsage] = useState<Record<string, Usage>>({});
   const [adding, setAdding] = useState(false);
+  const [addingPerson, setAddingPerson] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const tp = useTranslations("desk.people");
   const isManager = ["admin", "manager"].includes(me.role ?? "");
 
   const load = useCallback(
@@ -159,10 +162,21 @@ export function ClientDetail({ id }: { id: string }) {
         </div>
       )}
 
-      <h2 className="mb-3 mt-8 font-semibold">{t("contacts")}</h2>
+      <div className="mb-3 mt-8 flex items-center justify-between gap-2">
+        <h2 className="font-semibold">{t("contacts")} <span className="text-sm font-normal text-ax-muted">· {t("people", { n: client.contacts.length })}</span></h2>
+        {!addingPerson && <button className={ghostBtn} type="button" onClick={() => setAddingPerson(true)}>{t("addPerson")}</button>}
+      </div>
+      {addingPerson && <NewPerson clientId={id} onCancel={() => setAddingPerson(false)} onDone={() => { setAddingPerson(false); void load(); }} />}
       {client.contacts.length === 0 ? <Empty>{t("noContacts")}</Empty> : (
         <ul className={`${card} divide-y divide-ax-border text-sm`}>
-          {client.contacts.map((c) => <li key={c.id} className="flex justify-between px-4 py-3"><span>{c.name}</span><span className="text-ax-muted">{c.email ?? ""}</span></li>)}
+          {client.contacts.map((c) => (
+            <li key={c.id}>
+              <Link href={`/contacts/${c.id}`} className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-ax-surface-2 ${c.status === "inactive" ? "opacity-60" : ""}`}>
+                <span><span className="font-medium">{c.name}</span><PersonTags p={c} />{c.jobTitle && <span className="ml-2 text-xs text-ax-muted">{c.jobTitle}</span>}</span>
+                <span className="flex gap-4 text-xs text-ax-muted"><span>{c.email ?? ""}</span><span>{tp("openTickets", { n: c.openTickets })}</span></span>
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
     </Page>

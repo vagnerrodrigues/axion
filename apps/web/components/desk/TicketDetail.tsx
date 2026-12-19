@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "@/i18n/navigation";
-import { api, ApiError, PRIORITIES, STATUSES, type Client, type Person, type TicketDetail as T, type Usage } from "@/lib/desk/api";
+import { api, ApiError, PRIORITIES, STATUSES, type Contact, type Person, type TicketDetail as T, type Usage } from "@/lib/desk/api";
 import { AiPanel } from "./AiPanel";
 import { useMe } from "./AppShell";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, SlaDue } from "./ui";
@@ -15,7 +15,7 @@ export function TicketDetail({ id }: { id: string }) {
   const format = useFormatter();
   const me = useMe();
   const [ticket, setTicket] = useState<T | null>(null);
-  const [client, setClient] = useState<Client | null>(null);
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export function TicketDetail({ id }: { id: string }) {
 
   const apply = useCallback((tk: T) => {
     setTicket(tk);
-    if (tk.clientOrgId) api.get<Client>(`clients/${tk.clientOrgId}`).then(setClient, () => {});
+    if (tk.clientOrgId) api.get<Contact[]>(`contacts?clientId=${tk.clientOrgId}`).then(setContacts, () => {});
     if (tk.contractId) api.get<Usage>(`contracts/${tk.contractId}/usage`).then(setUsage, () => {});
   }, []);
   const fail = useCallback((e: unknown) => setError(e instanceof ApiError && e.status === 404 ? t("notFound") : t("loadError")), [t]);
@@ -105,7 +105,22 @@ export function TicketDetail({ id }: { id: string }) {
 
           <div className={`${card} space-y-2 p-4 text-sm`}>
             <h2 className="font-semibold">{t("client")}</h2>
-            {client ? <Link href={`/clients/${client.id}`} className="hover:text-ax-accent">{client.name}</Link> : <p className="text-ax-muted">{t("noClient")}</p>}
+            {ticket.client ? <Link href={`/clients/${ticket.client.id}`} className="font-medium hover:text-ax-accent">{ticket.client.name}</Link> : <p className="text-ax-muted">{t("noClient")}</p>}
+            {ticket.client && (
+              <label className="grid gap-1 pt-1">
+                <span className="text-xs text-ax-muted">{t("contact")}</span>
+                <select className={input} value={ticket.contactId ?? ""} onChange={(e) => e.target.value && patch({ contactId: e.target.value })}>
+                  {!ticket.contactId && <option value="">{t("noContact")}</option>}
+                  {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {ticket.contact && !contacts.some((c) => c.id === ticket.contact!.id) && <option value={ticket.contact.id}>{ticket.contact.name}</option>}
+                </select>
+              </label>
+            )}
+            {ticket.contact && (
+              <div className="space-y-0.5 text-xs text-ax-muted">
+                <Link href={`/contacts/${ticket.contact.id}`} className="hover:text-ax-accent">{[ticket.contact.jobTitle, ticket.contact.email, ticket.contact.phone].filter(Boolean).join(" · ") || ticket.contact.name}</Link>
+              </div>
+            )}
             {usage && (
               <div className="space-y-1 pt-2">
                 <div className="flex justify-between text-xs text-ax-muted"><span>{t("usage")}</span>

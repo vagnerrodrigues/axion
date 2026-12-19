@@ -29,6 +29,8 @@ export const updateTicketSchema = z.object({
   teamId: z.uuid().nullable().optional(),
   categoryId: z.uuid().nullable().optional(),
   contractId: z.uuid().nullable().optional(),
+  /** Pessoa solicitante; a empresa do chamado passa a ser a dela. */
+  contactId: z.uuid().nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 
@@ -37,6 +39,7 @@ export const listTicketsSchema = z.object({
   priority: z.enum(PRIORITIES).optional(),
   assignee: z.union([z.literal("me"), z.literal("none"), z.uuid()]).optional(),
   clientId: z.uuid().optional(),
+  contactId: z.uuid().optional(),
   contractId: z.uuid().optional(),
   q: z.string().trim().max(200).optional(),
   before: z.iso.datetime().optional(),

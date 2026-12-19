@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import {
-  businessCalendars, calendarHolidays, contracts, memberCosts, slaPolicies, slaTargets, ticketMessages, tickets, timeEntries,
+  businessCalendars, calendarHolidays, clientContacts, clientOrgs, contracts, memberCosts, slaPolicies, slaTargets, ticketMessages, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -53,9 +53,21 @@ export class TicketsService {
     return { policyId, target: target ?? null, calendar };
   }
 
+  /** Empresa da pessoa solicitante (Empresas > Pessoas). */
+  private async contactOrg(tx: Tx, contactId: string) {
+    const [c] = await tx.select({ clientOrgId: clientContacts.clientOrgId }).from(clientContacts).where(eq(clientContacts.id, contactId)).limit(1);
+    if (!c) throw new BadRequestException({ code: "invalid_reference", field: "contactId" });
+    return c.clientOrgId;
+  }
+
   create(ctx: TenantCtx, input: CreateTicket) {
     return this.tx(ctx, async (tx) => {
       let clientOrgId = input.clientOrgId;
+      if (input.contactId) {
+        const org = await this.contactOrg(tx, input.contactId);
+        if (clientOrgId && clientOrgId !== org) throw new BadRequestException({ code: "contact_client_mismatch" });
+        clientOrgId = org;
+      }
       if (input.contractId && !clientOrgId) {
         const [c] = await tx.select({ clientOrgId: contracts.clientOrgId }).from(contracts).where(eq(contracts.id, input.contractId)).limit(1);
         clientOrgId = c?.clientOrgId;
@@ -83,6 +95,7 @@ export class TicketsService {
       else if (f.assignee === "none") where.push(isNull(tickets.assigneeId));
       else if (f.assignee) where.push(eq(tickets.assigneeId, f.assignee));
       if (f.clientId) where.push(eq(tickets.clientOrgId, f.clientId));
+      if (f.contactId) where.push(eq(tickets.contactId, f.contactId));
       if (f.contractId) where.push(eq(tickets.contractId, f.contractId));
       if (f.q) {
         const n = /^#?(\d+)$/.exec(f.q);
@@ -92,11 +105,15 @@ export class TicketsService {
       const rows = await tx.select({
         id: tickets.id, number: tickets.number, subject: tickets.subject, status: tickets.status, priority: tickets.priority,
         type: tickets.type, channel: tickets.channel, clientOrgId: tickets.clientOrgId, assigneeId: tickets.assigneeId,
+        contactId: tickets.contactId, clientName: clientOrgs.name, contactName: clientContacts.name,
         teamId: tickets.teamId, contractId: tickets.contractId, resolutionDueAt: tickets.resolutionDueAt,
         firstResponseDueAt: tickets.firstResponseDueAt, firstRespondedAt: tickets.firstRespondedAt,
         resolutionBreached: tickets.resolutionBreached, firstResponseBreached: tickets.firstResponseBreached,
         tags: tickets.tags, createdAt: tickets.createdAt, updatedAt: tickets.updatedAt, version: tickets.version,
-      }).from(tickets).where(and(...where)).orderBy(desc(tickets.createdAt)).limit(f.limit);
+      }).from(tickets)
+        .leftJoin(clientOrgs, eq(clientOrgs.id, tickets.clientOrgId))
+        .leftJoin(clientContacts, eq(clientContacts.id, tickets.contactId))
+        .where(and(...where)).orderBy(desc(tickets.createdAt)).limit(f.limit);
       const last = rows.at(-1);
       return { items: rows, nextBefore: rows.length === f.limit && last ? last.createdAt.toISOString() : null };
     });
@@ -108,8 +125,11 @@ export class TicketsService {
       if (!t) throw notFound("ticket");
       const messages = await tx.select().from(ticketMessages).where(eq(ticketMessages.ticketId, id)).orderBy(asc(ticketMessages.createdAt));
       const time = await tx.select().from(timeEntries).where(eq(timeEntries.ticketId, id)).orderBy(asc(timeEntries.createdAt));
+      const [client] = t.clientOrgId ? await tx.select({ id: clientOrgs.id, name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)) : [];
+      const [contact] = t.contactId ? await tx.select({ id: clientContacts.id, name: clientContacts.name, email: clientContacts.email, phone: clientContacts.phone,
+        jobTitle: clientContacts.jobTitle, isVip: clientContacts.isVip, clientOrgId: clientContacts.clientOrgId }).from(clientContacts).where(eq(clientContacts.id, t.contactId)) : [];
       const { search: _s, ...ticket } = t as typeof t & { search?: unknown };
-      return { ...ticket, messages, timeEntries: time };
+      return { ...ticket, client: client ?? null, contact: contact ?? null, messages, timeEntries: time };
     });
   }
 
@@ -141,6 +161,7 @@ export class TicketsService {
         if (!isClosed(changes.status) && isClosed(cur.status)) { patch.resolvedAt = null; patch.closedAt = null; }
       }
       if (changes.assigneeId && cur.status === "new" && !changes.status) patch.status = "open";
+      if (changes.contactId) patch.clientOrgId = await this.contactOrg(tx, changes.contactId);
       // Mudou prioridade ou contrato com o chamado aberto: recalcula prazos a partir da abertura.
       if ((changes.priority && changes.priority !== cur.priority) || (changes.contractId !== undefined && changes.contractId !== cur.contractId)) {
         const sla = await this.resolveSla(tx, changes.contractId === undefined ? cur.contractId : changes.contractId, changes.priority ?? cur.priority);

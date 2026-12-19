@@ -234,13 +234,14 @@
     "nav": {
       "home": "Home",
       "tickets": "Tickets",
-      "clients": "Clients",
+      "clients": "Companies",
       "signOut": "Sign out",
       "menu": "Menu",
       "sla": "SLA",
       "settings": "Settings",
       "platform": "Platform",
-      "master": "Platform operator"
+      "master": "Platform operator",
+      "contacts": "People"
     },
     "priority": {
       "critical": "Critical",
@@ -288,15 +289,18 @@
         "title": "Open a ticket",
         "subject": "Subject",
         "description": "Description",
-        "client": "Client",
-        "noClient": "No client",
+        "client": "Company",
+        "noClient": "No company",
         "contract": "Contract",
         "noContract": "No contract",
         "priority": "Priority",
         "submit": "Open ticket",
         "cancel": "Cancel",
         "invalid": "Check the fields.",
-        "error": "Could not open the ticket."
+        "error": "Could not open the ticket.",
+        "contact": "Person",
+        "noContact": "No person",
+        "contactMismatch": "This person does not belong to that company."
       }
     },
     "ticket": {
@@ -321,8 +325,8 @@
       "sla": "Resolution due",
       "paused": "SLA paused while waiting.",
       "priorityNow": "Current priority",
-      "client": "Client",
-      "noClient": "No client linked.",
+      "client": "Company and person",
+      "noClient": "No company linked.",
       "usage": "Contract usage",
       "alert": {
         "warning": "Contract above 80% of its hours.",
@@ -349,25 +353,29 @@
         "question": "Question"
       },
       "unassigned": "Unassigned",
-      "formerMember": "Former member"
+      "formerMember": "Former member",
+      "contact": "Person",
+      "noContact": "No person"
     },
     "clients": {
-      "title": "Clients",
-      "new": "New client",
-      "search": "Search clients",
+      "title": "Companies",
+      "new": "New company",
+      "search": "Search companies",
       "loading": "Loading…",
-      "empty": "No clients yet.",
+      "empty": "No companies yet.",
       "name": "Name",
       "domain": "Email domain",
       "taxId": "Tax ID",
       "save": "Save",
       "cancel": "Cancel",
-      "duplicate": "A client with this tax ID or domain already exists.",
+      "duplicate": "A company with this tax ID or domain already exists.",
       "error": "Could not save.",
-      "notFound": "Client not found.",
+      "notFound": "Company not found.",
       "tickets": "See tickets",
-      "contacts": "Contacts",
-      "noContacts": "No contacts yet."
+      "contacts": "People",
+      "noContacts": "No people in this company yet.",
+      "addPerson": "Add person",
+      "people": "{n, plural, =0 {no people} one {# person} other {# people}}"
     },
     "contracts": {
       "title": "Contracts",
@@ -488,6 +496,39 @@
           "body": "Targets by priority and service hours."
         }
       }
+    },
+    "people": {
+      "title": "People",
+      "lead": "Who opens and follows tickets at each client company.",
+      "new": "New person",
+      "search": "Search by name, email, phone or company",
+      "allCompanies": "All companies",
+      "company": "Company",
+      "chooseCompany": "Choose the company",
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "jobTitle": "Job title",
+      "vip": "VIP",
+      "locale": "Language",
+      "localeDefault": "Organization default",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "loading": "Loading…",
+      "empty": "No people found.",
+      "error": "Could not save.",
+      "duplicateEmail": "Someone with this email already exists.",
+      "notFound": "Person not found.",
+      "openTickets": "{n, plural, =0 {no open tickets} one {# open ticket} other {# open tickets}}",
+      "inactive": "Inactive",
+      "showInactive": "Show inactive",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "moveHint": "Changing the company does not change past tickets.",
+      "tickets": "Tickets",
+      "noTickets": "No tickets from this person.",
+      "newTicket": "Open ticket"
     }
   },
   "settings": {

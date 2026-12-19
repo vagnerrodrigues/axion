@@ -1,7 +1,7 @@
-import { ConflictException, Injectable } from "@nestjs/common";
-import { and, asc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
+import { and, asc, desc, eq, getTableColumns, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 import {
-  businessCalendars, clientContacts, clientOrgs, contracts, slaPolicies, slaTargets, timeEntries,
+  businessCalendars, clientContacts, clientOrgs, contracts, slaPolicies, slaTargets, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -9,7 +9,9 @@ import { mapDbError, notFound } from "../common/errors.js";
 import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { insertSlaPolicy, standardSlaPolicy } from "./sla-defaults.js";
-import type { CreateClient, CreateContact, CreateContract, CreateSlaPolicy, UpdateClient, UpdateContract } from "./business.schemas.js";
+import type { CreateClient, CreateContact, CreateContract, CreateSlaPolicy, ListContacts, UpdateClient, UpdateContact, UpdateContract } from "./business.schemas.js";
+
+const CLOSED_STATUSES = ["resolved", "closed", "cancelled"] as const;
 
 /** Período corrente de cobrança do contrato, em datas YYYY-MM-DD. */
 export function currentPeriod(c: { billingPeriod: string; startsOn: string; endsOn: string | null }, today = new Date()) {
@@ -58,7 +60,8 @@ export class BusinessService {
     return this.tx(ctx, async (tx) => {
       const [client] = await tx.select().from(clientOrgs).where(eq(clientOrgs.id, id)).limit(1);
       if (!client) throw notFound("client_org");
-      const contacts = await tx.select().from(clientContacts).where(eq(clientContacts.clientOrgId, id)).orderBy(asc(clientContacts.name));
+      const contacts = await tx.select({ ...getTableColumns(clientContacts), openTickets: this.openTicketsOf() })
+        .from(clientContacts).where(eq(clientContacts.clientOrgId, id)).orderBy(asc(clientContacts.status), asc(clientContacts.name));
       const contractsOf = await tx.select().from(contracts).where(eq(contracts.clientOrgId, id)).orderBy(asc(contracts.code));
       return { ...client, contacts, contracts: contractsOf.map((c) => this.redact(ctx, c)) };
     });
@@ -77,6 +80,53 @@ export class BusinessService {
     return this.tx(ctx, async (tx) => {
       const [row] = await tx.insert(clientContacts).values({ ...input, tenantId: ctx.tenantId, clientOrgId }).returning();
       await this.log(tx, ctx, "contact.created", "client_contact", row!.id, { clientOrgId });
+      return row!;
+    });
+  }
+
+  // ---- Pessoas (contatos das empresas) ----
+  private openTicketsOf() {
+    // colunas qualificadas à mão: sem join, o Drizzle as escreveria sem tabela e o subselect leria as de tickets
+    return sql<number>`(SELECT count(*)::int FROM tickets t WHERE t.tenant_id = client_contacts.tenant_id AND t.contact_id = client_contacts.id
+      AND t.status NOT IN ('resolved', 'closed', 'cancelled'))`;
+  }
+
+  listContacts(ctx: TenantCtx, f: ListContacts) {
+    return this.tx(ctx, (tx) => {
+      const where: SQL[] = [];
+      if (f.status !== "all") where.push(eq(clientContacts.status, f.status));
+      if (f.clientId) where.push(eq(clientContacts.clientOrgId, f.clientId));
+      if (f.q) where.push(or(ilike(clientContacts.name, `%${f.q}%`), ilike(clientContacts.email, `%${f.q}%`), ilike(clientContacts.phone, `%${f.q}%`), ilike(clientOrgs.name, `%${f.q}%`))!);
+      return tx.select({ ...getTableColumns(clientContacts), clientName: clientOrgs.name, openTickets: this.openTicketsOf() })
+        .from(clientContacts).innerJoin(clientOrgs, eq(clientOrgs.id, clientContacts.clientOrgId))
+        .where(and(...where)).orderBy(asc(clientContacts.name)).limit(300);
+    });
+  }
+
+  getContact(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const [c] = await tx.select({ ...getTableColumns(clientContacts), clientName: clientOrgs.name })
+        .from(clientContacts).innerJoin(clientOrgs, eq(clientOrgs.id, clientContacts.clientOrgId)).where(eq(clientContacts.id, id)).limit(1);
+      if (!c) throw notFound("client_contact");
+      const recent = await tx.select({
+        id: tickets.id, number: tickets.number, subject: tickets.subject, status: tickets.status, priority: tickets.priority,
+        clientOrgId: tickets.clientOrgId, createdAt: tickets.createdAt,
+      }).from(tickets).where(eq(tickets.contactId, id)).orderBy(desc(tickets.createdAt)).limit(30);
+      return { ...c, tickets: recent, openTickets: recent.filter((t) => !(CLOSED_STATUSES as readonly string[]).includes(t.status)).length };
+    });
+  }
+
+  updateContact(ctx: TenantCtx, id: string, input: UpdateContact) {
+    return this.tx(ctx, async (tx) => {
+      if (input.clientOrgId) {
+        const [org] = await tx.select({ id: clientOrgs.id }).from(clientOrgs).where(eq(clientOrgs.id, input.clientOrgId)).limit(1);
+        if (!org) throw new BadRequestException({ code: "invalid_reference" });
+      }
+      const [before] = await tx.select({ clientOrgId: clientContacts.clientOrgId }).from(clientContacts).where(eq(clientContacts.id, id)).limit(1);
+      if (!before) throw notFound("client_contact");
+      const [row] = await tx.update(clientContacts).set(input).where(eq(clientContacts.id, id)).returning();
+      const moved = input.clientOrgId && input.clientOrgId !== before.clientOrgId ? { from: before.clientOrgId, to: input.clientOrgId } : undefined;
+      await this.log(tx, ctx, moved ? "contact.moved" : "contact.updated", "client_contact", id, { fields: Object.keys(input), ...(moved ?? {}) });
       return row!;
     });
   }

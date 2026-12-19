@@ -24,6 +24,23 @@ export const createContactSchema = z.object({
   locale: z.enum(["pt-BR", "en", "es"]).optional(),
 });
 
+export const updateContactSchema = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  email: z.email().max(254).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  jobTitle: z.string().trim().max(120).nullable().optional(),
+  isVip: z.boolean().optional(),
+  locale: z.enum(["pt-BR", "en", "es"]).nullable().optional(),
+  status: z.enum(["active", "inactive"]).optional(),
+  /** Pessoa que mudou de empresa: os chamados antigos ficam com a empresa da época. */
+  clientOrgId: z.uuid().optional(),
+});
+export const listContactsSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  clientId: z.uuid().optional(),
+  status: z.enum(["active", "inactive", "all"]).default("active"),
+});
+
 export const createContractSchema = z.object({
   clientOrgId: z.uuid(),
   code: z.string().trim().min(1).max(40),
@@ -81,3 +98,5 @@ export type CreateContact = z.infer<typeof createContactSchema>;
 export type CreateContract = z.infer<typeof createContractSchema>;
 export type UpdateContract = z.infer<typeof updateContractSchema>;
 export type CreateSlaPolicy = z.infer<typeof createSlaPolicySchema>;
+export type UpdateContact = z.infer<typeof updateContactSchema>;
+export type ListContacts = z.infer<typeof listContactsSchema>;

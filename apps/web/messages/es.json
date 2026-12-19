@@ -234,13 +234,14 @@
     "nav": {
       "home": "Inicio",
       "tickets": "Tickets",
-      "clients": "Clientes",
+      "clients": "Empresas",
       "signOut": "Cerrar sesión",
       "menu": "Menú",
       "sla": "SLA",
       "settings": "Configuración",
       "platform": "Plataforma",
-      "master": "Operador de la plataforma"
+      "master": "Operador de la plataforma",
+      "contacts": "Personas"
     },
     "priority": {
       "critical": "Crítica",
@@ -288,15 +289,18 @@
         "title": "Abrir ticket",
         "subject": "Asunto",
         "description": "Descripción",
-        "client": "Cliente",
-        "noClient": "Sin cliente",
+        "client": "Empresa",
+        "noClient": "Sin empresa",
         "contract": "Contrato",
         "noContract": "Sin contrato",
         "priority": "Prioridad",
         "submit": "Abrir ticket",
         "cancel": "Cancelar",
         "invalid": "Revisa los campos.",
-        "error": "No fue posible abrir el ticket."
+        "error": "No fue posible abrir el ticket.",
+        "contact": "Persona",
+        "noContact": "Sin persona",
+        "contactMismatch": "La persona no pertenece a esa empresa."
       }
     },
     "ticket": {
@@ -321,8 +325,8 @@
       "sla": "Plazo de solución",
       "paused": "SLA en pausa mientras espera.",
       "priorityNow": "Prioridad actual",
-      "client": "Cliente",
-      "noClient": "Sin cliente vinculado.",
+      "client": "Empresa y persona",
+      "noClient": "Sin empresa vinculada.",
       "usage": "Consumo del contrato",
       "alert": {
         "warning": "Contrato por encima del 80% de las horas.",
@@ -349,25 +353,29 @@
         "question": "Consulta"
       },
       "unassigned": "Sin responsable",
-      "formerMember": "Exmiembro"
+      "formerMember": "Exmiembro",
+      "contact": "Persona",
+      "noContact": "Sin persona"
     },
     "clients": {
-      "title": "Clientes",
-      "new": "Nuevo cliente",
-      "search": "Buscar cliente",
+      "title": "Empresas",
+      "new": "Nueva empresa",
+      "search": "Buscar empresa",
       "loading": "Cargando…",
-      "empty": "Aún no hay clientes.",
+      "empty": "No hay empresas registradas.",
       "name": "Nombre",
       "domain": "Dominio de correo",
       "taxId": "Documento fiscal",
       "save": "Guardar",
       "cancel": "Cancelar",
-      "duplicate": "Ya existe un cliente con ese documento o dominio.",
+      "duplicate": "Ya existe una empresa con ese documento o dominio.",
       "error": "No fue posible guardar.",
-      "notFound": "Cliente no encontrado.",
+      "notFound": "Empresa no encontrada.",
       "tickets": "Ver tickets",
-      "contacts": "Contactos",
-      "noContacts": "Aún no hay contactos."
+      "contacts": "Personas",
+      "noContacts": "No hay personas en esta empresa.",
+      "addPerson": "Agregar persona",
+      "people": "{n, plural, =0 {sin personas} one {# persona} other {# personas}}"
     },
     "contracts": {
       "title": "Contratos",
@@ -488,6 +496,39 @@
           "body": "Plazos por prioridad y horario de atención."
         }
       }
+    },
+    "people": {
+      "title": "Personas",
+      "lead": "Quién abre y sigue tickets en cada empresa cliente.",
+      "new": "Nueva persona",
+      "search": "Buscar por nombre, correo, teléfono o empresa",
+      "allCompanies": "Todas las empresas",
+      "company": "Empresa",
+      "chooseCompany": "Elige la empresa",
+      "name": "Nombre",
+      "email": "Correo",
+      "phone": "Teléfono",
+      "jobTitle": "Cargo",
+      "vip": "VIP",
+      "locale": "Idioma",
+      "localeDefault": "Predeterminado de la organización",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "edit": "Editar",
+      "loading": "Cargando…",
+      "empty": "No se encontraron personas.",
+      "error": "No se pudo guardar.",
+      "duplicateEmail": "Ya existe una persona con ese correo.",
+      "notFound": "Persona no encontrada.",
+      "openTickets": "{n, plural, =0 {ningún ticket abierto} one {# ticket abierto} other {# tickets abiertos}}",
+      "inactive": "Inactiva",
+      "showInactive": "Mostrar inactivas",
+      "deactivate": "Desactivar",
+      "reactivate": "Reactivar",
+      "moveHint": "Cambiar la empresa no altera los tickets anteriores.",
+      "tickets": "Tickets",
+      "noTickets": "Esta persona no tiene tickets.",
+      "newTicket": "Abrir ticket"
     }
   },
   "settings": {

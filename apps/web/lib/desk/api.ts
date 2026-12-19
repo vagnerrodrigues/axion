@@ -35,6 +35,7 @@ export const STATUSES: Status[] = ["new", "open", "pending_customer", "pending_v
 export interface TicketRow {
   id: string; number: number; subject: string; status: Status; priority: Priority; type: string; channel: string;
   clientOrgId: string | null; assigneeId: string | null; contractId: string | null;
+  contactId?: string | null; clientName?: string | null; contactName?: string | null;
   resolutionDueAt: string | null; firstResponseDueAt: string | null; firstRespondedAt: string | null;
   resolutionBreached: boolean; firstResponseBreached: boolean; createdAt: string; version: number;
 }
@@ -43,13 +44,24 @@ export interface TimeEntry { id: string; minutes: number; workDate: string; bill
 export interface TicketDetail extends TicketRow {
   description: string | null; slaPausedAt: string | null; resolvedAt: string | null; tags: string[];
   messages: Message[]; timeEntries: TimeEntry[];
+  client: { id: string; name: string } | null;
+  contact: { id: string; name: string; email: string | null; phone: string | null; jobTitle: string | null; isVip: boolean; clientOrgId: string } | null;
 }
 export interface Client { id: string; name: string; domain: string | null; taxId: string | null; status: string; tier: string | null }
 export interface Contract {
   id: string; clientOrgId: string; code: string; name: string; type: string; status: string; startsOn: string; endsOn: string | null;
   hoursIncluded: string | null; recurringFee?: string | null; hourlyRate?: string | null; overageRate?: string | null; currency: string;
 }
-export interface ClientDetail extends Client { contacts: { id: string; name: string; email: string | null; jobTitle: string | null }[]; contracts: Contract[] }
+/** Pessoa de uma empresa cliente (solicitante/contato). */
+export interface Contact {
+  id: string; clientOrgId: string; name: string; email: string | null; phone: string | null; jobTitle: string | null; isVip: boolean;
+  locale: "pt-BR" | "en" | "es" | null; status: "active" | "inactive"; openTickets: number; clientName?: string;
+}
+export interface ContactDetail extends Contact {
+  clientName: string;
+  tickets: { id: string; number: number; subject: string; status: Status; priority: Priority; clientOrgId: string | null; createdAt: string }[];
+}
+export interface ClientDetail extends Client { contacts: Contact[]; contracts: Contract[] }
 export interface Usage {
   contractId: string; period: { from: string; to: string }; totalHours: number; billableHours: number;
   hoursIncluded: number | null; usageRatio: number | null; alert: "ok" | "warning" | "exceeded" | null;
