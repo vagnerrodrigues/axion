@@ -9,14 +9,19 @@ ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
 WORKDIR /repo
 
+# ---------- manifests: só os package.json do workspace (cache do install) ----------
+# Pega todo apps/* e packages/* sozinho: um pacote novo não exige mexer aqui.
+FROM base AS manifests
+COPY . /src
+RUN cd /src && mkdir -p /out \
+ && cp pnpm-lock.yaml pnpm-workspace.yaml package.json /out/ \
+ && for f in apps/*/package.json packages/*/package.json; do \
+      mkdir -p "/out/$(dirname "$f")" && cp "$f" "/out/$f"; \
+    done
+
 # ---------- build: instala tudo e compila o monorepo ----------
 FROM base AS build
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY apps/api/package.json apps/api/
-COPY apps/web/package.json apps/web/
-COPY packages/config/package.json packages/config/
-COPY packages/db/package.json packages/db/
-COPY packages/ui/package.json packages/ui/
+COPY --from=manifests /out ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY . .
 # Vazio = o navegador chama /v1 na mesma origem (o proxy encaminha para a API).
@@ -27,10 +32,7 @@ RUN pnpm build
 
 # ---------- dependências de produção da API ----------
 FROM base AS api-deps
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY apps/api/package.json apps/api/
-COPY packages/config/package.json packages/config/
-COPY packages/db/package.json packages/db/
+COPY --from=manifests /out ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --filter "@axion/api..."
 
