@@ -51,7 +51,10 @@
       "codeIncomplete": "Introduce los 6 dígitos.",
       "generic": "No pudimos completarlo ahora. Inténtalo de nuevo en unos instantes.",
       "ssoNotFound": "No encontramos SSO configurado para {domain}. Usa correo y contraseña o contacta al administrador.",
-      "credentialsPlain": "Correo o contraseña incorrectos."
+      "credentialsPlain": "Correo o contraseña incorrectos.",
+      "tenantPending": "Tu solicitud de organización está en revisión. Tendrás acceso en cuanto sea aprobada.",
+      "tenantRejected": "Tu solicitud de organización no fue aprobada. Contacta al soporte de AXION.",
+      "noTenant": "Tu cuenta no está vinculada a ninguna organización activa."
     },
     "sso": {
       "back": "Volver",
@@ -111,8 +114,11 @@
         "org": "Introduce el nombre de la organización.",
         "password": "Usa al menos {min} caracteres.",
         "emailTaken": "Ya existe una cuenta con este correo. Accede con él o usa otro.",
-        "invalid": "Revisa los datos e inténtalo de nuevo."
-      }
+        "invalid": "Revisa los datos e inténtalo de nuevo.",
+        "closed": "El registro de nuevas organizaciones está cerrado. Contacta al soporte de AXION."
+      },
+      "pendingTitle": "Solicitud enviada",
+      "pendingLead": "Recibimos la solicitud de {org}. Cuando sea aprobada, entra con {email} y la contraseña que creaste."
     },
     "invite": {
       "meta": {
@@ -198,7 +204,8 @@
       "menu": "Menú",
       "sla": "SLA",
       "settings": "Configuración",
-      "platform": "Plataforma"
+      "platform": "Plataforma",
+      "master": "Operador de la plataforma"
     },
     "priority": {
       "critical": "Crítica",
@@ -602,7 +609,8 @@
       "active": "Activas",
       "users": "Usuarios",
       "tickets30d": "Tickets (30 días)",
-      "ai30d": "Ejecuciones de IA (30 días)"
+      "ai30d": "Ejecuciones de IA (30 días)",
+      "pending": "Solicitudes"
     },
     "create": {
       "title": "Nueva organización",
@@ -641,6 +649,13 @@
     "confirm": "¿Confirmar?",
     "invalid": "Revisa el nombre y el correo.",
     "error": "No se pudo completar.",
-    "more": "Mostrar más ({shown} de {total})"
+    "more": "Mostrar más ({shown} de {total})",
+    "requests": {
+      "title": "Solicitudes de nuevas organizaciones",
+      "lead": "Pedidos del registro público. Al aprobar, se crea la organización con SLA predeterminado y quien la pidió queda como administrador.",
+      "empty": "No hay solicitudes pendientes.",
+      "approve": "Aprobar",
+      "reject": "Rechazar"
+    }
   }
 }

@@ -62,4 +62,55 @@ describe("Console da plataforma", () => {
     await owner`DELETE FROM platform_admins WHERE identity_id IN (SELECT id FROM identities WHERE email = ${op.email})`;
     await request(http).get("/v1/platform/tenants").set(op.auth).expect(403);
   });
+
+  it("conta master sem organização entra direto no console", async () => {
+    const email = `master-${randomUUID()}@test.axion`;
+    const { hash } = await import("@node-rs/argon2");
+    await owner`INSERT INTO identities (email, name, password_hash) VALUES (${email}, 'Master', ${await hash(PASS)})`;
+    expect((await request(http).post("/v1/auth/login").send({ email, password: PASS })).body.code).toBe("no_tenant");
+    await owner`INSERT INTO platform_admins (identity_id) SELECT id FROM identities WHERE email = ${email}`;
+    const l = await request(http).post("/v1/auth/login").send({ email, password: PASS }).expect(200);
+    expect(l.body.status).toBe("platform");
+    const me = await request(http).get("/v1/auth/me").set(bearer(l.body.token)).expect(200);
+    expect(me.body).toMatchObject({ tenant: null, platformAdmin: true });
+    await request(http).get("/v1/platform/tenants").set(bearer(l.body.token)).expect(200);
+    expect((await request(http).get("/v1/tickets").set(bearer(l.body.token)).expect(403)).body.code).toBe("tenant_not_selected");
+  });
+
+  it("cadastro público vira solicitação; operador aprova ou recusa", async () => {
+    const op = await signup("Operadora Req");
+    await owner`INSERT INTO platform_admins (identity_id) SELECT id FROM identities WHERE email = ${op.email}`;
+    process.env.SIGNUP_MODE = "approval";
+    try {
+      const email = `req-${randomUUID()}@test.axion`;
+      const r = await request(http).post("/v1/auth/signup").send({ tenantName: "Consultoria Gama", name: "Gama", email, password: PASS }).expect(202);
+      expect(r.body).toEqual({ status: "pending" });
+      expect(r.headers["set-cookie"]).toBeUndefined();
+      expect((await request(http).post("/v1/auth/login").send({ email, password: PASS }).expect(403)).body.code).toBe("tenant_pending");
+
+      const pend = await request(http).get("/v1/platform/requests?status=pending").set(op.auth).expect(200);
+      const mine = pend.body.find((x: { requester: { email: string } }) => x.requester.email === email);
+      expect(mine).toMatchObject({ organizationName: "Consultoria Gama", status: "pending" });
+      await request(http).get("/v1/platform/requests").set(bearer("x")).expect(401);
+
+      const a = await request(http).post(`/v1/platform/requests/${mine.id}/approve`).set(op.auth).expect(200);
+      await request(http).post(`/v1/platform/requests/${mine.id}/approve`).set(op.auth).expect(404);
+      const l = await request(http).post("/v1/auth/login").send({ email, password: PASS }).expect(200);
+      expect(l.body).toMatchObject({ status: "ok", tenantId: a.body.tenantId });
+      const me = await request(http).get("/v1/auth/me").set(bearer(l.body.token)).expect(200);
+      expect(me.body).toMatchObject({ role: "admin", tenant: { name: "Consultoria Gama" } });
+
+      const email2 = `req-${randomUUID()}@test.axion`;
+      await request(http).post("/v1/auth/signup").send({ tenantName: "Recusada", name: "Rec", email: email2, password: PASS }).expect(202);
+      const p2 = await request(http).get("/v1/platform/requests?status=pending").set(op.auth).expect(200);
+      const r2 = p2.body.find((x: { requester: { email: string } }) => x.requester.email === email2);
+      await request(http).post(`/v1/platform/requests/${r2.id}/reject`).set(op.auth).expect(200);
+      expect((await request(http).post("/v1/auth/login").send({ email: email2, password: PASS }).expect(403)).body.code).toBe("tenant_rejected");
+
+      process.env.SIGNUP_MODE = "closed";
+      await request(http).post("/v1/auth/signup").send({ tenantName: "Fechado", name: "Fec", email: `x-${randomUUID()}@test.axion`, password: PASS }).expect(403);
+    } finally {
+      process.env.SIGNUP_MODE = "open";
+    }
+  });
 });

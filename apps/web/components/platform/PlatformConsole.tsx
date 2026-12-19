@@ -10,6 +10,10 @@ interface PlatformTenant {
   id: string; name: string; slug: string; status: "active" | "suspended"; createdAt: string; suspendedAt: string | null;
   members: number; admins: number; tickets: number; openTickets: number; tickets30d: number; aiRuns30d: number; lastActivity: string | null;
 }
+interface TenantRequest {
+  id: string; organizationName: string; locale: string; status: "pending" | "approved" | "rejected"; createdAt: string; decidedAt: string | null;
+  requester: { id: string; name: string; email: string };
+}
 interface TenantAdmin { identityId: string; name: string; email: string; mfa: boolean; since: string }
 
 /** Console do operador da plataforma: todas as organizações, criação com convite de admin, suspensão. */
@@ -26,11 +30,15 @@ export function PlatformConsole() {
   const [created, setCreated] = useState<{ name: string; link: string } | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [open, setOpen] = useState<Record<string, TenantAdmin[] | "loading">>({});
+  const [requests, setRequests] = useState<TenantRequest[]>([]);
+  const [deciding, setDeciding] = useState<string | null>(null);
 
-  const load = useCallback(() => api.get<PlatformTenant[]>("platform/tenants").then(setRows, () => setErr(t("error"))), [t]);
+  const load = useCallback(() => Promise.all([api.get<PlatformTenant[]>("platform/tenants"), api.get<TenantRequest[]>("platform/requests?status=pending")])
+    .then(([r, q2]) => { setRows(r); setRequests(q2); }, () => setErr(t("error"))), [t]);
   useEffect(() => {
     let alive = true;
-    api.get<PlatformTenant[]>("platform/tenants").then((r) => alive && setRows(r), () => alive && setErr(t("error")));
+    Promise.all([api.get<PlatformTenant[]>("platform/tenants"), api.get<TenantRequest[]>("platform/requests?status=pending")])
+      .then(([r, q2]) => { if (alive) { setRows(r); setRequests(q2); } }, () => alive && setErr(t("error")));
     return () => { alive = false; };
   }, [t]);
 
@@ -44,6 +52,14 @@ export function PlatformConsole() {
       setForm({ name: "", adminEmail: "", locale: form.locale });
       await load();
     } catch (x) { setErr(x instanceof ApiError && x.status === 400 ? t("invalid") : t("error")); }
+  }
+  async function decide(r: TenantRequest, action: "approve" | "reject") {
+    const key = `${action}:${r.id}`;
+    if (action === "reject" && deciding !== key) { setDeciding(key); return; }
+    setDeciding(key); setErr(null);
+    try { await api.post(`platform/requests/${r.id}/${action}`, {}); await load(); }
+    catch { setErr(t("error")); }
+    setDeciding(null);
   }
   async function setStatus(tn: PlatformTenant) {
     if (confirm !== tn.id) { setConfirm(tn.id); return; }
@@ -62,6 +78,7 @@ export function PlatformConsole() {
   const list = (rows ?? []).filter((r) => !q || `${r.name} ${r.slug}`.toLowerCase().includes(q.toLowerCase()));
   const active = rows?.filter((r) => r.status === "active").length ?? 0;
   const kpis = [
+    { label: t("kpi.pending"), value: requests.length },
     { label: t("kpi.tenants"), value: rows?.length ?? 0 },
     { label: t("kpi.active"), value: active },
     { label: t("kpi.users"), value: rows?.reduce((s, r) => s + r.members, 0) ?? 0 },
@@ -72,7 +89,7 @@ export function PlatformConsole() {
   return (
     <Page title={t("title")}>
       <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("lead")}</p>
-      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-6">
         {kpis.map((k) => (
           <div key={k.label} className={`${card} p-4`}>
             <dt className="text-xs text-ax-muted">{k.label}</dt>
@@ -80,6 +97,30 @@ export function PlatformConsole() {
           </div>
         ))}
       </dl>
+
+      <section className={`${card} mb-6 p-5`} aria-labelledby="req-title">
+        <h2 id="req-title" className="text-base font-semibold">{t("requests.title")}</h2>
+        <p className="mt-1 text-sm text-ax-muted">{t("requests.lead")}</p>
+        {requests.length === 0 ? <p className="mt-4 text-sm text-ax-muted">{t("requests.empty")}</p> : (
+          <ul className="mt-4 divide-y divide-ax-border text-sm">
+            {requests.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div>
+                  <div className="font-medium">{r.organizationName}</div>
+                  <div className="text-xs text-ax-muted">{r.requester.name} · {r.requester.email} · {format.relativeTime(new Date(r.createdAt), now)}</div>
+                </div>
+                <div className="flex gap-2">
+                  <button className={btn} type="button" disabled={deciding === `approve:${r.id}`} onClick={() => decide(r, "approve")}>{t("requests.approve")}</button>
+                  <button className={`${ghostBtn} ${deciding === `reject:${r.id}` ? "border-ax-danger text-ax-danger" : ""}`} type="button"
+                    onClick={() => decide(r, "reject")} onBlur={() => setDeciding((d) => (d === `reject:${r.id}` ? null : d))}>
+                    {deciding === `reject:${r.id}` ? t("confirm") : t("requests.reject")}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className={`${card} mb-6 p-5`}>
         <h2 className="text-base font-semibold">{t("create.title")}</h2>

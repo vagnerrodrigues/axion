@@ -4,7 +4,7 @@ import {
 } from "@nestjs/common";
 import { hash, verify } from "@node-rs/argon2";
 import { and, eq, isNull, or, lt, sql } from "drizzle-orm";
-import { identities, invitations, memberships, sessions, tenants, withContext, type Db } from "@axion/db";
+import { identities, invitations, memberships, sessions, tenantRequests, tenants, withContext, type Db } from "@axion/db";
 import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js";
 import { AuditService } from "../audit/audit.service.js";
 import { InjectDb } from "../db/db.module.js";
@@ -16,8 +16,12 @@ const SESSION_TTL_MS = Number(process.env.SESSION_TTL_HOURS ?? 12) * 3_600_000;
 // Hash fixo usado quando o e-mail não existe, para o tempo de resposta não revelar contas.
 const DUMMY_HASH_PROMISE = hash("axion-dummy-password-for-timing");
 
+/** open: cria a organização na hora; approval (padrão): vira pedido para o Console; closed: desligado. */
+export const signupMode = () => (["open", "approval", "closed"].includes(process.env.SIGNUP_MODE ?? "") ? process.env.SIGNUP_MODE : "approval") as "open" | "approval" | "closed";
+
 export type LoginResult =
   | { status: "ok"; token: string; tenantId: string }
+  | { status: "platform"; token: string }
   | { status: "mfa_required"; token: string }
   | { status: "select_tenant"; token: string; tenants: { id: string; name: string }[] };
 
@@ -31,7 +35,25 @@ export function slugify(name: string): string {
 export class AuthService {
   constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService) {}
 
-  /** Cria tenant + identidade admin e já devolve uma sessão. */
+  /** Cadastro com aprovação: cria a conta (sem organização) e o pedido. Não abre sessão. */
+  async requestTenant(input: SignupInput) {
+    const passwordHash = await hash(input.password);
+    try {
+      await this.db.transaction(async (outer) => {
+        const [identity] = await outer.insert(identities)
+          .values({ email: input.email, name: input.name, passwordHash, locale: input.locale }).returning({ id: identities.id });
+        await withContext(outer as unknown as Db, { identityId: identity!.id }, (tx) =>
+          tx.insert(tenantRequests).values({ identityId: identity!.id, organizationName: input.tenantName, locale: input.locale }));
+      });
+    } catch (e) {
+      const code = (e as { cause?: { code?: string }; code?: string }).cause?.code ?? (e as { code?: string }).code;
+      if (code === "23505") throw new ConflictException({ code: "email_taken" });
+      throw e;
+    }
+    return { status: "pending" as const };
+  }
+
+  /** Cria tenant + identidade admin e já devolve uma sessão (SIGNUP_MODE=open). */
   async signup(input: SignupInput, ip: string | null) {
     const tenantId = randomUUID();
     const passwordHash = await hash(input.password);
@@ -71,7 +93,12 @@ export class AuthService {
       ? await verify(identity.passwordHash, input.password)
       : (await verify(await DUMMY_HASH_PROMISE, input.password), false);
     if (!identity || !ok) throw new UnauthorizedException({ code: "invalid_credentials" });
-    if (!(await this.tenantsOf(identity.id)).length) throw new ForbiddenException({ code: "no_tenant" });
+    const operator = await this.isPlatformAdmin(identity.id);
+    if (!(await this.tenantsOf(identity.id)).length && !operator) {
+      const [req] = await withContext(this.db, { identityId: identity.id }, (tx) =>
+        tx.select({ status: tenantRequests.status }).from(tenantRequests).orderBy(sql`${tenantRequests.createdAt} DESC`).limit(1));
+      throw new ForbiddenException({ code: req?.status === "pending" ? "tenant_pending" : req?.status === "rejected" ? "tenant_rejected" : "no_tenant" });
+    }
 
     const token = newSessionToken();
     if (identity.mfaEnabledAt) {
@@ -85,6 +112,11 @@ export class AuthService {
     return this.openSession(identity.id, token, null, ip);
   }
 
+  async isPlatformAdmin(identityId: string) {
+    const [r] = await withContext(this.db, { identityId }, (tx) => tx.execute(sql`SELECT is_platform_admin() AS ok`)) as unknown as { ok: boolean }[];
+    return !!r?.ok;
+  }
+
   private tenantsOf(identityId: string) {
     return withContext(this.db, { identityId }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name })
@@ -95,9 +127,15 @@ export class AuthService {
   /** Abre (ou promove, após o MFA) a sessão e resolve o tenant: entra direto se só houver um. */
   private async openSession(identityId: string, token: string, pendingSessionId: string | null, ip: string | null): Promise<LoginResult> {
     const mine = await this.tenantsOf(identityId);
-    if (mine.length === 0) throw new ForbiddenException({ code: "no_tenant" });
-    const only = mine.length === 1 ? mine[0]! : null;
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    if (mine.length === 0) {
+      // Conta master (operador sem organização): sessão sem tenant, só serve para o Console.
+      if (!(await this.isPlatformAdmin(identityId))) throw new ForbiddenException({ code: "no_tenant" });
+      if (pendingSessionId) await this.db.update(sessions).set({ mfaPending: false, expiresAt }).where(eq(sessions.id, pendingSessionId));
+      else await this.db.insert(sessions).values({ tokenHash: hashToken(token), identityId, tenantId: null, expiresAt });
+      return { status: "platform", token };
+    }
+    const only = mine.length === 1 ? mine[0]! : null;
     if (pendingSessionId) {
       await this.db.update(sessions).set({ mfaPending: false, tenantId: only?.id ?? null, expiresAt }).where(eq(sessions.id, pendingSessionId));
     } else {
@@ -126,8 +164,7 @@ export class AuthService {
       .select({ id: identities.id, email: identities.email, name: identities.name, locale: identities.locale, timezone: identities.timezone,
         mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL` })
       .from(identities).where(eq(identities.id, identityId)).limit(1);
-    const [pa] = await withContext(this.db, { identityId }, (tx) => tx.execute(sql`SELECT is_platform_admin() AS ok`)) as unknown as { ok: boolean }[];
-    const platformAdmin = !!pa?.ok;
+    const platformAdmin = await this.isPlatformAdmin(identityId);
     if (!tenantId) return { identity, tenant: null, role: null, platformAdmin };
     const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency, role: memberships.role })

@@ -31,11 +31,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     let alive = true;
     authAdapter.me().then((m) => {
       if (!alive) return;
-      if (!m?.tenant) router.replace("/login");
+      if (!m?.tenant && !m?.platformAdmin) router.replace("/login");
       else setMe(m);
     }, (e) => alive && setFailed(e instanceof AuthError && e.code === "rate_limited" ? "busy" : "error"));
     return () => { alive = false; };
   }, [router]);
+
+  useEffect(() => {
+    if (me && !me.tenant && !pathname.startsWith("/platform")) router.replace("/platform");
+  }, [me, pathname, router]);
 
   if (failed && !me)
     return (
@@ -46,7 +50,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   if (!me) return <main className="grid min-h-screen place-items-center" aria-busy="true"><span className="size-6 animate-spin rounded-full border-2 border-ax-border border-t-ax-accent" /></main>;
 
-  const nav = me.platformAdmin ? [...NAV, { href: "/platform", key: "platform" } as const] : NAV;
+  // Conta master (sem organização) só usa o Console.
+  const master = !me.tenant;
+  if (master && !pathname.startsWith("/platform")) return null; // o efeito acima leva ao Console
+  const platformLink = { href: "/platform", key: "platform" } as const;
+  const nav = master ? [platformLink] : me.platformAdmin ? [...NAV, platformLink] : NAV;
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">
@@ -62,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
           <div className="mt-auto space-y-3 text-xs text-ax-muted">
-            <div className="truncate" title={me.tenant!.name}>{me.tenant!.name}</div>
+            <div className="truncate" title={me.tenant?.name ?? t("master")}>{me.tenant?.name ?? t("master")}</div>
             <div className="truncate">{me.identity.name}</div>
             <LocaleSwitcher />
             <button type="button" className="text-ax-muted underline-offset-2 hover:text-ax-text hover:underline"

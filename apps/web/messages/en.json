@@ -51,7 +51,10 @@
       "codeIncomplete": "Enter all 6 digits.",
       "generic": "We couldn't finish that right now. Try again in a moment.",
       "ssoNotFound": "No SSO is set up for {domain}. Use email and password or contact your administrator.",
-      "credentialsPlain": "Incorrect email or password."
+      "credentialsPlain": "Incorrect email or password.",
+      "tenantPending": "Your organization request is under review. You'll get access as soon as it's approved.",
+      "tenantRejected": "Your organization request was not approved. Contact AXION support.",
+      "noTenant": "Your account isn't linked to any active organization."
     },
     "sso": {
       "back": "Back",
@@ -111,8 +114,11 @@
         "org": "Enter the organization name.",
         "password": "Use at least {min} characters.",
         "emailTaken": "An account with this email already exists. Sign in with it or use another one.",
-        "invalid": "Check your details and try again."
-      }
+        "invalid": "Check your details and try again.",
+        "closed": "New organization sign-up is closed. Contact AXION support."
+      },
+      "pendingTitle": "Request sent",
+      "pendingLead": "We received the request for {org}. Once it's approved, sign in with {email} and the password you created."
     },
     "invite": {
       "meta": {
@@ -198,7 +204,8 @@
       "menu": "Menu",
       "sla": "SLA",
       "settings": "Settings",
-      "platform": "Platform"
+      "platform": "Platform",
+      "master": "Platform operator"
     },
     "priority": {
       "critical": "Critical",
@@ -602,7 +609,8 @@
       "active": "Active",
       "users": "Users",
       "tickets30d": "Tickets (30 days)",
-      "ai30d": "AI runs (30 days)"
+      "ai30d": "AI runs (30 days)",
+      "pending": "Requests"
     },
     "create": {
       "title": "New organization",
@@ -641,6 +649,13 @@
     "confirm": "Confirm?",
     "invalid": "Check the name and email.",
     "error": "Couldn't complete.",
-    "more": "Show more ({shown} of {total})"
+    "more": "Show more ({shown} of {total})",
+    "requests": {
+      "title": "New organization requests",
+      "lead": "Requests from public sign-up. Approving creates the organization with the default SLA and makes the requester its administrator.",
+      "empty": "No pending requests.",
+      "approve": "Approve",
+      "reject": "Reject"
+    }
   }
 }

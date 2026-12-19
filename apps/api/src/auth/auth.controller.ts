@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, HttpCode, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import { clearSessionCookie, setSessionCookie } from "./session-cookie.js";
 import { AllowMfaPending, Auth, AuthGuard, type AuthContext } from "./auth.guard.js";
-import { AuthService } from "./auth.service.js";
+import { AuthService, signupMode } from "./auth.service.js";
 import {
   acceptInvitationSchema, changePasswordSchema, discoverSchema, loginSchema, mfaCodeSchema, mfaDisableSchema, mfaSetupSchema,
   profileSchema, selectTenantSchema, signupSchema,
@@ -24,6 +24,9 @@ export class AuthController {
   @Post("signup")
   @strict
   async signup(@Body(new ZodPipe(signupSchema)) body: SignupInput, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const mode = signupMode();
+    if (mode === "closed") throw new ForbiddenException({ code: "signup_closed" });
+    if (mode === "approval") { res.status(202); return this.auth.requestTenant(body); }
     const r = await this.auth.signup(body, ipOf(req));
     setSessionCookie(res, r.token);
     return r;

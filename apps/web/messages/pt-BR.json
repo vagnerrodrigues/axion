@@ -51,7 +51,10 @@
       "codeIncomplete": "Digite os 6 dígitos.",
       "generic": "Não foi possível concluir agora. Tente de novo em instantes.",
       "ssoNotFound": "Não encontramos SSO configurado para {domain}. Use e-mail e senha ou fale com o administrador.",
-      "credentialsPlain": "E-mail ou senha incorretos."
+      "credentialsPlain": "E-mail ou senha incorretos.",
+      "tenantPending": "Sua solicitação de organização está em análise. Você recebe acesso assim que ela for aprovada.",
+      "tenantRejected": "Sua solicitação de organização não foi aprovada. Fale com o suporte do AXION.",
+      "noTenant": "Sua conta não está ligada a nenhuma organização ativa."
     },
     "sso": {
       "back": "Voltar",
@@ -111,8 +114,11 @@
         "org": "Informe o nome da organização.",
         "password": "Use pelo menos {min} caracteres.",
         "emailTaken": "Já existe uma conta com este e-mail. Entre com ele ou use outro.",
-        "invalid": "Confira os dados e tente de novo."
-      }
+        "invalid": "Confira os dados e tente de novo.",
+        "closed": "O cadastro de novas organizações está fechado. Fale com o suporte do AXION."
+      },
+      "pendingTitle": "Solicitação enviada",
+      "pendingLead": "Recebemos o pedido da organização {org}. Assim que for aprovado, entre com {email} e a senha que você criou."
     },
     "invite": {
       "meta": {
@@ -198,7 +204,8 @@
       "menu": "Menu",
       "sla": "SLA",
       "settings": "Configurações",
-      "platform": "Plataforma"
+      "platform": "Plataforma",
+      "master": "Operador da plataforma"
     },
     "priority": {
       "critical": "Crítica",
@@ -602,7 +609,8 @@
       "active": "Ativas",
       "users": "Usuários",
       "tickets30d": "Chamados (30 dias)",
-      "ai30d": "Execuções de IA (30 dias)"
+      "ai30d": "Execuções de IA (30 dias)",
+      "pending": "Solicitações"
     },
     "create": {
       "title": "Nova organização",
@@ -641,6 +649,13 @@
     "confirm": "Confirmar?",
     "invalid": "Confira o nome e o e-mail.",
     "error": "Não foi possível concluir.",
-    "more": "Mostrar mais ({shown} de {total})"
+    "more": "Mostrar mais ({shown} de {total})",
+    "requests": {
+      "title": "Solicitações de novas organizações",
+      "lead": "Pedidos feitos pelo cadastro público. Ao aprovar, a organização é criada com SLA padrão e quem pediu vira administrador.",
+      "empty": "Nenhuma solicitação pendente.",
+      "approve": "Aprovar",
+      "reject": "Recusar"
+    }
   }
 }

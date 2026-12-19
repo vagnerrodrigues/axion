@@ -68,6 +68,8 @@ services:
       <<: *db-urls
       # Operadores da plataforma (Console). E-mails separados por vírgula; a conta precisa existir.
       PLATFORM_ADMIN_EMAILS: ${PLATFORM_ADMIN_EMAILS:-}
+      # Senha inicial da conta master (só cria a conta se o e-mail ainda não existir). Troque depois no perfil.
+      PLATFORM_ADMIN_INITIAL_PASSWORD: ${PLATFORM_ADMIN_INITIAL_PASSWORD:-}
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
@@ -86,6 +88,8 @@ services:
       WEB_ORIGIN: ${PUBLIC_URL:-http://localhost}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      # Cadastro público: approval (pedido aprovado no Console), open ou closed.
+      SIGNUP_MODE: ${SIGNUP_MODE:-approval}
       # IA (ADR-010). Sem chave e sem AI_PROVIDER, a IA fica desligada.
       AI_PROVIDER: ${AI_PROVIDER:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

@@ -24,7 +24,8 @@ export type AuthResult =
   | { status: "select_tenant"; tenants: Tenant[] }; // most recently used first
 
 export type AuthErrorCode =
-  | "invalid_credentials" | "rate_limited" | "invalid_code" | "email_taken" | "validation_failed" | "unauthenticated" | "network";
+  | "invalid_credentials" | "rate_limited" | "invalid_code" | "email_taken" | "validation_failed" | "unauthenticated" | "network"
+  | "tenant_pending" | "tenant_rejected" | "no_tenant" | "signup_closed";
 
 export class AuthError extends Error {
   constructor(
@@ -59,7 +60,7 @@ export interface AuthAdapter {
   selectTenant(tenantId: string): Promise<{ status: "ok" }>;
   requestPasswordReset(email: string): Promise<void>;
   /** First access: creates the organization and its admin, and signs in. */
-  signUp(input: SignUpInput): Promise<{ status: "ok" }>;
+  signUp(input: SignUpInput): Promise<{ status: "ok" | "pending" }>;
   /** Current session, or null when signed out or expired. */
   me(): Promise<Me | null>;
   signOut(): Promise<void>;
@@ -164,7 +165,7 @@ export const mockAuthAdapter: AuthAdapter = {
 /* ------------------------------------------------------------------ */
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-const KNOWN: AuthErrorCode[] = ["invalid_credentials", "invalid_code", "email_taken", "validation_failed", "unauthenticated"];
+const KNOWN: AuthErrorCode[] = ["invalid_credentials", "invalid_code", "email_taken", "validation_failed", "unauthenticated", "tenant_pending", "tenant_rejected", "no_tenant", "signup_closed"];
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown, auth = false): Promise<T> {
   let res: Response;
@@ -189,6 +190,7 @@ const post = <T,>(path: string, body: unknown, auth = false) => call<T>("POST", 
 type ApiLogin =
   | { status: "ok"; token: string; tenantId: string }
   | { status: "mfa_required"; token: string }
+  | { status: "platform"; token: string }
   | { status: "select_tenant"; token: string; tenants: Tenant[] };
 
 export const httpAuthAdapter: AuthAdapter = {
@@ -212,8 +214,8 @@ export const httpAuthAdapter: AuthAdapter = {
   },
   requestPasswordReset: mockAuthAdapter.requestPasswordReset,
   async signUp(input) {
-    await post<{ token: string; tenantId: string }>("signup", input);
-    return { status: "ok" };
+    const r = await post<{ status?: "pending"; token?: string }>("signup", input);
+    return { status: r.status === "pending" ? "pending" : "ok" };
   },
   async me() {
     try {

@@ -21,6 +21,7 @@ export function SignupForm() {
   const [showPwd, setShowPwd] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Errors>({});
+  const [pending, setPending] = useState(false);
 
   const set = (k: Field) => (e: { target: { value: string } }) => {
     setV((s) => ({ ...s, [k]: e.target.value }));
@@ -46,12 +47,14 @@ export function SignupForm() {
     }
     setBusy(true);
     try {
-      await authAdapter.signUp({ name: v.name.trim(), email: v.email.trim(), tenantName: v.tenantName.trim(), password: v.password, locale });
+      const r = await authAdapter.signUp({ name: v.name.trim(), email: v.email.trim(), tenantName: v.tenantName.trim(), password: v.password, locale });
+      if (r.status === "pending") { setPending(true); setBusy(false); return; }
       router.replace("/");
     } catch (x) {
       const code = x instanceof AuthError ? x.code : "network";
       if (code === "email_taken") setErr({ email: t("signup.errors.emailTaken") });
       else if (code === "rate_limited") setErr({ form: t("errors.rateLimited", { seconds: (x as AuthError).details.retryAfterSeconds ?? 60 }) });
+      else if (code === "signup_closed") setErr({ form: t("signup.errors.closed") })
       else if (code === "validation_failed") setErr({ form: t("signup.errors.invalid") });
       else setErr({ form: t("errors.generic") });
       setBusy(false);
@@ -72,6 +75,15 @@ export function SignupForm() {
   );
 
   const pwdOk = v.password.length >= MIN_PASSWORD;
+
+  if (pending)
+    return (
+      <section className={css.view}>
+        <h2>{t("signup.pendingTitle")}</h2>
+        <p className={css.lead}>{t("signup.pendingLead", { org: v.tenantName.trim(), email: v.email.trim() })}</p>
+        <Link className={`${css.btn} ${css.pri}`} href="/login">{t("signup.signIn")}</Link>
+      </section>
+    );
 
   return (
     <section className={css.view}>

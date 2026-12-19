@@ -4,7 +4,9 @@ import { join } from "node:path";
 import postgres from "postgres";
 
 /** Aplica migrações SQL em ordem, uma vez cada, dentro de transação. */
-export async function migrate(databaseUrl: string, dir: string, appRolePassword?: string, platformAdminEmails: string[] = []): Promise<string[]> {
+export async function migrate(
+  databaseUrl: string, dir: string, appRolePassword?: string, platformAdminEmails: string[] = [], operatorInitialPassword?: string,
+): Promise<string[]> {
   const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
   try {
     // Trava entre processos: CI e testes podem migrar em paralelo.
@@ -29,6 +31,14 @@ export async function migrate(databaseUrl: string, dir: string, appRolePassword?
     // Só pessoas que já têm conta entram; quem ainda não tem entra no próximo deploy.
     if (platformAdminEmails.length) {
       const emails = platformAdminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean);
+      // Conta master: se o e-mail ainda não tem conta e há senha inicial, cria a identidade (sem organização).
+      if (operatorInitialPassword && operatorInitialPassword.length >= 12) {
+        const { hash } = await import("@node-rs/argon2");
+        const passwordHash = await hash(operatorInitialPassword);
+        for (const email of emails) {
+          await sql`INSERT INTO identities (email, name, password_hash) VALUES (${email}, ${"AXION Master"}, ${passwordHash}) ON CONFLICT DO NOTHING`;
+        }
+      }
       await sql`INSERT INTO platform_admins (identity_id) SELECT id FROM identities WHERE lower(email::text) = ANY(${emails}) ON CONFLICT DO NOTHING`;
       await sql`DELETE FROM platform_admins p USING identities i WHERE i.id = p.identity_id AND NOT (lower(i.email::text) = ANY(${emails}))`;
     }

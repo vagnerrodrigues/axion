@@ -1,10 +1,10 @@
 import {
   type CanActivate, Body, ConflictException, Controller, type ExecutionContext, ForbiddenException, Get, HttpCode, Injectable,
-  Module, NotFoundException, Param, ParseUUIDPipe, Post, Req, UseGuards,
+  Module, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, UseGuards,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { invitations, tenants, withContext, type Db } from "@axion/db";
+import { invitations, memberships, tenants, withContext, type Db } from "@axion/db";
 import type { Request } from "express";
 import { z } from "zod";
 import { AuditService } from "../audit/audit.service.js";
@@ -79,6 +79,43 @@ export class PlatformService {
     return { id: tenantId, status };
   }
 
+  // ---- Solicitações de organização ----
+  async requests(identityId: string, status: string | undefined) {
+    const st = status && ["pending", "approved", "rejected"].includes(status) ? status : null;
+    const rows = await this.asOperator(identityId, (tx) => tx.execute(sql`SELECT * FROM platform_tenant_requests(${st})`)) as unknown as {
+      id: string; organization_name: string; locale: string; status: string; created_at: Date; decided_at: Date | null;
+      requester_id: string; requester_name: string; requester_email: string; created_tenant_id: string | null;
+    }[];
+    return rows.map((r) => ({
+      id: r.id, organizationName: r.organization_name, locale: r.locale, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at,
+      requester: { id: r.requester_id, name: r.requester_name, email: r.requester_email }, tenantId: r.created_tenant_id,
+    }));
+  }
+
+  /** Aprova: cria a organização com SLA padrão e quem pediu como admin. Tudo numa transação; o pedido só fecha se ainda estava pendente. */
+  async approve(identityId: string, requestId: string, ip: string | null) {
+    const tenantId = randomUUID();
+    return withContext(this.db, { tenantId, identityId }, async (tx) => {
+      const [req] = await tx.execute(sql`SELECT * FROM platform_pending_request(${requestId})`) as unknown as { identity_id: string; organization_name: string; locale: "pt-BR" | "en" | "es" }[];
+      if (!req) throw new NotFoundException({ code: "not_found" });
+      await tx.insert(tenants).values({ id: tenantId, name: req.organization_name, slug: slugify(req.organization_name), defaultLocale: req.locale });
+      await tx.insert(memberships).values({ tenantId, identityId: req.identity_id, role: "admin" });
+      const sla = await insertSlaPolicy(tx, tenantId, standardSlaPolicy(req.locale));
+      const [d] = await tx.execute(sql`SELECT platform_decide_tenant_request(${requestId}, 'approved', ${tenantId}) AS ok`) as unknown as { ok: boolean }[];
+      if (!d?.ok) throw new ConflictException({ code: "already_decided" });
+      await this.audit.record(tx, { tenantId, actorType: "user", actorId: identityId, action: "tenant.created", targetType: "tenant", targetId: tenantId, metadata: { platform: true, requestId }, ip });
+      await this.audit.record(tx, { tenantId, actorType: "system", actorId: null, action: "sla_policy.created", targetType: "sla_policy", targetId: sla.id, metadata: { standard: true }, ip });
+      return { id: requestId, status: "approved", tenantId };
+    });
+  }
+
+  async reject(identityId: string, requestId: string) {
+    const [d] = await this.asOperator(identityId, (tx) =>
+      tx.execute(sql`SELECT platform_decide_tenant_request(${requestId}, 'rejected', NULL) AS ok`)) as unknown as { ok: boolean }[];
+    if (!d?.ok) throw new NotFoundException({ code: "not_found" });
+    return { id: requestId, status: "rejected" };
+  }
+
   /** Cria a organização (com SLA padrão) e um convite de admin para o cliente. O link volta uma vez. */
   async create(identityId: string, input: CreateTenant, ip: string | null) {
     const tenantId = randomUUID();
@@ -112,6 +149,11 @@ export class PlatformController {
   @Get("tenants") list(@Auth() a: AuthContext) { return this.svc.tenants(a.identityId); }
   @Post("tenants")
   create(@Auth() a: AuthContext, @Body(new ZodPipe(createTenantSchema)) b: CreateTenant, @Req() req: Request) { return this.svc.create(a.identityId, b, ipOf(req)); }
+  @Get("requests") requests(@Auth() a: AuthContext, @Query("status") status?: string) { return this.svc.requests(a.identityId, status); }
+  @Post("requests/:id/approve") @HttpCode(200)
+  approve(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Req() req: Request) { return this.svc.approve(a.identityId, id, ipOf(req)); }
+  @Post("requests/:id/reject") @HttpCode(200)
+  reject(@Auth() a: AuthContext, @Param("id", uuid) id: string) { return this.svc.reject(a.identityId, id); }
   @Get("tenants/:id/admins") admins(@Auth() a: AuthContext, @Param("id", uuid) id: string) { return this.svc.admins(a.identityId, id); }
   @Post("tenants/:id/suspend") @HttpCode(200)
   suspend(@Auth() a: AuthContext, @Param("id", uuid) id: string, @Req() req: Request) { return this.svc.setStatus(a.identityId, id, "suspended", ipOf(req)); }

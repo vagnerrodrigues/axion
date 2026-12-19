@@ -92,3 +92,16 @@ tenants passam por funções `SECURITY DEFINER` que conferem o operador; o papel
 | POST | /v1/platform/tenants/:id/suspend · /reactivate | Suspensa: ninguém entra e as sessões abertas caem (403 `tenant_suspended`) |
 
 `GET /v1/auth/me` devolve `platformAdmin: boolean`.
+
+### Conta master e solicitações (migração 0007)
+
+- Conta master: operador sem organização. Login devolve `{ status: "platform" }` e a sessão só serve para `/v1/platform/*`.
+  Criada pelo migrate com `PLATFORM_ADMIN_EMAILS` + `PLATFORM_ADMIN_INITIAL_PASSWORD` (só se o e-mail não existir).
+- `SIGNUP_MODE=approval` (padrão): `POST /v1/auth/signup` devolve 202 `{ status: "pending" }`, cria a conta e o pedido.
+  Login antes da decisão: 403 `tenant_pending` (ou `tenant_rejected`). `open` cria na hora; `closed` devolve 403 `signup_closed`.
+
+| Método | Rota | O quê |
+|---|---|---|
+| GET | /v1/platform/requests?status=pending | Pedidos (até 500) com quem pediu |
+| POST | /v1/platform/requests/:id/approve | Cria a organização (SLA padrão) com quem pediu como admin; o pedido só fecha se ainda estava pendente |
+| POST | /v1/platform/requests/:id/reject | Recusa |

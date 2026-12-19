@@ -414,3 +414,16 @@ export const platformAdmins = pgTable("platform_admins", {
   identityId: uuid("identity_id").primaryKey().references(() => identities.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Pedido de nova organização (cadastro público com aprovação). Global: ainda não há tenant. */
+export const tenantRequests = pgTable("tenant_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  identityId: uuid("identity_id").notNull().references(() => identities.id),
+  organizationName: text("organization_name").notNull(),
+  locale: localeCode("locale").notNull().default("pt-BR"),
+  status: text("status").$type<"pending" | "approved" | "rejected">().notNull().default("pending"),
+  decidedBy: uuid("decided_by"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdTenantId: uuid("created_tenant_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

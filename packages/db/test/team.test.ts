@@ -76,3 +76,15 @@ describe("Funções da plataforma (0006)", () => {
     await expect(db.execute(sql`INSERT INTO platform_admins (identity_id) VALUES (${A.identityId})`)).rejects.toThrow();
   });
 });
+
+describe("Solicitações de organização (0007)", () => {
+  it("cada pessoa só vê o próprio pedido e não cria pedido já aprovado", async () => {
+    const { tenantRequests } = await import("../src/index.js");
+    await withContext(db, { identityId: A.identityId }, (tx) => tx.insert(tenantRequests).values({ identityId: A.identityId, organizationName: "Pedido A" }));
+    expect(await withContext(db, { identityId: B.identityId }, (tx) => tx.select().from(tenantRequests))).toEqual([]);
+    expect((await withContext(db, { identityId: A.identityId }, (tx) => tx.select().from(tenantRequests))).length).toBe(1);
+    await expect(withContext(db, { identityId: B.identityId }, (tx) =>
+      tx.insert(tenantRequests).values({ identityId: B.identityId, organizationName: "Burla", status: "approved", decidedAt: new Date() }))).rejects.toThrow();
+    await expect(withContext(db, { identityId: A.identityId }, (tx) => tx.execute(sql`SELECT * FROM platform_tenant_requests(NULL)`))).rejects.toThrow();
+  });
+});

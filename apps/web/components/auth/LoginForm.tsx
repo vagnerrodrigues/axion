@@ -123,6 +123,9 @@ export function LoginForm() {
           ? { key: "errors.credentials", values: { left: err.details.attemptsLeft }, tone: "err" }
           : { key: "errors.credentialsPlain", tone: "err" });
       if (err.code === "invalid_code") return target({ key: "errors.code", tone: "err" });
+      if (err.code === "tenant_pending") return target({ key: "errors.tenantPending", tone: "err" });
+      if (err.code === "tenant_rejected") return target({ key: "errors.tenantRejected", tone: "err" });
+      if (err.code === "no_tenant") return target({ key: "errors.noTenant", tone: "err" });
     }
     target({ key: "errors.generic", tone: "err" });
   }
