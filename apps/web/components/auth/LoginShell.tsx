@@ -2,16 +2,16 @@
 
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { AxionMark } from "./AxionMark";
 import { LocaleSwitcher } from "./LocaleSwitcher";
-import { LoginForm } from "./LoginForm";
 import css from "./login.module.css";
 
 // WebGL is client-only; the stage shows its CSS glow until the scene loads.
 const LoginScene = dynamic(() => import("./LoginScene"), { ssr: false });
 
-export function LoginShell() {
+/** Shared frame for the auth screens: 3D stage on the left, the given form on the right. */
+export function LoginShell({ children }: { children: ReactNode }) {
   const t = useTranslations("auth");
   const stage = useRef<HTMLElement>(null);
 
@@ -40,7 +40,7 @@ export function LoginShell() {
         </header>
         <div className={css.wrap}>
           <div className={css.card}>
-            <LoginForm />
+            {children}
           </div>
         </div>
         <footer>

@@ -112,3 +112,10 @@
 }
 @media (max-width: 600px) { .pitch p { display: none; } .stage { min-height: 360px; } }
 @media (prefers-reduced-motion: reduce) { .shaftA, .shaftB, .view, .spin { animation: none; } }
+
+/* first access */
+.first { margin: 22px 0 0; text-align: center; font-size: 14px; color: var(--mute); }
+.first a { color: var(--or2); font-weight: 600; text-decoration: none; }
+.first a:hover { text-decoration: underline; }
+.ok { color: var(--ax-success, #3ecf8e); }
+a.back { text-decoration: none; }

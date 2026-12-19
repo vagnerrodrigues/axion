@@ -23,7 +23,8 @@ export type AuthResult =
   | { status: "mfa_required"; mfaToken: string }
   | { status: "select_tenant"; tenants: Tenant[] }; // most recently used first
 
-export type AuthErrorCode = "invalid_credentials" | "rate_limited" | "invalid_code" | "network";
+export type AuthErrorCode =
+  | "invalid_credentials" | "rate_limited" | "invalid_code" | "email_taken" | "validation_failed" | "unauthenticated" | "network";
 
 export class AuthError extends Error {
   constructor(
@@ -34,13 +35,44 @@ export class AuthError extends Error {
   }
 }
 
+export type Role = "admin" | "manager" | "coordinator" | "technician" | "requester";
+
+export interface SignUpInput {
+  tenantName: string;
+  name: string;
+  email: string;
+  password: string; // 12+ chars, checked again by the API
+  locale: "pt-BR" | "en" | "es";
+}
+
+export interface Me {
+  identity: { id: string; email: string; name: string; locale: string | null };
+  tenant: { id: string; name: string } | null;
+  role: Role | null;
+}
+
 export interface AuthAdapter {
   discover(email: string): Promise<DiscoverResult>;
   signInWithPassword(email: string, password: string, opts?: { remember?: boolean }): Promise<AuthResult>;
   verifyMfa(mfaToken: string, code: string, opts?: { trustDevice?: boolean }): Promise<AuthResult>;
   selectTenant(tenantId: string): Promise<{ status: "ok" }>;
   requestPasswordReset(email: string): Promise<void>;
+  /** First access: creates the organization and its admin, and signs in. */
+  signUp(input: SignUpInput): Promise<{ status: "ok" }>;
+  /** Current session, or null when signed out or expired. */
+  me(): Promise<Me | null>;
+  signOut(): Promise<void>;
 }
+
+/**
+ * Interim: the session token lives in sessionStorage until the web app gets a
+ * same-site BFF that keeps it in an httpOnly cookie.
+ */
+export const SESSION_KEY = "axion.session";
+const getToken = () => { try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; } };
+const setToken = (t: string) => { try { sessionStorage.setItem(SESSION_KEY, t); } catch {} };
+const clearToken = () => { try { sessionStorage.removeItem(SESSION_KEY); } catch {} };
+export const hasSession = () => !!getToken();
 
 /* ------------------------------------------------------------------ */
 /* Mock: any email + password of 8+ chars, any 6-digit code.            */
@@ -57,6 +89,13 @@ const MOCK_TENANTS: Tenant[] = [
 const MAX_ATTEMPTS = 5;
 let fails = 0;
 let lockedUntil = 0;
+const MOCK_PROFILE = "axion.mock.profile";
+const mockSave = (me: Me) => { setToken("mock"); try { sessionStorage.setItem(MOCK_PROFILE, JSON.stringify(me)); } catch {} };
+const mockMe = (email: string, tenant: Tenant | null, name = email.split("@")[0]): Me => ({
+  identity: { id: "i_mock", email, name, locale: null },
+  tenant: tenant && { id: tenant.id, name: tenant.name },
+  role: "admin",
+});
 
 export const mockAuthAdapter: AuthAdapter = {
   async discover(email) {
@@ -80,6 +119,7 @@ export const mockAuthAdapter: AuthAdapter = {
       throw new AuthError("invalid_credentials", { attemptsLeft: MAX_ATTEMPTS - fails });
     }
     fails = 0;
+    mockSave(mockMe(_email, null));
     return { status: "mfa_required", mfaToken: "mock-mfa-token" };
   },
   async verifyMfa(_token, code) {
@@ -87,12 +127,31 @@ export const mockAuthAdapter: AuthAdapter = {
     if (!/^\d{6}$/.test(code)) throw new AuthError("invalid_code");
     return { status: "select_tenant", tenants: MOCK_TENANTS };
   },
-  async selectTenant() {
+  async selectTenant(tenantId) {
     await wait(500);
+    try {
+      const me = JSON.parse(sessionStorage.getItem(MOCK_PROFILE) ?? "null") as Me | null;
+      if (me) mockSave({ ...me, tenant: MOCK_TENANTS.find((t) => t.id === tenantId) ?? null });
+    } catch {}
     return { status: "ok" };
   },
   async requestPasswordReset() {
     await wait(800);
+  },
+  async signUp(input) {
+    await wait(900);
+    if (input.email.toLowerCase().startsWith("existe@")) throw new AuthError("email_taken");
+    mockSave(mockMe(input.email, { id: "t_new", name: input.tenantName }, input.name));
+    return { status: "ok" };
+  },
+  async me() {
+    await wait(200);
+    if (!getToken()) return null;
+    try { return JSON.parse(sessionStorage.getItem(MOCK_PROFILE) ?? "null") as Me | null; } catch { return null; }
+  },
+  async signOut() {
+    clearToken();
+    try { sessionStorage.removeItem(MOCK_PROFILE); } catch {}
   },
 };
 
@@ -102,33 +161,30 @@ export const mockAuthAdapter: AuthAdapter = {
 /* ------------------------------------------------------------------ */
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-/**
- * Interim: the session token lives in sessionStorage until the web app gets a
- * same-site BFF that keeps it in an httpOnly cookie.
- */
-export const SESSION_KEY = "axion.session";
-const getToken = () => { try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; } };
-const setToken = (t: string) => { try { sessionStorage.setItem(SESSION_KEY, t); } catch {} };
+const KNOWN: AuthErrorCode[] = ["invalid_credentials", "email_taken", "validation_failed", "unauthenticated"];
 
-async function post<T>(path: string, body: unknown, auth = false): Promise<T> {
+async function call<T>(method: "GET" | "POST", path: string, body?: unknown, auth = false): Promise<T> {
   let res: Response;
   try {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     const token = auth ? getToken() : null;
     if (token) headers.Authorization = `Bearer ${token}`;
-    res = await fetch(`${API_URL}/v1/auth/${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+    res = await fetch(`${API_URL}/v1/auth/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new AuthError("network");
   }
+  if (res.status === 204) return undefined as T;
   if (res.ok) return (await res.json()) as T;
   if (res.status === 429) {
     const retry = Number(res.headers.get("Retry-After"));
     throw new AuthError("rate_limited", { retryAfterSeconds: Number.isFinite(retry) && retry > 0 ? retry : 60 });
   }
-  const err = (await res.json().catch(() => ({}))) as { code?: string };
-  if (err.code === "invalid_credentials" || res.status === 401) throw new AuthError("invalid_credentials");
+  const err = (await res.json().catch(() => ({}))) as { code?: AuthErrorCode };
+  if (err.code && KNOWN.includes(err.code)) throw new AuthError(err.code);
+  if (res.status === 401) throw new AuthError(auth ? "unauthenticated" : "invalid_credentials");
   throw new AuthError("network");
 }
+const post = <T,>(path: string, body: unknown, auth = false) => call<T>("POST", path, body, auth);
 
 type ApiLogin =
   | { status: "ok"; token: string; tenantId: string }
@@ -150,6 +206,24 @@ export const httpAuthAdapter: AuthAdapter = {
     return { status: "ok" };
   },
   requestPasswordReset: mockAuthAdapter.requestPasswordReset,
+  async signUp(input) {
+    const r = await post<{ token: string; tenantId: string }>("signup", input);
+    setToken(r.token);
+    return { status: "ok" };
+  },
+  async me() {
+    if (!getToken()) return null;
+    try {
+      return await call<Me>("GET", "me", undefined, true);
+    } catch (e) {
+      if (e instanceof AuthError && e.code === "unauthenticated") { clearToken(); return null; }
+      throw e;
+    }
+  },
+  async signOut() {
+    try { if (getToken()) await post("logout", {}, true); } catch { /* the session ends locally anyway */ }
+    clearToken();
+  },
 };
 
 /** The adapter the UI uses. NEXT_PUBLIC_AUTH_ADAPTER=mock runs the screen without the API. */

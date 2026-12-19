@@ -42,7 +42,9 @@
       "secure": "Acesso protegido · MFA conforme a política da sua empresa",
       "ssoNotice": "{domain} usa login único via {provider}. Você será redirecionado ao provedor da sua empresa.",
       "signingIn": "Autenticando…",
-      "redirecting": "Redirecionando para {provider}…"
+      "redirecting": "Redirecionando para {provider}…",
+      "firstAccess": "Primeiro acesso?",
+      "createOrg": "Crie sua organização"
     },
     "errors": {
       "email": "Informe um e-mail corporativo válido.",
@@ -90,6 +92,71 @@
       "security": "Segurança",
       "privacy": "Privacidade",
       "support": "Suporte"
+    },
+    "signup": {
+      "meta": {
+        "title": "Primeiro acesso · AXION",
+        "description": "Crie sua organização na AXION."
+      },
+      "title": "Primeiro acesso",
+      "lead": "Crie sua organização e a conta de administrador. Leva menos de um minuto.",
+      "name": "Seu nome",
+      "email": "E-mail corporativo",
+      "tenantName": "Nome da organização",
+      "passwordHelp": "Mínimo de {min} caracteres ({count}/{min}).",
+      "submit": "Criar organização",
+      "creating": "Criando sua organização…",
+      "haveAccount": "Já tem conta?",
+      "signIn": "Entrar",
+      "errors": {
+        "name": "Informe seu nome.",
+        "org": "Informe o nome da organização.",
+        "password": "Use pelo menos {min} caracteres.",
+        "emailTaken": "Já existe uma conta com este e-mail. Entre com ele ou use outro.",
+        "invalid": "Confira os dados e tente de novo."
+      }
+    }
+  },
+  "app": {
+    "hello": "Olá, {name}.",
+    "lead": "Você está em {org} como {role}. Comece por aqui:",
+    "loading": "Carregando",
+    "loadError": "Não foi possível carregar sua sessão.",
+    "retry": "Tentar de novo",
+    "signOut": "Sair",
+    "soon": "Em breve",
+    "roles": {
+      "admin": "administrador",
+      "manager": "gestor",
+      "coordinator": "coordenador",
+      "technician": "técnico",
+      "requester": "solicitante"
+    },
+    "steps": {
+      "title": "Primeiros passos",
+      "mfa": {
+        "title": "Ative a verificação em duas etapas",
+        "body": "Proteja sua conta com um aplicativo autenticador."
+      },
+      "team": {
+        "title": "Convide sua equipe",
+        "body": "Adicione técnicos e gestores com o papel certo para cada um."
+      },
+      "client": {
+        "title": "Cadastre seu primeiro cliente",
+        "body": "Clientes, contratos e horas contratadas em um só lugar."
+      },
+      "ticket": {
+        "title": "Abra o primeiro chamado",
+        "body": "Veja a IA classificar, priorizar e sugerir a resposta."
+      }
+    },
+    "account": {
+      "title": "Sua conta",
+      "name": "Nome",
+      "email": "E-mail",
+      "org": "Organização",
+      "role": "Papel"
     }
   }
 }
