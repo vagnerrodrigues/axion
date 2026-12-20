@@ -2,25 +2,16 @@
 
 import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Menu, X } from "lucide-react";
 import { AxionMark } from "@/components/auth/AxionMark";
-import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { AxionLogo } from "@/components/shell/AxionLogo";
+import { Sidebar } from "@/components/shell/Sidebar";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { AuthError, authAdapter, type Me } from "@/lib/auth/adapter";
 import { AnnouncementBar } from "./AnnouncementBar";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext)!;
-
-const NAV = [
-  { href: "/", key: "home" },
-  { href: "/tickets", key: "tickets" },
-  { href: "/clients", key: "clients" },
-  // Empresas > Pessoas: as pessoas aparecem como subitem da empresa
-  { href: "/contacts", key: "contacts", sub: true },
-  { href: "/sla", key: "sla" },
-  { href: "/business", key: "business", managers: true },
-  { href: "/settings", key: "settings" },
-] as const;
 
 /** Telas que a conta master (sem organização) usa: Console e o próprio perfil (senha, MFA). */
 const MASTER_PATHS = ["/platform", "/settings"];
@@ -36,6 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const format = useFormatter();
   const locale = useLocale();
   const [failed, setFailed] = useState<false | "error" | "busy">(false);
+  const [drawer, setDrawer] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -46,6 +38,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     }, (e) => alive && setFailed(e instanceof AuthError && e.code === "rate_limited" ? "busy" : "error"));
     return () => { alive = false; };
   }, [router]);
+
+  // Gaveta do celular: fecha com Esc (e ao navegar, pelo onNavigate da Sidebar).
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [drawer]);
 
   useEffect(() => {
     if (me && !me.tenant && !MASTER_PATHS.some((x) => pathname.startsWith(x))) router.replace("/platform");
@@ -77,36 +77,29 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Conta master (sem organização) só usa o Console.
   const master = !me.tenant;
   if (master && !MASTER_PATHS.some((x) => pathname.startsWith(x))) return null; // o efeito acima leva ao Console
-  const platformLink = { href: "/platform", key: "platform" } as const;
-  // Business (dinheiro e custos) só para admin e gestor
-  const tenantNav = NAV.filter((n) => !("managers" in n) || ["admin", "manager"].includes(me.role ?? ""));
-  const nav = master ? [platformLink, { href: "/settings", key: "settings" } as const] : me.platformAdmin ? [...tenantNav, platformLink] : tenantNav;
+  const signOut = async () => { await authAdapter.signOut(); router.replace("/login"); };
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">
-        <aside className="hidden w-56 shrink-0 flex-col gap-1 border-r border-ax-border bg-ax-surface p-4 md:flex">
-          <div className="mb-6 flex items-center gap-2 font-semibold"><AxionMark size={26} />AXION</div>
-          {nav.map((n) => {
-            const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
-            return (
-              <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}
-                className={`rounded-ax-sm py-2 text-sm ${"sub" in n && n.sub ? "ml-3 border-l border-ax-border pl-4" : "px-3"} ${active ? "bg-ax-surface-2 font-medium text-ax-text" : "text-ax-muted hover:bg-ax-surface-2 hover:text-ax-text"}`}>
-                {t(n.key)}
-              </Link>
-            );
-          })}
-          <div className="mt-auto space-y-3 text-xs text-ax-muted">
-            <div className="truncate" title={me.tenant?.name ?? t("master")}>{me.tenant?.name ?? t("master")}</div>
-            <div className="truncate">{me.identity.name}</div>
-            <LocaleSwitcher />
-            <button type="button" className="text-ax-muted underline-offset-2 hover:text-ax-text hover:underline"
-              onClick={async () => { await authAdapter.signOut(); router.replace("/login"); }}>{t("signOut")}</button>
-          </div>
+        <aside className="sticky top-0 hidden h-dvh w-[var(--ax-sidebar-w)] shrink-0 border-r border-ax-border bg-ax-sidebar md:block">
+          <Sidebar me={me} onSignOut={signOut} />
         </aside>
+        {drawer && (
+          <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label={t("menu")}>
+            <button type="button" aria-label={t("close")} className="ax-enter absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawer(false)} />
+            <aside className="ax-enter absolute inset-y-0 left-0 w-[min(85vw,var(--ax-sidebar-w))] border-r border-ax-border bg-ax-sidebar shadow-ax-pop">
+              <Sidebar me={me} onSignOut={signOut} onNavigate={() => setDrawer(false)} />
+            </aside>
+          </div>
+        )}
         <div className="min-w-0 flex-1">
-          <nav className="flex gap-4 border-b border-ax-border px-4 py-3 text-sm md:hidden" aria-label={t("menu")}>
-            {nav.map((n) => <Link key={n.href} href={n.href} className="text-ax-muted">{t(n.key)}</Link>)}
-          </nav>
+          <div className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-ax-border bg-ax-sidebar/90 px-4 backdrop-blur md:hidden">
+            <button type="button" aria-label={t("menu")} aria-expanded={drawer} onClick={() => setDrawer(true)}
+              className="grid size-9 place-items-center rounded-ax-sm text-ax-muted hover:bg-ax-surface-2 hover:text-ax-text">
+              {drawer ? <X className="size-5" /> : <Menu className="size-5" />}
+            </button>
+            <AxionLogo size={22} />
+          </div>
           {me.support && (
             <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-accent/50 bg-ax-accent/15 px-6 py-2 text-sm">
               <span>{ta("supportMode.banner", { org: me.tenant?.name ?? "", time: format.dateTime(new Date(me.support.expiresAt), { timeStyle: "short" }) })}</span>

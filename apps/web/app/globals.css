@@ -5,9 +5,51 @@ html,
 body {
   background: var(--ax-bg);
   color: var(--ax-text);
+  font-feature-settings: "cv11", "ss01";
 }
 
 :focus-visible {
   outline: 2px solid var(--ax-focus);
   outline-offset: 2px;
+}
+
+::selection {
+  background: rgb(255 113 56 / 0.3);
+}
+
+/* Carregamento: brilho que atravessa o bloco, sem piscar. */
+@utility ax-skeleton {
+  background: linear-gradient(90deg, var(--ax-surface-2) 0%, var(--ax-surface-3) 50%, var(--ax-surface-2) 100%);
+  background-size: 200% 100%;
+  animation: ax-shimmer 1.4s var(--ax-ease) infinite;
+  border-radius: var(--ax-radius-sm);
+}
+
+/* Entrada suave dos blocos do painel. */
+@utility ax-enter {
+  animation: ax-enter var(--ax-dur-slow) var(--ax-ease) both;
+}
+
+@keyframes ax-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@keyframes ax-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Barra de rolagem discreta no tema escuro. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ax-border-strong) transparent;
 }

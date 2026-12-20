@@ -232,7 +232,7 @@
   },
   "desk": {
     "nav": {
-      "home": "Início",
+      "home": "Dashboard",
       "tickets": "Chamados",
       "clients": "Empresas",
       "signOut": "Sair",
@@ -242,7 +242,14 @@
       "platform": "Plataforma",
       "master": "Operador da plataforma",
       "contacts": "Pessoas",
-      "business": "Business"
+      "business": "Business",
+      "groups": {
+        "start": "Início",
+        "manage": "Gestão",
+        "governance": "Governança",
+        "system": "Sistema"
+      },
+      "close": "Fechar menu"
     },
     "priority": {
       "critical": "Crítica",
@@ -457,31 +464,89 @@
       "footer": "Gerado por {model}. Revise antes de enviar."
     },
     "cockpit": {
-      "hello": "Olá, {name}",
+      "hello": "Olá, {name}!",
+      "subtitle": "Aqui está um resumo da sua operação hoje.",
       "error": "Não foi possível carregar os indicadores.",
+      "retry": "Tentar de novo",
       "kpis": "Indicadores",
       "open": "Chamados ativos",
       "unassigned": "{n} sem responsável",
-      "openedToday": "Abertos hoje",
+      "vsYesterday": "vs. ontem",
+      "vsPrev30": "vs. 30 dias antes",
+      "vsPrevMonth": "vs. mês anterior",
+      "atRisk": "Em risco de SLA",
+      "atRiskSub": "{b} estourados · {s} vencem em 4 h",
       "closedToday": "Resolvidos hoje",
       "month": "{n} no mês",
-      "breached": "SLA estourado",
-      "dueSoon": "{n} vencem em 4 h",
-      "clients": "Clientes ativos",
-      "clientsTotal": "{n} cadastrados",
-      "hoursToday": "Horas apontadas hoje",
-      "hoursMonth": "{h} h no mês · {b} h faturáveis",
-      "trend": "Abertos x resolvidos (14 dias)",
+      "avgResolution": "Tempo médio de resolução",
+      "avgEmpty": "Sem chamados resolvidos nos últimos 30 dias.",
+      "resolved30": "{n} resolvidos em 30 dias",
+      "duration": {
+        "dh": "{d}d {h}h",
+        "hm": "{h}h {m}min",
+        "m": "{m}min"
+      },
+      "csat": "Satisfação dos clientes",
+      "csatEmpty": "Sem avaliações nos últimos 30 dias.",
+      "csatSub": "{n} avaliações · média {avg}/5",
+      "hoursMonth2": "Horas consumidas no mês",
+      "billable": "{h} h faturáveis",
+      "kpi": {
+        "about": "Como é calculado",
+        "openInfo": "Chamados que não estão resolvidos, fechados ou cancelados. A variação compara com o fim do dia de ontem.",
+        "atRiskInfo": "Chamados ativos com o prazo de resolução do SLA estourado ou vencendo nas próximas 4 horas (SLA pausado não conta).",
+        "closedInfo": "Chamados resolvidos hoje, no fuso da organização. A variação compara com ontem.",
+        "avgInfo": "Tempo corrido entre a abertura e a resolução dos chamados resolvidos nos últimos 30 dias, comparado aos 30 dias anteriores.",
+        "csatInfo": "Percentual de notas 4 e 5 nas avaliações dos chamados resolvidos nos últimos 30 dias.",
+        "hoursInfo": "Horas apontadas nos chamados desde o dia 1º, comparadas ao mesmo trecho do mês passado.",
+        "backlogTrend": "Chamados ativos no fim de cada dia, últimos 14 dias",
+        "closedTrend": "Resolvidos por dia, últimos 14 dias",
+        "hoursTrend": "Horas apontadas por dia, últimos 14 dias"
+      },
+      "evolution": "Evolução de chamados",
+      "period": "Período",
+      "days": "{n}d",
       "opened": "Abertos",
       "closed": "Resolvidos",
       "day": "Dia",
-      "byPriority": "Ativos por prioridade",
-      "aiPending": "{n, plural, one {# sugestão da IA aguarda aprovação} other {# sugestões da IA aguardam aprovação}}",
-      "urgent": "Atenção agora (prazo de SLA)",
-      "urgentEmpty": "Nenhum chamado com prazo correndo.",
-      "topClients": "Clientes com mais chamados ativos",
-      "topClientsEmpty": "Nenhum chamado ativo vinculado a cliente.",
-      "openN": "{n} ativos",
+      "evolutionAria": "Chamados abertos e resolvidos por dia nos últimos {n} dias",
+      "evolutionEmpty": "Nenhum chamado no período",
+      "evolutionEmptyBody": "Assim que chamados forem abertos ou resolvidos, a evolução aparece aqui.",
+      "priorities": "Prioridades",
+      "prioritiesAria": "{n} chamados ativos por prioridade",
+      "activeTotal": "Ativos",
+      "prioritiesEmpty": "Nenhum chamado ativo",
+      "prioritiesEmptyBody": "A distribuição por prioridade aparece quando houver chamados em aberto.",
+      "attention": "Atenção agora",
+      "viewAll": "Ver todos",
+      "attentionEmpty": "Tudo sob controle",
+      "attentionEmptyBody": "Nenhum chamado com SLA em risco, crítico, sem responsável ou aguardando retorno.",
+      "reason": {
+        "breached": "SLA estourado",
+        "due_soon": "SLA vence em breve",
+        "critical": "Prioridade crítica",
+        "unassigned": "Sem responsável",
+        "waiting": "Aguardando retorno do cliente"
+      },
+      "dueAt": "Prazo do SLA: {at}",
+      "openedAt": "Aberto em {at}",
+      "topClients": "Clientes em destaque",
+      "topClientsEmpty": "Nenhum cliente com chamados ativos",
+      "topClientsEmptyBody": "Vincule os chamados às empresas para acompanhar quem mais demanda a equipe.",
+      "openN": "{n, plural, one {# chamado ativo} other {# chamados ativos}}",
+      "clientBreached": "{n, plural, one {# fora do SLA} other {# fora do SLA}}",
+      "clientTrend": "Novos chamados por dia, últimos 14 dias",
+      "clientTrendAria": "{name}: {n} novos chamados em 14 dias",
+      "notifications": {
+        "label": "Notificações",
+        "labelN": "Notificações: {n} alertas",
+        "title": "Notificações",
+        "empty": "Nada pedindo sua atenção agora.",
+        "breached": "{n, plural, one {# chamado com SLA estourado} other {# chamados com SLA estourado}}",
+        "dueSoon": "{n, plural, one {# chamado vence em 4 h} other {# chamados vencem em 4 h}}",
+        "unassigned": "{n, plural, one {# chamado sem responsável} other {# chamados sem responsável}}",
+        "ai": "{n, plural, one {# sugestão da IA aguarda aprovação} other {# sugestões da IA aguardam aprovação}}"
+      },
       "steps": {
         "title": "Primeiros passos",
         "client": {
@@ -530,6 +595,21 @@
       "tickets": "Chamados",
       "noTickets": "Nenhum chamado desta pessoa.",
       "newTicket": "Abrir chamado"
+    },
+    "search": {
+      "open": "Busca global",
+      "title": "Busca global",
+      "placeholder": "Buscar chamados, empresas e telas…",
+      "placeholderShort": "Buscar",
+      "close": "Fechar busca",
+      "hint": "Digite ao menos 2 letras para buscar chamados e empresas.",
+      "empty": "Nada encontrado.",
+      "allTickets": "Ver todos os chamados com “{q}”",
+      "groups": {
+        "pages": "Telas",
+        "tickets": "Chamados",
+        "clients": "Empresas"
+      }
     }
   },
   "settings": {

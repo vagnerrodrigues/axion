@@ -1,22 +1,28 @@
 "use client";
 
-import { useFormatter, useNow, useTranslations } from "next-intl";
-import { useEffect, useState, type ReactNode } from "react";
+import { CircleCheck, Clock, Headset, Star, TriangleAlert, Zap } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { EvolutionPanel, PriorityPanel } from "@/components/dashboard/Analytics";
+import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { KpiCard, KpiSkeleton } from "@/components/dashboard/KpiCard";
+import { AttentionPanel, TopClientsPanel } from "@/components/dashboard/Operations";
+import { Card, Delta, Skeleton } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
-import { api, PRIORITIES, type Cockpit as Data } from "@/lib/desk/api";
+import { api, type Cockpit as Data } from "@/lib/desk/api";
 import { useMe } from "./AppShell";
-import { card, Page, PriorityBadge, SlaDue } from "./ui";
 
-// Duas séries validadas (dataviz validate_palette, dark #1C1D21): abertos x resolvidos.
-const OPENED = "#F0652A";
-const CLOSED = "#4F7CE8";
+/** Variação relativa; sem base (zero ou ausente) não há comparação honesta. */
+const rel = (cur: number | null | undefined, prev: number | null | undefined) =>
+  cur == null || prev == null || prev === 0 ? null : (cur - prev) / prev;
 
-/** Tela inicial: como estão as coisas agora. Atualiza sozinha a cada minuto. */
+/**
+ * Tela inicial (dashboard): situação da operação agora. Dados de /v1/insights/cockpit,
+ * atualizados a cada minuto. Nada aqui é simulado: sem fonte, o indicador mostra "sem dados".
+ */
 export function Cockpit() {
   const t = useTranslations("desk.cockpit");
   const me = useMe();
-  const format = useFormatter();
-  const now = useNow({ updateInterval: 60_000 });
   const [d, setD] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -28,151 +34,98 @@ export function Cockpit() {
     return () => { alive = false; clearInterval(id); };
   }, []);
 
-  const first = me.identity.name.split(" ")[0];
-  const h = (n: number) => format.number(n, { maximumFractionDigits: 1 });
-
   return (
-    <Page title={t("hello", { name: first })}
-      actions={<span className="text-sm text-ax-muted">{format.dateTime(now, { weekday: "long", day: "numeric", month: "long" })}</span>}>
-      {failed && !d && <p role="alert" className="text-sm text-ax-danger">{t("error")}</p>}
-      {!d ? <div className="h-40 animate-pulse rounded-ax-lg bg-ax-surface" aria-busy="true" /> : (
-        <div className="space-y-6">
+    <main className="relative mx-auto w-full max-w-[1480px] overflow-x-clip px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+      <DashboardHeader name={me.identity.name.split(" ")[0]!} data={d} />
+
+      {failed && !d && (
+        <p role="alert" className="mb-4 flex items-center gap-3 rounded-ax-lg border border-ax-danger/30 bg-ax-danger/10 px-4 py-3 text-sm">
+          <TriangleAlert aria-hidden className="size-4 text-ax-danger" />{t("error")}
+          <button type="button" className="ml-auto text-xs underline underline-offset-2" onClick={() => location.reload()}>{t("retry")}</button>
+        </p>
+      )}
+
+      {!d ? <DashboardSkeleton /> : (
+        <div className="ax-enter space-y-5">
           {d.tickets.total === 0 && d.clients.total === 0 && <FirstSteps />}
-
-          <section aria-label={t("kpis")} className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <Kpi href="/tickets" label={t("open")} value={d.tickets.open} sub={t("unassigned", { n: d.tickets.unassigned })} />
-            <Kpi label={t("openedToday")} value={d.tickets.openedToday} sub={t("month", { n: d.tickets.openedMonth })} />
-            <Kpi label={t("closedToday")} value={d.tickets.closedToday} sub={t("month", { n: d.tickets.closedMonth })} />
-            <Kpi label={t("breached")} value={d.tickets.breached} tone={d.tickets.breached ? "danger" : undefined}
-              sub={t("dueSoon", { n: d.tickets.dueSoon })} />
-            <Kpi href="/clients" label={t("clients")} value={d.clients.active} sub={t("clientsTotal", { n: d.clients.total })} />
-            <Kpi label={t("hoursToday")} value={`${h(d.hours.today)} h`} sub={t("hoursMonth", { h: h(d.hours.month), b: h(d.hours.monthBillable) })} />
-          </section>
-
-          <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-            <Panel title={t("trend")}><Trend series={d.series} /></Panel>
-            <Panel title={t("byPriority")}>
-              <ul className="space-y-3 text-sm">
-                {PRIORITIES.map((p) => {
-                  const v = d.tickets.byPriority[p];
-                  const max = Math.max(1, ...PRIORITIES.map((x) => d.tickets.byPriority[x]));
-                  return (
-                    <li key={p} className="grid grid-cols-[80px_1fr_32px] items-center gap-3">
-                      <PriorityBadge p={p} />
-                      <span className="h-2 rounded-full bg-ax-surface-2">
-                        <span className="block h-2 rounded-full bg-ax-accent" style={{ width: `${(v / max) * 100}%` }} />
-                      </span>
-                      <span className="text-right tabular-nums">{v}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {d.ai.pendingApprovals > 0 && (
-                <p className="mt-4 rounded-ax-sm bg-ax-accent/10 px-3 py-2 text-xs text-ax-accent">{t("aiPending", { n: d.ai.pendingApprovals })}</p>
-              )}
-            </Panel>
+          <Kpis d={d} />
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+            <EvolutionPanel history={d.history} />
+            <PriorityPanel byPriority={d.tickets.byPriority} />
           </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title={t("urgent")}>
-              {d.urgent.length === 0 ? <p className="text-sm text-ax-muted">{t("urgentEmpty")}</p> : (
-                <ul className="divide-y divide-ax-border text-sm">
-                  {d.urgent.map((u) => (
-                    <li key={u.id}>
-                      <Link href={`/tickets/${u.id}`} className="flex items-center gap-3 py-2 hover:text-ax-accent">
-                        <span className="w-10 text-ax-muted tabular-nums">#{u.number}</span>
-                        <span className="flex-1 truncate">{u.subject}</span>
-                        <PriorityBadge p={u.priority} />
-                        <span className="w-24 text-right"><SlaDue t={u} /></span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-            <Panel title={t("topClients")}>
-              {d.topClients.length === 0 ? <p className="text-sm text-ax-muted">{t("topClientsEmpty")}</p> : (
-                <ul className="divide-y divide-ax-border text-sm">
-                  {d.topClients.map((c) => (
-                    <li key={c.id}>
-                      <Link href={`/clients/${c.id}`} className="flex justify-between py-2 hover:text-ax-accent">
-                        <span className="truncate">{c.name}</span><span className="tabular-nums text-ax-muted">{t("openN", { n: c.open })}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <AttentionPanel items={d.attention} />
+            <TopClientsPanel clients={d.topClients} />
           </div>
         </div>
       )}
-    </Page>
+    </main>
   );
 }
 
-function Kpi({ label, value, sub, href, tone }: { label: string; value: ReactNode; sub?: string; href?: string; tone?: "danger" }) {
-  const body = (
-    <>
-      <p className="text-xs text-ax-muted">{label}</p>
-      <p className={`mt-1 text-3xl font-semibold tabular-nums ${tone === "danger" ? "text-ax-danger" : ""}`}>{value}</p>
-      {sub && <p className="mt-1 text-xs text-ax-muted">{sub}</p>}
-    </>
-  );
-  const cls = `${card} block p-4`;
-  return href ? <Link href={href} className={`${cls} hover:border-ax-accent/60`}>{body}</Link> : <div className={cls}>{body}</div>;
-}
+function Kpis({ d }: { d: Data }) {
+  const t = useTranslations("desk.cockpit");
+  const format = useFormatter();
+  const h = d.history;
+  const today = h.at(-1), yesterday = h.at(-2);
+  const last14 = h.slice(-14);
+  const hours = (n: number) => format.number(n, { maximumFractionDigits: n < 10 ? 1 : 0 });
+  const dur = (min: number) => {
+    const m = Math.round(min);
+    if (m >= 1440) return t("duration.dh", { d: Math.floor(m / 1440), h: Math.round((m % 1440) / 60) });
+    if (m >= 60) return t("duration.hm", { h: Math.floor(m / 60), m: m % 60 });
+    return t("duration.m", { m });
+  };
+  const atRisk = d.tickets.breached + d.tickets.dueSoon;
+  const csat = d.csat;
+  const infoLabel = t("kpi.about");
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className={`${card} p-4`} aria-label={title}>
-      <h2 className="mb-4 text-sm font-semibold">{title}</h2>
-      {children}
+    <section aria-label={t("kpis")} className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 2xl:grid-cols-6">
+      <KpiCard tone="accent" icon={Headset} href="/tickets" label={t("open")} value={d.tickets.open} infoLabel={infoLabel}
+        info={t("kpi.openInfo")} sub={t("unassigned", { n: d.tickets.unassigned })}
+        delta={<Delta stacked onAccent value={rel(today?.backlog, yesterday?.backlog)} good="down" label={t("vsYesterday")} />}
+        trend={last14.map((x) => x.backlog ?? 0)} trendLabel={t("kpi.backlogTrend")} />
+      <KpiCard tone={d.tickets.breached ? "danger" : atRisk ? "warning" : "success"} icon={TriangleAlert} href="/tickets"
+        label={t("atRisk")} value={atRisk} infoLabel={infoLabel} info={t("kpi.atRiskInfo")}
+        sub={t("atRiskSub", { b: d.tickets.breached, s: d.tickets.dueSoon })} />
+      <KpiCard tone="success" icon={CircleCheck} label={t("closedToday")} value={d.tickets.closedToday} infoLabel={infoLabel}
+        info={t("kpi.closedInfo")} sub={t("month", { n: d.tickets.closedMonth })}
+        delta={<Delta stacked value={rel(today?.closed, yesterday?.closed)} good="up" label={t("vsYesterday")} />}
+        trend={last14.map((x) => x.closed)} trendLabel={t("kpi.closedTrend")} />
+      <KpiCard icon={Clock} label={t("avgResolution")} infoLabel={infoLabel} info={t("kpi.avgInfo")}
+        value={d.resolution.avgMinutes != null ? dur(d.resolution.avgMinutes) : null}
+        unavailable={d.resolution.avgMinutes == null ? t("avgEmpty") : undefined}
+        sub={t("resolved30", { n: d.resolution.resolved })}
+        delta={<Delta stacked value={rel(d.resolution.avgMinutes, d.resolution.prevAvgMinutes)} good="down" label={t("vsPrev30")} />} />
+      <KpiCard tone="warning" icon={Star} label={t("csat")} infoLabel={infoLabel} info={t("kpi.csatInfo")}
+        value={csat.positive != null ? format.number(csat.positive, { style: "percent" }) : null}
+        unavailable={csat.rated === 0 ? t("csatEmpty") : undefined}
+        sub={csat.average != null ? t("csatSub", { n: csat.rated, avg: format.number(csat.average, { maximumFractionDigits: 1 }) }) : undefined}
+        delta={<Delta stacked value={csat.positive != null && csat.prevPositive != null && csat.prevRated > 0 ? csat.positive - csat.prevPositive : null} format="pp" good="up" label={t("vsPrev30")} />} />
+      <KpiCard icon={Zap} label={t("hoursMonth2")} infoLabel={infoLabel} info={t("kpi.hoursInfo")}
+        value={`${hours(d.hours.month)} h`} sub={t("billable", { h: hours(d.hours.monthBillable) })}
+        delta={<Delta stacked value={rel(d.hours.month, d.hours.prevMonthToDate)} good="neutral" label={t("vsPrevMonth")} />}
+        trend={last14.map((x) => x.hours)} trendLabel={t("kpi.hoursTrend")} />
     </section>
   );
 }
 
-/** Barras agrupadas por dia: abertos x resolvidos (14 dias). Tooltip por barra e tabela para leitor de tela. */
-function Trend({ series }: { series: Data["series"] }) {
-  const t = useTranslations("desk.cockpit");
-  const format = useFormatter();
-  const [hover, setHover] = useState<number | null>(null);
-  const W = 560, H = 160, pad = 20;
-  const max = Math.max(1, ...series.flatMap((s) => [s.opened, s.closed]));
-  const slot = (W - pad) / series.length;
-  const bw = Math.max(3, Math.min(10, slot / 2 - 3));
-  const y = (v: number) => H - pad - (v / max) * (H - pad * 2);
-  const day = (s: string) => format.dateTime(new Date(`${s}T12:00:00`), { day: "2-digit", month: "2-digit" });
-  const hv = hover === null ? null : series[hover];
-
+function DashboardSkeleton() {
   return (
-    <div>
-      <div className="mb-2 flex items-center gap-4 text-xs text-ax-muted">
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: OPENED }} />{t("opened")}</span>
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: CLOSED }} />{t("closed")}</span>
-        <span className="ml-auto h-4 tabular-nums">{hv && `${day(hv.day)}: ${t("opened")} ${hv.opened} · ${t("closed")} ${hv.closed}`}</span>
+    <div className="space-y-5" aria-busy="true">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 2xl:grid-cols-6">
+        {Array.from({ length: 6 }, (_, i) => <KpiSkeleton key={i} />)}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={t("trend")} onMouseLeave={() => setHover(null)}>
-        <line x1={pad} x2={W} y1={H - pad} y2={H - pad} className="stroke-ax-border" />
-        <text x={pad - 6} y={y(max) + 4} textAnchor="end" className="fill-ax-muted text-[10px]">{max}</text>
-        {series.map((s, i) => {
-          const cx = pad + slot * i + slot / 2;
-          return (
-            <g key={s.day} onMouseEnter={() => setHover(i)}>
-              <rect x={pad + slot * i} y={0} width={slot} height={H} fill={hover === i ? "currentColor" : "transparent"} opacity={0.05} />
-              {s.opened > 0 && <rect x={cx - bw - 1} y={y(s.opened)} width={bw} height={H - pad - y(s.opened)} rx={2} fill={OPENED} />}
-              {s.closed > 0 && <rect x={cx + 1} y={y(s.closed)} width={bw} height={H - pad - y(s.closed)} rx={2} fill={CLOSED} />}
-              {(i % 2 === 1 || i === series.length - 1) && (
-                <text x={cx} y={H - 4} textAnchor="middle" className="fill-ax-muted text-[10px]">{day(s.day)}</text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-      <table className="sr-only">
-        <caption>{t("trend")}</caption>
-        <thead><tr><th>{t("day")}</th><th>{t("opened")}</th><th>{t("closed")}</th></tr></thead>
-        <tbody>{series.map((s) => <tr key={s.day}><td>{day(s.day)}</td><td>{s.opened}</td><td>{s.closed}</td></tr>)}</tbody>
-      </table>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <Card className="p-5"><Skeleton className="h-5 w-48" /><Skeleton className="mt-6 h-[232px] w-full" /></Card>
+        <Card className="p-5"><Skeleton className="h-5 w-32" /><div className="mt-6 flex items-center gap-6"><Skeleton className="size-44 rounded-full" /><div className="flex-1 space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-4 w-full" />)}</div></div></Card>
+      </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {[0, 1].map((k) => (
+          <Card key={k} className="space-y-4 p-5"><Skeleton className="h-5 w-40" />{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9 w-full" />)}</Card>
+        ))}
+      </div>
     </div>
   );
 }
@@ -181,18 +134,18 @@ function FirstSteps() {
   const t = useTranslations("desk.cockpit.steps");
   const items = [["client", "/clients"], ["ticket", "/tickets"], ["sla", "/sla"]] as const;
   return (
-    <section className={`${card} p-4`} aria-label={t("title")}>
-      <h2 className="mb-3 text-sm font-semibold">{t("title")}</h2>
+    <Card className="p-5" aria-label={t("title")}>
+      <h2 className="mb-4 text-[15px] font-semibold">{t("title")}</h2>
       <ol className="grid gap-3 md:grid-cols-3">
         {items.map(([k, href], i) => (
           <li key={k}>
-            <Link href={href} className="flex gap-3 rounded-ax border border-ax-border p-3 text-sm hover:border-ax-accent/60">
+            <Link href={href} className="flex gap-3 rounded-ax-lg border border-ax-border p-3 text-sm transition-colors duration-200 hover:border-ax-accent/60 hover:bg-ax-surface-2">
               <span className="grid size-7 flex-none place-items-center rounded-full bg-ax-accent/15 text-xs font-bold text-ax-accent">{i + 1}</span>
-              <span><b className="block">{t(`${k}.title`)}</b><span className="text-xs text-ax-muted">{t(`${k}.body`)}</span></span>
+              <span><b className="block font-medium">{t(`${k}.title`)}</b><span className="text-xs text-ax-muted">{t(`${k}.body`)}</span></span>
             </Link>
           </li>
         ))}
       </ol>
-    </section>
+    </Card>
   );
 }

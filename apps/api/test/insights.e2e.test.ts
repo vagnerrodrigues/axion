@@ -41,10 +41,25 @@ describe("Cockpit", () => {
     expect(r.body.series.at(-1)).toMatchObject({ opened: 2, closed: 1 });
     expect(r.body.topClients[0]).toMatchObject({ name: "Cliente Um", open: 1 });
     expect(r.body.urgent[0]).toMatchObject({ subject: "Um" });
+    // Painel redesenhado: 90 dias de histórico, backlog no fim de hoje = ativos, sem CSAT ainda.
+    expect(r.body.history).toHaveLength(90);
+    expect(r.body.history.at(-1)).toMatchObject({ opened: 2, closed: 1, hours: 2, backlog: 1 });
+    expect(r.body.history[0].backlog).toBeNull();
+    expect(r.body.resolution.resolved).toBe(1);
+    expect(r.body.resolution.avgMinutes).toBeGreaterThanOrEqual(0);
+    expect(r.body.csat).toMatchObject({ rated: 0, positive: null });
+    expect(r.body.hours.prevMonthToDate).toBe(0);
+    expect(r.body.topClients[0].trend).toHaveLength(14);
+    expect(r.body.topClients[0].trend.at(-1)).toBe(1);
+    // Atenção agora: crítico vem antes; o resolvido não aparece.
+    expect(r.body.attention).toHaveLength(1);
+    expect(r.body.attention[0]).toMatchObject({ subject: "Um", reason: "critical", clientName: "Cliente Um" });
 
     const other = await request(http).get("/v1/insights/cockpit").set(B.auth).expect(200);
     expect(other.body.tickets.total).toBe(0);
     expect(other.body.clients.total).toBe(0);
     expect(other.body.hours.month).toBe(0);
+    expect(other.body.attention).toHaveLength(0);
+    expect(other.body.topClients).toHaveLength(0);
   });
 });

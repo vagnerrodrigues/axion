@@ -91,11 +91,23 @@ export interface Cockpit {
     byPriority: Record<Priority, number>;
   };
   clients: { active: number; total: number };
-  hours: { today: number; month: number; monthBillable: number; monthMine: number };
+  hours: { today: number; month: number; monthBillable: number; monthMine: number; prevMonthToDate: number };
+  /** Tempo corrido de criação até resolução, últimos 30 dias x 30 anteriores (minutos). */
+  resolution: { avgMinutes: number | null; prevAvgMinutes: number | null; resolved: number };
+  /** Avaliações (nota 1-5) dos chamados resolvidos em 30 dias; positive = notas 4 e 5. */
+  csat: { rated: number; positive: number | null; average: number | null; prevRated: number; prevPositive: number | null };
   ai: { pendingApprovals: number };
   series: { day: string; opened: number; closed: number }[];
-  topClients: { id: string; name: string; open: number }[];
+  /** 90 dias; backlog (ativos no fim do dia) só nos últimos 14. */
+  history: { day: string; opened: number; closed: number; hours: number; backlog: number | null }[];
+  topClients: { id: string; name: string; open: number; breached: number; critical: number; trend: number[] }[];
   urgent: { id: string; number: number; subject: string; priority: Priority; status: Status; resolutionDueAt: string; resolutionBreached: boolean }[];
+  attention: AttentionItem[];
+}
+export type AttentionReason = "breached" | "due_soon" | "critical" | "unassigned" | "waiting";
+export interface AttentionItem {
+  id: string; number: number; subject: string; priority: Priority; status: Status; createdAt: string;
+  resolutionDueAt: string | null; assigneeId: string | null; clientName: string | null; reason: AttentionReason;
 }
 
 // ---- Equipe e administração ----
