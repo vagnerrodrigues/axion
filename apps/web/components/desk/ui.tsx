@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 import type { Priority, Status, TicketRow } from "@/lib/desk/api";
 
 export const Page = ({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) => (
-  <main className="mx-auto max-w-6xl px-4 py-6 md:px-8">
+  <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 lg:py-8">
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       <div className="flex gap-2">{actions}</div>
     </div>
     {children}
@@ -17,7 +17,7 @@ export const Page = ({ title, actions, children }: { title: ReactNode; actions?:
 export const btn = "rounded-ax bg-ax-accent px-3 py-2 text-sm font-medium text-ax-accent-contrast disabled:opacity-50";
 export const ghostBtn = "rounded-ax border border-ax-border px-3 py-2 text-sm hover:bg-ax-surface-2 disabled:opacity-50";
 export const input = "w-full rounded-ax-sm border border-ax-border bg-ax-bg px-3 py-2 text-sm placeholder:text-ax-muted";
-export const card = "rounded-ax-lg border border-ax-border bg-ax-surface";
+export const card = "rounded-ax-xl border border-ax-border bg-ax-surface shadow-ax-card";
 
 const PRIORITY_STYLE: Record<Priority, string> = {
   critical: "bg-ax-danger/15 text-ax-danger",

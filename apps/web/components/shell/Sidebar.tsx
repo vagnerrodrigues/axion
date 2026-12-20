@@ -1,0 +1,128 @@
+"use client";
+
+import {
+  Building2, ChartPie, Headset, House, LogOut, Server, Settings, ShieldCheck, Users, type LucideIcon,
+} from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useTransition } from "react";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { routing } from "@/i18n/routing";
+import type { Me } from "@/lib/auth/adapter";
+import { Avatar } from "@/components/ui/primitives";
+import { AxionLogo } from "./AxionLogo";
+
+type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform";
+export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
+export interface NavGroup { key: "start" | "manage" | "governance" | "system"; items: NavItem[] }
+
+/**
+ * Navegação por grupos. Business só para admin/gestor; Plataforma para operadores;
+ * a conta master (sem organização) vê só Plataforma e Configurações.
+ */
+export function navFor(me: Me): NavGroup[] {
+  if (!me.tenant) return [{ key: "system", items: [{ href: "/platform", key: "platform", icon: Server }, { href: "/settings", key: "settings", icon: Settings }] }];
+  const managers = ["admin", "manager"].includes(me.role ?? "");
+  return [
+    { key: "start", items: [{ href: "/", key: "home", icon: House }] },
+    {
+      key: "manage", items: [
+        { href: "/tickets", key: "tickets", icon: Headset },
+        { href: "/clients", key: "clients", icon: Building2 },
+        { href: "/contacts", key: "contacts", icon: Users },
+        ...(managers ? [{ href: "/business", key: "business" as const, icon: ChartPie }] : []),
+      ],
+    },
+    { key: "governance", items: [{ href: "/sla", key: "sla", icon: ShieldCheck }] },
+    {
+      key: "system", items: [
+        { href: "/settings", key: "settings", icon: Settings },
+        ...(me.platformAdmin ? [{ href: "/platform", key: "platform" as const, icon: Server }] : []),
+      ],
+    },
+  ];
+}
+
+export const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+
+export function Sidebar({ me, onSignOut, onNavigate }: { me: Me; onSignOut: () => void; onNavigate?: () => void }) {
+  const t = useTranslations("desk.nav");
+  const ta = useTranslations("app");
+  const pathname = usePathname();
+  const groups = navFor(me);
+  const role = me.role ? ta(`roles.${me.role}`) : t("master");
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="px-6 pb-6 pt-7">
+        <Link href={me.tenant ? "/" : "/platform"} onClick={onNavigate} className="inline-flex rounded-ax-sm" aria-label="AXION">
+          <AxionLogo />
+        </Link>
+        {me.tenant && <p className="mt-2 truncate text-xs text-ax-subtle" title={me.tenant.name}>{me.tenant.name}</p>}
+      </div>
+
+      <nav aria-label={t("menu")} className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+        {groups.map((g) => (
+          <div key={g.key}>
+            <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ax-subtle">{t(`groups.${g.key}`)}</p>
+            <ul className="space-y-0.5">
+              {g.items.map(({ href, key, icon: Icon }) => {
+                const active = isActive(pathname, href);
+                return (
+                  <li key={href}>
+                    <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
+                      className={`group relative flex h-10 items-center gap-3 rounded-ax px-3 text-sm transition-colors duration-150 ease-ax ${
+                        active ? "bg-ax-surface-2 font-medium text-ax-text" : "text-ax-muted hover:bg-ax-surface/70 hover:text-ax-text"}`}>
+                      {active && <span aria-hidden className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-ax-accent" />}
+                      <Icon aria-hidden className={`size-[18px] transition-colors ${active ? "text-ax-accent" : "text-ax-subtle group-hover:text-ax-text"}`} strokeWidth={1.9} />
+                      {t(key)}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="space-y-3 border-t border-ax-border p-4">
+        <div className="flex items-center gap-3 px-1">
+          <Avatar name={me.identity.name} size={36} tone={3} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium" title={me.identity.name}>{me.identity.name}</p>
+            <p className="truncate text-xs capitalize text-ax-muted">{role}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <LocaleSegment />
+          <button type="button" onClick={onSignOut} title={t("signOut")}
+            className="ml-auto inline-flex h-8 items-center gap-2 rounded-ax-sm px-2.5 text-xs text-ax-muted transition-colors duration-150 hover:bg-ax-surface-2 hover:text-ax-text">
+            <LogOut aria-hidden className="size-4" />{t("signOut")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SHORT: Record<string, string> = { "pt-BR": "PT", en: "EN", es: "ES" };
+
+/** Seletor de idioma compacto (troca só o segmento de idioma da rota). */
+function LocaleSegment() {
+  const tc = useTranslations("common");
+  const locale = useLocale();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [pending, start] = useTransition();
+  return (
+    <div role="group" aria-label={tc("language")} aria-busy={pending} className="flex rounded-ax-sm border border-ax-border p-0.5">
+      {routing.locales.map((l) => (
+        <button key={l} type="button" lang={l} title={tc(`languages.${l}`)} aria-pressed={l === locale}
+          onClick={() => start(() => router.replace(pathname, { locale: l, scroll: false }))}
+          className={`h-6 min-w-8 rounded-[6px] px-1.5 text-[11px] font-semibold transition-colors duration-150 ${
+            l === locale ? "bg-ax-surface-3 text-ax-text" : "text-ax-subtle hover:text-ax-text"}`}>
+          {SHORT[l] ?? l}
+        </button>
+      ))}
+    </div>
+  );
+}

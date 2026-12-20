@@ -232,7 +232,7 @@
   },
   "desk": {
     "nav": {
-      "home": "Inicio",
+      "home": "Dashboard",
       "tickets": "Tickets",
       "clients": "Empresas",
       "signOut": "Cerrar sesión",
@@ -242,7 +242,14 @@
       "platform": "Plataforma",
       "master": "Operador de la plataforma",
       "contacts": "Personas",
-      "business": "Business"
+      "business": "Business",
+      "groups": {
+        "start": "Inicio",
+        "manage": "Gestión",
+        "governance": "Gobernanza",
+        "system": "Sistema"
+      },
+      "close": "Cerrar menú"
     },
     "priority": {
       "critical": "Crítica",
@@ -457,31 +464,89 @@
       "footer": "Generado por {model}. Revise antes de enviar."
     },
     "cockpit": {
-      "hello": "Hola, {name}",
-      "error": "No se pudieron cargar los indicadores.",
+      "hello": "¡Hola, {name}!",
+      "subtitle": "Este es un resumen de tu operación hoy.",
+      "error": "No fue posible cargar los indicadores.",
+      "retry": "Intentar de nuevo",
       "kpis": "Indicadores",
       "open": "Tickets activos",
       "unassigned": "{n} sin responsable",
-      "openedToday": "Abiertos hoy",
+      "vsYesterday": "vs. ayer",
+      "vsPrev30": "vs. 30 días antes",
+      "vsPrevMonth": "vs. mes anterior",
+      "atRisk": "SLA en riesgo",
+      "atRiskSub": "{b} vencidos · {s} vencen en 4 h",
       "closedToday": "Resueltos hoy",
       "month": "{n} en el mes",
-      "breached": "SLA vencido",
-      "dueSoon": "{n} vencen en 4 h",
-      "clients": "Clientes activos",
-      "clientsTotal": "{n} registrados",
-      "hoursToday": "Horas registradas hoy",
-      "hoursMonth": "{h} h en el mes · {b} h facturables",
-      "trend": "Abiertos vs resueltos (14 días)",
+      "avgResolution": "Tiempo medio de resolución",
+      "avgEmpty": "Sin tickets resueltos en los últimos 30 días.",
+      "resolved30": "{n} resueltos en 30 días",
+      "duration": {
+        "dh": "{d}d {h}h",
+        "hm": "{h}h {m}min",
+        "m": "{m}min"
+      },
+      "csat": "Satisfacción de clientes",
+      "csatEmpty": "Sin evaluaciones en los últimos 30 días.",
+      "csatSub": "{n} evaluaciones · promedio {avg}/5",
+      "hoursMonth2": "Horas consumidas en el mes",
+      "billable": "{h} h facturables",
+      "kpi": {
+        "about": "Cómo se calcula",
+        "openInfo": "Tickets que no están resueltos, cerrados ni cancelados. La variación compara con el cierre de ayer.",
+        "atRiskInfo": "Tickets activos con el plazo de resolución del SLA vencido o que vence en las próximas 4 horas (SLA en pausa no cuenta).",
+        "closedInfo": "Tickets resueltos hoy, en la zona horaria de la organización. La variación compara con ayer.",
+        "avgInfo": "Tiempo transcurrido entre la apertura y la resolución de los tickets resueltos en los últimos 30 días, comparado con los 30 días anteriores.",
+        "csatInfo": "Porcentaje de notas 4 y 5 en las evaluaciones de los tickets resueltos en los últimos 30 días.",
+        "hoursInfo": "Horas registradas en los tickets desde el día 1, comparadas con el mismo tramo del mes pasado.",
+        "backlogTrend": "Tickets activos al final de cada día, últimos 14 días",
+        "closedTrend": "Resueltos por día, últimos 14 días",
+        "hoursTrend": "Horas registradas por día, últimos 14 días"
+      },
+      "evolution": "Evolución de tickets",
+      "period": "Período",
+      "days": "{n}d",
       "opened": "Abiertos",
       "closed": "Resueltos",
       "day": "Día",
-      "byPriority": "Activos por prioridad",
-      "aiPending": "{n, plural, one {# sugerencia de IA espera aprobación} other {# sugerencias de IA esperan aprobación}}",
-      "urgent": "Atención ahora (plazo de SLA)",
-      "urgentEmpty": "Ningún ticket con plazo corriendo.",
-      "topClients": "Clientes con más tickets activos",
-      "topClientsEmpty": "Ningún ticket activo vinculado a un cliente.",
-      "openN": "{n} activos",
+      "evolutionAria": "Tickets abiertos y resueltos por día en los últimos {n} días",
+      "evolutionEmpty": "Ningún ticket en el período",
+      "evolutionEmptyBody": "En cuanto se abran o resuelvan tickets, la evolución aparece aquí.",
+      "priorities": "Prioridades",
+      "prioritiesAria": "{n} tickets activos por prioridad",
+      "activeTotal": "Activos",
+      "prioritiesEmpty": "Ningún ticket activo",
+      "prioritiesEmptyBody": "La distribución por prioridad aparece cuando hay tickets abiertos.",
+      "attention": "Atención ahora",
+      "viewAll": "Ver todos",
+      "attentionEmpty": "Todo bajo control",
+      "attentionEmptyBody": "Ningún ticket con SLA en riesgo, crítico, sin responsable o esperando respuesta.",
+      "reason": {
+        "breached": "SLA vencido",
+        "due_soon": "SLA vence pronto",
+        "critical": "Prioridad crítica",
+        "unassigned": "Sin responsable",
+        "waiting": "Esperando respuesta del cliente"
+      },
+      "dueAt": "Plazo del SLA: {at}",
+      "openedAt": "Abierto el {at}",
+      "topClients": "Clientes destacados",
+      "topClientsEmpty": "Ningún cliente con tickets activos",
+      "topClientsEmptyBody": "Vincula los tickets a las empresas para ver quién demanda más al equipo.",
+      "openN": "{n, plural, one {# ticket activo} other {# tickets activos}}",
+      "clientBreached": "{n, plural, one {# fuera del SLA} other {# fuera del SLA}}",
+      "clientTrend": "Nuevos tickets por día, últimos 14 días",
+      "clientTrendAria": "{name}: {n} nuevos tickets en 14 días",
+      "notifications": {
+        "label": "Notificaciones",
+        "labelN": "Notificaciones: {n} alertas",
+        "title": "Notificaciones",
+        "empty": "Nada requiere tu atención ahora.",
+        "breached": "{n, plural, one {# ticket con SLA vencido} other {# tickets con SLA vencido}}",
+        "dueSoon": "{n, plural, one {# ticket vence en 4 h} other {# tickets vencen en 4 h}}",
+        "unassigned": "{n, plural, one {# ticket sin responsable} other {# tickets sin responsable}}",
+        "ai": "{n, plural, one {# sugerencia de la IA espera aprobación} other {# sugerencias de la IA esperan aprobación}}"
+      },
       "steps": {
         "title": "Primeros pasos",
         "client": {
@@ -530,6 +595,21 @@
       "tickets": "Tickets",
       "noTickets": "Esta persona no tiene tickets.",
       "newTicket": "Abrir ticket"
+    },
+    "search": {
+      "open": "Búsqueda global",
+      "title": "Búsqueda global",
+      "placeholder": "Buscar tickets, empresas y pantallas…",
+      "placeholderShort": "Buscar",
+      "close": "Cerrar búsqueda",
+      "hint": "Escribe al menos 2 letras para buscar tickets y empresas.",
+      "empty": "No se encontró nada.",
+      "allTickets": "Ver todos los tickets con “{q}”",
+      "groups": {
+        "pages": "Pantallas",
+        "tickets": "Tickets",
+        "clients": "Empresas"
+      }
     }
   },
   "settings": {

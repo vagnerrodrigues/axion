@@ -1,34 +1,68 @@
 /*
  * AXION design tokens — identidade do Blueprint (seção 13).
- * Preto profundo #101114 · Grafite #1C1D21 · Laranja #FF6B2C · Branco #F5F5F5 · Inter.
+ * Base do Blueprint (seção 13), refinada no redesign premium: #0B0D10 · #171A20 · Laranja #FF7138 · #F4F5F7 · Inter.
  * Tema escuro é o padrão; .light (ou data-theme="light") ativa o claro.
  */
 :root {
-  --ax-black: #101114;
-  --ax-graphite: #1c1d21;
-  --ax-orange: #ff6b2c;
-  --ax-white: #f5f5f5;
+  /* Paleta base — redesign premium (dez/2026). Laranja é destaque, não fundo. */
+  --ax-black: #0b0d10;
+  --ax-graphite: #171a20;
+  --ax-orange: #ff7138;
+  --ax-white: #f4f5f7;
 
   --ax-bg: var(--ax-black);
+  --ax-sidebar: #101216;
   --ax-surface: var(--ax-graphite);
-  --ax-surface-2: #25262b;
-  --ax-border: #2e2f35;
+  --ax-surface-2: #1c2027;
+  --ax-surface-3: #232831;
+  --ax-border: #292d35;
+  --ax-border-strong: #363b45;
   --ax-text: var(--ax-white);
-  --ax-text-muted: #a3a4ab;
+  --ax-text-muted: #9299a5;
+  --ax-text-subtle: #6b7280;
   --ax-accent: var(--ax-orange);
-  --ax-accent-contrast: #101114;
-  --ax-success: #3ecf8e;
-  --ax-warning: #f5b544;
-  --ax-danger: #f2555a;
+  --ax-accent-2: #f45b20;
+  --ax-accent-contrast: #0b0d10;
+  --ax-success: #35c77a;
+  --ax-warning: #f5b942;
+  --ax-danger: #f04452;
   --ax-focus: #ff8a57;
+  --ax-info: #7c95ff;
 
-  --ax-radius-sm: 6px;
+  /* Gráficos: série principal no laranja, comparação em cinza (validado: dataviz, ΔE 20 normal / 14 protan). */
+  --ax-chart-1: var(--ax-accent);
+  --ax-chart-2: var(--ax-text-muted);
+  --ax-chart-grid: #22262e;
+  --ax-priority-critical: var(--ax-danger);
+  --ax-priority-high: var(--ax-accent);
+  --ax-priority-medium: var(--ax-warning);
+  --ax-priority-low: #5b6270;
+
+  --ax-radius-sm: 8px;
   --ax-radius: 10px;
-  --ax-radius-lg: 16px;
+  --ax-radius-lg: 14px;
+  --ax-radius-xl: 18px;
+
+  --ax-shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --ax-shadow-pop: 0 16px 48px -12px rgb(0 0 0 / 0.7), 0 0 0 1px var(--ax-border);
+  --ax-shadow-accent: 0 12px 32px -12px rgb(255 113 56 / 0.55);
+
+  --ax-dur-fast: 150ms;
+  --ax-dur: 200ms;
+  --ax-dur-slow: 250ms;
+  --ax-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --ax-sidebar-w: 236px;
 }
 
 .light, [data-theme="light"] {
   --ax-bg: var(--ax-white);
+  --ax-sidebar: #ffffff;
+  --ax-surface-3: #e2e3e7;
+  --ax-border-strong: #c7c8ce;
+  --ax-text-subtle: #7a7b82;
+  --ax-chart-grid: #e6e7ea;
+  --ax-shadow-card: 0 1px 2px rgb(16 17 20 / 0.06);
   --ax-surface: #ffffff;
   --ax-surface-2: #ececee;
   --ax-border: #dcdce0;
@@ -41,6 +75,11 @@
   --color-ax-bg: var(--ax-bg);
   --color-ax-surface: var(--ax-surface);
   --color-ax-surface-2: var(--ax-surface-2);
+  --color-ax-surface-3: var(--ax-surface-3);
+  --color-ax-sidebar: var(--ax-sidebar);
+  --color-ax-border-strong: var(--ax-border-strong);
+  --color-ax-subtle: var(--ax-text-subtle);
+  --color-ax-accent-2: var(--ax-accent-2);
   --color-ax-border: var(--ax-border);
   --color-ax-text: var(--ax-text);
   --color-ax-muted: var(--ax-text-muted);
@@ -49,8 +88,14 @@
   --color-ax-success: var(--ax-success);
   --color-ax-warning: var(--ax-warning);
   --color-ax-danger: var(--ax-danger);
+  --color-ax-info: var(--ax-info);
   --radius-ax-sm: var(--ax-radius-sm);
   --radius-ax: var(--ax-radius);
   --radius-ax-lg: var(--ax-radius-lg);
+  --radius-ax-xl: var(--ax-radius-xl);
+  --shadow-ax-card: var(--ax-shadow-card);
+  --shadow-ax-pop: var(--ax-shadow-pop);
+  --shadow-ax-accent: var(--ax-shadow-accent);
+  --ease-ax: var(--ax-ease);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }

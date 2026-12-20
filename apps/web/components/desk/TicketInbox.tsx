@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/i18n/navigation";
 import { api, ApiError, PRIORITIES, type Client, type Contact, type Contract, type Priority, type TicketRow } from "@/lib/desk/api";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, SlaDue, StatusBadge } from "./ui";
@@ -22,8 +23,10 @@ function query(view: View, q: string, before?: string) {
 export function TicketInbox() {
   const t = useTranslations("desk.tickets");
   const format = useFormatter();
-  const [view, setView] = useState<View>("active");
-  const [q, setQ] = useState("");
+  // ?view= e ?q= abrem a fila já filtrada (links do painel e da busca global).
+  const params = useSearchParams();
+  const [view, setView] = useState<View>(() => (VIEWS as readonly string[]).includes(params.get("view") ?? "") ? params.get("view") as View : "active");
+  const [q, setQ] = useState(() => params.get("q") ?? "");
   const [rows, setRows] = useState<TicketRow[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState(false);
