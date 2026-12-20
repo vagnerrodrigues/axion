@@ -62,7 +62,7 @@ export function TicketDetail({ id }: { id: string }) {
       await api.patch(`tickets/${id}`, { version: ticket.version, ...change });
       push("success", t(`saved.${key as "status"}`));
     } catch (e) {
-      push("error", e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : t("saveError"));
+      push("error", e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : e instanceof ApiError && e.code === "approval_pending" ? t("approvalPending") : t("saveError"));
     }
     await load();
   }, [ticket, id, push, t, load]);

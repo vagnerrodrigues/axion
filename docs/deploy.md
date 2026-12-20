@@ -21,7 +21,7 @@ Postgres e Redis não ficam expostos fora do Docker.
 | `deploy/env.prod.example` | modelo do `.env.prod` (senhas, IP, porta) |
 | `deploy/update.sh` / `update.ps1` | `git pull` + rebuild + up (Linux / Windows) |
 | `deploy/init-env.ps1` | gera o `.env.prod` com senhas aleatórias (Windows) |
-| `deploy/backup.ps1` / `restore.ps1` | backup diário (pg_dump, retenção) e restauração (Windows) |
+| `deploy/backup.ps1` / `restore.ps1` | backup diário (pg_dump + anexos `-attachments.tgz`, retenção) e restauração (Windows) |
 | `deploy/register-tasks.ps1` | agenda backup diário e subida no logon (Windows, admin) |
 
 ## Primeira subida
@@ -100,3 +100,13 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod --profile seed ru
   publique a porta 443.
 - `migrate` define a senha do papel `axion_app` a partir de `APP_DB_PASSWORD`. Em ambiente
   gerenciado (RDS etc.), provisione o papel fora daqui.
+
+## Anexos dos chamados
+
+Ficam no volume `attachments` do serviço `api` (`/data/attachments`). O `backup.ps1` gera, junto do dump,
+`axion-<data>-attachments.tgz`. Para restaurar os anexos:
+
+```powershell
+docker compose -f docker-compose.prod.yml --env-file .env.prod cp E:\AXION-backups\axion-<data>-attachments.tgz api:/tmp/att.tgz
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec api tar -xzf /tmp/att.tgz -C /data
+```

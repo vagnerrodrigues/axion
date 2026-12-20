@@ -818,7 +818,8 @@
         "billable": "Facturables",
         "nonBillable": "No facturables",
         "mine": "Tus registros"
-      }
+      },
+      "approvalPending": "Solicitud pendiente de aprobación: aún no se puede resolver."
     }
   },
   "settings": {

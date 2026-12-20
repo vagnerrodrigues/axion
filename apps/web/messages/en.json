@@ -818,7 +818,8 @@
         "billable": "Billable",
         "nonBillable": "Non-billable",
         "mine": "Your entries"
-      }
+      },
+      "approvalPending": "Request awaiting approval: it can't be resolved yet."
     }
   },
   "settings": {

@@ -818,7 +818,8 @@
         "billable": "Faturáveis",
         "nonBillable": "Não faturáveis",
         "mine": "Seus apontamentos"
-      }
+      },
+      "approvalPending": "Requisição aguardando aprovação: ainda não pode ser resolvida."
     }
   },
   "settings": {
