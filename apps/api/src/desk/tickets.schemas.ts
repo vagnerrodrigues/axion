@@ -49,6 +49,8 @@ export const listTicketsSchema = z.object({
 export const createMessageSchema = z.object({
   body: z.string().trim().min(1).max(50_000),
   visibility: z.enum(["public", "internal"]).default("public"),
+  /** Anexos já enviados (POST /tickets/:id/attachments) que passam a pertencer a esta mensagem. */
+  attachmentIds: z.array(z.uuid()).max(10).optional(),
 });
 
 export const createTimeEntrySchema = z.object({
@@ -58,8 +60,19 @@ export const createTimeEntrySchema = z.object({
   description: z.string().max(2000).optional(),
 });
 
+/** Edição de apontamento: só os campos de trabalho. Custo e valor/hora gravados na criação não mudam. */
+export const updateTimeEntrySchema = z.object({
+  minutes: z.number().int().min(1).max(1440).optional(),
+  workDate: z.iso.date().optional(),
+  billable: z.boolean().optional(),
+  description: z.string().max(2000).optional(),
+}).refine((v) => Object.keys(v).length > 0, { message: "empty" });
+
+export const uploadNameSchema = z.object({ name: z.string().trim().min(1).max(200) });
+
 export type CreateTicket = z.infer<typeof createTicketSchema>;
 export type UpdateTicket = z.infer<typeof updateTicketSchema>;
 export type ListTickets = z.infer<typeof listTicketsSchema>;
 export type CreateMessage = z.infer<typeof createMessageSchema>;
 export type CreateTimeEntry = z.infer<typeof createTimeEntrySchema>;
+export type UpdateTimeEntry = z.infer<typeof updateTimeEntrySchema>;

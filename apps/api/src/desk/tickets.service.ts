@@ -1,15 +1,18 @@
-import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import {
-  businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contracts, identities, problemTickets, problems, ticketApprovals, memberCosts, slaPolicies, slaTargets, ticketMessages, tickets, timeEntries,
+  businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contractPeriods, contracts, identities, memberCosts, problemTickets, problems,
+  slaPolicies, slaTargets, ticketApprovals, ticketAttachments, ticketMessages, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
-import type { TenantCtx } from "../common/tenant.guard.js";
+import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
+import { AttachmentStore } from "./attachment-store.js";
 import { computeDueDates, type Calendar, type WeekHours } from "./sla.js";
-import type { CreateMessage, CreateTicket, CreateTimeEntry, ListTickets, UpdateTicket } from "./tickets.schemas.js";
+import type { CreateMessage, CreateTicket, CreateTimeEntry, ListTickets, UpdateTicket, UpdateTimeEntry } from "./tickets.schemas.js";
 
 const CLOSED = ["resolved", "closed", "cancelled"] as const;
 const PAUSED = ["pending_customer", "pending_vendor", "on_hold"] as const;
@@ -18,7 +21,7 @@ const isClosed = (s: string) => (CLOSED as readonly string[]).includes(s);
 
 @Injectable()
 export class TicketsService {
-  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService) {}
+  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly files: AttachmentStore) {}
 
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
@@ -127,11 +130,36 @@ export class TicketsService {
     return this.tx(ctx, async (tx) => {
       const [t] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1);
       if (!t) throw notFound("ticket");
-      const messages = await tx.select().from(ticketMessages).where(eq(ticketMessages.ticketId, id)).orderBy(asc(ticketMessages.createdAt));
-      const time = await tx.select().from(timeEntries).where(eq(timeEntries.ticketId, id)).orderBy(asc(timeEntries.createdAt));
+      // Nome do autor: pessoa da equipe (identities) ou pessoa do cliente (client_contacts).
+      const messages = await tx.select({
+        id: ticketMessages.id, visibility: ticketMessages.visibility, authorType: ticketMessages.authorType, authorId: ticketMessages.authorId,
+        body: ticketMessages.body, bodyFormat: ticketMessages.bodyFormat, channel: ticketMessages.channel, createdAt: ticketMessages.createdAt,
+        editedAt: ticketMessages.editedAt,
+        authorName: sql<string | null>`coalesce(${identities.name}, ${clientContacts.name})`,
+      }).from(ticketMessages)
+        .leftJoin(identities, and(sql`${ticketMessages.authorType} in ('user', 'agent')`, eq(identities.id, ticketMessages.authorId)))
+        .leftJoin(clientContacts, and(eq(ticketMessages.authorType, "contact"), eq(clientContacts.id, ticketMessages.authorId)))
+        .where(eq(ticketMessages.ticketId, id)).orderBy(asc(ticketMessages.createdAt));
+      const files = await tx.select({
+        id: ticketAttachments.id, messageId: ticketAttachments.messageId, fileName: ticketAttachments.fileName,
+        contentType: ticketAttachments.contentType, sizeBytes: ticketAttachments.sizeBytes, createdAt: ticketAttachments.createdAt,
+      }).from(ticketAttachments).where(and(eq(ticketAttachments.ticketId, id), sql`${ticketAttachments.messageId} is not null`))
+        .orderBy(asc(ticketAttachments.createdAt));
+      // locked: dentro de um período de contrato já fechado (a trava do banco recusa editar/excluir).
+      const time = await tx.select({
+        id: timeEntries.id, identityId: timeEntries.identityId, workDate: timeEntries.workDate, minutes: timeEntries.minutes,
+        billable: timeEntries.billable, description: timeEntries.description, createdAt: timeEntries.createdAt, updatedAt: timeEntries.updatedAt,
+        invoicedAt: timeEntries.invoicedAt, authorName: identities.name,
+        locked: sql<boolean>`exists (select 1 from ${contractPeriods} p where p.tenant_id = ${timeEntries.tenantId} and p.contract_id = ${timeEntries.contractId}
+          and ${timeEntries.workDate} between p.period_start and p.period_end)`,
+      }).from(timeEntries)
+        .leftJoin(identities, eq(identities.id, timeEntries.identityId))
+        .where(eq(timeEntries.ticketId, id)).orderBy(asc(timeEntries.createdAt));
       const [client] = t.clientOrgId ? await tx.select({ id: clientOrgs.id, name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)) : [];
       const [contact] = t.contactId ? await tx.select({ id: clientContacts.id, name: clientContacts.name, email: clientContacts.email, phone: clientContacts.phone,
         jobTitle: clientContacts.jobTitle, isVip: clientContacts.isVip, clientOrgId: clientContacts.clientOrgId }).from(clientContacts).where(eq(clientContacts.id, t.contactId)) : [];
+      const [contract] = t.contractId ? await tx.select({ id: contracts.id, code: contracts.code, name: contracts.name, type: contracts.type })
+        .from(contracts).where(eq(contracts.id, t.contractId)) : [];
       const { search: _s, ...ticket } = t as typeof t & { search?: unknown };
       const approvals = await tx.select({ id: ticketApprovals.id, approverId: ticketApprovals.approverId, approverName: identities.name,
         status: ticketApprovals.status, comment: ticketApprovals.comment, decidedAt: ticketApprovals.decidedAt })
@@ -141,7 +169,11 @@ export class TicketsService {
         : [];
       const linkedProblems = await tx.select({ id: problems.id, number: problems.number, title: problems.title, status: problems.status })
         .from(problemTickets).innerJoin(problems, eq(problems.id, problemTickets.problemId)).where(eq(problemTickets.ticketId, id));
-      return { ...ticket, client: client ?? null, contact: contact ?? null, catalogItem: catalogItem ?? null, approvals, problems: linkedProblems, messages, timeEntries: time };
+      return {
+        ...ticket, client: client ?? null, contact: contact ?? null, contract: contract ?? null, catalogItem: catalogItem ?? null, approvals, problems: linkedProblems,
+        messages: messages.map((m) => ({ ...m, attachments: files.filter((f) => f.messageId === m.id) })),
+        timeEntries: time,
+      };
     });
   }
 
@@ -210,7 +242,16 @@ export class TicketsService {
       if (input.visibility === "public" && !t.firstRespondedAt) {
         await tx.update(tickets).set({ firstRespondedAt: msg!.createdAt, ...(t.status === "new" ? { status: "open" as const } : {}) }).where(eq(tickets.id, ticketId));
       }
-      await this.log(tx, ctx, "ticket.message_added", ticketId, { messageId: msg!.id, visibility: input.visibility });
+      const ids = [...new Set(input.attachmentIds ?? [])];
+      if (ids.length) {
+        // Só anexos deste chamado, enviados pela própria pessoa e ainda sem mensagem.
+        const linked = await tx.update(ticketAttachments).set({ messageId: msg!.id })
+          .where(and(inArray(ticketAttachments.id, ids), eq(ticketAttachments.ticketId, ticketId), isNull(ticketAttachments.messageId),
+            eq(ticketAttachments.uploadedById, ctx.identityId)))
+          .returning({ id: ticketAttachments.id });
+        if (linked.length !== ids.length) throw new BadRequestException({ code: "invalid_reference", field: "attachmentIds" });
+      }
+      await this.log(tx, ctx, "ticket.message_added", ticketId, { messageId: msg!.id, visibility: input.visibility, attachments: ids.length || undefined });
       return msg!;
     });
   }
@@ -238,6 +279,72 @@ export class TicketsService {
       }).returning();
       await this.log(tx, ctx, "time_entry.created", ticketId, { timeEntryId: row!.id, minutes: input.minutes, contractId: t.contractId });
       return row!;
+    });
+  }
+
+  /**
+   * Edição e exclusão de apontamentos: quem apontou, ou gestor (admin/manager).
+   * Período de contrato fechado continua travado pelo banco (409 period_closed).
+   */
+  private async ownEntry(tx: Tx, ctx: TenantCtx, ticketId: string, entryId: string) {
+    const [e] = await tx.select().from(timeEntries).where(and(eq(timeEntries.id, entryId), eq(timeEntries.ticketId, ticketId))).limit(1).for("update");
+    if (!e) throw notFound("time_entry");
+    if (e.identityId !== ctx.identityId && !MANAGERS.includes(ctx.role)) throw new ForbiddenException({ code: "forbidden_role" });
+    if (e.invoicedAt) throw new ConflictException({ code: "period_closed" });
+    return e;
+  }
+
+  updateTime(ctx: TenantCtx, ticketId: string, entryId: string, input: UpdateTimeEntry) {
+    return this.tx(ctx, async (tx) => {
+      const cur = await this.ownEntry(tx, ctx, ticketId, entryId);
+      const [row] = await tx.update(timeEntries).set(input).where(eq(timeEntries.id, entryId)).returning();
+      await this.log(tx, ctx, "time_entry.updated", ticketId, {
+        timeEntryId: entryId,
+        changes: Object.fromEntries(Object.keys(input).map((k) => [k, { from: (cur as Record<string, unknown>)[k], to: (input as Record<string, unknown>)[k] }])),
+      });
+      return row!;
+    });
+  }
+
+  deleteTime(ctx: TenantCtx, ticketId: string, entryId: string) {
+    return this.tx(ctx, async (tx) => {
+      const cur = await this.ownEntry(tx, ctx, ticketId, entryId);
+      await tx.delete(timeEntries).where(eq(timeEntries.id, entryId));
+      await this.log(tx, ctx, "time_entry.deleted", ticketId, {
+        timeEntryId: entryId, identityId: cur.identityId, minutes: cur.minutes, billable: cur.billable, workDate: cur.workDate, description: cur.description,
+      });
+    });
+  }
+
+  /** Anexo enviado antes da mensagem; vira parte dela ao enviar (attachmentIds). */
+  async upload(ctx: TenantCtx, ticketId: string, fileName: string, contentType: string, data: Buffer) {
+    if (!data.length) throw new BadRequestException({ code: "empty_file" });
+    const id = randomUUID();
+    const key = `${ctx.tenantId}/${ticketId}/${id}`;
+    return this.tx(ctx, async (tx) => {
+      const [t] = await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+      if (!t) throw notFound("ticket");
+      const sha256 = await this.files.put(key, data);
+      try {
+        const [row] = await tx.insert(ticketAttachments).values({
+          id, tenantId: ctx.tenantId, ticketId, fileName, contentType: contentType || "application/octet-stream", sizeBytes: data.length,
+          storageKey: key, sha256, uploadedByType: "user", uploadedById: ctx.identityId,
+        }).returning({ id: ticketAttachments.id, fileName: ticketAttachments.fileName, contentType: ticketAttachments.contentType, sizeBytes: ticketAttachments.sizeBytes });
+        await this.log(tx, ctx, "ticket.attachment_uploaded", ticketId, { attachmentId: id, fileName, sizeBytes: data.length });
+        return row!;
+      } catch (e) {
+        await this.files.remove(key);
+        throw e;
+      }
+    });
+  }
+
+  download(ctx: TenantCtx, ticketId: string, attachmentId: string) {
+    return this.tx(ctx, async (tx) => {
+      const [a] = await tx.select().from(ticketAttachments)
+        .where(and(eq(ticketAttachments.id, attachmentId), eq(ticketAttachments.ticketId, ticketId))).limit(1);
+      if (!a) throw notFound("attachment");
+      return { fileName: a.fileName, contentType: a.contentType, data: await this.files.get(a.storageKey) };
     });
   }
 
