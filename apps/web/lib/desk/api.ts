@@ -25,6 +25,22 @@ export const api = {
   patch: <T,>(p: string, b: unknown) => request<T>("PATCH", p, b),
   put: <T,>(p: string, b: unknown) => request<T>("PUT", p, b),
   del: (p: string) => request<void>("DELETE", p),
+  /** Envia um arquivo como corpo bruto (anexos). */
+  upload: async <T,>(p: string, file: File): Promise<T> => {
+    let res: Response;
+    try {
+      res = await fetch(`${API_URL}/v1/${p}`, {
+        ...API_INIT, method: "POST", body: file,
+        headers: { ...API_INIT.headers, "Content-Type": "application/octet-stream", "x-file-type": file.type || "application/octet-stream" },
+      });
+    } catch {
+      throw new ApiError(0, "network", null);
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, res.status === 413 ? "file_too_large" : (data as { code?: string }).code ?? "error", data);
+    return data as T;
+  },
+  url: (p: string) => `${API_URL}/v1/${p}`,
 };
 
 export type Priority = "critical" | "high" | "medium" | "low";
@@ -39,12 +55,22 @@ export interface TicketRow {
   resolutionDueAt: string | null; firstResponseDueAt: string | null; firstRespondedAt: string | null;
   resolutionBreached: boolean; firstResponseBreached: boolean; createdAt: string; version: number;
 }
-export interface Message { id: string; visibility: "public" | "internal"; authorType: string; authorId: string | null; body: string; createdAt: string }
-export interface TimeEntry { id: string; minutes: number; workDate: string; billable: boolean; description: string | null; identityId: string }
+export interface Attachment { id: string; fileName: string; contentType: string; sizeBytes: number }
+export interface Message {
+  id: string; visibility: "public" | "internal"; authorType: string; authorId: string | null; authorName?: string | null;
+  body: string; createdAt: string; attachments?: Attachment[];
+}
+export interface TimeEntry {
+  id: string; minutes: number; workDate: string; billable: boolean; description: string | null; identityId: string;
+  authorName?: string | null; createdAt?: string; invoicedAt?: string | null;
+  /** Dentro de período de contrato fechado: não pode mais ser editado nem excluído. */
+  locked?: boolean;
+}
 export interface TicketDetail extends TicketRow {
   description: string | null; slaPausedAt: string | null; resolvedAt: string | null; tags: string[];
   messages: Message[]; timeEntries: TimeEntry[];
   client: { id: string; name: string } | null;
+  contract?: { id: string; code: string; name: string; type: string } | null;
   contact: { id: string; name: string; email: string | null; phone: string | null; jobTitle: string | null; isVip: boolean; clientOrgId: string } | null;
   /** ITSM: requisição aberta pelo catálogo, aprovações e problemas ligados. */
   customFields: { catalog?: { itemId: string; name: string }; answers?: Record<string, unknown> } | null;
