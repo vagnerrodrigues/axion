@@ -18,3 +18,15 @@ echo "APP_VERSION=$APP_VERSION" >> .env.prod
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 docker image prune -f >/dev/null
 docker compose -f docker-compose.prod.yml --env-file .env.prod ps
+# Confere pela porta do host; sem resposta, reinicia o proxy (encaminhamento de porta perdido).
+port="$(sed -n 's/^HTTP_PORT=\([0-9]*\).*/\1/p' .env.prod | head -1)"; url="http://localhost:${port:-80}/v1/health"
+healthy() { for _ in $(seq "$1"); do curl -fsS -m 5 "$url" >/dev/null 2>&1 && return 0; sleep 5; done; return 1; }
+if ! healthy 24; then
+  for round in 1 2; do
+    echo "Sem resposta em $url. Reiniciando o proxy (tentativa $round)..."
+    docker compose -f docker-compose.prod.yml --env-file .env.prod restart proxy
+    healthy 12 && break
+    [ "$round" = 2 ] && { echo "AXION não respondeu em $url. Veja 'docker compose logs api proxy'." >&2; exit 1; }
+  done
+fi
+echo "AXION no ar: $url"

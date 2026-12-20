@@ -26,3 +26,5 @@ Invoke-Step "build" { docker compose -f docker-compose.prod.yml --env-file .env.
 Invoke-Step "up" { docker compose -f docker-compose.prod.yml --env-file .env.prod up -d }
 docker image prune -f | Out-Null
 docker compose -f docker-compose.prod.yml --env-file .env.prod ps
+# Confere pela porta do host; se o Docker Desktop perdeu o encaminhamento, reinicia o proxy.
+& (Join-Path $PSScriptRoot "ensure-up.ps1") -SkipUp

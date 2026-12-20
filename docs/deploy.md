@@ -22,6 +22,7 @@ Postgres e Redis não ficam expostos fora do Docker.
 | `deploy/update.sh` / `update.ps1` | `git pull` + rebuild + up (Linux / Windows) |
 | `deploy/init-env.ps1` | gera o `.env.prod` com senhas aleatórias (Windows) |
 | `deploy/backup.ps1` / `restore.ps1` | backup diário (pg_dump + anexos `-attachments.tgz`, retenção) e restauração (Windows) |
+| `deploy/ensure-up.ps1` | espera o Docker, sobe a stack e confere `/v1/health` pela porta do host; sem resposta, reinicia o proxy (Docker Desktop às vezes perde o encaminhamento da porta). Chamado pelo `update.ps1` e pela tarefa "AXION Start" |
 | `deploy/register-tasks.ps1` | agenda backup diário e subida no logon (Windows, admin) |
 
 ## Primeira subida
