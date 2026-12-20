@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Building2, ChartPie, Headset, House, LogOut, Server, Settings, ShieldCheck, Users, type LucideIcon,
+  Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Users, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -11,9 +11,10 @@ import type { Me } from "@/lib/auth/adapter";
 import { Avatar } from "@/components/ui/primitives";
 import { AxionLogo } from "./AxionLogo";
 
-type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform";
+type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
+  | "catalog" | "approvals" | "problems" | "changes" | "releases";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
-export interface NavGroup { key: "start" | "manage" | "governance" | "system"; items: NavItem[] }
+export interface NavGroup { key: "start" | "manage" | "itsm" | "governance" | "system"; items: NavItem[] }
 
 /**
  * Navegação por grupos. Business só para admin/gestor; Plataforma para operadores;
@@ -30,6 +31,15 @@ export function navFor(me: Me): NavGroup[] {
         { href: "/clients", key: "clients", icon: Building2 },
         { href: "/contacts", key: "contacts", icon: Users },
         ...(managers ? [{ href: "/business", key: "business" as const, icon: ChartPie }] : []),
+      ],
+    },
+    {
+      key: "itsm", items: [
+        { href: "/catalog", key: "catalog", icon: LayoutGrid },
+        { href: "/approvals", key: "approvals", icon: CheckCheck },
+        { href: "/problems", key: "problems", icon: Bug },
+        { href: "/changes", key: "changes", icon: GitBranch },
+        { href: "/releases", key: "releases", icon: Package },
       ],
     },
     { key: "governance", items: [{ href: "/sla", key: "sla", icon: ShieldCheck }] },

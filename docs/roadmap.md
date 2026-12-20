@@ -19,15 +19,15 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | 6 | Insights e governança | relatório mensal por cliente, margem, tempos de atendimento, tela de auditoria | ○ |
 
 ## Depois do MVP (fases 2 a 5 do Blueprint)
-| # | Bloco | Itens |
-|---|---|---|
-| 7 | ITSM | catálogo de serviços, requisições, problemas, mudanças com aprovação, releases |
-| 8 | Projects | projetos, tarefas, marcos, cronograma, horas e orçamento ligados ao contrato |
-| 9 | Assets / CMDB | inventário, licenças, ciclo de vida, relacionamentos |
-| 10 | Flow Builder e Studio | editor BPMN visual, campos e formulários configuráveis |
-| 11 | Inteligência ampliada | Command Center, busca universal, Predict (risco de SLA), agentes configuráveis |
-| 12 | Connect + AXION.DATA | AXION.DATA: barramento de integração para qualquer ERP (conectores agnósticos, a especificar com o Vagner); WhatsApp, SSO/SAML, SCIM, marketplace. Integração direta SAP B1 fora (2026-12-19) |
-| 13 | Enterprise | Ops/AIOps, ESM, Security/Governance, billing e planos SaaS |
+| # | Bloco | Itens | Status |
+|---|---|---|---|
+| 7 | ITSM | catálogo de serviços com formulário e aprovação, requisições, problemas (erro conhecido, causa raiz, incidentes ligados), mudanças (risco, planos, janela com conflito, aprovação), releases | ✓ |
+| 8 | Projects | projetos, tarefas, marcos, cronograma, horas e orçamento ligados ao contrato | ○ |
+| 9 | Assets / CMDB | inventário, licenças, ciclo de vida, relacionamentos | ○ |
+| 10 | Flow Builder e Studio | editor BPMN visual, campos e formulários configuráveis | ○ |
+| 11 | Inteligência ampliada | Command Center, busca universal, Predict (risco de SLA), agentes configuráveis | ○ |
+| 12 | Connect + AXION.DATA | AXION.DATA: barramento de integração para qualquer ERP (conectores agnósticos, a especificar com o Vagner); WhatsApp, SSO/SAML, SCIM, marketplace. Integração direta SAP B1 fora (2026-12-19) | ○ |
+| 13 | Enterprise | Ops/AIOps, ESM, Security/Governance, billing e planos SaaS | ○ |
 
 ## Dependências externas (pedir na hora do bloco)
 - Chave da API da Anthropic no `.env.prod` (IA real).

@@ -46,6 +46,12 @@ export interface TicketDetail extends TicketRow {
   messages: Message[]; timeEntries: TimeEntry[];
   client: { id: string; name: string } | null;
   contact: { id: string; name: string; email: string | null; phone: string | null; jobTitle: string | null; isVip: boolean; clientOrgId: string } | null;
+  /** ITSM: requisição aberta pelo catálogo, aprovações e problemas ligados. */
+  customFields: { catalog?: { itemId: string; name: string }; answers?: Record<string, unknown> } | null;
+  approvalStatus: "none" | "pending" | "approved" | "rejected";
+  catalogItem: { id: string; name: string; fields: { key: string; label: string; type: string }[] } | null;
+  approvals: { id: string; approverId: string; approverName: string; status: "pending" | "approved" | "rejected"; comment: string | null; decidedAt: string | null }[];
+  problems: { id: string; number: number; title: string; status: string }[];
 }
 export interface Client { id: string; name: string; domain: string | null; taxId: string | null; status: string; tier: string | null }
 export interface Contract {

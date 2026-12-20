@@ -4,6 +4,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError, PRIORITIES, STATUSES, type Contact, type Person, type TicketDetail as T, type Usage } from "@/lib/desk/api";
+import { ApprovalList, DecisionForm, ProblemStatusPill, useItsmError } from "@/components/itsm/common";
+import { code, type ProblemStatus } from "@/lib/itsm";
 import { AiPanel } from "./AiPanel";
 import { useMe } from "./AppShell";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, SlaDue } from "./ui";
@@ -77,6 +79,7 @@ export function TicketDetail({ id }: { id: string }) {
 
         <aside className="space-y-4">
           <AiPanel ticketId={id} onApplied={load} onUseDraft={setDraft} />
+          <ItsmPanels ticket={ticket} onDone={load} />
           <div className={`${card} space-y-3 p-4 text-sm`}>
             <label className="grid gap-1">{t("status")}
               <select className={input} value={ticket.status} onChange={(e) => patch({ status: e.target.value })}>
@@ -140,6 +143,61 @@ export function TicketDetail({ id }: { id: string }) {
         </aside>
       </div>
     </Page>
+  );
+}
+
+/** Requisição do catálogo: respostas do formulário, aprovação e problemas ligados. */
+function ItsmPanels({ ticket, onDone }: { ticket: T; onDone: () => Promise<void> }) {
+  const t = useTranslations("itsm.ticket");
+  const me = useMe();
+  const errorText = useItsmError();
+  const [err, setErr] = useState<string | null>(null);
+  const answers = ticket.customFields?.answers ?? {};
+  const mine = ticket.approvals.find((a) => a.approverId === me.identity.id && a.status === "pending");
+  const show = (v: unknown) => (typeof v === "boolean" ? (v ? t("yes") : t("no")) : String(v ?? "—"));
+  if (!ticket.catalogItem && ticket.approvals.length === 0 && ticket.problems.length === 0) return null;
+  return (
+    <>
+      {ticket.catalogItem && (
+        <div className={`${card} space-y-2 p-4 text-sm`}>
+          <h2 className="font-semibold">{t("request", { name: ticket.catalogItem.name })}</h2>
+          {ticket.catalogItem.fields.length === 0 ? <p className="text-ax-muted">{t("noAnswers")}</p> : (
+            <dl className="space-y-1.5">
+              {ticket.catalogItem.fields.map((f) => (
+                <div key={f.key}><dt className="text-xs text-ax-muted">{f.label}</dt><dd className="whitespace-pre-wrap">{show(answers[f.key])}</dd></div>
+              ))}
+            </dl>
+          )}
+        </div>
+      )}
+      {ticket.approvals.length > 0 && (
+        <div className={`${card} space-y-3 p-4 text-sm`}>
+          <h2 className="font-semibold">{t("approval")}</h2>
+          {ticket.approvalStatus === "pending" && <p className="text-xs text-ax-warning">{t("pendingHint")}</p>}
+          <ApprovalList items={ticket.approvals} />
+          {mine && (
+            <DecisionForm onDecide={async (decision, comment) => {
+              try { await api.post(`approvals/tickets/${ticket.id}`, { decision, comment }); setErr(null); } catch (e) { setErr(errorText(e)); }
+              await onDone();
+            }} />
+          )}
+          {err && <p role="alert" className="text-xs text-ax-danger">{err}</p>}
+        </div>
+      )}
+      {ticket.problems.length > 0 && (
+        <div className={`${card} space-y-2 p-4 text-sm`}>
+          <h2 className="font-semibold">{t("problems")}</h2>
+          <ul className="space-y-1.5">
+            {ticket.problems.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-2">
+                <Link href={`/problems/${p.id}`} className="truncate hover:text-ax-accent"><span className="text-ax-muted">{code("PRB", p.number)}</span> {p.title}</Link>
+                <ProblemStatusPill s={p.status as ProblemStatus} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   );
 }
 
