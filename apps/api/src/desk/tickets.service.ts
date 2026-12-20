@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import {
-  businessCalendars, calendarHolidays, clientContacts, clientOrgs, contracts, memberCosts, slaPolicies, slaTargets, ticketMessages, tickets, timeEntries,
+  businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contracts, identities, problemTickets, problems, ticketApprovals, memberCosts, slaPolicies, slaTargets, ticketMessages, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -61,28 +61,32 @@ export class TicketsService {
   }
 
   create(ctx: TenantCtx, input: CreateTicket) {
-    return this.tx(ctx, async (tx) => {
-      let clientOrgId = input.clientOrgId;
-      if (input.contactId) {
-        const org = await this.contactOrg(tx, input.contactId);
-        if (clientOrgId && clientOrgId !== org) throw new BadRequestException({ code: "contact_client_mismatch" });
-        clientOrgId = org;
-      }
-      if (input.contractId && !clientOrgId) {
-        const [c] = await tx.select({ clientOrgId: contracts.clientOrgId }).from(contracts).where(eq(contracts.id, input.contractId)).limit(1);
-        clientOrgId = c?.clientOrgId;
-      }
-      const sla = await this.resolveSla(tx, input.contractId, input.priority);
-      const now = new Date();
-      const due = computeDueDates(now, sla.target, sla.calendar);
-      const [row] = await tx.insert(tickets).values({
-        ...input, clientOrgId, tenantId: ctx.tenantId, status: input.assigneeId ? "open" : "new",
-        slaPolicyId: sla.policyId, firstResponseDueAt: due.firstResponseDueAt, resolutionDueAt: due.resolutionDueAt,
-        createdByType: "user", createdById: ctx.identityId, createdAt: now,
-      }).returning();
-      await this.log(tx, ctx, "ticket.created", row!.id, { number: row!.number, priority: row!.priority, channel: row!.channel });
-      return row!;
-    });
+    return this.tx(ctx, (tx) => this.createInTx(tx, ctx, input));
+  }
+
+  /** Abre o chamado dentro de uma transação já aberta (ex.: requisição do catálogo com aprovação). */
+  async createInTx(tx: Tx, ctx: TenantCtx, input: CreateTicket,
+    extra: { catalogItemId?: string; customFields?: Record<string, unknown>; approvalStatus?: "none" | "pending" } = {}) {
+    let clientOrgId = input.clientOrgId;
+    if (input.contactId) {
+      const org = await this.contactOrg(tx, input.contactId);
+      if (clientOrgId && clientOrgId !== org) throw new BadRequestException({ code: "contact_client_mismatch" });
+      clientOrgId = org;
+    }
+    if (input.contractId && !clientOrgId) {
+      const [c] = await tx.select({ clientOrgId: contracts.clientOrgId }).from(contracts).where(eq(contracts.id, input.contractId)).limit(1);
+      clientOrgId = c?.clientOrgId;
+    }
+    const sla = await this.resolveSla(tx, input.contractId, input.priority);
+    const now = new Date();
+    const due = computeDueDates(now, sla.target, sla.calendar);
+    const [row] = await tx.insert(tickets).values({
+      ...input, ...extra, clientOrgId, tenantId: ctx.tenantId, status: input.assigneeId ? "open" : "new",
+      slaPolicyId: sla.policyId, firstResponseDueAt: due.firstResponseDueAt, resolutionDueAt: due.resolutionDueAt,
+      createdByType: "user", createdById: ctx.identityId, createdAt: now,
+    }).returning();
+    await this.log(tx, ctx, "ticket.created", row!.id, { number: row!.number, priority: row!.priority, channel: row!.channel });
+    return row!;
   }
 
   list(ctx: TenantCtx, f: ListTickets) {
@@ -129,7 +133,15 @@ export class TicketsService {
       const [contact] = t.contactId ? await tx.select({ id: clientContacts.id, name: clientContacts.name, email: clientContacts.email, phone: clientContacts.phone,
         jobTitle: clientContacts.jobTitle, isVip: clientContacts.isVip, clientOrgId: clientContacts.clientOrgId }).from(clientContacts).where(eq(clientContacts.id, t.contactId)) : [];
       const { search: _s, ...ticket } = t as typeof t & { search?: unknown };
-      return { ...ticket, client: client ?? null, contact: contact ?? null, messages, timeEntries: time };
+      const approvals = await tx.select({ id: ticketApprovals.id, approverId: ticketApprovals.approverId, approverName: identities.name,
+        status: ticketApprovals.status, comment: ticketApprovals.comment, decidedAt: ticketApprovals.decidedAt })
+        .from(ticketApprovals).innerJoin(identities, eq(identities.id, ticketApprovals.approverId)).where(eq(ticketApprovals.ticketId, id));
+      const [catalogItem] = t.catalogItemId
+        ? await tx.select({ id: catalogItems.id, name: catalogItems.name, fields: catalogItems.fields }).from(catalogItems).where(eq(catalogItems.id, t.catalogItemId))
+        : [];
+      const linkedProblems = await tx.select({ id: problems.id, number: problems.number, title: problems.title, status: problems.status })
+        .from(problemTickets).innerJoin(problems, eq(problems.id, problemTickets.problemId)).where(eq(problemTickets.ticketId, id));
+      return { ...ticket, client: client ?? null, contact: contact ?? null, catalogItem: catalogItem ?? null, approvals, problems: linkedProblems, messages, timeEntries: time };
     });
   }
 
@@ -160,6 +172,9 @@ export class TicketsService {
         if (changes.status === "closed") { patch.closedAt = now; patch.resolvedAt = cur.resolvedAt ?? now; }
         if (!isClosed(changes.status) && isClosed(cur.status)) { patch.resolvedAt = null; patch.closedAt = null; }
       }
+      // requisição aguardando aprovação não pode ser concluída
+      if (cur.approvalStatus === "pending" && changes.status && ["resolved", "closed"].includes(changes.status))
+        throw new ConflictException({ code: "approval_pending" });
       if (changes.assigneeId && cur.status === "new" && !changes.status) patch.status = "open";
       if (changes.contactId) patch.clientOrgId = await this.contactOrg(tx, changes.contactId);
       // Mudou prioridade ou contrato com o chamado aberto: recalcula prazos a partir da abertura.

@@ -275,6 +275,9 @@ export const tickets = pgTable("tickets", {
   aiTriage: jsonb("ai_triage").$type<AiTriage>(),
   tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
   customFields: jsonb("custom_fields").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  catalogItemId: uuid("catalog_item_id"),
+  /** none | pending | approved | rejected (requisição que exige aprovação). */
+  approvalStatus: text("approval_status").$type<"none" | "pending" | "approved" | "rejected">().notNull().default("none"),
   externalRef: text("external_ref"),
   createdByType: actorType("created_by_type").notNull().default("user"),
   createdById: uuid("created_by_id"),
@@ -514,4 +517,117 @@ export const contractPeriods = pgTable("contract_periods", {
   currency: char("currency", { length: 3 }).notNull(),
   closedBy: uuid("closed_by"),
   closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ---- ITSM (migração 0014) ----
+export interface CatalogField {
+  key: string; label: string; type: "text" | "textarea" | "number" | "date" | "select" | "checkbox"; required?: boolean; options?: string[];
+}
+type ApprovalState = "pending" | "approved" | "rejected";
+
+export const catalogItems = pgTable("catalog_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  categoryId: uuid("category_id"),
+  defaultPriority: ticketPriority("default_priority").notNull().default("medium"),
+  defaultTeamId: uuid("default_team_id"),
+  fields: jsonb("fields").$type<CatalogField[]>().notNull().default(sql`'[]'::jsonb`),
+  requiresApproval: boolean("requires_approval").notNull().default(false),
+  approverId: uuid("approver_id"),
+  status: recordStatus("status").notNull().default("active"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const ticketApprovals = pgTable("ticket_approvals", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  ticketId: uuid("ticket_id").notNull(),
+  approverId: uuid("approver_id").notNull(),
+  status: text("status").$type<ApprovalState>().notNull().default("pending"),
+  comment: text("comment"),
+  decidedAt: tsNull("decided_at"),
+  createdAt: ts("created_at"),
+});
+
+export const problems = pgTable("problems", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  /** Atribuído pelo banco. */
+  number: bigint("number", { mode: "number" }).notNull().default(0),
+  title: text("title").notNull(),
+  description: text("description"),
+  status: text("status").$type<"open" | "investigating" | "known_error" | "resolved" | "closed">().notNull().default("open"),
+  priority: ticketPriority("priority").notNull().default("medium"),
+  ownerId: uuid("owner_id"),
+  rootCause: text("root_cause"),
+  workaround: text("workaround"),
+  resolvedAt: tsNull("resolved_at"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const problemTickets = pgTable("problem_tickets", {
+  tenantId: uuid("tenant_id").notNull(),
+  problemId: uuid("problem_id").notNull(),
+  ticketId: uuid("ticket_id").notNull(),
+  linkedBy: uuid("linked_by"),
+  linkedAt: ts("linked_at"),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.problemId, t.ticketId] })]);
+
+export const releases = pgTable("releases", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  number: bigint("number", { mode: "number" }).notNull().default(0),
+  name: text("name").notNull(),
+  version: text("version"),
+  description: text("description"),
+  status: text("status").$type<"planned" | "in_progress" | "released" | "cancelled">().notNull().default("planned"),
+  plannedDate: date("planned_date"),
+  releasedAt: tsNull("released_at"),
+  ownerId: uuid("owner_id"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export type ChangeStatus = "draft" | "pending_approval" | "approved" | "rejected" | "scheduled" | "in_progress" | "completed" | "failed" | "cancelled";
+export const changes = pgTable("changes", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  number: bigint("number", { mode: "number" }).notNull().default(0),
+  title: text("title").notNull(),
+  description: text("description"),
+  type: text("type").$type<"standard" | "normal" | "emergency">().notNull().default("normal"),
+  risk: text("risk").$type<"low" | "medium" | "high">().notNull().default("medium"),
+  status: text("status").$type<ChangeStatus>().notNull().default("draft"),
+  ownerId: uuid("owner_id"),
+  clientOrgId: uuid("client_org_id"),
+  problemId: uuid("problem_id"),
+  releaseId: uuid("release_id"),
+  plannedStart: tsNull("planned_start"),
+  plannedEnd: tsNull("planned_end"),
+  actualStart: tsNull("actual_start"),
+  actualEnd: tsNull("actual_end"),
+  implementationPlan: text("implementation_plan"),
+  rollbackPlan: text("rollback_plan"),
+  testPlan: text("test_plan"),
+  closureNotes: text("closure_notes"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const changeApprovals = pgTable("change_approvals", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  changeId: uuid("change_id").notNull(),
+  approverId: uuid("approver_id").notNull(),
+  status: text("status").$type<ApprovalState>().notNull().default("pending"),
+  comment: text("comment"),
+  decidedAt: tsNull("decided_at"),
+  createdAt: ts("created_at"),
 });
