@@ -27,7 +27,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | 10 | Flow Builder e Studio | editor BPMN visual, campos e formulários configuráveis | ○ |
 | 11 | Inteligência ampliada | Command Center, busca universal, Predict (risco de SLA), agentes configuráveis | ○ |
 | 12 | Connect + AXION.DATA | AXION.DATA: barramento de integração para qualquer ERP (conectores agnósticos, a especificar com o Vagner); WhatsApp, SSO/SAML, SCIM, marketplace. Integração direta SAP B1 fora (2026-12-19) | ○ |
-| 13 | Enterprise | Ops/AIOps, ESM, Security/Governance, billing e planos SaaS | ○ |
+| 13 | Enterprise | Ops/AIOps, ESM, Security/Governance, billing e planos SaaS | ▶ Ops: Observabilidade com monitor da SEFAZ NF-e e página pública de status (2026-12-21) |
 
 ## Dependências externas (pedir na hora do bloco)
 - Chave da API da Anthropic no `.env.prod` (IA real).

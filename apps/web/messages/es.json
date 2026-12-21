@@ -248,14 +248,16 @@
         "manage": "Gestión",
         "governance": "Gobernanza",
         "system": "Sistema",
-        "itsm": "ITSM"
+        "itsm": "ITSM",
+        "ops": "Ops"
       },
       "close": "Cerrar menú",
       "catalog": "Catálogo",
       "approvals": "Aprobaciones",
       "problems": "Problemas",
       "changes": "Cambios",
-      "releases": "Versiones"
+      "releases": "Versiones",
+      "observability": "Observabilidad"
     },
     "priority": {
       "critical": "Crítica",
@@ -1675,6 +1677,119 @@
         "released": "Liberada",
         "cancelled": "Cancelada"
       }
+    }
+  },
+  "ops": {
+    "title": "Observabilidad",
+    "lead": "Disponibilidad de los web services de la NF-e (factura electrónica de Brasil) en cada autorizador, leída del portal nacional de la SEFAZ cada 5 minutos y guardada como historial. Elija los estados de sus clientes para ver solo lo que importa (autorizador normal + contingencia).",
+    "loading": "Cargando…",
+    "loadError": "No se pudo cargar el panel. Reintentando en 1 minuto.",
+    "empty": "Aún no hay lectura del portal. La primera consulta ocurre unos segundos después de que la API inicia.",
+    "filter": {
+      "label": "Filtrar por estado",
+      "all": "Todos",
+      "mine": "Volver a los estados de la organización"
+    },
+    "summary": {
+      "green": "Todos los servicios operando",
+      "yellow": "Inestabilidad en {count, plural, one {# autorizador} other {# autorizadores}}",
+      "red": "Caída en {count, plural, one {# autorizador} other {# autorizadores}}",
+      "unknown": "Situación indefinida",
+      "none": "Ningún autorizador para los estados elegidos",
+      "stale": "Sin lectura reciente del portal: la situación puede haber cambiado",
+      "checkedAt": "Última verificación del portal: {date}",
+      "polledAt": "leído por AXION el {date}",
+      "noData": "Aún sin lectura del portal",
+      "source": "Fuente: Portal de la NF-e"
+    },
+    "status": {
+      "green": "Operando",
+      "yellow": "Inestable",
+      "red": "Caído",
+      "unknown": "Indefinido"
+    },
+    "legend": {
+      "green": "Operando",
+      "yellow": "Primera falla (hasta 10 min)",
+      "red": "Fallas seguidas",
+      "none": "Sin datos"
+    },
+    "kind": {
+      "state": "SEFAZ estatal",
+      "virtual": "SEFAZ virtual",
+      "contingency": "Contingencia"
+    },
+    "services": {
+      "authorization": "Autorización",
+      "authorization_result": "Retorno de autorización",
+      "disablement": "Inutilización",
+      "protocol_query": "Consulta de protocolo",
+      "service_status": "Estado del servicio",
+      "registry_query": "Consulta de registro",
+      "event_reception": "Recepción de eventos"
+    },
+    "grid": {
+      "caption": "Estado de cada servicio de la NF-e por autorizador",
+      "authorizer": "Autorizador",
+      "uptime24": "Disp. 24 h",
+      "uptime7": "Disp. 7 días",
+      "last24": "Últimas 24 h",
+      "servesUfs": "Atiende: {ufs}",
+      "since": "{status} desde {date}",
+      "notOffered": "Servicio no ofrecido por este autorizador",
+      "uptimeTip": "Autorización en las últimas {hours} h con datos: {green} operando, {yellow} inestable, {red} caído",
+      "timelineLabel": "Línea de tiempo de 24 horas de {code}"
+    },
+    "incidents": {
+      "title": "Incidencias de los últimos 7 días",
+      "none": "Ninguna inestabilidad registrada en los últimos 7 días.",
+      "minutes": "{n} min",
+      "hours": "{h} h {m} min",
+      "ongoing": "en curso hace {d}",
+      "manyServices": "{n} servicios"
+    },
+    "page": {
+      "title": "Página pública de estado",
+      "lead": "Una dirección sin inicio de sesión para que sus clientes sigan la SEFAZ de los estados donde facturan.",
+      "loading": "Cargando…",
+      "slug": "Dirección",
+      "slugHint": "Minúsculas, números y guion (3 a 40).",
+      "pageTitle": "Título",
+      "pageTitlePlaceholder": "Estado de la NF-e",
+      "ufs": "Estados seguidos",
+      "ufsHint": "También son el filtro predeterminado de esta pantalla. Ninguno = todos.",
+      "enabled": "Página publicada",
+      "managersOnly": "Solo administradores y gestores cambian la página.",
+      "save": "Guardar",
+      "reset": "Deshacer",
+      "saved": "Página guardada.",
+      "errors": {
+        "duplicate": "Esa dirección ya está en uso. Elija otra.",
+        "invalid": "Revise la dirección y los estados.",
+        "generic": "No se pudo guardar. Inténtelo de nuevo."
+      }
+    },
+    "public": {
+      "metaTitle": "Estado de la NF-e",
+      "heading": "Estado de la NF-e",
+      "by": "Publicado por {org}",
+      "ufs": "Estados: {ufs}",
+      "lead": "Disponibilidad de los servicios de emisión de NF-e de la SEFAZ. Se actualiza cada minuto.",
+      "loading": "Cargando…",
+      "missing": "Página de estado no encontrada.",
+      "error": "No se pudo cargar ahora. Reintentando en 1 minuto.",
+      "footer": "Datos públicos del Portal Nacional de la NF-e.",
+      "poweredBy": "Monitoreado por"
+    },
+    "uf": {
+      "title": "Situación por estado",
+      "ok": "Emisión normal",
+      "unstable": "Autorización inestable",
+      "down": "Autorización caída",
+      "useContingency": "Caído: emita en contingencia",
+      "unknown": "Sin información",
+      "via": "Autoriza: {a}",
+      "contingency": "contingencia {a}: {status}"
     }
   }
 }

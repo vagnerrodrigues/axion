@@ -248,14 +248,16 @@
         "manage": "Management",
         "governance": "Governance",
         "system": "System",
-        "itsm": "ITSM"
+        "itsm": "ITSM",
+        "ops": "Ops"
       },
       "close": "Close menu",
       "catalog": "Catalog",
       "approvals": "Approvals",
       "problems": "Problems",
       "changes": "Changes",
-      "releases": "Releases"
+      "releases": "Releases",
+      "observability": "Observability"
     },
     "priority": {
       "critical": "Critical",
@@ -1675,6 +1677,119 @@
         "released": "Released",
         "cancelled": "Cancelled"
       }
+    }
+  },
+  "ops": {
+    "title": "Observability",
+    "lead": "Availability of the NF-e (Brazilian e-invoice) web services for each authorizer, read from the national SEFAZ portal every 5 minutes and kept as history. Pick your clients' states to see only what matters (primary + contingency authorizer).",
+    "loading": "Loading…",
+    "loadError": "Could not load the board. Retrying in 1 minute.",
+    "empty": "No portal reading yet. The first check runs a few seconds after the API starts.",
+    "filter": {
+      "label": "Filter by state",
+      "all": "All",
+      "mine": "Back to the organization's states"
+    },
+    "summary": {
+      "green": "All services operational",
+      "yellow": "Degraded on {count, plural, one {# authorizer} other {# authorizers}}",
+      "red": "Outage on {count, plural, one {# authorizer} other {# authorizers}}",
+      "unknown": "Status unknown",
+      "none": "No authorizer for the selected states",
+      "stale": "No recent portal reading: the status may have changed",
+      "checkedAt": "Last portal check: {date}",
+      "polledAt": "read by AXION at {date}",
+      "noData": "No portal reading yet",
+      "source": "Source: NF-e Portal"
+    },
+    "status": {
+      "green": "Operational",
+      "yellow": "Degraded",
+      "red": "Down",
+      "unknown": "Unknown"
+    },
+    "legend": {
+      "green": "Operational",
+      "yellow": "First failure (up to 10 min)",
+      "red": "Repeated failures",
+      "none": "No data"
+    },
+    "kind": {
+      "state": "State SEFAZ",
+      "virtual": "Virtual SEFAZ",
+      "contingency": "Contingency"
+    },
+    "services": {
+      "authorization": "Authorization",
+      "authorization_result": "Authorization result",
+      "disablement": "Number disablement",
+      "protocol_query": "Protocol query",
+      "service_status": "Service status",
+      "registry_query": "Taxpayer registry query",
+      "event_reception": "Event reception"
+    },
+    "grid": {
+      "caption": "Status of each NF-e service by authorizer",
+      "authorizer": "Authorizer",
+      "uptime24": "Avail. 24 h",
+      "uptime7": "Avail. 7 days",
+      "last24": "Last 24 h",
+      "servesUfs": "Serves: {ufs}",
+      "since": "{status} since {date}",
+      "notOffered": "Service not offered by this authorizer",
+      "uptimeTip": "Authorization over the last {hours} h with data: {green} operational, {yellow} degraded, {red} down",
+      "timelineLabel": "24-hour timeline for {code}"
+    },
+    "incidents": {
+      "title": "Incidents in the last 7 days",
+      "none": "No instability recorded in the last 7 days.",
+      "minutes": "{n} min",
+      "hours": "{h} h {m} min",
+      "ongoing": "ongoing for {d}",
+      "manyServices": "{n} services"
+    },
+    "page": {
+      "title": "Public status page",
+      "lead": "A no-login address where your clients can follow SEFAZ for the states they invoice in.",
+      "loading": "Loading…",
+      "slug": "Address",
+      "slugHint": "Lowercase letters, numbers and hyphens (3 to 40).",
+      "pageTitle": "Title",
+      "pageTitlePlaceholder": "NF-e status",
+      "ufs": "States followed",
+      "ufsHint": "Also the default filter of this screen. None = all.",
+      "enabled": "Page published",
+      "managersOnly": "Only admins and managers can change the page.",
+      "save": "Save",
+      "reset": "Undo",
+      "saved": "Page saved.",
+      "errors": {
+        "duplicate": "That address is already taken. Pick another one.",
+        "invalid": "Check the address and the states.",
+        "generic": "Could not save. Try again."
+      }
+    },
+    "public": {
+      "metaTitle": "NF-e status",
+      "heading": "NF-e status",
+      "by": "Published by {org}",
+      "ufs": "States: {ufs}",
+      "lead": "Availability of SEFAZ NF-e issuing services. Refreshes every minute.",
+      "loading": "Loading…",
+      "missing": "Status page not found.",
+      "error": "Could not load right now. Retrying in 1 minute.",
+      "footer": "Public data from the national NF-e Portal.",
+      "poweredBy": "Monitored by"
+    },
+    "uf": {
+      "title": "Status by state",
+      "ok": "Issuing normally",
+      "unstable": "Authorization degraded",
+      "down": "Authorization down",
+      "useContingency": "Down: issue in contingency mode",
+      "unknown": "No information",
+      "via": "Authorizer: {a}",
+      "contingency": "contingency {a}: {status}"
     }
   }
 }

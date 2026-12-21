@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Users, type LucideIcon,
+  Activity, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Users, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -12,9 +12,9 @@ import { Avatar } from "@/components/ui/primitives";
 import { AxionLogo } from "./AxionLogo";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
-  | "catalog" | "approvals" | "problems" | "changes" | "releases";
+  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
-export interface NavGroup { key: "start" | "manage" | "itsm" | "governance" | "system"; items: NavItem[] }
+export interface NavGroup { key: "start" | "manage" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
 /**
  * Navegação por grupos. Business só para admin/gestor; Plataforma para operadores;
@@ -42,6 +42,7 @@ export function navFor(me: Me): NavGroup[] {
         { href: "/releases", key: "releases", icon: Package },
       ],
     },
+    { key: "ops", items: [{ href: "/observability", key: "observability", icon: Activity }] },
     { key: "governance", items: [{ href: "/sla", key: "sla", icon: ShieldCheck }] },
     {
       key: "system", items: [

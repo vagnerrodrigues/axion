@@ -631,3 +631,40 @@ export const changeApprovals = pgTable("change_approvals", {
   decidedAt: tsNull("decided_at"),
   createdAt: ts("created_at"),
 });
+
+// ── AXION Ops / Observabilidade (migração 0015) ─────────────────────────────────────────────
+export type SefazStatus = "green" | "yellow" | "red" | "unknown";
+
+/** Coletas do portal de disponibilidade da NF-e (global; grava só ops_sefaz_record). */
+export const opsSefazPolls = pgTable("ops_sefaz_polls", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  polledAt: ts("polled_at"),
+  sourceCheckedAt: tsNull("source_checked_at"),
+  ok: boolean("ok").notNull(),
+  error: text("error"),
+  durationMs: integer("duration_ms"),
+  avgTimes: jsonb("avg_times").$type<Record<string, string>>().notNull().default({}),
+});
+
+/** Períodos contínuos de mesmo estado por autorizador e serviço. */
+export const opsSefazPeriods = pgTable("ops_sefaz_periods", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  authorizer: text("authorizer").notNull(),
+  service: text("service").notNull(),
+  status: text("status").$type<SefazStatus>().notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  endedAt: tsNull("ended_at"),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull(),
+});
+
+/** Página pública de status da organização. */
+export const opsStatusPages = pgTable("ops_status_pages", {
+  tenantId: uuid("tenant_id").primaryKey(),
+  slug: text("slug").notNull(),
+  enabled: boolean("enabled").notNull().default(false),
+  title: text("title"),
+  ufs: text("ufs").array().notNull().default(sql`'{}'::text[]`),
+  updatedBy: uuid("updated_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});

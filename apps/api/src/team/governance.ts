@@ -3,7 +3,7 @@ import { and, desc, eq, getTableColumns, gt, inArray, isNull, sql } from "drizzl
 import {
   aiApprovals, aiRuns, auditEvents, businessCalendars, calendarHolidays, clientContacts, clientOrgs, contracts, identities, invitations,
   kbArticles, memberships, serviceCategories, slaPolicies, slaTargets, supportAccessGrants, teamMembers, teams, tenants, ticketAttachments,
-  ticketMessages, tickets, timeEntries, withContext, type Db, type Tx,
+  opsStatusPages, ticketMessages, tickets, timeEntries, withContext, type Db, type Tx,
 } from "@axion/db";
 import { z } from "zod";
 import { AuditService } from "../audit/audit.service.js";
@@ -87,6 +87,7 @@ export class GovernanceService {
         kbArticles: await tx.select().from(kbArticles),
         aiRuns: await tx.select().from(aiRuns), aiApprovals: await tx.select().from(aiApprovals),
         supportGrants: await tx.select().from(supportAccessGrants),
+        statusPage: await tx.select().from(opsStatusPages),
         audit: await tx.select().from(auditEvents).where(gt(auditEvents.createdAt, sql`now() - interval '365 days'`)).orderBy(desc(auditEvents.createdAt)),
       };
       await this.audit.record(tx, { tenantId: c.tenantId, actorType: "user", actorId: c.identityId, action: "tenant.data_exported", ip: c.ip,
