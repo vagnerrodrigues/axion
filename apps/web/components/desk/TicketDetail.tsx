@@ -13,9 +13,8 @@ import { api, ApiError, PRIORITIES, type Contact, type Person, type Priority, ty
 import { formatTotal } from "@/lib/desk/duration";
 import { AiPanel } from "./AiPanel";
 import { useMe } from "./AppShell";
-import { ActivityLogger } from "./ticket/ActivityLogger";
 import { Menu, PRIORITY_DOT, PRIORITY_PILL, secondaryBtn, statusTone, Toasts, useToasts } from "./ticket/parts";
-import { ReplyComposer, type ReplyHandle } from "./ticket/ReplyComposer";
+import { Composer, type ComposerHandle } from "./ticket/Composer";
 import { ItsmPanels } from "./ticket/ItsmPanels";
 import { HoursPanel, ManagementPanel, RelationPanel } from "./ticket/SidePanels";
 import { Timeline } from "./ticket/Timeline";
@@ -37,7 +36,7 @@ export function TicketDetail({ id }: { id: string }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [error, setError] = useState<string | null>(null);
   const { toasts, push } = useToasts();
-  const reply = useRef<ReplyHandle>(null);
+  const reply = useRef<ComposerHandle>(null);
 
   const apply = useCallback((tk: T) => {
     setTicket(tk);
@@ -86,8 +85,8 @@ export function TicketDetail({ id }: { id: string }) {
         <div className="min-w-0 space-y-5">
           <Kpis ticket={ticket} usage={usage} total={sum.total} billable={sum.billable} />
           <Timeline ticket={ticket} meId={me.identity.id} />
-          <ReplyComposer ref={reply} ticketId={id} status={ticket.status} readOnly={readOnly} notify={push}
-            onSent={async (then) => {
+          <Composer ref={reply} ticketId={id} status={ticket.status} readOnly={readOnly} notify={push}
+            onDone={async (then) => {
               if (then === "keep") return load();
               // versão nova: a primeira resposta pública pode ter mudado o chamado
               const fresh = await api.get<T>(`tickets/${id}`);
@@ -95,7 +94,6 @@ export function TicketDetail({ id }: { id: string }) {
               catch { push("error", t("saveError")); }
               await load();
             }} />
-          <ActivityLogger ticketId={id} readOnly={readOnly} notify={push} onLogged={load} />
           <TimeEntries ticketId={id} entries={ticket.timeEntries} meId={me.identity.id} canManage={canManage} readOnly={readOnly} notify={push} onChanged={load} />
         </div>
 

@@ -19,7 +19,7 @@ Papéis: `admin`, `manager`, `coordinator`, `technician` (equipe). Valores finan
 | POST | /v1/tickets | equipe | Abre chamado; SLA vem do contrato ou da política padrão, em horas úteis |
 | GET | /v1/tickets/:id | equipe | Chamado com mensagens e horas |
 | PATCH | /v1/tickets/:id | equipe | Altera status, prioridade, responsável etc. Exige `version` (trava otimista). Pausa o SLA em `pending_*`/`on_hold` |
-| POST | /v1/tickets/:id/messages | equipe | Mensagem pública ou interna; a primeira pública marca a primeira resposta. `attachmentIds` liga anexos já enviados |
+| POST | /v1/tickets/:id/messages | equipe | Mensagem pública ou interna; a primeira pública marca a primeira resposta. `attachmentIds` liga anexos já enviados; `timeEntry` ({minutes, billable, workDate}) aponta as horas no mesmo envio, com o texto como descrição (tudo ou nada) |
 | POST | /v1/tickets/:id/attachments?name= | equipe | Envia um anexo (corpo `application/octet-stream`, até 15 MB, tipo em `x-file-type`) |
 | GET | /v1/tickets/:id/attachments/:attachmentId | equipe | Baixa o anexo (sempre como download) |
 | POST | /v1/tickets/:id/time-entries | equipe | Aponta horas no chamado (debita o contrato) |

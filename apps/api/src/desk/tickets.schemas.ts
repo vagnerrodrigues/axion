@@ -51,6 +51,12 @@ export const createMessageSchema = z.object({
   visibility: z.enum(["public", "internal"]).default("public"),
   /** Anexos já enviados (POST /tickets/:id/attachments) que passam a pertencer a esta mensagem. */
   attachmentIds: z.array(z.uuid()).max(10).optional(),
+  /** Horas do trabalho descrito nesta mensagem, gravadas no mesmo envio (descrição = texto da mensagem). */
+  timeEntry: z.object({
+    minutes: z.number().int().min(1).max(1440),
+    workDate: z.iso.date().optional(),
+    billable: z.boolean().default(true),
+  }).optional(),
 });
 
 export const createTimeEntrySchema = z.object({
