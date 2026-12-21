@@ -1,3 +1,4 @@
+import { searchTerms } from "../../kb/kb.js";
 import type { ChatRequest, Locale } from "./assistant.types.js";
 
 /**
@@ -31,6 +32,38 @@ const T = {
   },
 } satisfies Record<Locale, unknown>;
 
+/** Roteiro do atendimento no portal: três perguntas conforme o tipo, busca na base e, sem solução, o chamado. */
+const INTAKE = {
+  "pt-BR": {
+    hello: "Olá! Me conte o que te traz aqui. O que está acontecendo, ou do que você precisa?",
+    incident: ["Sinto muito pelo transtorno, vamos ver isso juntos. Aparece alguma mensagem de erro? Se sim, escreva aqui como ela está na tela.", "Desde quando isso acontece? Mudou alguma coisa antes, como atualização, senha ou equipamento?", "Isso afeta só você ou mais pessoas? Alguma atividade está parada?"],
+    service_request: ["Claro, vamos cuidar disso. Em qual sistema ou equipamento, e para que você vai usar?", "Para quando você precisa?", "É só para você ou para mais pessoas? Alguém precisa autorizar?"],
+    article: "Achei uma orientação que pode ajudar:", solved: "Isso resolveu?", great: "Que bom que resolveu! Se precisar de algo mais, é só chamar.",
+    none: "Obrigado pelas respostas. Não achei uma solução pronta, então montei o chamado para a equipe. Confira e confirme abaixo.",
+    unsolved: "Entendi, então vamos passar para a equipe. Montei o chamado com o que você contou. Confira e confirme abaixo.", tried: "Já tentado sem sucesso",
+  },
+  en: {
+    hello: "Hello! Tell me what brings you here. What is happening, or what do you need?",
+    incident: ["Sorry about the trouble, let's look at it together. Is there an error message? If so, type it here as it appears on screen.", "Since when has this been happening? Did anything change before it, like an update, password or device?", "Does it affect only you or other people too? Is any work stopped?"],
+    service_request: ["Sure, let's take care of it. In which system or device, and what will you use it for?", "When do you need it by?", "Is it just for you or for more people? Does anyone need to authorize it?"],
+    article: "I found some guidance that may help:", solved: "Did that solve it?", great: "Glad it is solved! If you need anything else, just ask.",
+    none: "Thanks for the answers. I did not find a ready solution, so I drafted the ticket for the team. Please check and confirm below.",
+    unsolved: "Got it, let's hand it to the team. I drafted the ticket with what you told me. Please check and confirm below.", tried: "Already tried without success",
+  },
+  es: {
+    hello: "¡Hola! Cuénteme qué le trae por aquí. ¿Qué está pasando o qué necesita?",
+    incident: ["Lamento el inconveniente, veámoslo juntos. ¿Aparece algún mensaje de error? Si es así, escríbalo aquí tal como está en la pantalla.", "¿Desde cuándo ocurre? ¿Cambió algo antes, como una actualización, contraseña o equipo?", "¿Le afecta solo a usted o a más personas? ¿Hay alguna actividad detenida?"],
+    service_request: ["Claro, nos ocupamos. ¿En qué sistema o equipo, y para qué lo va a usar?", "¿Para cuándo lo necesita?", "¿Es solo para usted o para más personas? ¿Alguien debe autorizarlo?"],
+    article: "Encontré una orientación que puede ayudar:", solved: "¿Eso lo resolvió?", great: "¡Qué bueno que se resolvió! Si necesita algo más, aquí estoy.",
+    none: "Gracias por las respuestas. No encontré una solución lista, así que preparé el ticket para el equipo. Revíselo y confírmelo abajo.",
+    unsolved: "Entendido, pasémoslo al equipo. Preparé el ticket con lo que me contó. Revíselo y confírmelo abajo.", tried: "Ya se intentó sin éxito",
+  },
+} satisfies Record<Locale, unknown>;
+
+const BROKEN = /\berr|falh|parou|parad[oa]|trav|n[ãa]o (?:est[áa]|abre|funciona|imprime|conecta|consig|entra|liga)|stopped|broken|fail|crash|not work|can'?t|cannot|won'?t|dej[óo] de|ca[íi]d[oa]|no (?:abre|funciona|imprime|puedo|conecta)/i;
+const WANTED = /\b(?:preciso|gostaria|quero|queria|solicit\w*|nov[oa]|criar|instala\w*|need|would like|want|request|new|install|necesito|quisiera|quiero|nuev[oa]|crear)\b/i;
+const kindOf = (s: string) => (!BROKEN.test(s) && WANTED.test(s) ? "service_request" as const : "incident" as const);
+
 interface Overview { tickets: Record<"open" | "unassigned" | "breached" | "openedToday" | "closedToday", number>; needs_attention: { number: number; subject: string }[] }
 interface Ticket { number: number; subject: string; status: string; priority: string; client?: string | null; assignee?: string | null }
 
@@ -45,9 +78,43 @@ export async function mockChat(r: ChatRequest): Promise<string> {
   const help = portal ? t.portalHelp : t.help;
   const lines = (rows: { number: number; subject: string }[]) => rows.map((x) => `- #${x.number} ${x.subject}`).join("\n");
 
+  /** Etapa do atendimento, lida da última fala do assistente. null = não há atendimento em andamento. */
+  const intake = async (start: boolean): Promise<string | null> => {
+    const s = INTAKE[r.locale];
+    const said = (back: number) => r.history.at(-back)?.content ?? "";
+    const last = said(2);
+    const propose = (h: string[], qs: string[], tried?: string) => call("propose_ticket", {
+      subject: h[0]!.replace(/\s+/g, " ").trim().slice(0, 120).padEnd(3, "."), type: kindOf(h[0]!),
+      priority: /\b(?:todos|todas|everyone|everybody)\b/i.test(h[3]!) ? "high" : "medium",
+      description: [h[0], ...qs.map((q, i) => `${q.replace(/^[^.?]*\. /, "")}\n${h[i + 1]}`), ...(tried ? [`${s.tried}: ${tried}`] : [])].join("\n\n").slice(0, 9000),
+    });
+    for (const qs of [s.incident, s.service_request]) {
+      const step = qs.indexOf(last);
+      if (step === 0 || step === 1) return qs[step + 1]!;
+      if (step === 2) {
+        const h = [said(7), said(5), said(3), text];
+        const terms = searchTerms(h[0]!);
+        const kb = await call<{ articles: { title: string; body: string }[] }>("search_knowledge", { q: h[0]!.slice(0, 300).padEnd(3) });
+        // Sem modelo para julgar se o artigo serve, exige uma palavra do problema no título.
+        const a = kb?.articles.find((x) => terms.some((w) => x.title.toLowerCase().includes(w)));
+        if (a) return `${s.article}\n\n**${a.title}**\n${a.body}\n\n${s.solved}`;
+        return (await propose(h, qs)) ? s.none : help;
+      }
+    }
+    if (last.endsWith(s.solved)) {
+      if (/^\s*(?:sim|s[íi]|yes|yep|resolveu|funcionou|deu certo|it did|solved)(?!\p{L})/iu.test(text) && !/(?<!\p{L})(?:n[ãa]o|not?|didn'?t)(?!\p{L})/iu.test(text)) return s.great;
+      const h = [said(9), said(7), said(5), said(3)];
+      return (await propose(h, s[kindOf(h[0]!)], /\*\*(.+?)\*\*/.exec(last)?.[1])) ? s.unsolved : help;
+    }
+    if (!start) return null;
+    return /^\s*(?:oi|ol[áa]|bom dia|boa (?:tarde|noite)|hi|hello|hey|hola|buen[oa]s?(?: \w+)?)[\s!.,]*$/i.test(text) ? s.hello : s[kindOf(text)][0]!;
+  };
+
   const answer = async () => {
+    const running = portal ? await intake(false) : null;
+    if (running) return running;
     const open = /^(?:abr(?:ir|a|e)|cri(?:ar|a|e)|crear?|open|create)\s+(?:um |uma |a |an |un )?(?:novo |new |nuevo )?(?:chamado|ticket)\s*[:\-]?\s*(.+)/is.exec(text);
-    if (open) return (await call("propose_ticket", { subject: open[1]!.trim().slice(0, 300) })) ? t.proposed : help;
+    if (open) return (await call("propose_ticket", { subject: open[1]!.trim().slice(0, 300), ...(portal ? { type: kindOf(open[1]!), priority: "medium" } : {}) })) ? t.proposed : help;
     const n = /#(\d{1,9})/.exec(text);
     if (n) {
       const tk = await call<Ticket>("get_ticket", { number: Number(n[1]) });
@@ -58,7 +125,7 @@ export async function mockChat(r: ChatRequest): Promise<string> {
       const found = await call<{ items: { number: number; subject: string }[]; has_more: boolean }>("search_tickets", { q: search[1]!.trim().slice(0, 200) });
       return found?.items.length ? `${t.found(`${found.items.length}${found.has_more ? "+" : ""}`)}\n${lines(found.items)}` : t.none;
     }
-    if (portal && /chamado|ticket/i.test(text)) {
+    if (portal && /^(?:ver |show |list(?:ar)? )?(?:os |the |los )?(?:meus chamados|my tickets|mis tickets)/i.test(text)) {
       const mine = await call<{ items: { number: number; subject: string }[] }>("search_tickets", {});
       return mine?.items.length ? `${t.found(String(mine.items.length))}\n${lines(mine.items)}` : t.none;
     }
@@ -66,7 +133,7 @@ export async function mockChat(r: ChatRequest): Promise<string> {
       const o = await call<Overview>("operations_overview", {});
       if (o) return t.overview(o) + (o.needs_attention.length ? `\n\n${t.attention}\n${lines(o.needs_attention)}` : "");
     }
-    return help;
+    return (portal && (await intake(true))) || help;
   };
   const out = await answer();
   for (const piece of out.match(/\S+\s*/g) ?? []) r.onText(piece);

@@ -1,8 +1,10 @@
 "use client";
 
-import { ArrowLeft, LayoutGrid, LogOut, Plus, Sparkles } from "lucide-react";
+import { ArrowLeft, LayoutGrid, LogOut, Plus, Sparkles, SquarePen } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
+import { usePortalAi } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, PriorityBadge, StatusBadge } from "@/components/desk/ui";
 import { FieldInput, readAnswers } from "@/components/itsm/Catalog";
 import { AxionLogo } from "@/components/shell/AxionLogo";
@@ -31,7 +33,7 @@ export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, childre
   const pathname = usePathname();
   const nav = [
     { href: "/portal", label: t("nav.tickets"), active: pathname === "/portal" || pathname.startsWith("/portal/tickets") },
-    { href: "/portal/new", label: t("nav.new"), active: pathname === "/portal/new" },
+    { href: "/portal/new", label: t("nav.new"), active: pathname.startsWith("/portal/new") },
     { href: "/portal/catalog", label: t("nav.catalog"), active: pathname.startsWith("/portal/catalog") },
   ];
   return (
@@ -118,7 +120,23 @@ export function PortalHome() {
   );
 }
 
+/** Abertura como atendimento em conversa. Com a IA desligada, a tela é o próprio formulário. */
 export function PortalNew() {
+  const t = useTranslations("portal");
+  const ai = usePortalAi();
+  if (ai === null) return <Empty>{t("loading")}</Empty>;
+  if (!ai) return <PortalNewForm />;
+  return (
+    <>
+      <Title actions={<Link href="/portal/new/manual" className={`${ghostBtn} inline-flex items-center gap-1.5`}><SquarePen className="size-4" aria-hidden />{t("new.manual")}</Link>}>{t("new.title")}</Title>
+      <p className="-mt-4 mb-5 text-sm text-ax-muted">{t("new.chatLead")}</p>
+      <AssistantPanel audience="portal" inline open />
+    </>
+  );
+}
+
+export function PortalNewForm() {
+  const ai = usePortalAi();
   const t = useTranslations("portal");
   const tp = useTranslations("desk.priority");
   const router = useRouter();
@@ -137,7 +155,7 @@ export function PortalNew() {
   }
   return (
     <>
-      <Title>{t("new.title")}</Title>
+      <Title actions={ai && <Link href="/portal/new" className={`${ghostBtn} inline-flex items-center gap-1.5`}><Sparkles className="size-4 text-ax-accent" aria-hidden />{t("new.chat")}</Link>}>{t("new.title")}</Title>
       <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("new.lead")} <Link href="/portal/catalog" className="text-ax-accent hover:underline">{t("new.catalogLink")}</Link></p>
       <form onSubmit={submit} className={`${card} grid gap-4 p-5`}>
         <label className="grid gap-1 text-sm">{t("new.subject")}<input className={input} name="subject" required minLength={3} maxLength={300} /></label>

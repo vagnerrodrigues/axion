@@ -37,10 +37,21 @@ palavras, de qualquer tela. Isso dá ao modelo acesso a muito mais dado, então 
    com confirmação dele. Quem saiu da equipe e virou solicitante não reabre conversas da equipe. Cada cliente
    tem teto diário próprio (`AI_PORTAL_DAILY_RUNS_PER_PERSON`, padrão 40), dentro do limite da organização.
 
+9. **Abrir chamado no portal é um atendimento.** Pedido do Vagner (2026-12-21): saudação, até 3 perguntas,
+   tentativa de resolver e só então o chamado. `/portal/new` é a conversa; `/portal/new/manual` é o formulário,
+   que também é a tela quando a IA está desligada. A IA define só o **tipo** (parou de funcionar, pedido novo ou
+   dúvida), que o cliente confirma no cartão. A categoria fica vazia para a triagem decidir num lugar só.
+   Ao confirmar, a conversa vai para o chamado como **nota interna**; o cartão avisa. É a exceção ao item 4: a
+   cópia no chamado é da equipe e não some se a pessoa apagar a conversa.
+10. **Conhecimento só chega a outro cliente por artigo publicado.** `search_knowledge` no portal devolve apenas
+    artigo publicado, liberado para clientes e válido para a empresa da pessoa. Chamado resolvido vira artigo por
+    `POST /tickets/:id/kb-draft`: a IA rascunha sem dados do cliente e uma pessoa revisa. Rascunho nasce interno;
+    só admin, gestor ou coordenador publica. A conversa nunca lê chamados de outras pessoas para "aprender".
+
 ## Consequências
 - Nova capacidade = nova ferramenta, com teste de papel e de isolamento.
 - `AI_PROVIDER=mock` responde por palavras-chave com dados reais e avisa na tela que é demonstração.
-- Pendente: busca semântica em artigos e chamados resolvidos (bloco 4), propor resposta ao cliente e
+- A busca em artigos é por palavras (índice `kb_articles.search`). Pendente: busca semântica (bloco 4), propor resposta ao cliente e
   apontamento de horas, conjunto de avaliação com perguntas reais.
 - Toda ferramenta nova entra também em `ai/center/skills.ts` e em `aiCenter.skill` nas três línguas: é o
   catálogo da Central da IA (`/ai`). O teste `ai-center.e2e.test.ts` quebra se faltar.

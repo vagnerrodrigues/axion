@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, Building2, CheckCircle2, ChevronDown, Copy, Ellipsis, FileText, Flag, Hourglass, Link2, ListChecks, MessagesSquare, NotebookPen,
+  ArrowLeft, BookOpen, Building2, CheckCircle2, ChevronDown, Copy, Ellipsis, FileText, Flag, Hourglass, Link2, ListChecks, MessagesSquare, NotebookPen,
   Paperclip, PanelRightClose, PanelRightOpen, PauseCircle, RefreshCw, Shapes, Timer, User, UserCheck, UserMinus, Users, History, X,
 } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
@@ -229,6 +229,12 @@ function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onR
   const elapsed = (closed && ticket.resolvedAt ? Date.parse(ticket.resolvedAt) : now.getTime()) - Date.parse(ticket.createdAt);
   const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => notify("success", t("actions.copied")), () => notify("error", t("actions.copyError")));
 
+  const toArticle = async () => {
+    notify("success", t("actions.articleWorking"));
+    try { router.push(`/knowledge/${(await api.post<{ id: string }>(`tickets/${ticket.id}/kb-draft`, {})).id}`); }
+    catch (e) { notify("error", t(e instanceof ApiError && e.code === "ai_disabled" ? "actions.articleAiOff" : e instanceof ApiError && e.code === "ai_quota" ? "actions.articleQuota" : "actions.articleError")); }
+  };
+
   return (
     <header className="flex-none border-b border-ax-border bg-ax-surface/60 px-3 py-3 sm:px-5 xl:px-8">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -283,6 +289,7 @@ function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onR
                   })),
                   "sep",
                   ...(!closed ? [{ key: "pending", label: t("actions.pending"), icon: PauseCircle, onSelect: () => onPatch({ status: "pending_customer" }, "status") }] : []),
+                  ...(ticket.status === "resolved" || ticket.status === "closed" ? [{ key: "article", label: t("actions.article"), icon: BookOpen, onSelect: () => { void toArticle(); } }] : []),
                   { key: "copy", label: t("actions.copyLink"), icon: Link2, onSelect: () => copy(location.href) },
                   { key: "copyn", label: t("actions.copyNumber"), icon: Copy, onSelect: () => copy(`#${ticket.number} ${ticket.subject}`) },
                   ...(ticket.client ? [{ key: "client", label: t("actions.openClient"), icon: Building2, onSelect: () => router.push(`/clients/${ticket.client!.id}`) }] : []),

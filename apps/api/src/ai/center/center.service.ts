@@ -8,7 +8,7 @@ import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
 import { AssistantTools } from "../assistant/tools.js";
 import type { RunsFilter } from "./center.controller.js";
-import { SKILL_ACTIONS, SKILLS, TRIAGE_SKILL } from "./skills.js";
+import { ARTICLE_SKILL, SKILL_ACTIONS, SKILLS, TRIAGE_SKILL } from "./skills.js";
 
 const PAGE = 30;
 type Row = Record<string, unknown>;
@@ -100,6 +100,8 @@ export class AiCenterService {
         CROSS JOIN LATERAL (
           SELECT ${TRIAGE_SKILL}::text AS skill WHERE r.kind = 'ticket_triage'
           UNION ALL
+          SELECT ${ARTICLE_SKILL}::text WHERE r.kind = 'article_draft'
+          UNION ALL
           SELECT jsonb_array_elements_text(r.output->'tools') WHERE r.kind = 'assistant_chat' AND jsonb_typeof(r.output->'tools') = 'array'
         ) u WHERE ${base} GROUP BY u.skill`)) as unknown as Row[];
       const decided = (await tx.execute(sql`
@@ -118,7 +120,7 @@ export class AiCenterService {
           return {
             ...s, autonomy: s.key === TRIAGE_SKILL && mode?.mode === "auto_category" ? "acts" as const : s.autonomy,
             autoApplied: s.key === TRIAGE_SKILL ? num(auto?.n) : 0, managersOnly: s.source === "assistant" && !open.has(s.key), uses: num(u?.n), lastUsedAt: iso(u?.last_at),
-            decisions: s.autonomy === "reads" ? null : { approved: num(d?.approved), rejected: num(d?.rejected) },
+            decisions: s.autonomy === "reads" || !SKILL_ACTIONS[s.key] ? null : { approved: num(d?.approved), rejected: num(d?.rejected) },
           };
         }),
       };
@@ -133,6 +135,7 @@ export class AiCenterService {
       w.push(sql`EXISTS (SELECT 1 FROM ai_approvals p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id AND p.status = 'pending' AND p.target_type <> 'conversation')`);
     else if (f.status) w.push(sql`r.status = ${f.status}`);
     if (f.skill === TRIAGE_SKILL) w.push(sql`r.kind = 'ticket_triage'`);
+    else if (f.skill === ARTICLE_SKILL) w.push(sql`r.kind = 'article_draft'`);
     else if (f.skill) w.push(sql`r.kind = 'assistant_chat' AND r.output->'tools' @> ${JSON.stringify([f.skill])}::jsonb`);
     return this.tx(ctx, async (tx) => {
       const rows = (await tx.execute(sql`

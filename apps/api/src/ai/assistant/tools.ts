@@ -6,6 +6,7 @@ import { MANAGERS, type TenantCtx } from "../../common/tenant.guard.js";
 import { PRIORITIES, STATUSES, TYPES } from "../../desk/tickets.schemas.js";
 import { TicketsService } from "../../desk/tickets.service.js";
 import { InsightsService } from "../../insights/insights.service.js";
+import { KbService } from "../../kb/kb.js";
 import { ChangesService } from "../../itsm/changes.js";
 import { ProblemsService } from "../../itsm/problems.js";
 import { OpsService } from "../../ops/ops.js";
@@ -35,6 +36,7 @@ export class AssistantTools {
     private readonly team: TeamService,
     private readonly ops: OpsService,
     private readonly queries: AssistantQueries,
+    private readonly kb: KbService,
   ) {}
 
   toolbox(ctx: TenantCtx): Toolbox {
@@ -164,6 +166,11 @@ export class AssistantTools {
           ref({ kind: "change", id: c.id, key: `CHG-${c.number}`, label: c.title });
           return { number: `CHG-${c.number}`, title: c.title, type: c.type, risk: c.risk, status: c.status, planned_start: c.plannedStart, planned_end: c.plannedEnd, owner: c.ownerName, client: c.clientName };
         }),
+      }),
+      search_knowledge: tool({
+        description: "Procura artigos publicados na base de conhecimento. Use as palavras do problema: programa, tela, código e texto do erro. visibility internal = só para a equipe, não copie para o cliente.",
+        schema: z.object({ q: z.string().trim().min(3).max(300) }),
+        run: async (i) => ({ articles: (await this.kb.search(ctx, i.q)).map((a) => ({ title: a.title, body: cut(a.body, 5000), visibility: a.visibility, updated_at: a.updatedAt })) }),
       }),
       sefaz_status: tool({
         description: "Disponibilidade dos autorizadores da NF-e (SEFAZ) no monitor do AXION. Informe UFs (ex.: SP,MG) ou deixe vazio para todos. Se last_poll for nulo ou stale for true, o dado não é atual: diga isso.",

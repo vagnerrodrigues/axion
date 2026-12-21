@@ -16,6 +16,9 @@ import { AnnouncementBar } from "./AnnouncementBar";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext)!;
+/** IA no portal: null enquanto confere, depois se está ligada para a organização. */
+const PortalAiContext = createContext<boolean | null>(null);
+export const usePortalAi = () => useContext(PortalAiContext);
 
 /** Telas que a conta master (sem organização) usa: Console e o próprio perfil (senha, MFA). */
 const MASTER_PATHS = ["/platform", "/settings"];
@@ -35,10 +38,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [assistant, setAssistant] = useState(false);
   const tas = useTranslations("assistant");
   // Assistente: equipe da organização. O modo suporte é só leitura e não conversa em nome do cliente.
-  // No portal, o cliente só vê o botão quando a IA está ligada para a organização.
+  // No portal, o cliente só vê o botão quando a IA está ligada para a organização; em "Abrir chamado" a conversa já é a tela.
   const isPortal = !!me?.tenant && me.role === "requester";
-  const [portalAi, setPortalAi] = useState(false);
-  const hasAssistant = isPortal ? portalAi : !!me?.tenant && !me.support;
+  const [portalAi, setPortalAi] = useState<boolean | null>(null);
+  const hasAssistant = isPortal ? portalAi === true && pathname !== "/portal/new" : !!me?.tenant && !me.support;
 
   useEffect(() => {
     let alive = true;
@@ -53,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isPortal) return;
     let alive = true;
-    api.get<AiStatus>(ROUTES.portal.status).then((s) => alive && setPortalAi(s.enabled), () => {});
+    api.get<AiStatus>(ROUTES.portal.status).then((s) => alive && setPortalAi(s.enabled), () => alive && setPortalAi(false));
     return () => { alive = false; };
   }, [isPortal]);
 
@@ -111,14 +114,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const signOut = async () => { await authAdapter.signOut(); router.replace("/login"); };
   if (me.role === "requester") {
     if (!pathname.startsWith("/portal")) return null; // o efeito acima leva ao portal
-    return <MeContext.Provider value={me}>
+    return <MeContext.Provider value={me}><PortalAiContext.Provider value={portalAi}>
       <div className="flex min-h-screen">
         <div className="min-w-0 flex-1">
           <PortalShell me={me} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant}><AnnouncementBar />{children}</PortalShell>
         </div>
         {hasAssistant && <AssistantPanel audience="portal" open={assistant} onClose={() => setAssistant(false)} />}
       </div>
-    </MeContext.Provider>;
+    </PortalAiContext.Provider></MeContext.Provider>;
   }
   if (pathname.startsWith("/portal")) return null; // equipe não usa o portal: o efeito acima leva ao início
   return (

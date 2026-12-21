@@ -126,7 +126,7 @@ export class AssistantService {
   async run(ctx: TenantCtx, turn: Turn, emit: (e: AssistantEvent) => void, signal: AbortSignal) {
     emit({ type: "start", conversationId: turn.conversationId, title: turn.title });
     const portal = ctx.role === "requester";
-    const box = portal ? this.portalTools.toolbox(ctx) : this.tools.toolbox(ctx);
+    const box = portal ? this.portalTools.toolbox(ctx, turn.input.locale) : this.tools.toolbox(ctx);
     const used: string[] = [];
     const r = await this.gateway.chat({
       system: portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: turn.context, history: turn.history, locale: turn.input.locale, tools: box.specs, signal,

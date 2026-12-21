@@ -258,7 +258,8 @@
       "changes": "Changes",
       "releases": "Releases",
       "observability": "Observability",
-      "aiCenter": "AI Center"
+      "aiCenter": "AI Center",
+      "knowledge": "Knowledge"
     },
     "priority": {
       "critical": "Critical",
@@ -678,7 +679,12 @@
         "toTeam": "Team {name}",
         "note": "Add note",
         "finish": "Resolve",
-        "priorityTo": "Priority:"
+        "priorityTo": "Priority:",
+        "article": "Create article with AI",
+        "articleWorking": "Writing the article draft…",
+        "articleAiOff": "AI is not enabled for this organization.",
+        "articleQuota": "The daily AI limit has been reached.",
+        "articleError": "Couldn't create the article. Try again."
       },
       "history": {
         "role": {
@@ -1957,7 +1963,10 @@
       "description": "Description",
       "descriptionHint": "What happened, since when, error message, who is affected…",
       "priority": "Urgency",
-      "send": "Open ticket"
+      "send": "Open ticket",
+      "manual": "Open manually",
+      "chat": "Open by chatting",
+      "chatLead": "Tell us what is happening. The assistant asks a few questions, tries to solve it with you and, if needed, prepares the ticket."
     },
     "ticket": {
       "back": "My tickets",
@@ -2055,7 +2064,8 @@
       "propose_ticket_update": "change proposal",
       "other": "AXION data",
       "list_services": "service catalog",
-      "propose_reply": "reply proposal"
+      "propose_reply": "reply proposal",
+      "search_knowledge": "knowledge base"
     },
     "proposal": {
       "title": "AI proposal",
@@ -2084,11 +2094,18 @@
       "urgency": "Urgency",
       "message": "Message",
       "replied": "Message sent:",
-      "ticketClosed": "This ticket was closed. Ask to open a new one."
+      "ticketClosed": "This ticket was closed. Ask to open a new one.",
+      "attached": "When you confirm, this conversation goes along to the support team.",
+      "portalType": {
+        "incident": "Something stopped working",
+        "service_request": "New request",
+        "question": "Question"
+      }
     },
     "demoPortal": "Demo mode: only simple requests are recognized.",
     "emptyTitlePortal": "How can I help?",
-    "emptyBodyPortal": "Describe the problem in your own words. I can check your tickets, suggest first steps and prepare a ticket for you to confirm. I only answer about support."
+    "emptyBodyPortal": "Describe the problem in your own words. I can check your tickets, suggest first steps and prepare a ticket for you to confirm. I only answer about support.",
+    "greeting": "Hello, {name}! Tell me what brings you here. How can I help today?"
   },
   "aiCenter": {
     "title": "AI Center",
@@ -2290,7 +2307,60 @@
       "sefaz_status": {
         "name": "Check SEFAZ",
         "desc": "Availability of Brazil's e-invoice service by state, from the AXION monitor."
+      },
+      "search_knowledge": {
+        "name": "Search the knowledge base",
+        "desc": "Looks up published articles to answer the team and the customer."
+      },
+      "article_draft": {
+        "name": "Draft an article",
+        "desc": "Turns a resolved ticket into a draft. It only goes live when a person publishes it."
       }
     }
+  },
+  "knowledge": {
+    "title": "Knowledge base",
+    "lead": "Solutions the AI looks up when helping people. Articles released to customers are also used in the portal, before a ticket is opened.",
+    "new": "New article",
+    "all": "All",
+    "search": "Search articles",
+    "loading": "Loading…",
+    "loadError": "Couldn't load the articles.",
+    "empty": "No articles here",
+    "emptyBody": "Write an article or create one from a resolved ticket, under More actions.",
+    "notFound": "Article not found.",
+    "filter": {
+      "draft": "Drafts",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "visibility": {
+      "internal": "Team only",
+      "public": "Team and customers"
+    },
+    "fields": {
+      "title": "Title",
+      "titleHint": "How the person would describe the problem",
+      "body": "Content",
+      "bodyHint": "Symptom, cause and step-by-step solution",
+      "visibility": "Who can read it",
+      "visibilityHint": "Released to customers means every company. Do not include any customer's data.",
+      "category": "Category",
+      "noCategory": "No category",
+      "locale": "Language"
+    },
+    "createDraft": "Create draft",
+    "save": "Save",
+    "publish": "Publish",
+    "archive": "Archive",
+    "saved": "Article saved.",
+    "published": "Article published. The AI can use it now.",
+    "saveError": "Couldn't save. Try again.",
+    "publisherOnly": "Only an administrator, manager or coordinator can publish or change a published article."
   }
 }

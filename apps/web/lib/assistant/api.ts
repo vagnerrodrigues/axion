@@ -5,7 +5,7 @@ import { splitEvents, type Ref } from "./text";
 type Change<T> = { from: T; to: T };
 interface ProposalBase { id: string; status: "pending" | "approved" | "rejected" | "expired"; result: { ticketId: string; number: number } | null }
 export type Proposal = ProposalBase & (
-  | { action: "portal.create_ticket"; payload: { ticket: { subject: string; description?: string; priority: Priority } } }
+  | { action: "portal.create_ticket"; payload: { ticket: { subject: string; description?: string; priority: Priority; type?: "incident" | "service_request" | "question" } } }
   | { action: "portal.reply"; payload: { ticketId: string; number: number; subject: string; message: { body: string } } }
   | {
     action: "assistant.create_ticket";
