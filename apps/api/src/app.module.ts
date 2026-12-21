@@ -12,6 +12,7 @@ import { PlatformModule } from "./platform/platform.js";
 import { InsightsModule } from "./insights/insights.module.js";
 import { ItsmModule } from "./itsm/itsm.module.js";
 import { PortalModule } from "./portal/portal.js";
+import { KbModule } from "./kb/kb.js";
 import { OpsModule } from "./ops/ops.js";
 import { HealthController } from "./health/health.controller.js";
 
@@ -27,6 +28,7 @@ import { HealthController } from "./health/health.controller.js";
     InsightsModule,
     ItsmModule,
     PortalModule,
+    KbModule,
     OpsModule,
     TeamModule,
     PlatformModule,

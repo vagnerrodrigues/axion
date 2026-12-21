@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, type LucideIcon,
+  Activity, BookOpen, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -12,7 +12,7 @@ import { Avatar } from "@/components/ui/primitives";
 import { AxionLogo } from "./AxionLogo";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
-  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter";
+  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
 export interface NavGroup { key: "start" | "manage" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
@@ -37,6 +37,7 @@ export function navFor(me: Me): NavGroup[] {
       key: "itsm", items: [
         { href: "/catalog", key: "catalog", icon: LayoutGrid },
         { href: "/approvals", key: "approvals", icon: CheckCheck },
+        { href: "/knowledge", key: "knowledge", icon: BookOpen },
         { href: "/problems", key: "problems", icon: Bug },
         { href: "/changes", key: "changes", icon: GitBranch },
         { href: "/releases", key: "releases", icon: Package },

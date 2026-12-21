@@ -33,12 +33,14 @@ export function Conversation({ ticket, meId, canManage, readOnly, notify, onChan
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
-    if (ticket.description) out.push({ kind: "opening", at: ticket.createdAt });
     const byMessage = new Map(ticket.timeEntries.filter((e) => e.messageId).map((e) => [e.messageId!, e]));
     for (const m of ticket.messages) out.push({ kind: "message", at: m.createdAt, m, entry: byMessage.get(m.id) });
     const ids = new Set(ticket.messages.map((m) => m.id));
     for (const e of ticket.timeEntries) if (!e.messageId || !ids.has(e.messageId)) out.push({ kind: "activity", at: e.createdAt ?? `${e.workDate}T12:00:00`, e });
-    return out.sort((a, b) => a.at.localeCompare(b.at));
+    out.sort((a, b) => a.at.localeCompare(b.at));
+    // A abertura vem sempre primeiro, mesmo com nota gravada no mesmo instante (conversa com a IA).
+    if (ticket.description) out.unshift({ kind: "opening", at: ticket.createdAt });
+    return out;
   }, [ticket]);
 
   // Última mensagem pública da equipe que o cliente já viu: ela leva o "lida às".

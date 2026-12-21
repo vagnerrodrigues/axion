@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, ConflictException, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from "@nestjs/common";
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
-import { aiApprovals, aiConversations, aiRuns, clientOrgs, serviceCategories, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
+import { and, asc, desc, eq, gt, gte, lte, ne, sql } from "drizzle-orm";
+import { aiApprovals, aiConversations, aiMessages, aiRuns, identities, clientOrgs, serviceCategories, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import type { TenantCtx } from "../common/tenant.guard.js";
@@ -12,6 +12,9 @@ import { AiGateway } from "./ai.gateway.js";
 import { createTicketPayload, portalCreatePayload, portalReplyPayload, updateTicketPayload } from "./assistant/assistant.types.js";
 
 const MAX_MSG = 4000;
+const INTAKE_TITLE = {
+  "pt-BR": "Conversa com o assistente antes da abertura:", en: "Conversation with the assistant before the ticket was opened:", es: "Conversación con el asistente antes de la apertura:",
+};
 /** Mudança proposta pela triagem: só campos que a aprovação pode aplicar no chamado. */
 interface TriagePayload { priority: string; type: string; categoryId: string | null }
 
@@ -195,7 +198,9 @@ export class AiService {
       return { ticketId: p.ticketId, number: p.number };
     }
     if (ap.action === "portal.create_ticket") {
-      const t = await this.portal.createInTx(tx, ctx, portalCreatePayload.parse(ap.payload).ticket);
+      const { ticket: { type, ...ticket }, locale } = portalCreatePayload.parse(ap.payload);
+      const t = await this.portal.createInTx(tx, ctx, ticket, type);
+      await this.attachConversation(tx, ctx, ap, t.id, locale);
       return { ticketId: t.id, number: t.number };
     }
     if (ap.action === "portal.reply") {
@@ -204,5 +209,25 @@ export class AiService {
       return { ticketId: p.ticketId, number: p.number };
     }
     throw new BadRequestException({ code: "unknown_action" });
+  }
+
+  /**
+   * Leva para o chamado, como nota interna, a conversa que o originou. O cartão avisa o cliente antes de confirmar.
+   * Se a mesma conversa já abriu outro chamado, vai só o que veio depois dele.
+   */
+  private async attachConversation(tx: Tx, ctx: TenantCtx, ap: typeof aiApprovals.$inferSelect, ticketId: string, locale: keyof typeof INTAKE_TITLE) {
+    const [run] = await tx.select({ createdAt: aiMessages.createdAt }).from(aiMessages).where(eq(aiMessages.runId, ap.runId)).limit(1);
+    const [prev] = await tx.select({ at: aiMessages.createdAt }).from(aiApprovals).innerJoin(aiMessages, eq(aiMessages.runId, aiApprovals.runId))
+      .where(and(eq(aiApprovals.targetId, ap.targetId), eq(aiApprovals.action, "portal.create_ticket"), eq(aiApprovals.status, "approved"), ne(aiApprovals.id, ap.id)))
+      .orderBy(desc(aiMessages.createdAt)).limit(1);
+    const rows = await tx.select({ role: aiMessages.role, content: aiMessages.content }).from(aiMessages).where(and(eq(aiMessages.conversationId, ap.targetId),
+      run ? lte(aiMessages.createdAt, run.createdAt) : undefined, prev ? gt(aiMessages.createdAt, prev.at) : undefined)).orderBy(desc(aiMessages.createdAt)).limit(40);
+    if (!rows.length) return;
+    const [me] = await tx.select({ name: identities.name }).from(identities).where(eq(identities.id, ctx.identityId)).limit(1);
+    const lines = rows.reverse().filter((m) => m.content.trim()).map((m) => `${m.role === "user" ? me?.name ?? "" : "AXION IA"}: ${m.content}`).join("\n\n");
+    const body = `${INTAKE_TITLE[locale]}\n\n${lines.length > 20_000 ? `…${lines.slice(-20_000)}` : lines}`;
+    const [msg] = await tx.insert(ticketMessages).values({ tenantId: ctx.tenantId, ticketId, visibility: "internal", authorType: "agent", body }).returning({ id: ticketMessages.id });
+    await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "agent", actorId: null, action: "ticket.message_added", targetType: "ticket", targetId: ticketId,
+      metadata: { messageId: msg!.id, visibility: "internal", via: "ai_intake", approvalId: ap.id }, ip: ctx.ip });
   }
 }

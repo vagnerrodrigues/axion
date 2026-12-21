@@ -11,6 +11,7 @@ import { InjectDb } from "../db/db.module.js";
 import { DeskModule } from "../desk/desk.module.js";
 import { TicketsService } from "../desk/tickets.service.js";
 import { CatalogService, requestSchema } from "../itsm/catalog.js";
+import { KbModule, KbService } from "../kb/kb.js";
 import { ItsmModule } from "../itsm/itsm.module.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
@@ -34,7 +35,7 @@ type PortalRequest = z.infer<typeof portalRequestSchema>;
 @Injectable()
 export class PortalService {
   constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService,
-    private readonly tickets: TicketsService, private readonly catalog: CatalogService) {}
+    private readonly tickets: TicketsService, private readonly catalog: CatalogService, private readonly kb: KbService) {}
 
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
@@ -99,10 +100,10 @@ export class PortalService {
     return this.tx(ctx, (tx) => this.createInTx(tx, ctx, input));
   }
 
-  async createInTx(tx: Tx, ctx: TenantCtx, input: PortalTicket) {
+  async createInTx(tx: Tx, ctx: TenantCtx, input: PortalTicket, type: "incident" | "service_request" | "question" = "incident") {
     const c = await this.contact(tx, ctx);
     const t = await this.tickets.createInTx(tx, ctx, {
-      subject: input.subject, description: input.description, priority: input.priority, type: "incident", channel: "portal",
+      subject: input.subject, description: input.description, priority: input.priority, type, channel: "portal",
       contactId: c?.id,
     }, { requesterIdentityId: ctx.identityId });
     return { id: t.id, number: t.number };
@@ -126,6 +127,12 @@ export class PortalService {
     await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ticket.message_added",
       targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, visibility: "public", via: "portal", reopened: t.status === "resolved" || undefined }, ip: ctx.ip });
     return msg!;
+  }
+
+  /** Artigos liberados para clientes que podem resolver o problema. */
+  async knowledge(ctx: TenantCtx, q: string) {
+    const c = await this.tx(ctx, (tx) => this.contact(tx, ctx));
+    return this.kb.search(ctx, q, { orgId: c?.clientOrgId ?? null });
   }
 
   catalogItems(ctx: TenantCtx) {
@@ -156,7 +163,7 @@ export class PortalController {
 }
 
 @Module({
-  imports: [AuthModule, DeskModule, ItsmModule],
+  imports: [AuthModule, DeskModule, ItsmModule, KbModule],
   controllers: [PortalController],
   providers: [PortalService, TenantGuard],
   exports: [PortalService],

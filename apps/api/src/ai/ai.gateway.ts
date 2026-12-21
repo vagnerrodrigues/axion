@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { Injectable, Logger } from "@nestjs/common";
 import type { ChatRequest } from "./assistant/assistant.types.js";
 import { mockChat } from "./assistant/mock.js";
+import { ARTICLE_PROMPT_VERSION, ARTICLE_SYSTEM, articleDraftSchema, articleUserContent, mockArticle, type ArticleDraft, type ArticleSource } from "./article.prompt.js";
 import { mockTriage, TRIAGE_PROMPT_VERSION, TRIAGE_SYSTEM, triageSchema, triageUserContent, type Triage, type TriageInput } from "./triage.js";
 
 export type AiProvider = "anthropic" | "mock" | "off";
@@ -86,6 +87,35 @@ export class AiGateway {
       const msg = e instanceof Anthropic.APIError ? `api_${e.status ?? "error"}` : e instanceof Error ? e.name : "error";
       this.log.warn(`triage falhou: ${msg}`);
       return { ...base, status: "failed", output: null, error: msg, inputTokens: 0, outputTokens: 0, latencyMs: Date.now() - started };
+    }
+  }
+
+  /** Rascunho de artigo a partir de um chamado resolvido. */
+  async draftArticle(source: ArticleSource): Promise<GatewayResult<ArticleDraft>> {
+    const base = { provider: this.provider, model: this.provider === "mock" ? "mock-article" : this.model, promptVersion: ARTICLE_PROMPT_VERSION };
+    const started = Date.now();
+    const usage = { inputTokens: 0, outputTokens: 0 };
+    const done = (x: Pick<GatewayResult<ArticleDraft>, "status" | "output" | "error">) => ({ ...base, ...usage, ...x, latencyMs: Date.now() - started });
+    if (this.provider === "mock") return done({ status: "succeeded", output: mockArticle(source), error: null });
+    try {
+      const res = await this.anthropic().beta.messages.parse({
+        model: this.model,
+        max_tokens: 8000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        system: ARTICLE_SYSTEM,
+        messages: [{ role: "user", content: articleUserContent(source) }],
+        output_config: { effort: this.effort, format: betaZodOutputFormat(articleDraftSchema) },
+      });
+      usage.inputTokens = res.usage.input_tokens; usage.outputTokens = res.usage.output_tokens;
+      if (res.stop_reason === "refusal") return done({ status: "refused", output: null, error: res.stop_details?.category ?? "refusal" });
+      const o = res.parsed_output;
+      if (!o || o.title.trim().length < 3 || !o.body.trim()) return done({ status: "failed", output: null, error: `unparsed:${res.stop_reason}` });
+      return done({ status: "succeeded", output: { ...o, title: o.title.trim().slice(0, 200), body: o.body.trim().slice(0, 30_000) }, error: null });
+    } catch (e) {
+      const msg = e instanceof Anthropic.APIError ? `api_${e.status ?? "error"}` : e instanceof Error ? e.name : "error";
+      this.log.warn(`rascunho de artigo falhou: ${msg}`);
+      return done({ status: "failed", output: null, error: msg });
     }
   }
 

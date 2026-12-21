@@ -54,7 +54,8 @@ export type CreateTicketPayload = z.infer<typeof createTicketPayload>;
 export type UpdateTicketPayload = z.infer<typeof updateTicketPayload>;
 
 /** Propostas do portal: só o que o próprio cliente já pode fazer pela tela dele. */
-export const portalCreatePayload = z.object({ ticket: portalTicketSchema });
+export const PORTAL_TYPES = ["incident", "service_request", "question"] as const;
+export const portalCreatePayload = z.object({ ticket: portalTicketSchema.extend({ type: z.enum(PORTAL_TYPES).default("incident") }), locale: z.enum(LOCALES).default("pt-BR") });
 export const portalReplyPayload = z.object({ ticketId: z.uuid(), number: z.number().int(), subject: z.string(), message: portalMessageSchema });
 
 export type Proposal =
