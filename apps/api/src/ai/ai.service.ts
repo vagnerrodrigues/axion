@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, ConflictException, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
-import { aiApprovals, aiConversations, aiRuns, clientOrgs, serviceCategories, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
+import { aiApprovals, aiConversations, aiJobs, aiRuns, clientOrgs, serviceCategories, tenants, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import type { TenantCtx } from "../common/tenant.guard.js";
@@ -8,11 +8,20 @@ import { InjectDb } from "../db/db.module.js";
 import { TicketsService } from "../desk/tickets.service.js";
 import { tenantLimits } from "../platform/modules.js";
 import { AiGateway } from "./ai.gateway.js";
+import type { Triage } from "./triage.js";
 import { createTicketPayload, updateTicketPayload } from "./assistant/assistant.types.js";
 
 const MAX_MSG = 4000;
 /** Mudança proposta pela triagem: só campos que a aprovação pode aplicar no chamado. */
-interface TriagePayload { priority: string; type: string; categoryId: string | null }
+interface TriagePayload {
+  priority: string; type: string; categoryId: string | null;
+  /** Como o chamado estava na análise. Campo que alguém mudou depois não é sobrescrito ao aprovar. */
+  base?: { priority: string; type: string; categoryId: string | null };
+}
+/** Confiança mínima na categoria para gravar sem aprovação (decisão do produto, ADR-012). */
+export const AUTO_CATEGORY_MIN = 0.85;
+const CLOSED = ["resolved", "closed", "cancelled"];
+
 
 @Injectable()
 export class AiService {
@@ -48,23 +57,51 @@ export class AiService {
     if (n >= limit) throw new HttpException({ code: "ai_quota" }, HttpStatus.TOO_MANY_REQUESTS);
   }
 
-  /** Roda a triagem. A chamada ao modelo fica fora da transação para não segurar conexão. */
-  async triageTicket(ctx: TenantCtx, ticketId: string) {
+  /** Contexto do worker: organização sem pessoa. Só para o que a própria triagem automática faz. */
+  private systemCtx(tenantId: string): TenantCtx { return { tenantId, identityId: "", role: "technician", ip: null }; }
+
+  /** Triagem de um chamado recém-aberto. Devolve o motivo quando não há o que fazer. */
+  async autoTriage(tenantId: string, ticketId: string): Promise<{ outcome: "done" | "skipped" | "retry"; reason?: string }> {
+    const ctx = this.systemCtx(tenantId);
+    const skip = await this.tx(ctx, async (tx) => {
+      const [org] = await tx.select({ mode: tenants.aiTriageMode }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+      if (!org || org.mode === "off") return "mode_off";
+      const [t] = await tx.select({ status: tickets.status }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+      if (!t || CLOSED.includes(t.status)) return "ticket_closed";
+      const [done] = await tx.select({ id: aiRuns.id }).from(aiRuns)
+        .where(and(eq(aiRuns.targetType, "ticket"), eq(aiRuns.targetId, ticketId), eq(aiRuns.kind, "ticket_triage"), eq(aiRuns.status, "succeeded"))).limit(1);
+      return done ? "already_triaged" : null;
+    });
+    if (skip) return { outcome: "skipped", reason: skip };
+    const { run } = await this.triageTicket(ctx, ticketId, true);
+    if (run.status === "failed") return { outcome: "retry", reason: run.error ?? "failed" };
+    return { outcome: "done", reason: run.status === "refused" ? "refused" : undefined };
+  }
+
+  /** Roda a triagem. auto = na abertura, sem pessoa pedindo. A chamada ao modelo fica fora da transação para não segurar conexão. */
+  async triageTicket(ctx: TenantCtx, ticketId: string, auto = false) {
     if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
     const input = await this.tx(ctx, async (tx) => {
       await this.assertAllowed(tx, ctx);
-      const [t] = await tx.select({ subject: tickets.subject, description: tickets.description, clientOrgId: tickets.clientOrgId })
+      const [t] = await tx.select({ subject: tickets.subject, description: tickets.description, clientOrgId: tickets.clientOrgId,
+        priority: tickets.priority, type: tickets.type, categoryId: tickets.categoryId })
         .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
       if (!t) throw notFound("ticket");
       const msgs = await tx.select({ body: ticketMessages.body }).from(ticketMessages)
         .where(and(eq(ticketMessages.ticketId, ticketId), eq(ticketMessages.visibility, "public")))
         .orderBy(asc(ticketMessages.createdAt)).limit(5);
-      const cats = await tx.select({ id: serviceCategories.id, name: serviceCategories.name }).from(serviceCategories).limit(100);
+      const active = await tx.select({ id: serviceCategories.id, name: serviceCategories.name, parentId: serviceCategories.parentId }).from(serviceCategories)
+        .where(eq(serviceCategories.status, "active")).orderBy(asc(serviceCategories.sortOrder), asc(serviceCategories.name)).limit(100);
+      // Mesmo nome em grupos diferentes ("Fiscal > Notas" e "Vendas > Notas"): vai com o grupo na frente para não trocar uma pela outra.
+      const cats = active.map((c) => {
+        const parent = active.filter((x) => x.name === c.name).length > 1 && active.find((x) => x.id === c.parentId);
+        return { id: c.id, name: parent ? `${parent.name} > ${c.name}` : c.name };
+      });
       const [client] = t.clientOrgId
         ? await tx.select({ name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)).limit(1)
         : [];
       return {
-        cats,
+        cats, base: { priority: t.priority, type: t.type, categoryId: t.categoryId },
         triage: {
           subject: t.subject,
           description: t.description?.slice(0, MAX_MSG) ?? null,
@@ -82,24 +119,54 @@ export class AiService {
         tenantId: ctx.tenantId, kind: "ticket_triage", targetType: "ticket", targetId: ticketId,
         provider: r.provider, model: r.model, promptVersion: r.promptVersion, status: r.status,
         output: r.output, error: r.error, inputTokens: r.inputTokens, outputTokens: r.outputTokens,
-        latencyMs: r.latencyMs, requestedBy: ctx.identityId,
+        latencyMs: r.latencyMs, requestedBy: auto ? null : ctx.identityId,
       }).returning();
       await this.audit.record(tx, {
         tenantId: ctx.tenantId, actorType: "agent", actorId: null, action: "ai.ticket_triage", targetType: "ticket", targetId: ticketId,
-        metadata: { runId: run!.id, status: r.status, model: r.model, requestedBy: ctx.identityId }, ip: ctx.ip,
+        metadata: { runId: run!.id, status: r.status, model: r.model, ...(auto ? { auto: true } : { requestedBy: ctx.identityId }) }, ip: ctx.ip,
       });
       if (r.status !== "succeeded" || !r.output) return { run: run!, approval: null };
 
+      // Trava o chamado: duas análises ao mesmo tempo (automática e pedida) não deixam duas sugestões pendentes.
+      await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).for("update");
       // Sugestão nova substitui a pendente anterior do mesmo chamado.
       await tx.update(aiApprovals).set({ status: "expired", decidedAt: new Date() })
         .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId), eq(aiApprovals.status, "pending")));
       const catId = input.cats.find((c) => c.name === r.output!.category)?.id ?? null;
-      const payload: TriagePayload = { priority: r.output.priority, type: r.output.type, categoryId: catId };
+      const payload: TriagePayload = { priority: r.output.priority, type: r.output.type, categoryId: catId, base: input.base };
+      if (auto) {
+        const applied = catId ? await this.autoCategory(tx, ctx, ticketId, catId, run!, r.output) : false;
+        if (applied) payload.categoryId = null; // já gravada: a aprovação trata só do resto
+        const [cur] = await tx.select({ priority: tickets.priority, type: tickets.type, categoryId: tickets.categoryId }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+        // Nada diferente do que o chamado já tem: não cria uma aprovação só para clicar.
+        if (!cur || (payload.priority === cur.priority && payload.type === cur.type && (!payload.categoryId || payload.categoryId === cur.categoryId)))
+          return { run: run!, approval: null };
+      }
       const [approval] = await tx.insert(aiApprovals).values({
         tenantId: ctx.tenantId, runId: run!.id, action: "ticket.apply_triage", targetType: "ticket", targetId: ticketId, payload,
       }).returning();
       return { run: run!, approval: approval! };
     });
+  }
+
+  /**
+   * Única mudança que a IA faz sem aprovação: a categoria de um chamado que ainda não tem uma, com confiança
+   * alta e a organização no modo auto_category. Quem mudou, no histórico, é o agente.
+   */
+  private async autoCategory(tx: Tx, ctx: TenantCtx, ticketId: string, categoryId: string, run: typeof aiRuns.$inferSelect, out: Triage) {
+    if (out.categoryConfidence < AUTO_CATEGORY_MIN) return false;
+    const [org] = await tx.select({ mode: tenants.aiTriageMode }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+    if (org?.mode !== "auto_category") return false;
+    const [cur] = await tx.select({ version: tickets.version, status: tickets.status, categoryId: tickets.categoryId })
+      .from(tickets).where(eq(tickets.id, ticketId)).limit(1).for("update");
+    if (!cur || cur.categoryId || CLOSED.includes(cur.status)) return false;
+    await this.tickets.updateInTx(tx, ctx, ticketId, { version: cur.version, categoryId },
+      { via: "ai_auto", runId: run.id, confidence: out.categoryConfidence }, "agent");
+    await tx.update(tickets).set({
+      aiTriage: { model: run.model, suggested: { categoryId, priority: out.priority, type: out.type }, confidence: out.categoryConfidence,
+        applied: true, autoCategory: true, at: new Date().toISOString() },
+    }).where(eq(tickets.id, ticketId));
+    return true;
   }
 
   forTicket(ctx: TenantCtx, ticketId: string) {
@@ -109,7 +176,11 @@ export class AiService {
       const approvals = await tx.select().from(aiApprovals)
         .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId))).orderBy(desc(aiApprovals.createdAt)).limit(10);
       const lim = await tenantLimits(tx, ctx.tenantId);
-      return { ...this.status(), enabled: this.gateway.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, runs, approvals };
+      const [job] = await tx.select({ status: aiJobs.status, reason: aiJobs.reason }).from(aiJobs).where(eq(aiJobs.ticketId, ticketId)).limit(1);
+      const [t] = await tx.select({ aiTriage: tickets.aiTriage, categoryId: tickets.categoryId }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+      // A categoria atual ainda é a que a IA gravou (se alguém trocou, deixa de ser).
+      const autoCategory = !!t?.aiTriage?.autoCategory && t.categoryId === t.aiTriage.suggested.categoryId;
+      return { job: job ?? null, autoCategory, ...this.status(), enabled: this.gateway.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, runs, approvals };
     });
   }
 
@@ -128,18 +199,22 @@ export class AiService {
       let ticket: unknown = null;
       if (approve && ap.action === "ticket.apply_triage") {
         const p = ap.payload as TriagePayload;
-        const [cur] = await tx.select({ version: tickets.version, priority: tickets.priority, type: tickets.type, categoryId: tickets.categoryId })
-          .from(tickets).where(eq(tickets.id, ap.targetId)).limit(1);
+        const [cur] = await tx.select({ version: tickets.version, priority: tickets.priority, type: tickets.type, categoryId: tickets.categoryId, aiTriage: tickets.aiTriage })
+          .from(tickets).where(eq(tickets.id, ap.targetId)).limit(1).for("update");
         if (!cur) throw notFound("ticket");
         const [run] = await tx.select({ model: aiRuns.model, output: aiRuns.output }).from(aiRuns).where(eq(aiRuns.id, ap.runId)).limit(1);
         const changes: Record<string, unknown> = {};
-        if (p.priority !== cur.priority) changes.priority = p.priority;
-        if (p.type !== cur.type) changes.type = p.type;
-        if (p.categoryId && p.categoryId !== cur.categoryId) changes.categoryId = p.categoryId;
+        // Campo que alguém mudou depois da análise fica como a pessoa deixou.
+        const untouched = (k: "priority" | "type" | "categoryId") => !p.base || p.base[k] === cur[k];
+        if (p.priority !== cur.priority && untouched("priority")) changes.priority = p.priority;
+        if (p.type !== cur.type && untouched("type")) changes.type = p.type;
+        if (p.categoryId && p.categoryId !== cur.categoryId && untouched("categoryId")) changes.categoryId = p.categoryId;
         const confidence = (run?.output as { confidence?: number } | null)?.confidence ?? 0;
-        ticket = await this.tickets.updateInTx(tx, ctx, ap.targetId, { version: cur.version, ...changes } as never, { via: "ai_approval", approvalId });
+        // Tudo já estava assim (ou alguém mudou antes): registra a decisão sem tocar no chamado.
+        if (Object.keys(changes).length) ticket = await this.tickets.updateInTx(tx, ctx, ap.targetId, { version: cur.version, ...changes } as never, { via: "ai_approval", approvalId });
         await tx.update(tickets).set({
-          aiTriage: { model: run?.model ?? "", suggested: { ...p, categoryId: p.categoryId ?? undefined }, confidence, applied: true, at: now.toISOString() },
+          aiTriage: { model: run?.model ?? "", suggested: { priority: p.priority, type: p.type, categoryId: p.categoryId ?? (cur.aiTriage?.autoCategory ? cur.aiTriage.suggested.categoryId : undefined) },
+            confidence, applied: true, autoCategory: !p.categoryId && cur.aiTriage?.autoCategory ? true : undefined, at: now.toISOString() },
         }).where(eq(tickets.id, ap.targetId));
       }
       const result = approve && ap.targetType === "conversation" ? await this.applyProposal(tx, ctx, ap) : null;

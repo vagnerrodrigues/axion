@@ -10,6 +10,7 @@ import { DeskModule } from "../desk/desk.module.js";
 import { AiController } from "./ai.controller.js";
 import { AiGateway } from "./ai.gateway.js";
 import { AiService } from "./ai.service.js";
+import { AiWorker } from "./ai.worker.js";
 import { AssistantController } from "./assistant/assistant.controller.js";
 import { AssistantService } from "./assistant/assistant.service.js";
 import { AssistantQueries } from "./assistant/queries.js";
@@ -18,6 +19,6 @@ import { AssistantTools } from "./assistant/tools.js";
 @Module({
   imports: [AuthModule, DeskModule, BusinessModule, InsightsModule, ItsmModule, TeamModule, OpsModule],
   controllers: [AiController, AssistantController],
-  providers: [AiGateway, AiService, AssistantService, AssistantTools, AssistantQueries, TenantGuard],
+  providers: [AiGateway, AiService, AiWorker, AssistantService, AssistantTools, AssistantQueries, TenantGuard],
 })
 export class AiModule {}

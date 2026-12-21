@@ -33,6 +33,8 @@ export function usableBlocks(content: BetaBlock[]): BetaBlock[] {
   return content.filter((b, i) => i >= last || !["thinking", "redacted_thinking", "tool_use"].includes(b.type));
 }
 
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
 /**
  * Único ponto de saída para modelos de IA. Quem chama não conhece SDK nem chave:
  * recebe resultado tipado + métricas para gravar em ai_runs.
@@ -82,7 +84,7 @@ export class AiGateway {
       }
       if (!res.parsed_output) return { ...base, ...usage, status: "failed", output: null, error: `unparsed:${res.stop_reason}` };
       const out = res.parsed_output;
-      return { ...base, ...usage, model: res.model, status: "succeeded", output: { ...out, confidence: Math.min(1, Math.max(0, out.confidence)) }, error: null };
+      return { ...base, ...usage, model: res.model, status: "succeeded", output: { ...out, confidence: clamp01(out.confidence), categoryConfidence: out.category ? clamp01(out.categoryConfidence) : 0 }, error: null };
     } catch (e) {
       const msg = e instanceof Anthropic.APIError ? `api_${e.status ?? "error"}` : e instanceof Error ? e.name : "error";
       this.log.warn(`triage falhou: ${msg}`);

@@ -75,7 +75,7 @@ function Notifications({ data }: { data: Cockpit | null }) {
     data.tickets.breached > 0 && { key: "b", icon: Flame, tone: "text-ax-danger", text: t("breached", { n: data.tickets.breached }), href: "/tickets" },
     data.tickets.dueSoon > 0 && { key: "d", icon: Hourglass, tone: "text-ax-warning", text: t("dueSoon", { n: data.tickets.dueSoon }), href: "/tickets" },
     data.tickets.unassigned > 0 && { key: "u", icon: UserX, tone: "text-ax-muted", text: t("unassigned", { n: data.tickets.unassigned }), href: "/tickets?view=unassigned" },
-    data.ai.pendingApprovals > 0 && { key: "a", icon: Sparkles, tone: "text-ax-accent", text: t("ai", { n: data.ai.pendingApprovals }), href: "/tickets" },
+    data.ai.pendingApprovals > 0 && { key: "a", icon: Sparkles, tone: "text-ax-accent", text: t("ai", { n: data.ai.pendingApprovals }), href: "/tickets?view=triage" },
   ].filter(Boolean) as Note[]);
 
   return (

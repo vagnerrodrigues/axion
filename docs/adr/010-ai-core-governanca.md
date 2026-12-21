@@ -1,6 +1,6 @@
 # ADR-010 — AI Core: gateway único, registro de execução e aprovação humana
 
-Status: aceito (2026-12-19)
+Status: aceito (2026-12-19). O [ADR-012](012-triagem-automatica.md) abre uma exceção ao item 3: categoria com confiança alta.
 
 ## Contexto
 A IA entra no MVP (decisão de 2026-12-17) como diferencial "IA governada". Prestador de TI só confia

@@ -8,7 +8,7 @@ import { Privacy } from "./Privacy";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import {
   api, ApiError, PRIORITIES, ROLES,
-  type Category, type Invitation, type Member, type Person, type Role, type Team, type TenantInfo,
+  TRIAGE_MODES, type Category, type Invitation, type Member, type Person, type Role, type Team, type TenantInfo,
 } from "@/lib/desk/api";
 
 type Tab = "profile" | "organization" | "members" | "teams" | "categories" | "privacy";
@@ -245,7 +245,7 @@ function Organization() {
   async function save(e: FormEvent) {
     e.preventDefault(); if (!org) return; setMsg({});
     try {
-      setOrg(await api.patch<TenantInfo>("tenant", { name: org.name.trim(), defaultLocale: org.defaultLocale, timezone: org.timezone, currency: org.currency.toUpperCase() }));
+      setOrg(await api.patch<TenantInfo>("tenant", { name: org.name.trim(), defaultLocale: org.defaultLocale, timezone: org.timezone, currency: org.currency.toUpperCase(), aiTriageMode: org.aiTriageMode }));
       setMsg({ ok: t("saved") });
     } catch (x) { setMsg({ err: x instanceof ApiError && x.status === 400 ? t("invalid") : t("error") }); }
   }
@@ -263,6 +263,15 @@ function Organization() {
         </label>
         <label className={field}>{t("timezone")}<input className={input} value={org.timezone} onChange={set("timezone")} placeholder="America/Sao_Paulo" required /></label>
         <label className={field}>{t("currency")}<input className={input} value={org.currency} onChange={set("currency")} maxLength={3} pattern="[A-Za-z]{3}" required /></label>
+        <fieldset className="grid gap-2 text-sm">
+          <legend className="mb-1">{t("triage.title")}</legend>
+          {TRIAGE_MODES.map((m) => (
+            <label key={m} className="flex items-start gap-2">
+              <input type="radio" name="aiTriageMode" className="mt-1 accent-ax-accent" checked={org.aiTriageMode === m} onChange={() => setOrg({ ...org, aiTriageMode: m })} />
+              <span>{t(`triage.${m}`)}<span className="block text-xs text-ax-muted">{t(`triage.${m}Hint`)}</span></span>
+            </label>
+          ))}
+        </fieldset>
         <div className="flex items-center gap-3"><button className={btn} type="submit">{t("save")}</button><Status ok={msg.ok} err={msg.err} /></div>
       </form>
     </Section>
