@@ -41,6 +41,9 @@ const INTAKE = {
     article: "Achei uma orientação que pode ajudar:", solved: "Isso resolveu?", great: "Que bom que resolveu! Se precisar de algo mais, é só chamar.",
     none: "Obrigado pelas respostas. Não achei uma solução pronta, então montei o chamado para a equipe. Confira e confirme abaixo.",
     unsolved: "Entendi, então vamos passar para a equipe. Montei o chamado com o que você contou. Confira e confirme abaixo.", tried: "Já tentado sem sucesso",
+    opened: (n: string) => "Combinado! O chamado %n já está com a equipe, que responde por ele. Se precisar de outra coisa, é só me contar.".replace("%n", n),
+    pending: "Falta só confirmar: toque em Confirmar no cartão acima para abrir o chamado.",
+    bye: "De nada! Se precisar de algo, é só me contar.",
   },
   en: {
     hello: "Hello! Tell me what brings you here. What is happening, or what do you need?",
@@ -49,6 +52,9 @@ const INTAKE = {
     article: "I found some guidance that may help:", solved: "Did that solve it?", great: "Glad it is solved! If you need anything else, just ask.",
     none: "Thanks for the answers. I did not find a ready solution, so I drafted the ticket for the team. Please check and confirm below.",
     unsolved: "Got it, let's hand it to the team. I drafted the ticket with what you told me. Please check and confirm below.", tried: "Already tried without success",
+    opened: (n: string) => "All set! Ticket %n is with the team, and they will reply there. If you need anything else, just tell me.".replace("%n", n),
+    pending: "One step left: press Confirm on the card above to open the ticket.",
+    bye: "You're welcome! If you need anything, just tell me.",
   },
   es: {
     hello: "¡Hola! Cuénteme qué le trae por aquí. ¿Qué está pasando o qué necesita?",
@@ -57,11 +63,16 @@ const INTAKE = {
     article: "Encontré una orientación que puede ayudar:", solved: "¿Eso lo resolvió?", great: "¡Qué bueno que se resolvió! Si necesita algo más, aquí estoy.",
     none: "Gracias por las respuestas. No encontré una solución lista, así que preparé el ticket para el equipo. Revíselo y confírmelo abajo.",
     unsolved: "Entendido, pasémoslo al equipo. Preparé el ticket con lo que me contó. Revíselo y confírmelo abajo.", tried: "Ya se intentó sin éxito",
+    opened: (n: string) => "¡Listo! El ticket %n ya está con el equipo, que responderá por ahí. Si necesita otra cosa, cuénteme.".replace("%n", n),
+    pending: "Solo falta confirmar: toque Confirmar en la tarjeta de arriba para abrir el ticket.",
+    bye: "¡De nada! Si necesita algo, cuénteme.",
   },
 } satisfies Record<Locale, unknown>;
 
 const BROKEN = /\berr|falh|parou|parad[oa]|trav|n[ãa]o (?:est[áa]|abre|funciona|imprime|conecta|consig|entra|liga)|stopped|broken|fail|crash|not work|can'?t|cannot|won'?t|dej[óo] de|ca[íi]d[oa]|no (?:abre|funciona|imprime|puedo|conecta)/i;
 const WANTED = /\b(?:preciso|gostaria|quero|queria|solicit\w*|nov[oa]|criar|instala\w*|need|would like|want|request|new|install|necesito|quisiera|quiero|nuev[oa]|crear)\b/i;
+/** "ok", "obrigado", "pode abrir": encerra ou confirma, não descreve problema. */
+const ACK = /^(?:(?:ok(?:ay|ey)?|certo|beleza|blz|show|perfeito|combinado|entendi|valeu|vlw|(?:muito )?obrigad[oa]|obg|brigad[oa]|sim|confirmo|pode abrir|pode ser|isso|t[áa] bom|thanks?(?: you)?|great|perfect|got it|yes|(?:muchas )?gracias|vale|listo|perfecto|s[íi]|de acuerdo)[\s!.,]*)+$/iu;
 const kindOf = (s: string) => (!BROKEN.test(s) && WANTED.test(s) ? "service_request" as const : "incident" as const);
 
 interface Overview { tickets: Record<"open" | "unassigned" | "breached" | "openedToday" | "closedToday", number>; needs_attention: { number: number; subject: string }[] }
@@ -102,9 +113,13 @@ export async function mockChat(r: ChatRequest): Promise<string> {
       }
     }
     if (last.endsWith(s.solved)) {
-      if (/^\s*(?:sim|s[íi]|yes|yep|resolveu|funcionou|deu certo|it did|solved)(?!\p{L})/iu.test(text) && !/(?<!\p{L})(?:n[ãa]o|not?|didn'?t)(?!\p{L})/iu.test(text)) return s.great;
+      if (/^\s*(?:sim|s[íi]|yes|yep|resolveu|funcionou|deu certo|obrigad[oa]|valeu|it did|solved|thanks|gracias)(?!\p{L})/iu.test(text) && !/(?<!\p{L})(?:n[ãa]o|not?|didn'?t)(?!\p{L})/iu.test(text)) return s.great;
       const h = [said(9), said(7), said(5), said(3)];
       return (await propose(h, s[kindOf(h[0]!)], /\*\*(.+?)\*\*/.exec(last)?.[1])) ? s.unsolved : help;
+    }
+    if (ACK.test(text.trim())) {
+      const p = r.proposals?.findLast((x) => x.action === "portal.create_ticket" && (x.status === "approved" || x.status === "pending"));
+      return p?.status === "approved" ? s.opened(p.summary) : p ? s.pending : s.bye;
     }
     if (!start) return null;
     return /^\s*(?:oi|ol[áa]|bom dia|boa (?:tarde|noite)|hi|hello|hey|hola|buen[oa]s?(?: \w+)?)[\s!.,]*$/i.test(text) ? s.hello : s[kindOf(text)][0]!;

@@ -2100,7 +2100,10 @@
         "incident": "Something stopped working",
         "service_request": "New request",
         "question": "Question"
-      }
+      },
+      "openedThanks": "Thank you! The team has received it and will reply in the ticket.",
+      "follow": "Follow the ticket",
+      "another": "Open another ticket"
     },
     "demoPortal": "Demo mode: only simple requests are recognized.",
     "emptyTitlePortal": "How can I help?",
