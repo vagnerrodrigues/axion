@@ -877,7 +877,8 @@
         "removeEntry": "Eliminar registro",
         "editHint": "El mensaje no cambia; el cambio queda en el historial.",
         "noPermission": "Solo quien lo registró o un gestor puede cambiarlo.",
-        "activity": "<b>{name}</b> registró horas sin mensaje"
+        "activity": "<b>{name}</b> registró horas sin mensaje",
+        "customer": "Cliente"
       },
       "details": {
         "title": "Detalles del ticket",
@@ -1981,7 +1982,14 @@
       "replyPlaceholder": "Escriba su mensaje…",
       "reopenHint": "Responder reabre el ticket.",
       "send": "Enviar",
-      "closed": "Este ticket está cerrado. Abra uno nuevo si lo necesita."
+      "closed": "Este ticket está cerrado. Abra uno nuevo si lo necesita.",
+      "yourRequest": "Su solicitud",
+      "conversation": "Conversación con el equipo",
+      "noReplies": "El equipo aún no respondió. Las respuestas aparecen aquí.",
+      "assistant": "Asistente AXION",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "shortcut": "Ctrl + Enter para enviar"
     },
     "catalog": {
       "title": "Servicios",
@@ -1993,6 +2001,9 @@
       "request": "Pedir",
       "empty": "Ningún servicio disponible",
       "emptyBody": "Use Abrir ticket para hablar con el equipo."
+    },
+    "intake": {
+      "viaAssistant": "Organizado por el asistente AXION a partir de sus respuestas"
     }
   },
   "assistant": {

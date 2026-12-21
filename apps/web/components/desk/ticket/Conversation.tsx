@@ -6,6 +6,8 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar, EmptyState } from "@/components/ui/primitives";
 import { api, type Attachment, type Message, type TicketDetail, type TimeEntry } from "@/lib/desk/api";
 import { formatDuration, parseDuration } from "@/lib/desk/duration";
+import { parseIntake } from "@/lib/desk/intake";
+import { IntakeSummary } from "../IntakeSummary";
 import { clock, fieldCls, formatBytes, primaryBtn, RichText, Segmented, Spinner, usePopover } from "./parts";
 
 type Item =
@@ -30,6 +32,7 @@ export function Conversation({ ticket, meId, canManage, readOnly, notify, onChan
   const now = useNow({ updateInterval: 60_000 });
   const scroller = useRef<HTMLDivElement>(null);
   const [unseen, setUnseen] = useState(0);
+  const intake = useMemo(() => parseIntake(ticket.description), [ticket.description]);
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
@@ -97,7 +100,7 @@ export function Conversation({ ticket, meId, canManage, readOnly, notify, onChan
                   )}
                   {i.kind === "opening" ? (
                     <Bubble side="left" name={ticket.contact?.name ?? t("requester")} time={time(i.at)} tag={t("opening")}>
-                      <RichText text={ticket.description!} className="text-sm" />
+                      {intake ? <IntakeSummary intake={intake} tone="plain" /> : <RichText text={ticket.description!} className="text-sm" />}
                     </Bubble>
                   ) : i.kind === "activity" ? (
                     <ActivityChip e={i.e} mine={i.e.identityId === meId} time={time(i.at)} ticketId={ticket.id}
@@ -135,7 +138,7 @@ function Bubble({ side, name, avatarName, time, tag, internal, children, footer 
   const tone = internal
     ? "border border-dashed border-ax-warning/55 bg-ax-warning/[0.07] text-ax-text rounded-tr-md"
     : right ? "bg-gradient-to-br from-ax-accent to-ax-accent-2 text-ax-accent-contrast shadow-ax-accent rounded-tr-md"
-    : "border border-ax-border bg-ax-surface-2 text-ax-text rounded-tl-md";
+    : "border border-ax-info/35 bg-ax-info/[0.08] text-ax-text rounded-tl-md shadow-[inset_3px_0_0_var(--ax-info)]";
   return (
     <li className={`ax-enter relative flex items-start gap-2.5 has-[[role=dialog]]:z-20 ${right ? "flex-row-reverse" : ""}`}>
       <Avatar name={avatarName ?? name} size={32} />
@@ -143,6 +146,7 @@ function Bubble({ side, name, avatarName, time, tag, internal, children, footer 
         <p className={`mb-1 flex flex-wrap items-center gap-x-2 text-xs ${right ? "flex-row-reverse" : ""}`}>
           <span className="font-semibold text-ax-text">{name}</span>
           <time className="tabular-nums text-ax-muted">{time}</time>
+          {!right && <span className="rounded-full bg-ax-info/15 px-2 py-px text-[10px] font-semibold uppercase tracking-wide text-ax-info">{t("customer")}</span>}
           {tag && <span className="rounded-full bg-ax-surface-3 px-2 py-px text-[10px] font-medium uppercase tracking-wide text-ax-muted">{tag}</span>}
         </p>
         <div className={`max-w-full rounded-2xl px-4 py-2.5 ${tone}`}>

@@ -877,7 +877,8 @@
         "removeEntry": "Remover apontamento",
         "editHint": "A mensagem não muda; a alteração fica registrada no histórico.",
         "noPermission": "Só quem apontou ou um gestor pode alterar.",
-        "activity": "<b>{name}</b> registrou horas sem mensagem"
+        "activity": "<b>{name}</b> registrou horas sem mensagem",
+        "customer": "Cliente"
       },
       "details": {
         "title": "Detalhes do chamado",
@@ -1981,7 +1982,14 @@
       "replyPlaceholder": "Escreva sua mensagem…",
       "reopenHint": "Responder reabre o chamado.",
       "send": "Enviar",
-      "closed": "Este chamado está encerrado. Abra um novo se precisar."
+      "closed": "Este chamado está encerrado. Abra um novo se precisar.",
+      "yourRequest": "Sua solicitação",
+      "conversation": "Conversa com a equipe",
+      "noReplies": "A equipe ainda não respondeu. As respostas aparecem aqui.",
+      "assistant": "Assistente AXION",
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "shortcut": "Ctrl + Enter para enviar"
     },
     "catalog": {
       "title": "Serviços",
@@ -1993,6 +2001,9 @@
       "request": "Pedir",
       "empty": "Nenhum serviço disponível",
       "emptyBody": "Use Abrir chamado para falar com a equipe."
+    },
+    "intake": {
+      "viaAssistant": "Organizado pelo assistente AXION a partir das suas respostas"
     }
   },
   "assistant": {

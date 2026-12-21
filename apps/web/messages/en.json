@@ -877,7 +877,8 @@
         "removeEntry": "Remove entry",
         "editHint": "The message stays as is; the change is recorded in the history.",
         "noPermission": "Only the author or a manager can change it.",
-        "activity": "<b>{name}</b> logged time without a message"
+        "activity": "<b>{name}</b> logged time without a message",
+        "customer": "Customer"
       },
       "details": {
         "title": "Ticket details",
@@ -1981,7 +1982,14 @@
       "replyPlaceholder": "Write your message…",
       "reopenHint": "Replying reopens the ticket.",
       "send": "Send",
-      "closed": "This ticket is closed. Open a new one if needed."
+      "closed": "This ticket is closed. Open a new one if needed.",
+      "yourRequest": "Your request",
+      "conversation": "Conversation with the team",
+      "noReplies": "The team has not replied yet. Replies show up here.",
+      "assistant": "AXION assistant",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "shortcut": "Ctrl + Enter to send"
     },
     "catalog": {
       "title": "Services",
@@ -1993,6 +2001,9 @@
       "request": "Request",
       "empty": "No services available",
       "emptyBody": "Use Open ticket to reach the team."
+    },
+    "intake": {
+      "viaAssistant": "Organized by the AXION assistant from your answers"
     }
   },
   "assistant": {
