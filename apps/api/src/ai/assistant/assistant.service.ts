@@ -7,7 +7,7 @@ import type { TenantCtx } from "../../common/tenant.guard.js";
 import { InjectDb } from "../../db/db.module.js";
 import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
-import type { AssistantEvent, ChatRequest, MessageMeta, Ref, SendInput } from "./assistant.types.js";
+import type { AssistantEvent, ChatRequest, ProposalState, MessageMeta, Ref, SendInput } from "./assistant.types.js";
 import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "./prompt.js";
 import { PortalTools } from "./portal-tools.js";
 import { AssistantTools } from "./tools.js";
@@ -18,7 +18,7 @@ const MAX_REFS = 15;
 
 type Message = typeof aiMessages.$inferSelect;
 type Approval = typeof aiApprovals.$inferSelect;
-interface Turn { conversationId: string; title: string; input: SendInput; history: ChatRequest["history"]; context: string }
+interface Turn { conversationId: string; title: string; input: SendInput; history: ChatRequest["history"]; context: string; proposals: ProposalState[] }
 
 /** Só vira link o registro citado na resposta: o código (#12) ou o nome, sem confundir #12 com #123. */
 export function citedRefs(text: string, refs: Iterable<Ref>): Ref[] {
@@ -115,7 +115,7 @@ export class AssistantService {
       const [me] = await tx.select({ name: identities.name }).from(identities).where(eq(identities.id, ctx.identityId)).limit(1);
       const proposals = (await this.proposals(tx, conv.id)).slice(-10).map((p) => ({ action: p.action, status: p.status, summary: summary(p) }));
       return {
-        conversationId: conv.id, title: conv.title, input, history: trimHistory(usable),
+        conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals,
         context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", person: me?.name ?? "",
           role: ctx.role, locale: input.locale, page: input.page, proposals }),
       };
@@ -129,7 +129,7 @@ export class AssistantService {
     const box = portal ? this.portalTools.toolbox(ctx, turn.input.locale) : this.tools.toolbox(ctx);
     const used: string[] = [];
     const r = await this.gateway.chat({
-      system: portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: turn.context, history: turn.history, locale: turn.input.locale, tools: box.specs, signal,
+      system: portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: turn.context, history: turn.history, locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
       onText: (delta) => emit({ type: "text", delta }),
       run: (name, input) => {
         if (!used.includes(name)) used.push(name);

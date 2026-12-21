@@ -13,7 +13,7 @@ const DONE = { create: "created", update: "updated", reply: "replied" } as const
 const ICON = { create: TicketPlus, update: PencilLine, reply: MessageSquareReply };
 
 /** Ação proposta pela IA. Mostra os dados gravados no servidor (não o texto do modelo); só vale depois de confirmar. */
-export function ProposalCard({ proposal: p, audience, onDecided }: { proposal: Proposal; audience: Audience; onDecided: (p: Proposal) => void }) {
+export function ProposalCard({ proposal: p, audience, onDecided, onNew }: { proposal: Proposal; audience: Audience; onDecided: (p: Proposal) => void; onNew?: () => void }) {
   const t = useTranslations("assistant.proposal");
   const tp = useTranslations("desk.priority");
   const ts = useTranslations("desk.status");
@@ -84,10 +84,21 @@ export function ProposalCard({ proposal: p, audience, onDecided }: { proposal: P
           <button type="button" className={secondaryBtn} disabled={!!busy} onClick={() => decide("reject")}>{busy === "reject" ? <Spinner /> : <X aria-hidden className="size-4" />}{t("discard")}</button>
         </div>
       ) : p.status === "approved" ? (
-        <p role="status" className="mt-3 flex items-center gap-1.5 text-ax-success">
-          <CircleCheck aria-hidden className="size-4" />{t(DONE[kind])}
-          {p.result && <Link className="font-semibold underline-offset-2 hover:underline" href={`${base}/tickets/${p.result.ticketId}`}>#{p.result.number}</Link>}
-        </p>
+        <>
+          <p role="status" className="mt-3 flex items-center gap-1.5 text-ax-success">
+            <CircleCheck aria-hidden className="size-4" />{t(DONE[kind])}
+            {p.result && <Link className="font-semibold underline-offset-2 hover:underline" href={`${base}/tickets/${p.result.ticketId}`}>#{p.result.number}</Link>}
+          </p>
+          {p.action === "portal.create_ticket" && p.result && (
+            <>
+              <p className="mt-2 text-ax-muted">{t("openedThanks")}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link className={primaryBtn} href={`${base}/tickets/${p.result.ticketId}`}>{t("follow")}</Link>
+                {onNew && <button type="button" className={secondaryBtn} onClick={onNew}>{t("another")}</button>}
+              </div>
+            </>
+          )}
+        </>
       ) : <p role="status" className="mt-3 text-xs text-ax-muted">{t("discarded")}</p>}
     </section>
   );
