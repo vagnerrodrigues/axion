@@ -16,6 +16,8 @@ export default defineConfig({
       AI_PROVIDER: "mock",
       // Sem rede nos testes: o coletor da SEFAZ é exercitado chamando pollOnce com HTML de fixture.
       SEFAZ_MONITOR: "off",
+      // A fila de indexação é exercitada chamando runOnce; kb-search.e2e liga EMBEDDINGS_URL num servidor de teste.
+      KB_INDEXER: "off",
       // Chave só de teste (32 bytes em hex). Produção gera a própria.
       APP_ENCRYPTION_KEY: "0f".repeat(32),
     },

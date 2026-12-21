@@ -99,6 +99,10 @@ services:
       AI_EFFORT: ${AI_EFFORT:-low}
       AI_DAILY_RUNS_PER_TENANT: ${AI_DAILY_RUNS_PER_TENANT:-500}
       AI_PORTAL_DAILY_RUNS_PER_PERSON: ${AI_PORTAL_DAILY_RUNS_PER_PERSON:-40}
+      # Busca semântica na base de conhecimento (ADR-013). EMBEDDINGS_URL=off no .env.prod desliga.
+      EMBEDDINGS_URL: ${EMBEDDINGS_URL:-http://embeddings:8080}
+      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-bge-m3}
+      EMBEDDINGS_MIN_SCORE: ${EMBEDDINGS_MIN_SCORE:-}
       # Observabilidade: coletor do portal de disponibilidade da NF-e (precisa sair para www.nfe.fazenda.gov.br).
       SEFAZ_MONITOR: ${SEFAZ_MONITOR:-on}
       SEFAZ_MONITOR_INTERVAL_SEC: ${SEFAZ_MONITOR_INTERVAL_SEC:-300}
@@ -113,6 +117,18 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # Modelo local que transforma texto em vetor para a busca semântica (ADR-013). Só a API fala com ele.
+  # A API não espera por ele: enquanto o modelo baixa (primeira subida) ou se cair, a busca segue por palavras.
+  embeddings:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10
+    restart: unless-stopped
+    command:
+      ["--embeddings", "--hf-repo", "gpustack/bge-m3-GGUF:Q8_0", "--alias", "bge-m3", "--pooling", "cls",
+       "--parallel", "2", "--ctx-size", "4096", "--batch-size", "2048", "--ubatch-size", "2048", "--threads", "${EMBEDDINGS_THREADS:-4}"]
+    environment: { LLAMA_CACHE: /models, HF_HOME: /models }
+    mem_limit: ${EMBEDDINGS_MEMORY:-2g}
+    volumes: [models:/models]
 
   # Opcional (perfil "pool"): concentra as conexões quando houver várias réplicas da API ou
   # workers. Modo transaction é compatível com withContext (set_config(..., true) vive na transação).
@@ -168,6 +184,7 @@ services:
 
 volumes:
   attachments:
+  models:
   pgdata:
   redisdata:
   caddydata:

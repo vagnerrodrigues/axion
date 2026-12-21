@@ -376,6 +376,19 @@ export const kbChunks = pgTable("kb_chunks", {
   createdAt: ts("created_at"),
 });
 
+/** Situação da indexação de cada artigo publicado (0020). Preenchida por gatilho em kb_articles. */
+export const kbIndex = pgTable("kb_index", {
+  tenantId: uuid("tenant_id").notNull(),
+  articleId: uuid("article_id").notNull(),
+  revision: uuid("revision").notNull().defaultRandom(),
+  status: text("status").$type<"queued" | "running" | "indexed">().notNull().default("queued"),
+  model: text("model"),
+  attempts: integer("attempts").notNull().default(0),
+  runAfter: ts("run_after"),
+  error: text("error"),
+  indexedAt: tsNull("indexed_at"),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.articleId] })]);
+
 // ---- AI Core (0003) ----
 export const aiRunStatus = pgEnum("ai_run_status", ["succeeded", "failed", "refused"]);
 export const aiApprovalStatus = pgEnum("ai_approval_status", ["pending", "approved", "rejected", "expired"]);

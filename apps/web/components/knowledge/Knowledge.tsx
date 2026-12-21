@@ -12,7 +12,8 @@ import { api, ApiError } from "@/lib/desk/api";
 const STATUSES = ["draft", "published", "archived"] as const;
 type ArticleStatus = (typeof STATUSES)[number];
 type Visibility = "public" | "internal";
-interface Row { id: string; title: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryName: string | null; authorName: string | null; updatedAt: string }
+interface Row { id: string; title: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryName: string | null; authorName: string | null; updatedAt: string; index: "indexed" | "queued" | "retrying" | null }
+interface Hit { id: string; title: string; visibility: Visibility; similarity: number | null; passage: string }
 interface Article { id: string; title: string; body: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryId: string | null }
 interface Category { id: string; name: string; status: string }
 
@@ -22,6 +23,58 @@ const TONE: Record<ArticleStatus, string> = { draft: "bg-ax-warning/15 text-ax-w
 function StatusPill({ s }: { s: ArticleStatus }) {
   const t = useTranslations("knowledge.status");
   return <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ${TONE[s]}`}>{t(s)}</span>;
+}
+
+/** Mostra o que a busca entrega à IA, para a equipe ajustar os artigos. */
+function SearchTest() {
+  const t = useTranslations("knowledge.try");
+  const tv = useTranslations("knowledge.visibility");
+  const [audience, setAudience] = useState<"team" | "client">("team");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ semantic: boolean; items: Hit[] } | "error" | null>(null);
+
+  async function run(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const q = String(new FormData(e.currentTarget).get("q")).trim();
+    setBusy(true);
+    setResult(await api.get<{ semantic: boolean; items: Hit[] }>(`kb/search?${new URLSearchParams({ q, audience })}`).catch(() => "error" as const));
+    setBusy(false);
+  }
+
+  return (
+    <section className={`${card} mb-5 p-4`} aria-labelledby="kb-try">
+      <h2 id="kb-try" className="font-medium">{t("title")}</h2>
+      <p className="mb-3 text-sm text-ax-muted">{t("lead")}</p>
+      <form onSubmit={run} className="flex flex-wrap gap-2">
+        <input className={`${input} min-w-[14rem] flex-1`} name="q" required minLength={3} maxLength={300} placeholder={t("placeholder")} aria-label={t("label")} />
+        <select className={`${input} w-auto`} value={audience} onChange={(e) => { setAudience(e.target.value as "team" | "client"); setResult(null); }} aria-label={t("audience")}>
+          <option value="team">{t("team")}</option>
+          <option value="client">{t("client")}</option>
+        </select>
+        <button className={ghostBtn} type="submit" disabled={busy}>{t(busy ? "running" : "run")}</button>
+      </form>
+      <div aria-live="polite">
+        {result === "error" ? <p className="mt-3 text-sm text-ax-danger">{t("error")}</p> : result && (
+          <>
+            {!result.semantic && <p className="mt-3 text-xs text-ax-muted">{t("wordsOnly")}</p>}
+            {result.items.length === 0 ? <p className="mt-3 text-sm text-ax-muted">{t("none")}</p> : (
+              <ol className="mt-3 divide-y divide-ax-border">
+                {result.items.map((h) => (
+                  <li key={h.id} className="py-3 last:pb-0">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <Link href={`/knowledge/${h.id}`} className="font-medium hover:underline">{h.title}</Link>
+                      <span className="text-xs text-ax-muted">{h.similarity === null ? t("byWords") : t("similarity", { pct: Math.round(h.similarity * 100) })} · {tv(h.visibility)}</span>
+                    </div>
+                    <p className="mt-1 line-clamp-3 whitespace-pre-line text-sm text-ax-muted">{h.passage}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
 }
 
 export function ArticleList() {
@@ -44,6 +97,7 @@ export function ArticleList() {
   return (
     <Page title={t("title")} actions={!me.support && <Link className={btn} href="/knowledge/new">{t("new")}</Link>}>
       <p className="-mt-3 mb-5 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
+      <SearchTest />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div role="tablist" className="flex max-w-full gap-1 overflow-x-auto rounded-ax bg-ax-surface p-1">
           {(["all", ...STATUSES] as const).map((s) => (
@@ -62,6 +116,7 @@ export function ArticleList() {
                   <span className="block font-medium">{a.title}</span>
                   <span className="text-xs text-ax-muted">{[a.categoryName, a.authorName, format.dateTime(new Date(a.updatedAt), { dateStyle: "short" })].filter(Boolean).join(" · ")}</span>
                 </span>
+                {a.index && <span className={`text-xs ${a.index === "retrying" ? "text-ax-warning" : "text-ax-muted"}`}>{t(`index.${a.index}`)}</span>}
                 <span className="text-xs text-ax-muted">{t(`visibility.${a.visibility}`)}</span>
                 <StatusPill s={a.status} />
               </Link>

@@ -50,9 +50,9 @@ export class PortalTools {
         },
       }),
       search_knowledge: tool({
-        description: "Procura na base de conhecimento artigos liberados para clientes. Use as palavras do problema: programa, tela, código e texto do erro. Devolve o artigo inteiro; confira se trata do mesmo problema antes de usar.",
+        description: "Procura na base de conhecimento artigos liberados para clientes. Busca por sentido e por palavras: descreva o problema numa frase, com programa, tela, código e texto do erro. similarity vai de 0 a 1 (null = achado só pelas palavras); confira se o artigo trata do mesmo problema antes de usar. partial = artigo longo, vieram só os trechos mais próximos.",
         schema: z.object({ q: z.string().trim().min(3).max(300) }),
-        run: async (i) => ({ articles: (await this.portal.knowledge(ctx, i.q)).map((a) => ({ title: a.title, body: cut(a.body, 5000), updated_at: a.updatedAt })) }),
+        run: async (i) => ({ articles: (await this.portal.knowledge(ctx, i.q)).map((a) => ({ title: a.title, body: a.body, partial: a.partial || undefined, similarity: a.similarity, updated_at: a.updatedAt })) }),
       }),
       list_services: tool({
         description: "Serviços do catálogo que a pessoa pode pedir por formulário no portal.",

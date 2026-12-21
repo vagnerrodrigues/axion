@@ -1,13 +1,15 @@
 import { Body, Controller, ForbiddenException, Get, Injectable, Module, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
-import { and, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { identities, kbArticles, serviceCategories, withContext, type Db, type Tx } from "@axion/db";
+import { identities, kbArticles, kbChunks, kbIndex, serviceCategories, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthModule } from "../auth/auth.module.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import { Ctx, STAFF, Tenant, TenantGuard, type Role, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import { InjectDb } from "../db/db.module.js";
+import { Embeddings } from "./embeddings.js";
+import { KbIndexer } from "./kb.indexer.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
 /** Quem publica (ou mexe no que já está publicado) responde pelo que o cliente lê. Técnico escreve rascunho. */
@@ -28,9 +30,28 @@ export const updateArticleSchema = z.object({
 export const listArticlesSchema = z.object({
   status: z.enum(["draft", "published", "archived"]).optional(), q: z.string().trim().max(200).optional(),
 });
+export const searchSchema = z.object({ q: z.string().trim().min(3).max(300), audience: z.enum(["team", "client"]).default("team") });
 export type ArticleInput = z.infer<typeof articleSchema>;
 type UpdateArticle = z.infer<typeof updateArticleSchema>;
 type ListArticles = z.infer<typeof listArticlesSchema>;
+type SearchQuery = z.infer<typeof searchSchema>;
+
+export interface KbHit {
+  id: string; title: string; visibility: "public" | "internal"; updatedAt: Date;
+  /** Artigo inteiro; se for longo, só os trechos mais próximos da pergunta (partial). */
+  body: string; partial: boolean;
+  /** Semelhança de sentido com a pergunta (0 a 1). null = achado só pelas palavras. */
+  similarity: number | null;
+  /** Trecho mais próximo da pergunta. */
+  passage: string | null;
+}
+
+const MAX_HITS = 5, CANDIDATES = 10;
+/** Limite de texto por artigo entregue à IA. */
+const MAX_BODY = 5000;
+const PASSAGES = 3;
+/** Fusão por posição (RRF): soma 1/(K + posição) de cada busca. Não depende de comparar notas de escalas diferentes. */
+const RRF_K = 60;
 
 /** Palavras que aparecem em qualquer texto e só trariam artigo sem relação. */
 const STOP = new Set(("com como para por que uma uns umas não nao mais meu minha está esta estou isso esse essa sem dos das nos nas foi ser tem ter preciso quero gostaria novo nova novos novas parou funciona funcionar funcionando quando onde " +
@@ -44,7 +65,7 @@ export function searchTerms(q: string): string[] {
 
 @Injectable()
 export class KbService {
-  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService) {}
+  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly embeddings: Embeddings) {}
 
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
@@ -59,7 +80,11 @@ export class KbService {
       return tx.select({
         id: kbArticles.id, title: kbArticles.title, status: kbArticles.status, visibility: kbArticles.visibility, locale: kbArticles.locale,
         categoryName: serviceCategories.name, authorName: identities.name, updatedAt: kbArticles.updatedAt,
-      }).from(kbArticles).leftJoin(serviceCategories, eq(serviceCategories.id, kbArticles.categoryId)).leftJoin(identities, eq(identities.id, kbArticles.authorId))
+        // null = não se aplica: artigo fora do ar ou busca por sentido desligada.
+        index: this.embeddings.enabled
+          ? sql<"indexed" | "queued" | "retrying" | null>`CASE WHEN ${kbIndex.status} = 'indexed' THEN 'indexed' WHEN ${kbIndex.error} IS NOT NULL THEN 'retrying' WHEN ${kbIndex.status} IS NOT NULL THEN 'queued' END`
+          : sql<null>`NULL`,
+      }).from(kbArticles).leftJoin(kbIndex, eq(kbIndex.articleId, kbArticles.id)).leftJoin(serviceCategories, eq(serviceCategories.id, kbArticles.categoryId)).leftJoin(identities, eq(identities.id, kbArticles.authorId))
         .where(and(f.status ? eq(kbArticles.status, f.status) : undefined, like ? or(ilike(kbArticles.title, like), ilike(kbArticles.body, like)) : undefined))
         .orderBy(desc(kbArticles.updatedAt)).limit(200);
     });
@@ -105,18 +130,73 @@ export class KbService {
   }
 
   /**
-   * Artigos publicados que podem responder à pergunta. `client` = quem lê é o cliente: só o que foi liberado
-   * para clientes e vale para a empresa dele.
+   * Artigos publicados que podem responder à pergunta, por sentido e por palavras. `client` = quem lê é o cliente:
+   * só o que foi liberado para clientes e vale para a empresa dele. A regra entra nas duas buscas.
    */
-  search(ctx: TenantCtx, q: string, client?: { orgId: string | null }) {
+  async search(ctx: TenantCtx, q: string, client?: { orgId: string | null }): Promise<KbHit[]> {
+    const vector = await this.embeddings.query(q); // fora da transação: não segura conexão enquanto o modelo responde
     const terms = searchTerms(q);
-    if (!terms.length) return Promise.resolve([]);
-    const query = sql`to_tsquery('simple', ${terms.map((x) => `${x}:*`).join(" | ")})`;
-    const audience: SQL | undefined = client && and(eq(kbArticles.visibility, "public"),
-      client.orgId ? or(isNull(kbArticles.clientOrgId), eq(kbArticles.clientOrgId, client.orgId)) : isNull(kbArticles.clientOrgId));
-    return this.tx(ctx, (tx) => tx.select({ id: kbArticles.id, title: kbArticles.title, body: kbArticles.body, visibility: kbArticles.visibility, updatedAt: kbArticles.updatedAt })
-      .from(kbArticles).where(and(eq(kbArticles.status, "published"), audience, sql`${kbArticles.search} @@ ${query}`))
-      .orderBy(sql`ts_rank(${kbArticles.search}, ${query}) DESC`, desc(kbArticles.updatedAt)).limit(5));
+    if (!vector && !terms.length) return [];
+    const allowed = and(eq(kbArticles.status, "published"), client && and(eq(kbArticles.visibility, "public"),
+      client.orgId ? or(isNull(kbArticles.clientOrgId), eq(kbArticles.clientOrgId, client.orgId)) : isNull(kbArticles.clientOrgId)));
+    return this.tx(ctx, async (tx) => {
+      const query = sql`to_tsquery('simple', ${terms.map((x) => `${x}:*`).join(" | ")})`;
+      const byWords = terms.length ? await tx.select({ id: kbArticles.id }).from(kbArticles)
+        .where(and(allowed, sql`${kbArticles.search} @@ ${query}`))
+        .orderBy(sql`ts_rank(${kbArticles.search}, ${query}) DESC`, desc(kbArticles.updatedAt)).limit(CANDIDATES) : [];
+      const byMeaning = vector ? await this.nearest(tx, vector, allowed) : [];
+
+      const score = new Map<string, number>();
+      for (const list of [byWords, byMeaning]) list.forEach((h, i) => score.set(h.id, (score.get(h.id) ?? 0) + 1 / (RRF_K + i + 1)));
+      const ids = [...score].sort((a, b) => b[1] - a[1]).slice(0, MAX_HITS).map(([id]) => id);
+      if (!ids.length) return [];
+      const rows = await tx.select({ id: kbArticles.id, title: kbArticles.title, body: kbArticles.body, visibility: kbArticles.visibility, updatedAt: kbArticles.updatedAt })
+        .from(kbArticles).where(inArray(kbArticles.id, ids));
+      const long = rows.filter((r) => r.body.length > MAX_BODY).map((r) => r.id);
+      const passages = vector && long.length ? await this.passages(tx, vector, long) : new Map<string, string>();
+      return ids.flatMap((id) => {
+        const r = rows.find((x) => x.id === id);
+        if (!r) return [];
+        const near = byMeaning.find((x) => x.id === id);
+        return [{ ...r, body: passages.get(id) ?? r.body.slice(0, MAX_BODY), partial: r.body.length > MAX_BODY,
+          similarity: near ? Math.round(near.similarity * 100) / 100 : null, passage: near?.passage ?? null }];
+      });
+    });
+  }
+
+  private distance(vector: number[]) { return sql<number>`${kbChunks.embedding} <=> ${JSON.stringify(vector)}::vector`; }
+
+  /**
+   * Melhor trecho de cada artigo permitido. Compara com todos os trechos da organização (sem o índice HNSW): o índice
+   * é global e aplicaria o filtro de organização e público só depois de escolher os vizinhos, deixando resposta de fora.
+   */
+  private async nearest(tx: Tx, vector: number[], allowed: SQL | undefined) {
+    const d = this.distance(vector);
+    const best = tx.selectDistinctOn([kbChunks.articleId], { id: kbChunks.articleId, passage: kbChunks.content, distance: d.as("distance") })
+      .from(kbChunks).innerJoin(kbArticles, eq(kbArticles.id, kbChunks.articleId))
+      .where(and(eq(kbChunks.embeddingModel, this.embeddings.model), allowed)).orderBy(kbChunks.articleId, d).as("best");
+    const rows = await tx.select().from(best).where(sql`${best.distance} <= ${1 - this.embeddings.minScore}`).orderBy(asc(best.distance)).limit(CANDIDATES);
+    return rows.map((r) => ({ id: r.id, passage: r.passage, similarity: 1 - Number(r.distance) }));
+  }
+
+  /** Artigo longo: os trechos mais próximos da pergunta, na ordem do texto. */
+  private async passages(tx: Tx, vector: number[], ids: string[]) {
+    const out = new Map<string, string>();
+    for (const id of ids) {
+      const rows = await tx.select({ i: kbChunks.chunkIndex, content: kbChunks.content }).from(kbChunks)
+        .where(and(eq(kbChunks.articleId, id), eq(kbChunks.embeddingModel, this.embeddings.model))).orderBy(this.distance(vector)).limit(PASSAGES);
+      if (rows.length) out.set(id, rows.sort((a, b) => a.i - b.i).map((r) => r.content).join("\n[...]\n"));
+    }
+    return out;
+  }
+
+  /** Teste da busca na tela: o mesmo resultado que a IA recebe. Cliente = sem empresa definida, só o que vale para todas. */
+  async preview(ctx: TenantCtx, { q, audience }: SearchQuery) {
+    const hits = await this.search(ctx, q, audience === "client" ? { orgId: null } : undefined);
+    return {
+      semantic: this.embeddings.enabled,
+      items: hits.map((h) => ({ id: h.id, title: h.title, visibility: h.visibility, similarity: h.similarity, passage: (h.passage ?? h.body).slice(0, 400) })),
+    };
   }
 }
 
@@ -130,5 +210,12 @@ export class KbController {
   @Patch(":id") update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateArticleSchema)) b: UpdateArticle) { return this.svc.update(c, id, b); }
 }
 
-@Module({ imports: [AuthModule], controllers: [KbController], providers: [KbService, TenantGuard], exports: [KbService] })
+@Controller("kb/search")
+@Tenant(...STAFF)
+export class KbSearchController {
+  constructor(private readonly svc: KbService) {}
+  @Get() search(@Ctx() c: TenantCtx, @Query(new ZodPipe(searchSchema)) q: SearchQuery) { return this.svc.preview(c, q); }
+}
+
+@Module({ imports: [AuthModule], controllers: [KbController, KbSearchController], providers: [KbService, KbIndexer, Embeddings, TenantGuard], exports: [KbService] })
 export class KbModule {}
