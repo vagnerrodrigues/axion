@@ -252,34 +252,40 @@ export class TicketsService {
         if (linked.length !== ids.length) throw new BadRequestException({ code: "invalid_reference", field: "attachmentIds" });
       }
       await this.log(tx, ctx, "ticket.message_added", ticketId, { messageId: msg!.id, visibility: input.visibility, attachments: ids.length || undefined });
-      return msg!;
+      // Mesmo envio: o texto vira a descrição do apontamento (tudo ou nada).
+      const timeEntry = input.timeEntry
+        ? await this.addTimeInTx(tx, ctx, ticketId, { ...input.timeEntry, description: input.body.slice(0, 2000) })
+        : null;
+      return { ...msg!, timeEntry };
     });
   }
 
   addTime(ctx: TenantCtx, ticketId: string, input: CreateTimeEntry) {
-    return this.tx(ctx, async (tx) => {
-      const [t] = await tx.select({ id: tickets.id, clientOrgId: tickets.clientOrgId, contractId: tickets.contractId })
-        .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
-      if (!t) throw notFound("ticket");
-      let billRate: string | null = null;
-      if (t.contractId) {
-        const [c] = await tx.select({ hourlyRate: contracts.hourlyRate }).from(contracts).where(eq(contracts.id, t.contractId)).limit(1);
-        billRate = c?.hourlyRate ?? null;
-      }
-      // custo/hora vigente da pessoa fica gravado no apontamento (a margem histórica não muda se o custo mudar depois)
-      const [mc] = await tx.select({ hourlyCost: memberCosts.hourlyCost }).from(memberCosts).where(eq(memberCosts.identityId, ctx.identityId)).limit(1);
-      // Sem data: "hoje" no fuso da organização (não em UTC, que vira o dia às 21h em São Paulo).
-      const workDate = input.workDate ?? String(((await tx.execute(
-        sql`SELECT to_char(now() AT TIME ZONE timezone, 'YYYY-MM-DD') AS d FROM tenants WHERE id = ${ctx.tenantId}`,
-      )) as unknown as { d: string }[])[0]?.d ?? new Date().toISOString().slice(0, 10));
-      const [row] = await tx.insert(timeEntries).values({
-        tenantId: ctx.tenantId, identityId: ctx.identityId, ticketId, clientOrgId: t.clientOrgId, contractId: t.contractId,
-        workDate, minutes: input.minutes, billable: input.billable,
-        description: input.description, billRate, costRate: mc?.hourlyCost ?? null,
-      }).returning();
-      await this.log(tx, ctx, "time_entry.created", ticketId, { timeEntryId: row!.id, minutes: input.minutes, contractId: t.contractId });
-      return row!;
-    });
+    return this.tx(ctx, (tx) => this.addTimeInTx(tx, ctx, ticketId, input));
+  }
+
+  private async addTimeInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateTimeEntry) {
+    const [t] = await tx.select({ id: tickets.id, clientOrgId: tickets.clientOrgId, contractId: tickets.contractId })
+      .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+    if (!t) throw notFound("ticket");
+    let billRate: string | null = null;
+    if (t.contractId) {
+      const [c] = await tx.select({ hourlyRate: contracts.hourlyRate }).from(contracts).where(eq(contracts.id, t.contractId)).limit(1);
+      billRate = c?.hourlyRate ?? null;
+    }
+    // custo/hora vigente da pessoa fica gravado no apontamento (a margem histórica não muda se o custo mudar depois)
+    const [mc] = await tx.select({ hourlyCost: memberCosts.hourlyCost }).from(memberCosts).where(eq(memberCosts.identityId, ctx.identityId)).limit(1);
+    // Sem data: "hoje" no fuso da organização (não em UTC, que vira o dia às 21h em São Paulo).
+    const workDate = input.workDate ?? String(((await tx.execute(
+      sql`SELECT to_char(now() AT TIME ZONE timezone, 'YYYY-MM-DD') AS d FROM tenants WHERE id = ${ctx.tenantId}`,
+    )) as unknown as { d: string }[])[0]?.d ?? new Date().toISOString().slice(0, 10));
+    const [row] = await tx.insert(timeEntries).values({
+      tenantId: ctx.tenantId, identityId: ctx.identityId, ticketId, clientOrgId: t.clientOrgId, contractId: t.contractId,
+      workDate, minutes: input.minutes, billable: input.billable,
+      description: input.description, billRate, costRate: mc?.hourlyCost ?? null,
+    }).returning();
+    await this.log(tx, ctx, "time_entry.created", ticketId, { timeEntryId: row!.id, minutes: input.minutes, contractId: t.contractId });
+    return row!;
   }
 
   /**

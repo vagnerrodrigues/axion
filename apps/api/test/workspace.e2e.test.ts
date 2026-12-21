@@ -111,4 +111,19 @@ describe("Estação de trabalho do chamado", () => {
     await request(http).patch(`/v1/tickets/${ticketId}/time-entries/${old.body.id}`).set(A.auth).send({ minutes: 30 }).expect(409);
     await request(http).delete(`/v1/tickets/${ticketId}/time-entries/${old.body.id}`).set(A.auth).expect(409);
   });
+
+  it("mensagem com horas grava os dois no mesmo envio, ou nenhum", async () => {
+    const r = await request(http).post(`/v1/tickets/${ticketId}/messages`).set(tech)
+      .send({ body: "Ajustei o parâmetro fiscal e testei com o cliente.", visibility: "public", timeEntry: { minutes: 75, billable: false } }).expect(201);
+    expect(r.body.timeEntry).toMatchObject({ minutes: 75, billable: false, description: "Ajustei o parâmetro fiscal e testei com o cliente." });
+    const before = await request(http).get(`/v1/tickets/${ticketId}`).set(A.auth).expect(200);
+    // período de janeiro já fechado: o apontamento falha e a mensagem também não fica
+    await request(http).post(`/v1/tickets/${ticketId}/messages`).set(A.auth)
+      .send({ body: "Não deve ficar", timeEntry: { minutes: 30, workDate: "2026-01-20" } }).expect(409);
+    const after = await request(http).get(`/v1/tickets/${ticketId}`).set(A.auth).expect(200);
+    expect(after.body.messages).toHaveLength(before.body.messages.length);
+    expect(after.body.timeEntries).toHaveLength(before.body.timeEntries.length);
+    const plain = await request(http).post(`/v1/tickets/${ticketId}/messages`).set(A.auth).send({ body: "Só resposta" }).expect(201);
+    expect(plain.body.timeEntry).toBeNull();
+  });
 });

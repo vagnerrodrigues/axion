@@ -11,7 +11,7 @@ import { formatBytes, RichText, Segmented, useWhen } from "./parts";
 type Filter = "all" | "client" | "internal" | "activity";
 type Item =
   | { kind: "opening"; at: string; name: string }
-  | { kind: "message"; at: string; m: Message }
+  | { kind: "message"; at: string; m: Message; entry?: TimeEntry }
   | { kind: "activity"; at: string; e: TimeEntry };
 
 const COLLAPSE_AFTER = 8;
@@ -29,19 +29,27 @@ export function Timeline({ ticket, meId }: { ticket: TicketDetail; meId: string 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
     if (ticket.description) out.push({ kind: "opening", at: ticket.createdAt, name: ticket.contact?.name ?? t("requester") });
-    for (const m of ticket.messages) out.push({ kind: "message", at: m.createdAt, m });
-    for (const e of ticket.timeEntries) out.push({ kind: "activity", at: e.createdAt ?? `${e.workDate}T12:00:00`, e });
+    // Apontamento gravado junto com a mensagem (mesmo envio): vira etiqueta da mensagem, sem repetir o texto.
+    const used = new Set<string>();
+    for (const m of ticket.messages) {
+      const entry = ticket.timeEntries.find((e) => !used.has(e.id) && e.identityId === m.authorId && e.description === m.body.slice(0, 2000)
+        && e.createdAt && Math.abs(Date.parse(e.createdAt) - Date.parse(m.createdAt)) < 5_000);
+      if (entry) used.add(entry.id);
+      out.push({ kind: "message", at: m.createdAt, m, entry });
+    }
+    for (const e of ticket.timeEntries) if (!used.has(e.id)) out.push({ kind: "activity", at: e.createdAt ?? `${e.workDate}T12:00:00`, e });
     return out.sort((a, b) => a.at.localeCompare(b.at));
   }, [ticket, t]);
 
   const isClient = (i: Item) => i.kind === "opening" || (i.kind === "message" && i.m.visibility === "public");
+  const isActivity = (i: Item) => i.kind === "activity" || (i.kind === "message" && !!i.entry);
   const match = (i: Item) => filter === "all" || (filter === "client" ? isClient(i)
-    : filter === "internal" ? i.kind === "message" && i.m.visibility === "internal" : i.kind === "activity");
+    : filter === "internal" ? i.kind === "message" && i.m.visibility === "internal" : isActivity(i));
   const shown = items.filter(match);
   const hidden = !expanded && shown.length > COLLAPSE_AFTER ? shown.length - COLLAPSE_AFTER + 1 : 0;
   const visible = hidden ? shown.slice(hidden) : shown;
   const count = (f: Filter) => items.filter((i) => f === "all" || (f === "client" ? isClient(i)
-    : f === "internal" ? i.kind === "message" && i.m.visibility === "internal" : i.kind === "activity")).length;
+    : f === "internal" ? i.kind === "message" && i.m.visibility === "internal" : isActivity(i))).length;
 
   return (
     <Card className="p-5" aria-label={t("title")}>
@@ -75,6 +83,15 @@ export function Timeline({ ticket, meId }: { ticket: TicketDetail; meId: string 
               <Entry key={m.id} name={name} avatarName={m.authorName ?? name} role={t(`role.${m.authorType as "user"}`)} when={when(m.createdAt)} internal={internal}
                 tag={internal ? <Tag icon={Lock} tone="warning">{t("internal")}</Tag> : m.authorType !== "contact" ? <Tag icon={Globe}>{t("public")}</Tag> : null}>
                 <RichText text={m.body} />
+                {i.entry && (
+                  <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-ax-border bg-ax-bg px-2.5 py-1 text-xs text-ax-muted">
+                    <Timer aria-hidden className="size-3.5 text-ax-accent" />
+                    {t("loggedWith", { time: formatDuration(i.entry.minutes) })}
+                    <span className={`rounded-full px-1.5 py-px text-[11px] font-medium ${i.entry.billable ? "bg-ax-success/12 text-ax-success" : "bg-ax-surface-3 text-ax-muted"}`}>
+                      {t(i.entry.billable ? "billable" : "nonBillable")}
+                    </span>
+                  </p>
+                )}
                 {!!m.attachments?.length && (
                   <ul className="mt-2 flex flex-wrap gap-2">
                     {m.attachments.map((a) => (
