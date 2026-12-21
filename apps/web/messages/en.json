@@ -257,7 +257,8 @@
       "problems": "Problems",
       "changes": "Changes",
       "releases": "Releases",
-      "observability": "Observability"
+      "observability": "Observability",
+      "aiCenter": "AI Center"
     },
     "priority": {
       "critical": "Critical",
@@ -2071,6 +2072,207 @@
       "stale": "The ticket changed after this proposal. Ask again to use the current data.",
       "approvalPending": "This ticket is waiting for approval and cannot be completed yet.",
       "error": "Could not record the decision. Please try again."
+    }
+  },
+  "aiCenter": {
+    "title": "AI Center",
+    "lead": "What the AI did, how it turned out, how much it used and what it can do.",
+    "forbidden": "The AI Center is only for administrators and managers.",
+    "loadError": "Could not load. Try again.",
+    "demo": "Demo mode: the real AI is not turned on for this server yet. The numbers below cover demo runs only and are never mixed with real AI runs.",
+    "seconds": "{n, number, ::.0} s",
+    "tabs": {
+      "label": "AI Center sections",
+      "overview": "Overview",
+      "skills": "Skills",
+      "activity": "Activity"
+    },
+    "period": {
+      "label": "Period",
+      "days": "{n} days"
+    },
+    "kpi": {
+      "info": "How this is calculated",
+      "runs": "Runs",
+      "runsInfo": "Ticket analyses and assistant answers in the period.",
+      "people": "{n, plural, =0 {nobody used it} one {used by # person} other {used by # people}}",
+      "approval": "Approved proposals",
+      "approvalInfo": "Of the AI proposals someone decided on in the period, how many were approved.",
+      "decided": "{approved} of {total} decided",
+      "noDecisions": "No proposals decided in the period.",
+      "pending": "Awaiting decision",
+      "pendingInfo": "Ticket suggestions someone on the team needs to approve or discard. Proposals made in chat are not counted, because only the person in the conversation decides.",
+      "problems": "Failures and refusals",
+      "problemsInfo": "Runs that did not finish or that the AI declined to answer.",
+      "ofRuns": "{pct} of runs"
+    },
+    "chart": {
+      "title": "Runs per day",
+      "aria": "AI runs per day over the last {n} days",
+      "day": "Day",
+      "runs": "Runs",
+      "empty": "No runs in the period",
+      "emptyBody": "Analyze a ticket with AI or talk to the assistant to get started."
+    },
+    "engine": {
+      "title": "AI engine",
+      "state": {
+        "on": "On",
+        "demo": "Demo",
+        "off": "Off: the server key is not configured",
+        "module": "Off for your organization"
+      },
+      "model": "Model: {model}",
+      "daily": "Usage in the last 24 h",
+      "of": "{used, number} of {limit, number}",
+      "tokensIn": "Tokens read",
+      "tokensOut": "Tokens written",
+      "latency": "Average time",
+      "byModel": "Runs by model"
+    },
+    "errors": {
+      "title": "What went wrong",
+      "see": "See failures",
+      "count": "{n, plural, one {# time} other {# times}}, last on {when}",
+      "aborted": "The person stopped the answer",
+      "api_400": "The provider rejected the request format",
+      "api_401": "Invalid AI key",
+      "api_403": "AI key lacks permission",
+      "api_429": "Provider usage limit reached",
+      "api_500": "Internal error at the AI provider",
+      "api_529": "AI provider overloaded",
+      "other": "Error code: {code}",
+      "unknown": "Reason not provided"
+    },
+    "areas": {
+      "tickets": "Tickets",
+      "customers": "Companies and people",
+      "team": "Team",
+      "itsm": "ITSM",
+      "finance": "Contracts and profitability",
+      "ops": "Monitoring"
+    },
+    "autonomy": {
+      "reads": "Read only",
+      "proposes": "Proposes, you approve",
+      "acts": "Sets category itself, you approve the rest"
+    },
+    "skills": {
+      "count": "{n, plural, one {# skill} other {# skills}}",
+      "used": "{n, plural, =0 {none used} one {# used} other {# used}} in the last {days} days",
+      "managersOnly": "Managers only",
+      "uses": "{n, plural, one {# use} other {# uses}}",
+      "unused": "Not used in the period",
+      "approved": "{pct} approved over {n, plural, one {# decision} other {# decisions}}",
+      "since": "Since {date}",
+      "autoApplied": "{n, plural, one {# category set} other {# categories set}} without approval"
+    },
+    "activity": {
+      "skill": "Skill",
+      "status": "Status",
+      "all": "All",
+      "chat": "Assistant conversation",
+      "usedSkills": "Used: {list}",
+      "by": "Requested by {name}",
+      "automatic": "Automatic",
+      "confidence": "Confidence {pct}",
+      "tokens": "{n, number} tokens",
+      "demoTag": "Demo",
+      "more": "Load more",
+      "empty": "The AI has not been used in this organization yet.",
+      "noMatch": "No runs match these filters.",
+      "private": "Conversation text is private: only what was looked up and proposed appears here.",
+      "autoApplied": "Category set by the AI, without approval"
+    },
+    "runStatus": {
+      "pending": "Awaiting decision",
+      "succeeded": "Completed",
+      "failed": "Failed",
+      "refused": "Refused by the AI"
+    },
+    "actions": {
+      "triage": "Ticket suggestion:",
+      "create": "Proposal to open a ticket:",
+      "update": "Proposal to change a ticket:",
+      "other": "Proposal:"
+    },
+    "decision": {
+      "pending": "awaiting decision",
+      "approved": "approved",
+      "rejected": "discarded",
+      "expired": "replaced or cancelled",
+      "approvedBy": "approved by {name}",
+      "rejectedBy": "discarded by {name}"
+    },
+    "skill": {
+      "ticket_triage": {
+        "name": "Ticket triage",
+        "desc": "Suggests priority, type and category, summarizes the case and drafts a reply."
+      },
+      "propose_ticket": {
+        "name": "Propose a new ticket",
+        "desc": "Builds the ticket from the conversation. It only opens when the person confirms."
+      },
+      "propose_ticket_update": {
+        "name": "Propose a ticket change",
+        "desc": "Prepares a status, priority, type or assignee change for the person to confirm."
+      },
+      "operations_overview": {
+        "name": "Operations summary",
+        "desc": "Shows open, unassigned and past-SLA tickets, and what needs attention now."
+      },
+      "search_tickets": {
+        "name": "Search tickets",
+        "desc": "Finds tickets by keyword, number, company, status or assignee."
+      },
+      "get_ticket": {
+        "name": "Read a ticket",
+        "desc": "Opens the ticket with its conversation, contract and hours to summarize or suggest a reply."
+      },
+      "ticket_stats": {
+        "name": "Count and compare tickets",
+        "desc": "Totals, rankings and average resolution time by company, person, category or month."
+      },
+      "search_clients": {
+        "name": "Search companies",
+        "desc": "Finds clients by name, domain or tax ID."
+      },
+      "get_client": {
+        "name": "Read a company record",
+        "desc": "Looks up a client's people and contracts."
+      },
+      "search_people": {
+        "name": "Search people",
+        "desc": "Finds requesters by name, email, phone or company."
+      },
+      "list_team": {
+        "name": "Look up the team",
+        "desc": "Lists who is active and can take tickets."
+      },
+      "hours_stats": {
+        "name": "Add up hours",
+        "desc": "Logged hours by company, person or period. Non-managers only see their own."
+      },
+      "list_problems": {
+        "name": "Look up problems",
+        "desc": "Lists root causes and known errors."
+      },
+      "list_changes": {
+        "name": "Look up changes",
+        "desc": "Lists planned changes with risk and window."
+      },
+      "hour_banks": {
+        "name": "Look up hour banks",
+        "desc": "Balance, usage and contracts close to their limit."
+      },
+      "profitability": {
+        "name": "Analyze profitability",
+        "desc": "Revenue, cost and margin by company, without exposing cost per person."
+      },
+      "sefaz_status": {
+        "name": "Check SEFAZ",
+        "desc": "Availability of Brazil's e-invoice service by state, from the AXION monitor."
+      }
     }
   }
 }

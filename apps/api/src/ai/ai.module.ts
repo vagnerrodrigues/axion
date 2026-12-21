@@ -14,10 +14,12 @@ import { AssistantController } from "./assistant/assistant.controller.js";
 import { AssistantService } from "./assistant/assistant.service.js";
 import { AssistantQueries } from "./assistant/queries.js";
 import { AssistantTools } from "./assistant/tools.js";
+import { AiCenterController } from "./center/center.controller.js";
+import { AiCenterService } from "./center/center.service.js";
 
 @Module({
   imports: [AuthModule, DeskModule, BusinessModule, InsightsModule, ItsmModule, TeamModule, OpsModule],
-  controllers: [AiController, AssistantController],
-  providers: [AiGateway, AiService, AssistantService, AssistantTools, AssistantQueries, TenantGuard],
+  controllers: [AiController, AssistantController, AiCenterController],
+  providers: [AiGateway, AiService, AssistantService, AssistantTools, AssistantQueries, AiCenterService, TenantGuard],
 })
 export class AiModule {}

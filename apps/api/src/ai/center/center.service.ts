@@ -1,0 +1,165 @@
+import { Injectable } from "@nestjs/common";
+import { sql, type SQL } from "drizzle-orm";
+import { withContext, type Db, type Tx } from "@axion/db";
+import { mapDbError } from "../../common/errors.js";
+import type { TenantCtx } from "../../common/tenant.guard.js";
+import { InjectDb } from "../../db/db.module.js";
+import { AiGateway } from "../ai.gateway.js";
+import { AiService } from "../ai.service.js";
+import { AssistantTools } from "../assistant/tools.js";
+import type { RunsFilter } from "./center.controller.js";
+import { SKILL_ACTIONS, SKILLS, TRIAGE_SKILL } from "./skills.js";
+
+const PAGE = 30;
+type Row = Record<string, unknown>;
+const num = (v: unknown) => Number(v ?? 0);
+/** Mudança que a IA aplicou sem esperar aprovação, como a triagem automática registra na auditoria. */
+const AUTO = sql`e.actor_type = 'agent' AND e.action = 'ticket.updated' AND e.metadata->>'via' = 'ai_auto'`;
+const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
+
+/**
+ * Leitura de ai_runs e ai_approvals para a gestão. Nunca devolve texto de conversa nem o conteúdo de
+ * proposta feita no chat: a conversa é privada (ADR-011). Daqui saem só tipo, situação, consumo e autoria.
+ */
+@Injectable()
+export class AiCenterService {
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly gateway: AiGateway,
+    private readonly ai: AiService,
+    private readonly tools: AssistantTools,
+  ) {}
+
+  private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
+    return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
+  }
+
+  /** Demonstração e IA real nunca se misturam nos números: vale o modo em que o servidor está. */
+  private get demo() { return this.gateway.provider === "mock"; }
+  private scope(col: SQL) { return this.demo ? sql`${col} = 'mock'` : sql`${col} <> 'mock'`; }
+
+  async overview(ctx: TenantCtx, days: number) {
+    return this.tx(ctx, async (tx) => {
+      const rows = async (q: SQL) => (await tx.execute(q)) as unknown as Row[];
+      const one = async (q: SQL) => (await rows(q))[0] ?? {};
+      const usage = await this.ai.dailyUsage(tx, ctx);
+      const [t] = await rows(sql`SELECT timezone FROM tenants WHERE id = ${ctx.tenantId}`);
+      const zone = String(t?.timezone ?? "America/Sao_Paulo");
+      // Período em dias inteiros no fuso da organização, incluindo hoje.
+      const since = sql`((((now() AT TIME ZONE ${zone})::date - ${days - 1}::int)::timestamp) AT TIME ZONE ${zone})`;
+      const inScope = sql`r.tenant_id = ${ctx.tenantId} AND r.created_at >= ${since} AND ${this.scope(sql`r.provider`)}`;
+
+      const totals = await one(sql`
+        SELECT count(*) AS runs, count(*) FILTER (WHERE r.status = 'succeeded') AS succeeded,
+          count(*) FILTER (WHERE r.status = 'failed') AS failed, count(*) FILTER (WHERE r.status = 'refused') AS refused,
+          coalesce(sum(r.input_tokens), 0) AS input_tokens, coalesce(sum(r.output_tokens), 0) AS output_tokens,
+          round(avg(r.latency_ms) FILTER (WHERE r.status = 'succeeded')) AS avg_latency_ms, count(DISTINCT r.requested_by) AS people
+        FROM ai_runs r WHERE ${inScope}`);
+      const decisions = await one(sql`
+        SELECT count(*) FILTER (WHERE a.status = 'approved') AS approved, count(*) FILTER (WHERE a.status = 'rejected') AS rejected
+        FROM ai_approvals a JOIN ai_runs r ON r.tenant_id = a.tenant_id AND r.id = a.run_id WHERE ${inScope}`);
+      // Pendência é do momento, não do período. Proposta do chat só a dona da conversa decide, então fica fora.
+      const pending = await one(sql`SELECT count(*) AS n FROM ai_approvals WHERE tenant_id = ${ctx.tenantId} AND status = 'pending' AND target_type <> 'conversation'`);
+      const series = await rows(sql`
+        SELECT to_char(d.day, 'YYYY-MM-DD') AS day, count(r.id) AS runs, count(r.id) FILTER (WHERE r.status <> 'succeeded') AS unsuccessful
+        FROM generate_series((now() AT TIME ZONE ${zone})::date - ${days - 1}::int, (now() AT TIME ZONE ${zone})::date, interval '1 day') AS d(day)
+        LEFT JOIN ai_runs r ON (r.created_at AT TIME ZONE ${zone})::date = d.day::date AND ${inScope}
+        GROUP BY d.day ORDER BY d.day`);
+      const errors = await rows(sql`
+        SELECT r.error, count(*) AS n, max(r.created_at) AS last_at FROM ai_runs r
+        WHERE ${inScope} AND r.status <> 'succeeded' GROUP BY r.error ORDER BY n DESC, last_at DESC LIMIT 5`);
+      const models = await rows(sql`
+        SELECT r.model, count(*) AS n, sum(r.input_tokens + r.output_tokens) AS tokens FROM ai_runs r
+        WHERE ${inScope} GROUP BY r.model ORDER BY n DESC LIMIT 5`);
+
+      return {
+        status: { ...this.ai.status(), enabled: this.gateway.enabled && usage.moduleEnabled, moduleEnabled: usage.moduleEnabled },
+        demo: this.demo, days,
+        today: { used: usage.used, limit: usage.limit },
+        totals: {
+          runs: num(totals.runs), succeeded: num(totals.succeeded), failed: num(totals.failed), refused: num(totals.refused),
+          inputTokens: num(totals.input_tokens), outputTokens: num(totals.output_tokens),
+          avgLatencyMs: totals.avg_latency_ms == null ? null : num(totals.avg_latency_ms), people: num(totals.people),
+        },
+        decisions: { approved: num(decisions.approved), rejected: num(decisions.rejected), pending: num(pending.n) },
+        series: series.map((s) => ({ day: String(s.day), runs: num(s.runs), unsuccessful: num(s.unsuccessful) })),
+        errors: errors.map((e) => ({ error: e.error as string | null, count: num(e.n), lastAt: iso(e.last_at) })),
+        models: models.map((m) => ({ model: String(m.model), count: num(m.n), tokens: num(m.tokens) })),
+      };
+    });
+  }
+
+  /** Catálogo de habilidades com o uso no período. Restrição de papel sai da própria caixa de ferramentas. */
+  async skills(ctx: TenantCtx, days: number) {
+    const open = new Set(this.tools.toolbox({ ...ctx, role: "technician" }).specs.map((s) => s.name));
+    return this.tx(ctx, async (tx) => {
+      const since = sql`now() - make_interval(days => ${days}::int)`;
+      const base = sql`r.tenant_id = ${ctx.tenantId} AND r.created_at >= ${since} AND ${this.scope(sql`r.provider`)}`;
+      const uses = (await tx.execute(sql`
+        SELECT u.skill, count(*) AS n, max(r.created_at) AS last_at FROM ai_runs r
+        CROSS JOIN LATERAL (
+          SELECT ${TRIAGE_SKILL}::text AS skill WHERE r.kind = 'ticket_triage'
+          UNION ALL
+          SELECT jsonb_array_elements_text(r.output->'tools') WHERE r.kind = 'assistant_chat' AND jsonb_typeof(r.output->'tools') = 'array'
+        ) u WHERE ${base} GROUP BY u.skill`)) as unknown as Row[];
+      const decided = (await tx.execute(sql`
+        SELECT a.action, count(*) FILTER (WHERE a.status = 'approved') AS approved, count(*) FILTER (WHERE a.status = 'rejected') AS rejected
+        FROM ai_approvals a JOIN ai_runs r ON r.tenant_id = a.tenant_id AND r.id = a.run_id WHERE ${base} GROUP BY a.action`)) as unknown as Row[];
+      const [auto] = (await tx.execute(sql`
+        SELECT count(*) AS n FROM audit_events e JOIN ai_runs r ON r.tenant_id = e.tenant_id AND r.id::text = e.metadata->>'runId'
+        WHERE e.tenant_id = ${ctx.tenantId} AND e.created_at >= ${since} AND ${AUTO} AND ${base}`)) as unknown as Row[];
+      // Lido pelo JSON da linha para valer também em banco sem a coluna (ela chega com a triagem automática).
+      const [mode] = (await tx.execute(sql`SELECT to_jsonb(t)->>'ai_triage_mode' AS mode FROM tenants t WHERE t.id = ${ctx.tenantId}`)) as unknown as Row[];
+      return {
+        demo: this.demo, days,
+        items: SKILLS.map((s) => {
+          const u = uses.find((x) => x.skill === s.key);
+          const d = decided.find((x) => x.action === SKILL_ACTIONS[s.key]);
+          return {
+            ...s, autonomy: s.key === TRIAGE_SKILL && mode?.mode === "auto_category" ? "acts" as const : s.autonomy,
+            autoApplied: s.key === TRIAGE_SKILL ? num(auto?.n) : 0, managersOnly: s.source === "assistant" && !open.has(s.key), uses: num(u?.n), lastUsedAt: iso(u?.last_at),
+            decisions: s.autonomy === "reads" ? null : { approved: num(d?.approved), rejected: num(d?.rejected) },
+          };
+        }),
+      };
+    });
+  }
+
+  async runs(ctx: TenantCtx, f: RunsFilter) {
+    const w: SQL[] = [sql`r.tenant_id = ${ctx.tenantId}`];
+    if (f.before) w.push(sql`r.id < ${f.before}::uuid`);
+    // Mesma conta do indicador "esperando decisão": proposta do chat fica fora, porque só a dona da conversa decide.
+    if (f.status === "pending")
+      w.push(sql`EXISTS (SELECT 1 FROM ai_approvals p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id AND p.status = 'pending' AND p.target_type <> 'conversation')`);
+    else if (f.status) w.push(sql`r.status = ${f.status}`);
+    if (f.skill === TRIAGE_SKILL) w.push(sql`r.kind = 'ticket_triage'`);
+    else if (f.skill) w.push(sql`r.kind = 'assistant_chat' AND r.output->'tools' @> ${JSON.stringify([f.skill])}::jsonb`);
+    return this.tx(ctx, async (tx) => {
+      const rows = (await tx.execute(sql`
+        SELECT r.id, r.kind, r.status, r.error, r.provider, r.model, r.prompt_version, r.input_tokens, r.output_tokens, r.latency_ms, r.created_at,
+          i.name AS requested_by, t.id AS ticket_id, t.number AS ticket_number, t.subject AS ticket_subject,
+          CASE WHEN r.kind = 'assistant_chat' THEN r.output->'tools' END AS tools,
+          CASE WHEN r.kind = 'ticket_triage' THEN r.output->'confidence' END AS confidence,
+          (SELECT jsonb_agg(jsonb_build_object('action', a.action, 'status', a.status, 'decidedBy', di.name, 'decidedAt', a.decided_at) ORDER BY a.id)
+             FROM ai_approvals a LEFT JOIN identities di ON di.id = a.decided_by
+             WHERE a.tenant_id = r.tenant_id AND a.run_id = r.id) AS approvals,
+          r.target_type = 'ticket' AND EXISTS (SELECT 1 FROM audit_events e WHERE e.tenant_id = r.tenant_id AND e.created_at >= r.created_at
+             AND e.created_at < r.created_at + interval '1 hour' AND ${AUTO} AND e.metadata->>'runId' = r.id::text) AS auto_applied
+        FROM ai_runs r
+        LEFT JOIN identities i ON i.id = r.requested_by
+        LEFT JOIN tickets t ON t.tenant_id = r.tenant_id AND r.target_type = 'ticket' AND t.id = r.target_id
+        WHERE ${sql.join(w, sql` AND `)}
+        ORDER BY r.id DESC LIMIT ${PAGE + 1}`)) as unknown as Row[];
+      const items = rows.slice(0, PAGE).map((r) => ({
+        id: String(r.id), kind: String(r.kind), status: r.status as "succeeded" | "failed" | "refused", error: r.error as string | null,
+        demo: r.provider === "mock", model: String(r.model), promptVersion: String(r.prompt_version),
+        inputTokens: num(r.input_tokens), outputTokens: num(r.output_tokens), latencyMs: num(r.latency_ms), createdAt: iso(r.created_at),
+        requestedBy: r.requested_by as string | null,
+        ticket: r.ticket_id ? { id: String(r.ticket_id), number: num(r.ticket_number), subject: String(r.ticket_subject) } : null,
+        tools: Array.isArray(r.tools) ? r.tools as string[] : [], confidence: typeof r.confidence === "number" ? r.confidence : null,
+        autoApplied: r.auto_applied === true, approvals: (r.approvals ?? []) as { action: string; status: string; decidedBy: string | null; decidedAt: string | null }[],
+      }));
+      return { items, next: rows.length > PAGE ? items.at(-1)!.id : null };
+    });
+  }
+}
