@@ -2,7 +2,8 @@
 
 import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, Sparkles, X } from "lucide-react";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { AxionMark } from "@/components/auth/AxionMark";
 import { AxionLogo } from "@/components/shell/AxionLogo";
 import { Sidebar } from "@/components/shell/Sidebar";
@@ -29,6 +30,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const locale = useLocale();
   const [failed, setFailed] = useState<false | "error" | "busy">(false);
   const [drawer, setDrawer] = useState(false);
+  const [assistant, setAssistant] = useState(false);
+  const tas = useTranslations("assistant");
+  // Assistente: equipe da organização. O modo suporte é só leitura e não conversa em nome do cliente.
+  const hasAssistant = !!me?.tenant && me.role !== "requester" && !me.support;
 
   useEffect(() => {
     let alive = true;
@@ -47,6 +52,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [drawer]);
+
+  // Ctrl/⌘ J abre e fecha o assistente em qualquer tela.
+  useEffect(() => {
+    if (!hasAssistant) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "j") { e.preventDefault(); setAssistant((o) => !o); }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [hasAssistant]);
 
   useEffect(() => {
     if (me && !me.tenant && !MASTER_PATHS.some((x) => pathname.startsWith(x))) router.replace("/platform");
@@ -91,13 +106,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">
         <aside className="sticky top-0 hidden h-dvh w-[var(--ax-sidebar-w)] shrink-0 border-r border-ax-border bg-ax-sidebar md:block">
-          <Sidebar me={me} onSignOut={signOut} />
+          <Sidebar me={me} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant} />
         </aside>
         {drawer && (
           <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label={t("menu")}>
             <button type="button" aria-label={t("close")} className="ax-enter absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawer(false)} />
             <aside className="ax-enter absolute inset-y-0 left-0 w-[min(85vw,var(--ax-sidebar-w))] border-r border-ax-border bg-ax-sidebar shadow-ax-pop">
-              <Sidebar me={me} onSignOut={signOut} onNavigate={() => setDrawer(false)} />
+              <Sidebar me={me} onSignOut={signOut} onNavigate={() => setDrawer(false)}
+                onAssistant={hasAssistant ? () => { setDrawer(false); setAssistant(true); } : undefined} assistantOpen={assistant} />
             </aside>
           </div>
         )}
@@ -108,6 +124,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               {drawer ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
             <AxionLogo size={22} />
+            {hasAssistant && (
+              <button type="button" onClick={() => setAssistant(true)} aria-expanded={assistant}
+                className="ml-auto inline-flex h-9 items-center gap-2 rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-3 text-sm font-medium text-ax-text">
+                <Sparkles aria-hidden className="size-4 text-ax-accent" />{tas("open")}
+              </button>
+            )}
           </div>
           {me.support && (
             <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-accent/50 bg-ax-accent/15 px-6 py-2 text-sm">
@@ -123,6 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           {children}
         </div>
+        {hasAssistant && <AssistantPanel open={assistant} onClose={() => setAssistant(false)} />}
       </div>
     </MeContext.Provider>
   );

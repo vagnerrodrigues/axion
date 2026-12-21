@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Users, type LucideIcon,
+  Activity, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -55,7 +55,9 @@ export function navFor(me: Me): NavGroup[] {
 
 export const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
-export function Sidebar({ me, onSignOut, onNavigate }: { me: Me; onSignOut: () => void; onNavigate?: () => void }) {
+export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen }:
+  { me: Me; onSignOut: () => void; onNavigate?: () => void; onAssistant?: () => void; assistantOpen?: boolean }) {
+  const tas = useTranslations("assistant");
   const t = useTranslations("desk.nav");
   const ta = useTranslations("app");
   const pathname = usePathname();
@@ -70,6 +72,16 @@ export function Sidebar({ me, onSignOut, onNavigate }: { me: Me; onSignOut: () =
         </Link>
         {me.tenant && <p className="mt-2 truncate text-xs text-ax-subtle" title={me.tenant.name}>{me.tenant.name}</p>}
       </div>
+
+      {onAssistant && (
+        <div className="px-3 pb-5">
+          <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} aria-keyshortcuts="Control+J Meta+J"
+            className="flex h-11 w-full items-center gap-2.5 rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-3 text-sm font-medium transition-colors duration-150 ease-ax hover:border-ax-accent/70 hover:bg-ax-accent/15">
+            <Sparkles aria-hidden className="size-[18px] text-ax-accent" strokeWidth={1.9} /><span className="whitespace-nowrap">{tas("open")}</span>
+            <kbd className="ml-auto hidden whitespace-nowrap rounded border border-ax-border px-1 text-[10px] font-medium text-ax-muted md:inline">Ctrl J</kbd>
+          </button>
+        </div>
+      )}
 
       <nav aria-label={t("menu")} className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {groups.map((g) => (

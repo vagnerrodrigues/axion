@@ -1,14 +1,23 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
 import { TenantGuard } from "../common/tenant.guard.js";
+import { BusinessModule } from "../business/business.module.js";
+import { InsightsModule } from "../insights/insights.module.js";
+import { ItsmModule } from "../itsm/itsm.module.js";
+import { OpsModule } from "../ops/ops.js";
+import { TeamModule } from "../team/team.module.js";
 import { DeskModule } from "../desk/desk.module.js";
 import { AiController } from "./ai.controller.js";
 import { AiGateway } from "./ai.gateway.js";
 import { AiService } from "./ai.service.js";
+import { AssistantController } from "./assistant/assistant.controller.js";
+import { AssistantService } from "./assistant/assistant.service.js";
+import { AssistantQueries } from "./assistant/queries.js";
+import { AssistantTools } from "./assistant/tools.js";
 
 @Module({
-  imports: [AuthModule, DeskModule],
-  controllers: [AiController],
-  providers: [AiGateway, AiService, TenantGuard],
+  imports: [AuthModule, DeskModule, BusinessModule, InsightsModule, ItsmModule, TeamModule, OpsModule],
+  controllers: [AiController, AssistantController],
+  providers: [AiGateway, AiService, AssistantService, AssistantTools, AssistantQueries, TenantGuard],
 })
 export class AiModule {}

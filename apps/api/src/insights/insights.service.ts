@@ -62,7 +62,7 @@ export class InsightsService {
           coalesce(sum(minutes) FILTER (WHERE work_date >= ${b!.month_date} AND billable), 0)   AS month_billable,
           coalesce(sum(minutes) FILTER (WHERE work_date >= ${b!.month_date} AND identity_id = ${ctx.identityId}), 0) AS month_mine
         FROM time_entries`);
-      const [ai] = await rows(sql`SELECT count(*) AS pending FROM ai_approvals WHERE status = 'pending'`);
+      const [ai] = await rows(sql`SELECT count(*) AS pending FROM ai_approvals WHERE status = 'pending' AND target_type <> 'conversation'`);
 
       // Últimos 90 dias por dia (fuso da organização): abertos, resolvidos, horas e backlog no fim do dia.
       // Backlog = criados até o fim do dia e ainda sem resolução nele (cancelados ficam fora: não guardam quando).

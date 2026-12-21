@@ -35,7 +35,7 @@ export function Cockpit() {
   }, []);
 
   return (
-    <main className="relative mx-auto w-full max-w-[1480px] overflow-x-clip px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+    <main className="@container relative mx-auto w-full max-w-[1480px] overflow-x-clip px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pt-8">
       <DashboardHeader name={me.identity.name.split(" ")[0]!} data={d} />
 
       {failed && !d && (
@@ -49,11 +49,11 @@ export function Cockpit() {
         <div className="ax-enter space-y-5">
           {d.tickets.total === 0 && d.clients.total === 0 && <FirstSteps />}
           <Kpis d={d} />
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-5 @min-[800px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
             <EvolutionPanel history={d.history} />
             <PriorityPanel byPriority={d.tickets.byPriority} />
           </div>
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-5 @min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
             <AttentionPanel items={d.attention} />
             <TopClientsPanel clients={d.topClients} />
           </div>
@@ -81,7 +81,7 @@ function Kpis({ d }: { d: Data }) {
   const infoLabel = t("kpi.about");
 
   return (
-    <section aria-label={t("kpis")} className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 2xl:grid-cols-6">
+    <section aria-label={t("kpis")} className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 @min-[1200px]:grid-cols-6">
       <KpiCard tone="accent" icon={Headset} href="/tickets" label={t("open")} value={d.tickets.open} infoLabel={infoLabel}
         info={t("kpi.openInfo")} sub={t("unassigned", { n: d.tickets.unassigned })}
         delta={<Delta stacked onAccent value={rel(today?.backlog, yesterday?.backlog)} good="down" label={t("vsYesterday")} />}
@@ -114,14 +114,14 @@ function Kpis({ d }: { d: Data }) {
 function DashboardSkeleton() {
   return (
     <div className="space-y-5" aria-busy="true">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 @min-[1200px]:grid-cols-6">
         {Array.from({ length: 6 }, (_, i) => <KpiSkeleton key={i} />)}
       </div>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 @min-[800px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <Card className="p-5"><Skeleton className="h-5 w-48" /><Skeleton className="mt-6 h-[232px] w-full" /></Card>
         <Card className="p-5"><Skeleton className="h-5 w-32" /><div className="mt-6 flex items-center gap-6"><Skeleton className="size-44 rounded-full" /><div className="flex-1 space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-4 w-full" />)}</div></div></Card>
       </div>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 @min-[900px]:grid-cols-2">
         {[0, 1].map((k) => (
           <Card key={k} className="space-y-4 p-5"><Skeleton className="h-5 w-40" />{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9 w-full" />)}</Card>
         ))}

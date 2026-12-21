@@ -80,10 +80,10 @@ export function PriorityPanel({ byPriority }: { byPriority: Cockpit["tickets"]["
       {total === 0 ? (
         <EmptyState icon={Inbox} title={t("prioritiesEmpty")} body={t("prioritiesEmptyBody")} />
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-5 py-4 sm:flex-row sm:justify-around">
+        <div className="flex flex-1 flex-wrap items-center justify-center gap-5 py-4">
           <DonutChart size={168} slices={slices} active={active} onActive={setActive} ariaLabel={t("prioritiesAria", { n: total })}
             center={<span><b className="block text-[30px] font-semibold leading-none tabular-nums">{total}</b><span className="mt-1 block text-xs text-ax-muted">{t("activeTotal")}</span></span>} />
-          <ul className="w-full max-w-60 flex-1 space-y-1">
+          <ul className="min-w-48 max-w-60 flex-1 space-y-1">
             {slices.map((s) => (
               <li key={s.key}>
                 <button type="button" onPointerEnter={() => setActive(s.key)} onPointerLeave={() => setActive(null)}

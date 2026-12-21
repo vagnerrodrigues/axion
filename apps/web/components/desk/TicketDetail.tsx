@@ -8,6 +8,7 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
+import { DATA_CHANGED } from "@/lib/assistant/api";
 import { api, ApiError, PRIORITIES, type Contact, type Person, type Priority, type Team, type TicketDetail as T, type Usage } from "@/lib/desk/api";
 import { AiPanel } from "./AiPanel";
 import { useMe } from "./AppShell";
@@ -77,7 +78,8 @@ export function TicketDetail({ id }: { id: string }) {
     const tick = () => { if (document.visibilityState === "visible") api.get<T>(`tickets/${id}`).then(apply, () => {}); };
     const timer = setInterval(tick, POLL_MS);
     document.addEventListener("visibilitychange", tick);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+    addEventListener(DATA_CHANGED, tick); // alteração confirmada no assistente
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); removeEventListener(DATA_CHANGED, tick); };
   }, [id, apply]);
 
   /** Alteração com trava otimista; em conflito recarrega e avisa. */

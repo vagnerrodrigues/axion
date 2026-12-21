@@ -5,5 +5,5 @@ import { GovernanceController, GovernanceService } from "./governance.js";
 import { TeamController } from "./team.controller.js";
 import { TeamService } from "./team.service.js";
 
-@Module({ imports: [AuthModule], controllers: [TeamController, GovernanceController], providers: [TeamService, GovernanceService, TenantGuard] })
+@Module({ imports: [AuthModule], controllers: [TeamController, GovernanceController], providers: [TeamService, GovernanceService, TenantGuard], exports: [TeamService] })
 export class TeamModule {}

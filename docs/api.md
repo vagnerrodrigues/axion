@@ -40,6 +40,17 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | POST | /v1/ai/approvals/:id/approve | equipe | Aplica a sugestão no chamado (mesma transação, auditado) |
 | POST | /v1/ai/approvals/:id/reject | equipe | Descarta a sugestão. `{ reason? }` |
 
+### Assistente em linguagem natural (ADR-011)
+
+| Método | Rota | Quem | O quê |
+|---|---|---|---|
+| POST | /v1/ai/assistant/messages | equipe | `{ message, conversationId?, locale?, page? }`. Responde em `text/event-stream`: `start`, `tool`, `text`, `done` (mensagem gravada, com `refs` e `proposals`) ou `error`. Fechar a conexão interrompe a IA. Antes do fluxo: 403 `module_disabled`, 404, 429 `ai_quota`, 503 `ai_disabled` |
+| GET | /v1/ai/assistant/conversations | equipe | Últimas 50 conversas da própria pessoa |
+| GET | /v1/ai/assistant/conversations/:id | dona | Mensagens com fontes e propostas |
+| DELETE | /v1/ai/assistant/conversations/:id | dona | Apaga a conversa e cancela propostas pendentes |
+
+Propostas do assistente usam `/v1/ai/approvals/:id/approve` e `/reject`, só pela dona da conversa. 409 `proposal_stale`: o chamado mudou depois da proposta.
+
 ## Insights
 
 | Método | Rota | Quem | O quê |

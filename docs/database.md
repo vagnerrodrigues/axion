@@ -44,6 +44,7 @@ erDiagram
 | Chamados | `ticket_counters`, `tickets`, `ticket_messages`, `ticket_attachments` | Número sequencial por tenant, SLA, CSAT, triagem da IA, tags, campos customizados |
 | Horas | `time_entries` | Apontamento com custo/hora e valor/hora: consumo do contrato e margem por cliente |
 | Conhecimento | `kb_articles`, `kb_chunks` | Base de conhecimento com busca textual e vetorial (1024 dim.) para o RAG |
+| Assistente | `ai_conversations`, `ai_messages` | Conversa privada: a RLS exige tenant **e** identidade (ADR-011) |
 | Auditoria | `audit_events` (+ partições) | Append-only, pessoas, agentes de IA, contatos e sistema |
 
 ## Regras de modelagem

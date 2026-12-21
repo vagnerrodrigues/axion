@@ -1,0 +1,71 @@
+import { API_INIT, API_URL } from "@/lib/auth/adapter";
+import { ApiError, type Priority, type Status } from "@/lib/desk/api";
+import { splitEvents, type Ref } from "./text";
+
+type Change<T> = { from: T; to: T };
+interface ProposalBase { id: string; status: "pending" | "approved" | "rejected" | "expired"; result: { ticketId: string; number: number } | null }
+export type Proposal = ProposalBase & (
+  | {
+    action: "assistant.create_ticket";
+    payload: {
+      ticket: { subject: string; description?: string; type: string; priority: Priority };
+      names: { client: string | null; contact: string | null; assignee: string | null };
+    };
+  }
+  | {
+    action: "assistant.update_ticket";
+    payload: {
+      ticketId: string; number: number; subject: string;
+      changes: { status?: Change<Status>; priority?: Change<Priority>; type?: Change<string>; assigneeId?: Change<string | null> };
+      names: { assigneeFrom: string | null; assigneeTo: string | null };
+    };
+  });
+export interface AssistantMessage {
+  id: string; role: "user" | "assistant"; content: string; createdAt?: string;
+  meta: { status?: "ok" | "failed" | "refused"; error?: string; tools?: string[]; refs?: Ref[] };
+  proposals: Proposal[];
+}
+export interface ConversationSummary { id: string; title: string; updatedAt: string }
+export interface AiStatus { enabled: boolean; moduleEnabled: boolean; provider: "anthropic" | "mock" | "off" }
+
+export type AssistantEvent =
+  | { type: "start"; conversationId: string; title: string }
+  | { type: "tool"; name: string }
+  | { type: "text"; delta: string }
+  | { type: "done"; message: AssistantMessage }
+  | { type: "error"; code: string };
+
+/** Avisa as telas abertas que um dado mudou pela conversa (ex.: o chamado que está na tela). */
+export const DATA_CHANGED = "axion:data-changed";
+
+/** Envia a pergunta e entrega os eventos conforme chegam. Sem `done` nem `error`, a conexão caiu. */
+export async function sendMessage(body: { message: string; conversationId?: string; locale: string; page?: string },
+  onEvent: (e: AssistantEvent) => void, signal: AbortSignal) {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/v1/ai/assistant/messages`, { ...API_INIT, method: "POST", body: JSON.stringify(body), signal });
+  } catch {
+    throw new ApiError(0, "network", null);
+  }
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, (data as { code?: string }).code ?? "error", data);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "", finished = false;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const { events, rest } = splitEvents(buffer + value);
+      buffer = rest;
+      for (const e of events as AssistantEvent[]) {
+        if (e.type === "done" || e.type === "error") finished = true;
+        onEvent(e);
+      }
+    }
+  } catch {
+    throw new ApiError(0, "network", null);
+  }
+  if (!finished) throw new ApiError(0, "network", null);
+}

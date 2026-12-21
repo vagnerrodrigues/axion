@@ -14,6 +14,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | 1 | Equipe e administração | convite de usuários, papéis, perfil (idioma/fuso), times/filas, categorias, MFA TOTP, sessão em cookie httpOnly, Console da plataforma | ✓ |
 | 2 | Canais | portal do cliente (solicitante) ✓: convite pela ficha da pessoa, meus chamados, abrir chamado, conversa pública, catálogo; anexos, e-mail de entrada e saída, notificações ○ | ▶ |
 | 3 | Conhecimento | base de conhecimento (3 idiomas), CSAT ao fechar | ○ |
+| — | Assistente em linguagem natural | conversa com a IA em qualquer tela, com consulta aos dados e propostas de chamado com confirmação (antecipado do bloco 11) | ✓ |
 | 4 | IA com fontes | RAG (artigos + chamados resolvidos), resposta com fontes, resumo, custo por tenant, conjunto de avaliação | ○ |
 | 5 | Automação | Flow persistido (escalonamento de SLA, aprovação de IA) em fila, webhooks, tokens de API, OpenAPI | ○ |
 | 6 | Insights e governança | relatório mensal por cliente, margem, tempos de atendimento, tela de auditoria | ○ |
