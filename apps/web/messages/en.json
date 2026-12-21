@@ -653,71 +653,39 @@
       "yesterday": "Yesterday, {time}",
       "noClient": "No company",
       "noContact": "No person",
-      "priority": "Priority",
-      "status": "Status",
-      "assignee": "Assignee",
       "sidebar": "Ticket context",
       "draftApplied": "Suggested reply copied into the reply box. Review it before sending.",
       "saved": {
         "status": "Status updated.",
         "priority": "Priority updated.",
         "assignee": "Assignee updated.",
-        "contact": "Ticket person updated."
+        "contact": "Ticket person updated.",
+        "team": "Team updated."
       },
       "actions": {
-        "assignee": "Change assignee",
-        "priority": "Change priority",
         "more": "More actions",
         "pending": "Wait for customer",
-        "resolve": "Mark as resolved",
         "reopen": "Reopen ticket",
         "copyLink": "Copy ticket link",
         "copyNumber": "Copy number and title",
         "copied": "Copied.",
         "copyError": "Couldn't copy.",
         "openClient": "Open company",
-        "reload": "Reload"
-      },
-      "kpi": {
-        "hours": "Hours logged · {billable} billable",
-        "sla": "Time to resolution",
-        "slaPaused": "SLA paused",
-        "noSla": "No SLA",
-        "slaBreached": "Breached",
-        "slaMet": "Met",
-        "slaMissed": "Missed",
-        "firstDone": "1st response on time",
-        "firstLate": "1st response late",
-        "firstPending": "To 1st response",
-        "contract": "Contract usage",
-        "noContract": "No contract"
+        "reload": "Reload",
+        "transfer": "Transfer",
+        "toPerson": "To a person",
+        "toTeam": "Team {name}",
+        "note": "Add note",
+        "finish": "Resolve",
+        "priorityTo": "Priority:"
       },
       "history": {
-        "title": "Ticket history",
-        "filter": "Filter history",
-        "filters": {
-          "all": "All",
-          "client": "Customer",
-          "internal": "Internal",
-          "activity": "Activities"
-        },
-        "empty": "Nothing in this filter yet.",
-        "showEarlier": "Show {n} earlier interactions",
-        "requester": "Requester",
-        "opening": "Opened",
-        "internal": "Internal note",
-        "public": "Public reply",
-        "you": "You",
         "role": {
           "user": "Team",
           "agent": "AI agent",
           "system": "System",
           "contact": "Customer"
-        },
-        "activity": "<b>{name}</b> logged <b>{time}</b>",
-        "billable": "Billable",
-        "nonBillable": "Non-billable",
-        "loggedWith": "{time} logged"
+        }
       },
       "entries": {
         "title": "Time entries",
@@ -747,7 +715,7 @@
         "error": "Couldn't save the time entry."
       },
       "manage": {
-        "title": "Ticket management",
+        "title": "Status and priority",
         "status": "Status",
         "priority": "Priority",
         "assignee": "Assignee",
@@ -762,10 +730,13 @@
         "answered": "Answered {at}",
         "pendingUntil": "By {at}",
         "noSla": "No SLA",
-        "paused": "SLA paused while waiting."
+        "paused": "SLA paused while waiting.",
+        "ownerTitle": "Owner and team",
+        "team": "Team",
+        "noTeam": "No team"
       },
       "relation": {
-        "title": "Company and person",
+        "title": "Customer information",
         "noClient": "No company linked.",
         "noContact": "No person linked.",
         "vip": "VIP person",
@@ -775,66 +746,41 @@
         "alert": {
           "warning": "Contract above 80% of its hours.",
           "exceeded": "Contract hours exceeded."
-        }
-      },
-      "hours": {
-        "title": "Hours summary",
-        "total": "Total logged",
-        "billable": "Billable",
-        "nonBillable": "Non-billable",
-        "mine": "Your entries"
+        },
+        "taxId": "Tax ID {id}"
       },
       "approvalPending": "Request awaiting approval: it can't be resolved yet.",
       "composer": {
-        "title": "Reply and log",
+        "title": "Reply",
         "mode": "Entry type",
         "modes": {
-          "public": "Reply to customer",
+          "public": "Public reply",
           "internal": "Internal note",
-          "hours": "Hours only"
+          "hours": "Time only"
         },
         "hintReply": "The customer will see this message",
         "hintNote": "Visible to the team only",
         "hintHours": "Sends no message: logs the work only",
-        "placeholderReply": "Write your reply to the customer. If you enter the time on the right, this text also becomes the time entry description…",
-        "placeholderNote": "Record what was done or agreed (team only). Enter the time on the right to log the hours…",
+        "placeholderReply": "Type your message...",
+        "placeholderNote": "Type an internal note (team only)...",
         "placeholderHours": "Describe what was done, analyses performed, adjustments applied or guidance given...",
         "text": "Entry text",
         "bold": "Bold",
         "italic": "Italic",
-        "list": "List",
         "code": "Code",
         "attach": "Attach file",
         "removeFile": "Remove {name}",
         "tooLarge": "larger than 15 MB",
         "tooMany": "Up to {n} attachments per message.",
         "uploadError": "failed",
-        "footMessage": "With a time entered, the message and the time entry are saved together.",
-        "footHours": "Saves the time entry on the ticket, with no message.",
         "time": "Time worked",
-        "optional": "(optional)",
-        "timePlaceholder": "e.g. 1h30",
-        "timeHint": "Accepts 1h30, 1:30, 45min or 1.5h",
-        "timeHintOptional": "Leave blank to send the message only",
-        "parsed": "Will be logged as {time}",
-        "clearTime": "Clear time",
-        "more": "15 more minutes",
-        "less": "15 fewer minutes",
-        "billing": "Billing",
         "billable": "Billable",
         "nonBillable": "Non-billable",
         "date": "Work date",
-        "dateToday": "Work done today · change date",
-        "then": "After sending",
         "thenOptions": {
-          "keep": "Keep status",
-          "pending_customer": "Wait for customer",
-          "resolved": "Resolve"
+          "pending_customer": "Send and wait for customer",
+          "resolved": "Send and resolve"
         },
-        "submitReply": "Send reply",
-        "submitReplyHours": "Send and log {time}",
-        "submitNote": "Add note",
-        "submitNoteHours": "Add note and log {time}",
         "submitHours": "Log time entry",
         "shortcut": "Ctrl + Enter to send",
         "doneReply": "Reply sent to the customer",
@@ -844,9 +790,172 @@
         "textRequired": "Write the text before sending.",
         "descRequired": "Describe the work done.",
         "timeRequired": "Enter the time worked.",
-        "timeInvalid": "Invalid time. Use, for example, 1h30 (24h max).",
+        "timeInvalid": "Invalid time. Use HH:MM, e.g. 00:30 (max 24h).",
         "periodClosed": "That contract period is already closed: nothing was saved. Pick another date.",
-        "error": "Couldn't save. Nothing was sent; try again."
+        "error": "Couldn't save. Nothing was sent; try again.",
+        "emoji": "Emoji",
+        "mention": "Mention a teammate",
+        "mentionSearch": "Search person",
+        "mentionEmpty": "No one found.",
+        "link": "Link",
+        "boldSample": "text",
+        "italicSample": "text",
+        "entry": "Time",
+        "noEntryShort": "00:00",
+        "noEntry": "No time entry",
+        "custom": "Custom",
+        "timeOptions": "Time entry options",
+        "billingHint": "Click to switch between billable and non-billable",
+        "send": "Send",
+        "sendOptions": "Send and change status"
+      },
+      "conversation": "Ticket conversation",
+      "openPanel": "Show context panel",
+      "closePanel": "Hide context panel",
+      "elapsed": "Open for {time}",
+      "elapsedHint": "Time since opening (until resolution, if resolved)",
+      "slaState": {
+        "none": "No SLA",
+        "paused": "SLA paused",
+        "met": "SLA met",
+        "missed": "SLA missed",
+        "breached": "SLA breached",
+        "risk": "SLA at risk",
+        "ok": "On track"
+      },
+      "tabs": {
+        "label": "Ticket sections",
+        "chat": "Conversation",
+        "activity": "Activity",
+        "files": "Files",
+        "history": "History"
+      },
+      "summary": {
+        "client": "Customer",
+        "requester": "Requester",
+        "category": "Category",
+        "noCategory": "No category",
+        "slaTime": "SLA time",
+        "slaStatus": "SLA status",
+        "left": "{time} left",
+        "over": "Over by {time}",
+        "closedAt": "Closed"
+      },
+      "chat": {
+        "title": "Ticket messages",
+        "empty": "No messages yet.",
+        "emptyBody": "Write below to reply to the customer or leave an internal note.",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "requester": "Requester",
+        "opening": "Opening",
+        "you": "You",
+        "internalNote": "Internal note",
+        "internalHint": "team only",
+        "private": "Private",
+        "sent": "Sent",
+        "read": "Read",
+        "readAt": "Read at {time}",
+        "readAtHint": "Last time the requester opened the ticket in the portal",
+        "newMessages": "{n, plural, one {# new message} other {# new messages}}",
+        "download": "Download",
+        "entry": "Time entry",
+        "billable": "Billable",
+        "nonBillable": "Non-billable",
+        "entryDetails": "Time entry details",
+        "by": "By",
+        "workDate": "Date",
+        "duration": "Time",
+        "loggedAt": "Logged at",
+        "removeEntry": "Remove entry",
+        "editHint": "The message stays as is; the change is recorded in the history.",
+        "noPermission": "Only the author or a manager can change it.",
+        "activity": "<b>{name}</b> logged time without a message"
+      },
+      "details": {
+        "title": "Ticket details",
+        "number": "Number",
+        "type": "Type",
+        "channel": "Channel",
+        "category": "Category",
+        "catalog": "Catalog",
+        "opened": "Opened",
+        "resolved": "Resolved",
+        "tags": "Tags",
+        "none": "—",
+        "channels": {
+          "portal": "Customer portal",
+          "email": "Email",
+          "phone": "Phone",
+          "api": "API",
+          "chat": "Chat",
+          "whatsapp": "WhatsApp"
+        }
+      },
+      "links": {
+        "title": "Quick links",
+        "company": "Company",
+        "person": "Person",
+        "contract": "Contract"
+      },
+      "related": {
+        "title": "Related history",
+        "empty": "No other tickets from this company."
+      },
+      "activity": {
+        "total": "Total logged",
+        "billable": "Billable",
+        "nonBillable": "Non-billable",
+        "interactions": "Interactions with time",
+        "interactionsHint": "of {n} time entries on the ticket",
+        "byPerson": "Hours per consultant",
+        "personDetail": "{billable} billable · {n, plural, one {# entry} other {# entries}}",
+        "empty": "No time logged yet.",
+        "you": "You"
+      },
+      "files": {
+        "title": "Ticket files",
+        "empty": "No files yet.",
+        "emptyBody": "Attach with the clip in the conversation editor.",
+        "internal": "Internal",
+        "you": "You"
+      },
+      "audit": {
+        "title": "Change history",
+        "empty": "Nothing recorded yet.",
+        "error": "Could not load the history.",
+        "ai": "AI agent",
+        "system": "System",
+        "internalNote": "Internal note",
+        "publicReply": "Public reply",
+        "changed": {
+          "status": "Status: {from} → {to}",
+          "priority": "Priority: {from} → {to}",
+          "field": "{field} changed"
+        },
+        "fields": {
+          "assigneeId": "Owner",
+          "teamId": "Team",
+          "categoryId": "Category",
+          "contractId": "Contract",
+          "contactId": "Person",
+          "subject": "Subject",
+          "type": "Type",
+          "tags": "Tags"
+        },
+        "actions": {
+          "ticket_created": "opened the ticket",
+          "ticket_updated": "updated the ticket",
+          "ticket_message_added": "sent a message",
+          "ticket_attachment_uploaded": "attached a file",
+          "time_entry_created": "logged time",
+          "time_entry_updated": "changed a time entry",
+          "time_entry_deleted": "deleted a time entry",
+          "ai_ticket_triage": "suggested a triage",
+          "ai_approval_approved": "approved the AI suggestion",
+          "ai_approval_rejected": "discarded the AI suggestion",
+          "ticket_approval_requested": "requested approval"
+        }
       }
     }
   },

@@ -53,7 +53,9 @@ describe("Cockpit", () => {
     expect(r.body.topClients[0].trend.at(-1)).toBe(1);
     // Atenção agora: crítico vem antes; o resolvido não aparece.
     expect(r.body.attention).toHaveLength(1);
-    expect(r.body.attention[0]).toMatchObject({ subject: "Um", reason: "critical", clientName: "Cliente Um" });
+    expect(r.body.attention[0]).toMatchObject({ subject: "Um", clientName: "Cliente Um" });
+    // O prazo do crítico depende do relógio (horário comercial): perto do fim do expediente ele já vence em < 4h.
+    expect(["critical", "due_soon"]).toContain(r.body.attention[0].reason);
 
     const other = await request(http).get("/v1/insights/cockpit").set(B.auth).expect(200);
     expect(other.body.tickets.total).toBe(0);

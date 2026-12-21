@@ -109,7 +109,7 @@ export function useToasts() {
 
 export function Toasts({ toasts }: { toasts: Toast[] }) {
   return (
-    <div aria-live="polite" role="status" className="pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[min(92vw,380px)] flex-col gap-2">
+    <div aria-live="polite" role="status" className="pointer-events-none fixed left-1/2 top-4 z-[60] flex w-[min(92vw,420px)] -translate-x-1/2 flex-col gap-2">
       {toasts.map((t) => (
         <p key={t.id} className={`ax-enter pointer-events-auto flex items-start gap-2.5 rounded-ax-lg border bg-ax-surface px-4 py-3 text-sm shadow-ax-pop ${t.tone === "success" ? "border-ax-success/40" : "border-ax-danger/50"}`}>
           {t.tone === "success"
@@ -173,28 +173,30 @@ export function useWhen() {
 /* ------------------------------------------------------------------ */
 const INLINE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|https?:\/\/[^\s<>()]+)/g;
 
-function inline(text: string): ReactNode[] {
+function inline(text: string, onAccent = false): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>;
     if (part.startsWith("**")) return <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong>;
-    if (part.startsWith("`")) return <code key={i} className="rounded bg-ax-surface-3 px-1 py-0.5 font-mono text-[0.85em]">{part.slice(1, -1)}</code>;
+    if (part.startsWith("`")) return <code key={i} className={`rounded px-1 py-0.5 font-mono text-[0.85em] ${onAccent ? "bg-black/15" : "bg-ax-surface-3"}`}>{part.slice(1, -1)}</code>;
     if (part.startsWith("*")) return <em key={i}>{part.slice(1, -1)}</em>;
-    return <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow" className="text-ax-accent underline-offset-2 hover:underline">{part}</a>;
+    return <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow"
+      className={onAccent ? "break-all font-medium underline underline-offset-2" : "break-all text-ax-accent underline-offset-2 hover:underline"}>{part}</a>;
   });
 }
 
-export function RichText({ text, className = "" }: { text: string; className?: string }) {
+/** onAccent: texto sobre o balão laranja (links e código com contraste próprio). */
+export function RichText({ text, className = "", onAccent = false }: { text: string; className?: string; onAccent?: boolean }) {
   const blocks: ReactNode[] = [];
   let list: string[] = [];
   const flush = () => {
-    if (list.length) blocks.push(<ul key={`l${blocks.length}`} className="my-1 list-disc space-y-0.5 pl-5">{list.map((li, i) => <li key={i}>{inline(li)}</li>)}</ul>);
+    if (list.length) blocks.push(<ul key={`l${blocks.length}`} className="my-1 list-disc space-y-0.5 pl-5">{list.map((li, i) => <li key={i}>{inline(li, onAccent)}</li>)}</ul>);
     list = [];
   };
   text.split("\n").forEach((line) => {
     const m = /^\s*[-•*]\s+(.*)$/.exec(line);
     if (m) { list.push(m[1]!); return; }
     flush();
-    blocks.push(line.trim() ? <p key={`p${blocks.length}`}>{inline(line)}</p> : <div key={`b${blocks.length}`} className="h-2" />);
+    blocks.push(line.trim() ? <p key={`p${blocks.length}`}>{inline(line, onAccent)}</p> : <div key={`b${blocks.length}`} className="h-2" />);
   });
   flush();
   return <div className={`break-words leading-relaxed ${className}`}>{blocks}</div>;
@@ -204,4 +206,31 @@ export function formatBytes(n: number) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Duração em relógio para o apontamento: 30 → "00:30", 90 → "01:30". */
+export const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** 2h15min, 3d 4h, 25min. */
+export function formatLeft(ms: number) {
+  const min = Math.max(0, Math.round(Math.abs(ms) / 60_000));
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  if (d) return h ? `${d}d ${h}h` : `${d}d`;
+  if (h) return m ? `${h}h${String(m).padStart(2, "0")}min` : `${h}h`;
+  return `${m}min`;
+}
+
+/** Popover simples ancorado (clique fora e Esc fecham). */
+export function usePopover() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    addEventListener("pointerdown", onDown);
+    addEventListener("keydown", onKey);
+    return () => { removeEventListener("pointerdown", onDown); removeEventListener("keydown", onKey); };
+  }, [open]);
+  return [open, setOpen, ref] as const;
 }

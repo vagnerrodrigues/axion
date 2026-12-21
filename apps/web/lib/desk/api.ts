@@ -63,13 +63,20 @@ export interface Message {
 export interface TimeEntry {
   id: string; minutes: number; workDate: string; billable: boolean; description: string | null; identityId: string;
   authorName?: string | null; createdAt?: string; invoicedAt?: string | null;
+  /** Mensagem que gerou o apontamento (mesmo envio). */
+  messageId?: string | null;
   /** Dentro de período de contrato fechado: não pode mais ser editado nem excluído. */
   locked?: boolean;
 }
 export interface TicketDetail extends TicketRow {
   description: string | null; slaPausedAt: string | null; resolvedAt: string | null; tags: string[];
   messages: Message[]; timeEntries: TimeEntry[];
-  client: { id: string; name: string } | null;
+  client: { id: string; name: string; taxId?: string | null } | null;
+  category?: { id: string; name: string } | null;
+  team?: { id: string; name: string } | null;
+  teamId?: string | null; categoryId?: string | null;
+  /** Última vez que o solicitante abriu o chamado no portal ("lida às"). */
+  requesterReadAt?: string | null;
   contract?: { id: string; code: string; name: string; type: string } | null;
   contact: { id: string; name: string; email: string | null; phone: string | null; jobTitle: string | null; isVip: boolean; clientOrgId: string } | null;
   /** ITSM: requisição aberta pelo catálogo, aprovações e problemas ligados. */
@@ -152,3 +159,8 @@ export interface Invitation { id: string; email: string; role: Role; expiresAt: 
 export interface Team { id: string; name: string; description: string | null; members: { identityId: string; isLead: boolean }[] }
 export interface Category { id: string; name: string; description: string | null; parentId: string | null; defaultTeamId: string | null; defaultPriority: Priority | null; active: boolean }
 export interface TenantInfo { id: string; name: string; defaultLocale: string; timezone: string; currency: string }
+
+export interface HistoryEvent {
+  id: string; action: string; actorType: string; actorName: string | null; createdAt: string;
+  metadata: Record<string, unknown> | null;
+}

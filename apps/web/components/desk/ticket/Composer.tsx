@@ -1,27 +1,26 @@
 "use client";
 
 import {
-  BadgeDollarSign, Bold, CalendarDays, Check, ChevronDown, ChevronUp, CircleSlash, Clock, Code, Globe, Italic, List, Lock, MessageSquarePlus,
-  Paperclip, Send, Timer, X,
+  AtSign, Bold, CalendarDays, Check, ChevronDown, CircleSlash, Clock3, Code, Globe, Italic, Link2, Lock, Paperclip, Send, Smile, Timer, X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { forwardRef, useId, useImperativeHandle, useRef, useState, type FormEvent } from "react";
-import { Card, PanelHeader, Tooltip } from "@/components/ui/primitives";
-import { api, ApiError, type Attachment, type Status } from "@/lib/desk/api";
-import { formatDuration, MAX_ENTRY_MINUTES, parseDuration } from "@/lib/desk/duration";
-import { fieldCls, formatBytes, iconBtn, primaryBtn, Segmented, Spinner } from "./parts";
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Tooltip } from "@/components/ui/primitives";
+import { api, ApiError, type Attachment, type Person, type Status } from "@/lib/desk/api";
+import { formatDuration, parseDuration } from "@/lib/desk/duration";
+import { clock, formatBytes, iconBtn, Spinner, usePopover } from "./parts";
 
 const MAX_FILES = 10;
 const MAX_BYTES = 15 * 1024 * 1024;
-const QUICK = [15, 30, 60, 120];
-const STEP = 15;
+/** Opções rápidas do apontamento, em minutos. */
+const PRESETS = [15, 30, 45, 60, 90, 120];
+const EMOJIS = ["👍", "🙏", "✅", "👏", "🙂", "😉", "😊", "🚀", "🔧", "⚠️", "❗", "📎", "📌", "🕐", "💡", "🔍", "📄", "📊", "🎯", "🤝", "❌", "⏳", "🔒", "🙌"];
 
 type Mode = "public" | "internal" | "hours";
-type Billing = "billable" | "nonBillable";
 type Then = "keep" | "pending_customer" | "resolved";
 interface Pending { key: string; name: string; size: number; state: "uploading" | "done" | "error"; att?: Attachment; error?: string }
 
-export interface ComposerHandle { applyDraft: (text: string) => void }
+export interface ComposerHandle { applyDraft: (text: string) => void; focusNote: () => void }
 
 const today = () => {
   const d = new Date();
@@ -29,60 +28,68 @@ const today = () => {
 };
 
 /**
- * Um só bloco para o que o consultor escreve: resposta ao cliente, nota interna ou só o registro do
- * trabalho, com as horas no mesmo envio. Com horas, o texto vira a descrição do apontamento
- * (time_entries do Business) e mensagem + apontamento são gravados juntos, numa transação.
+ * Editor fixo no rodapé da conversa: resposta pública, nota interna ou só o registro de horas.
+ * O apontamento fica no próprio editor; com horas, mensagem + apontamento são gravados numa só
+ * transação (POST /messages com timeEntry) e o apontamento fica ligado à mensagem.
  */
 export const Composer = forwardRef<ComposerHandle, {
-  ticketId: string; status: Status; readOnly?: boolean;
+  ticketId: string; status: Status; people: Person[]; readOnly?: boolean;
   onDone: (then: Then) => Promise<void>; notify: (tone: "success" | "error", text: string) => void;
-}>(function Composer({ ticketId, status, readOnly, onDone, notify }, ref) {
+}>(function Composer({ ticketId, status, people, readOnly, onDone, notify }, ref) {
   const t = useTranslations("desk.workspace.composer");
-  const ids = { text: useId(), time: useId(), date: useId(), hint: useId() };
   const [mode, setMode] = useState<Mode>("public");
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<Pending[]>([]);
   const [time, setTime] = useState("");
-  const [billing, setBilling] = useState<Billing>("billable");
+  const [billable, setBillable] = useState(true);
   const [date, setDate] = useState("");
-  const [showDate, setShowDate] = useState(false);
-  const [then, setThen] = useState<Then>("keep");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
-  const box = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   useImperativeHandle(ref, () => ({
-    applyDraft(text) {
-      setMode("public");
-      setBody(text);
-      box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      setTimeout(() => area.current?.focus(), 250);
-    },
+    applyDraft(text) { setMode("public"); setBody(text); setTimeout(() => area.current?.focus(), 50); },
+    focusNote() { setMode("internal"); setTimeout(() => area.current?.focus(), 50); },
   }), []);
+
+  // Cresce com o texto até ~40% da altura da tela.
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, Math.round(window.innerHeight * 0.4))}px`;
+  }, [body]);
 
   const hoursOnly = mode === "hours";
   const internal = mode === "internal";
   const minutes = parseDuration(time);
   const hasTime = time.trim() !== "";
   const textError = touched && !body.trim() ? t(hoursOnly ? "descRequired" : "textRequired") : null;
-  const timeError = touched && ((hasTime && minutes === null) ? t("timeInvalid") : hoursOnly && !hasTime ? t("timeRequired") : null);
+  const timeError = touched && hasTime && minutes === null ? t("timeInvalid") : touched && hoursOnly && !hasTime ? t("timeRequired") : null;
 
-  function wrap(before: string, after = before, linePrefix = false) {
+  function insert(text: string, select?: [number, number]) {
     const el = area.current;
-    if (!el) return;
-    const { selectionStart: s, selectionEnd: e } = el;
-    const sel = body.slice(s, e);
-    const text = linePrefix ? sel.split("\n").map((l) => `${before}${l}`).join("\n") || before : `${before}${sel}${after}`;
+    const s = el?.selectionStart ?? body.length, e = el?.selectionEnd ?? body.length;
     setBody(body.slice(0, s) + text + body.slice(e));
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(s + before.length, s + text.length - (linePrefix ? 0 : after.length)); });
+    requestAnimationFrame(() => {
+      el?.focus();
+      if (select) el?.setSelectionRange(s + select[0], s + select[1]);
+      else el?.setSelectionRange(s + text.length, s + text.length);
+    });
+  }
+  function wrap(before: string, after = before, fallback = "") {
+    const el = area.current;
+    const s = el?.selectionStart ?? body.length, e = el?.selectionEnd ?? body.length;
+    const sel = body.slice(s, e) || fallback;
+    insert(`${before}${sel}${after}`, [before.length, before.length + sel.length]);
   }
 
   async function addFiles(list: FileList | null) {
-    if (!list) return;
+    if (!list || hoursOnly) return;
     const room = MAX_FILES - files.length;
     if (list.length > room) notify("error", t("tooMany", { n: MAX_FILES }));
     for (const f of [...list].slice(0, Math.max(0, room))) {
@@ -97,21 +104,16 @@ export const Composer = forwardRef<ComposerHandle, {
     if (picker.current) picker.current.value = "";
   }
 
-  const step = (dir: 1 | -1) => {
-    const next = Math.min(MAX_ENTRY_MINUTES, Math.max(STEP, (Math.round((minutes ?? 0) / STEP) + dir) * STEP));
-    setTime(formatDuration(next));
-  };
-
   const uploading = files.some((f) => f.state === "uploading");
-  async function submit(e?: FormEvent) {
+  async function submit(then: Then = "keep", e?: FormEvent) {
     e?.preventDefault();
     setTouched(true);
     const text = body.trim();
     if (!text) { area.current?.focus(); return; }
     if ((hasTime && minutes === null) || (hoursOnly && !hasTime)) { timeRef.current?.focus(); return; }
-    if (uploading) return;
+    if (uploading || busy) return;
     setBusy(true); setError(null);
-    const entry = minutes !== null ? { minutes, billable: billing === "billable", workDate: date || undefined } : undefined;
+    const entry = minutes !== null ? { minutes, billable, workDate: date || undefined } : undefined;
     try {
       if (hoursOnly) {
         await api.post(`tickets/${ticketId}/time-entries`, { ...entry, description: text.slice(0, 2000) });
@@ -121,157 +123,237 @@ export const Composer = forwardRef<ComposerHandle, {
           body: text, visibility: mode, attachmentIds: attachmentIds.length ? attachmentIds : undefined, timeEntry: entry,
         });
       }
-      const timeText = entry ? t("loggedSuffix", { time: formatDuration(entry.minutes), billing: t(billing) }) : "";
+      const timeText = entry ? t("loggedSuffix", { time: formatDuration(entry.minutes), billing: t(billable ? "billable" : "nonBillable") }) : "";
       notify("success", `${t(hoursOnly ? "doneHours" : internal ? "doneNote" : "doneReply")}${timeText}`);
-      setBody(""); setFiles([]); setTime(""); setTouched(false); setDate(""); setShowDate(false);
-      const next = then; setThen("keep");
-      await onDone(next);
+      setBody(""); setFiles([]); setTime(""); setTouched(false); setDate(""); setBillable(true);
+      await onDone(then);
     } catch (err) {
       const code = (err as { code?: string }).code;
       setError(t(code === "period_closed" ? "periodClosed" : "error"));
     } finally {
       setBusy(false);
+      requestAnimationFrame(() => area.current?.focus());
     }
   }
 
-  const label = hoursOnly ? t("submitHours")
-    : minutes !== null ? t(internal ? "submitNoteHours" : "submitReplyHours", { time: formatDuration(minutes) })
-    : t(internal ? "submitNote" : "submitReply");
-  const statusOptions: Then[] = ["keep", ...(["pending_customer", "resolved"] as const).filter((s) => s !== status)];
   const placeholder = t(hoursOnly ? "placeholderHours" : internal ? "placeholderNote" : "placeholderReply");
+  const thenOptions = (["pending_customer", "resolved"] as const).filter((s) => s !== status);
+  const ring = textError ? "border-ax-danger/60 focus-within:ring-ax-danger/20"
+    : internal ? "border-ax-warning/50 focus-within:ring-ax-warning/20"
+    : "border-ax-border focus-within:border-ax-accent/60 focus-within:ring-ax-accent/20";
 
   return (
-    <Card className="p-5" aria-label={t("title")}>
-      <div ref={box} className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-[12rem] flex-1"><PanelHeader icon={MessageSquarePlus} accent title={t("title")} /></div>
-        <Segmented<Mode> size="sm" label={t("mode")} value={mode} onChange={(m) => { setMode(m); setError(null); }}
-          options={[
-            { value: "public", label: t("modes.public"), icon: Globe },
-            { value: "internal", label: t("modes.internal"), icon: Lock, tone: "warning" },
-            { value: "hours", label: t("modes.hours"), icon: Timer, tone: "neutral" },
-          ]} />
-      </div>
-
-      <form onSubmit={submit} noValidate className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(240px,280px)]"
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(); }}>
-        {/* Texto: resposta, nota ou descrição do trabalho */}
-        <div className="flex min-w-0 flex-col">
-          <div className={`flex flex-1 flex-col overflow-hidden rounded-ax-lg border bg-ax-bg transition-colors focus-within:ring-2 ${textError ? "border-ax-danger/60 focus-within:ring-ax-danger/20" : internal ? "border-ax-warning/45 focus-within:ring-ax-warning/20" : "border-ax-border focus-within:border-ax-accent/60 focus-within:ring-ax-accent/20"}`}>
-            <div className="flex items-center gap-0.5 border-b border-ax-border px-2 py-1">
-              {[
-                { icon: Bold, label: t("bold"), run: () => wrap("**") },
-                { icon: Italic, label: t("italic"), run: () => wrap("*") },
-                { icon: List, label: t("list"), run: () => wrap("- ", "", true) },
-                { icon: Code, label: t("code"), run: () => wrap("`") },
-              ].map((b) => (
-                <Tooltip key={b.label} content={b.label}>
-                  <button type="button" className={iconBtn} aria-label={b.label} onClick={b.run} disabled={readOnly}><b.icon aria-hidden className="size-4" /></button>
-                </Tooltip>
-              ))}
-              <span className={`ml-auto hidden items-center gap-1.5 pr-1 text-xs sm:inline-flex ${internal ? "text-ax-warning" : "text-ax-muted"}`}>
-                {hoursOnly ? <Timer aria-hidden className="size-3.5" /> : internal ? <Lock aria-hidden className="size-3.5" /> : <Globe aria-hidden className="size-3.5" />}
-                {t(hoursOnly ? "hintHours" : internal ? "hintNote" : "hintReply")}
-              </span>
-            </div>
-            <textarea id={ids.text} ref={area} value={body} disabled={readOnly} aria-label={t("text")} aria-invalid={!!textError}
-              onChange={(e) => { setBody(e.target.value); if (error) setError(null); }} placeholder={placeholder}
-              className="block min-h-[148px] w-full flex-1 resize-y bg-transparent px-3.5 py-3 text-sm leading-relaxed placeholder:text-ax-subtle focus:outline-none" />
-            {files.length > 0 && !hoursOnly && (
-              <ul className="flex flex-wrap gap-2 px-3 pb-3">
-                {files.map((f) => (
-                  <li key={f.key} className={`inline-flex max-w-72 items-center gap-2 rounded-ax-sm border px-2.5 py-1.5 text-xs ${f.state === "error" ? "border-ax-danger/50 text-ax-danger" : "border-ax-border bg-ax-surface-2"}`}>
-                    {f.state === "uploading" ? <Spinner className="size-3.5" /> : <Paperclip aria-hidden className="size-3.5 flex-none" />}
-                    <span className="truncate">{f.name}</span>
-                    <span className="flex-none text-ax-subtle">{f.error ?? formatBytes(f.size)}</span>
-                    <button type="button" aria-label={t("removeFile", { name: f.name })} onClick={() => setFiles((x) => x.filter((p) => p.key !== f.key))}
-                      className="grid size-4 place-items-center rounded text-ax-muted hover:text-ax-text"><X aria-hidden className="size-3" /></button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {textError && <p className="mt-1 text-xs text-ax-danger">{textError}</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <input ref={picker} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
-            {!hoursOnly && (
-              <button type="button" onClick={() => picker.current?.click()} disabled={readOnly || files.length >= MAX_FILES}
-                className="inline-flex items-center gap-2 rounded-ax-sm px-2 py-1.5 text-sm text-ax-muted transition-colors hover:bg-ax-surface-2 hover:text-ax-text disabled:opacity-50">
-                <Paperclip aria-hidden className="size-4" />{t("attach")}
+    <form aria-label={t("title")} noValidate onSubmit={(e) => submit("keep", e)}
+      onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submit(); } }}
+      onDragOver={(e) => { if (!hoursOnly && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); }}
+      className="flex-none border-t border-ax-border bg-ax-surface/95 px-3 pb-3 pt-2.5 backdrop-blur sm:px-5 xl:px-8">
+      <div className="mx-auto max-w-[1100px]">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div role="radiogroup" aria-label={t("mode")} className="inline-flex max-w-full overflow-x-auto rounded-ax border border-ax-border bg-ax-bg p-0.5 [scrollbar-width:none]">
+            {([
+              { v: "public", icon: Globe, on: "bg-ax-accent text-ax-accent-contrast" },
+              { v: "internal", icon: Lock, on: "bg-ax-warning/15 text-ax-warning ring-1 ring-inset ring-ax-warning/40" },
+              { v: "hours", icon: Timer, on: "bg-ax-surface-3 text-ax-text ring-1 ring-inset ring-ax-border-strong" },
+            ] as const).map((o) => (
+              <button key={o.v} type="button" role="radio" aria-checked={mode === o.v} onClick={() => { setMode(o.v); setError(null); }}
+                className={`inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-1 text-xs font-medium transition-colors ${mode === o.v ? o.on : "text-ax-muted hover:text-ax-text"}`}>
+                <o.icon aria-hidden className="size-3.5" />{t(`modes.${o.v}`)}
               </button>
-            )}
-            <span className="text-xs text-ax-subtle">{t(hoursOnly ? "footHours" : "footMessage")}</span>
+            ))}
           </div>
+          <span className={`hidden items-center gap-1.5 text-xs md:inline-flex ${internal ? "text-ax-warning" : "text-ax-subtle"}`}>
+            {internal ? <Lock aria-hidden className="size-3.5" /> : hoursOnly ? <Timer aria-hidden className="size-3.5" /> : <Globe aria-hidden className="size-3.5" />}
+            {t(hoursOnly ? "hintHours" : internal ? "hintNote" : "hintReply")} · {t("shortcut")}
+          </span>
         </div>
 
-        {/* Horas e envio */}
-        <div className="flex flex-col gap-3.5">
-          <div>
-            <label htmlFor={ids.time} className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ax-muted">
-              <Clock aria-hidden className="size-3.5" />{t("time")}
-              {!hoursOnly && <span className="font-normal text-ax-subtle">{t("optional")}</span>}
-            </label>
-            <div className={`flex items-center rounded-ax-sm border bg-ax-bg transition-colors focus-within:border-ax-accent/60 focus-within:ring-2 focus-within:ring-ax-accent/20 ${timeError ? "border-ax-danger/60" : "border-ax-border hover:border-ax-border-strong"}`}>
-              <input id={ids.time} ref={timeRef} value={time} disabled={readOnly} autoComplete="off"
-                onChange={(e) => setTime(e.target.value)} onBlur={() => minutes && setTime(formatDuration(minutes))}
-                onKeyDown={(e) => { if (e.key === "ArrowUp") { e.preventDefault(); step(1); } if (e.key === "ArrowDown") { e.preventDefault(); step(-1); } }}
-                placeholder={t("timePlaceholder")} aria-invalid={!!timeError} aria-describedby={ids.hint}
-                className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm font-medium tabular-nums placeholder:font-normal placeholder:text-ax-subtle focus:outline-none focus-visible:outline-none" />
-              {hasTime && (
-                <button type="button" aria-label={t("clearTime")} onClick={() => setTime("")} className="px-1.5 text-ax-muted hover:text-ax-text"><X aria-hidden className="size-3.5" /></button>
-              )}
-              <div className="flex flex-col border-l border-ax-border">
-                <button type="button" aria-label={t("more")} onClick={() => step(1)} disabled={readOnly} className="px-2 py-0.5 text-ax-muted hover:text-ax-text"><ChevronUp aria-hidden className="size-3.5" /></button>
-                <button type="button" aria-label={t("less")} onClick={() => step(-1)} disabled={readOnly} className="px-2 py-0.5 text-ax-muted hover:text-ax-text"><ChevronDown aria-hidden className="size-3.5" /></button>
-              </div>
-            </div>
-            <p id={ids.hint} className={`mt-1 text-xs ${timeError ? "text-ax-danger" : "text-ax-subtle"}`}>
-              {timeError ?? (minutes && time.trim() !== formatDuration(minutes) ? t("parsed", { time: formatDuration(minutes) }) : t(hoursOnly ? "timeHint" : "timeHintOptional"))}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {QUICK.map((q) => (
-                <button key={q} type="button" disabled={readOnly} onClick={() => setTime(minutes === q ? "" : formatDuration(q))}
-                  className={`rounded-full border px-2.5 py-0.5 text-xs tabular-nums transition-colors ${minutes === q ? "border-ax-accent/60 bg-ax-accent/10 text-ax-accent" : "border-ax-border text-ax-muted hover:border-ax-border-strong hover:text-ax-text"}`}>
-                  {formatDuration(q)}
-                </button>
+        <div className={`relative rounded-ax-lg border bg-ax-bg transition-colors focus-within:ring-2 ${ring} ${dragging ? "border-ax-accent ring-2 ring-ax-accent/30" : ""}`}>
+          <textarea ref={area} value={body} disabled={readOnly} rows={2} aria-label={t("text")} aria-invalid={!!textError}
+            onChange={(e) => { setBody(e.target.value); if (error) setError(null); }} placeholder={placeholder}
+            className="block max-h-[40vh] min-h-[52px] w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-ax-subtle focus:outline-none" />
+          {files.length > 0 && !hoursOnly && (
+            <ul className="flex flex-wrap gap-2 px-3 pb-2">
+              {files.map((f) => (
+                <li key={f.key} className={`inline-flex max-w-72 items-center gap-2 rounded-ax-sm border px-2.5 py-1.5 text-xs ${f.state === "error" ? "border-ax-danger/50 text-ax-danger" : "border-ax-border bg-ax-surface-2"}`}>
+                  {f.state === "uploading" ? <Spinner className="size-3.5" /> : <Paperclip aria-hidden className="size-3.5 flex-none" />}
+                  <span className="truncate">{f.name}</span>
+                  <span className="flex-none text-ax-subtle">{f.error ?? formatBytes(f.size)}</span>
+                  <button type="button" aria-label={t("removeFile", { name: f.name })} onClick={() => setFiles((x) => x.filter((p) => p.key !== f.key))}
+                    className="grid size-4 place-items-center rounded text-ax-muted hover:text-ax-text"><X aria-hidden className="size-3" /></button>
+                </li>
               ))}
-            </div>
-          </div>
-
-          <div className={minutes === null && !hoursOnly ? "opacity-50" : ""}>
-            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ax-muted"><BadgeDollarSign aria-hidden className="size-3.5" />{t("billing")}</p>
-            <Segmented<Billing> label={t("billing")} value={billing} onChange={setBilling}
-              options={[{ value: "billable", label: t("billable"), icon: Check }, { value: "nonBillable", label: t("nonBillable"), icon: CircleSlash, tone: "neutral" }]} />
-          </div>
-
-          {showDate ? (
-            <div>
-              <label htmlFor={ids.date} className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ax-muted"><CalendarDays aria-hidden className="size-3.5" />{t("date")}</label>
-              <input id={ids.date} type="date" value={date || today()} max={today()} onChange={(e) => setDate(e.target.value)} className={`${fieldCls} [color-scheme:dark]`} />
-            </div>
-          ) : (
-            <button type="button" onClick={() => setShowDate(true)} disabled={readOnly}
-              className="inline-flex w-fit items-center gap-1.5 text-xs text-ax-muted hover:text-ax-text">
-              <CalendarDays aria-hidden className="size-3.5" />{t("dateToday")}
-            </button>
+            </ul>
           )}
 
-          <div className="mt-auto space-y-2">
-            <label className="flex items-center justify-between gap-2 text-xs text-ax-muted">
-              {t("then")}
-              <select value={then} onChange={(e) => setThen(e.target.value as Then)} disabled={readOnly}
-                className="rounded-ax-sm border border-ax-border bg-ax-bg px-2 py-1.5 text-xs text-ax-text focus:border-ax-accent/60 focus:outline-none">
-                {statusOptions.map((s) => <option key={s} value={s}>{t(`thenOptions.${s}`)}</option>)}
-              </select>
-            </label>
-            {error && <p role="alert" className="text-xs text-ax-danger">{error}</p>}
-            <Tooltip content={t("shortcut")} className="w-full">
-              <button type="submit" className={`${primaryBtn} w-full`} disabled={busy || uploading || readOnly}>
-                {busy ? <Spinner /> : hoursOnly ? <Check aria-hidden className="size-4" /> : <Send aria-hidden className="size-4" />}{label}
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-ax-border px-2 py-1.5">
+            <input ref={picker} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+            <Tool label={t("attach")} icon={Paperclip} disabled={readOnly || hoursOnly || files.length >= MAX_FILES} onClick={() => picker.current?.click()} />
+            <EmojiButton disabled={readOnly} onPick={(e) => insert(e)} />
+            <MentionButton disabled={readOnly} people={people} onPick={(name) => insert(`@${name} `)} />
+            <span className="mx-1 hidden h-5 w-px bg-ax-border sm:block" aria-hidden />
+            <Tool label={t("bold")} icon={Bold} disabled={readOnly} onClick={() => wrap("**", "**", t("boldSample"))} />
+            <Tool label={t("italic")} icon={Italic} disabled={readOnly} onClick={() => wrap("*", "*", t("italicSample"))} />
+            <Tool label={t("link")} icon={Link2} disabled={readOnly} onClick={() => wrap("", "", "https://")} />
+            <Tool label={t("code")} icon={Code} disabled={readOnly} onClick={() => wrap("`", "`", "code")} />
+
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              <TimePicker value={time} onChange={setTime} minutes={minutes} invalid={!!timeError} required={hoursOnly} inputRef={timeRef}
+                date={date} onDate={setDate} disabled={readOnly} />
+              <button type="button" role="switch" aria-checked={billable} disabled={readOnly} onClick={() => setBillable((b) => !b)}
+                title={t("billingHint")}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors ${minutes === null && !hoursOnly ? "opacity-55" : ""} ${billable ? "border-ax-success/40 bg-ax-success/10 text-ax-success" : "border-ax-border bg-ax-surface-2 text-ax-muted"}`}>
+                {billable ? <Check aria-hidden className="size-3.5" /> : <CircleSlash aria-hidden className="size-3.5" />}
+                {t(billable ? "billable" : "nonBillable")}
               </button>
-            </Tooltip>
+              <SendButton busy={busy} disabled={busy || uploading || !!readOnly} hoursOnly={hoursOnly} minutes={minutes}
+                options={thenOptions} onSend={(then) => submit(then)} />
+            </div>
           </div>
         </div>
-      </form>
-    </Card>
+        {(error || textError || timeError) && (
+          <p role="alert" className="mt-1.5 text-xs text-ax-danger">{error ?? timeError ?? textError}</p>
+        )}
+      </div>
+    </form>
   );
 });
+
+function Tool({ label, icon: Icon, onClick, disabled }: { label: string; icon: typeof Bold; onClick: () => void; disabled?: boolean }) {
+  return (
+    <Tooltip content={label}>
+      <button type="button" className={iconBtn} aria-label={label} onClick={onClick} disabled={disabled}><Icon aria-hidden className="size-4" /></button>
+    </Tooltip>
+  );
+}
+
+function EmojiButton({ onPick, disabled }: { onPick: (e: string) => void; disabled?: boolean }) {
+  const t = useTranslations("desk.workspace.composer");
+  const [popOpen, setPopOpen, popRef] = usePopover();
+  return (
+    <div ref={popRef} className="relative">
+      <Tool label={t("emoji")} icon={Smile} disabled={disabled} onClick={() => setPopOpen((o) => !o)} />
+      {popOpen && (
+        <div role="dialog" aria-label={t("emoji")} className="ax-enter absolute bottom-full left-0 z-30 mb-2 grid w-64 grid-cols-8 gap-0.5 rounded-ax-lg border border-ax-border bg-ax-surface p-2 shadow-ax-pop">
+          {EMOJIS.map((e) => (
+            <button key={e} type="button" onClick={() => { onPick(e); setPopOpen(false); }} className="grid size-7 place-items-center rounded text-base hover:bg-ax-surface-2">{e}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MentionButton({ people, onPick, disabled }: { people: Person[]; onPick: (name: string) => void; disabled?: boolean }) {
+  const t = useTranslations("desk.workspace.composer");
+  const [popOpen, setPopOpen, popRef] = usePopover();
+  const [q, setQ] = useState("");
+  const list = people.filter((p) => p.name.toLowerCase().includes(q.toLowerCase())).slice(0, 8);
+  return (
+    <div ref={popRef} className="relative">
+      <Tool label={t("mention")} icon={AtSign} disabled={disabled} onClick={() => { setQ(""); setPopOpen((o) => !o); }} />
+      {popOpen && (
+        <div role="dialog" aria-label={t("mention")} className="ax-enter absolute bottom-full left-0 z-30 mb-2 w-60 rounded-ax-lg border border-ax-border bg-ax-surface p-1.5 shadow-ax-pop">
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("mentionSearch")}
+            onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { e.preventDefault(); onPick(list[0].name); setPopOpen(false); } }}
+            className="mb-1 w-full rounded-ax-sm border border-ax-border bg-ax-bg px-2.5 py-1.5 text-xs focus:border-ax-accent/60 focus:outline-none" />
+          {list.length === 0 ? <p className="px-2.5 py-2 text-xs text-ax-muted">{t("mentionEmpty")}</p> : list.map((p) => (
+            <button key={p.identityId} type="button" onClick={() => { onPick(p.name); setPopOpen(false); }}
+              className="flex w-full items-center gap-2 rounded-ax-sm px-2.5 py-1.5 text-left text-sm hover:bg-ax-surface-2">
+              <AtSign aria-hidden className="size-3.5 text-ax-muted" /><span className="truncate">{p.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "◷ Apontamento: [00:30 ▼]" — lista rápida, personalizado ou HH:MM digitado; data do trabalho opcional. */
+function TimePicker({ value, onChange, minutes, invalid, required, inputRef, date, onDate, disabled }: {
+  value: string; onChange: (v: string) => void; minutes: number | null; invalid: boolean; required: boolean;
+  inputRef: React.RefObject<HTMLInputElement | null>; date: string; onDate: (d: string) => void; disabled?: boolean;
+}) {
+  const t = useTranslations("desk.workspace.composer");
+  const [popOpen, setPopOpen, popRef] = usePopover();
+  const pick = (m: number | null) => { onChange(m === null ? "" : clock(m)); setPopOpen(false); };
+  const active = minutes !== null;
+  return (
+    <div ref={popRef} className="relative">
+      <div className={`flex items-center rounded-full border pl-2.5 text-xs transition-colors focus-within:ring-2 focus-within:ring-ax-accent/20 ${invalid ? "border-ax-danger/60" : active ? "border-ax-accent/50 bg-ax-accent/10" : "border-ax-border bg-ax-surface-2"}`}>
+        <Clock3 aria-hidden className={`size-3.5 flex-none ${active ? "text-ax-accent" : "text-ax-muted"}`} />
+        <label htmlFor="composer-time" className={`ml-1.5 hidden font-medium sm:inline ${active ? "text-ax-text" : "text-ax-muted"}`}>
+          {t("entry")}{required ? "" : ":"}
+        </label>
+        <input id="composer-time" ref={inputRef} value={value} disabled={disabled} autoComplete="off" inputMode="numeric"
+          onChange={(e) => onChange(e.target.value)} onBlur={() => minutes && onChange(clock(minutes))}
+          placeholder={t("noEntryShort")} aria-invalid={invalid} aria-label={t("time")}
+          className="w-[4.6rem] bg-transparent px-1.5 py-1.5 text-center font-semibold tabular-nums placeholder:font-normal placeholder:text-ax-subtle focus:outline-none" />
+        {date && <span className="mr-1 inline-flex items-center gap-1 text-ax-muted" title={t("date")}><CalendarDays aria-hidden className="size-3" />{date.slice(8, 10)}/{date.slice(5, 7)}</span>}
+        <button type="button" aria-label={t("timeOptions")} aria-expanded={popOpen} disabled={disabled} onClick={() => setPopOpen((o) => !o)}
+          className="grid h-full place-items-center rounded-r-full border-l border-ax-border px-2 py-1.5 text-ax-muted hover:text-ax-text">
+          <ChevronDown aria-hidden className="size-3.5" />
+        </button>
+      </div>
+      {popOpen && (
+        <div role="listbox" aria-label={t("timeOptions")} className="ax-enter absolute bottom-full right-0 z-30 mb-2 w-56 rounded-ax-lg border border-ax-border bg-ax-surface p-1.5 text-sm shadow-ax-pop">
+          <Option on={minutes === null} onClick={() => pick(null)}>{t("noEntry")}</Option>
+          {PRESETS.map((m) => <Option key={m} on={minutes === m} onClick={() => pick(m)}><span className="tabular-nums">{formatDuration(m)}</span></Option>)}
+          <Option on={minutes !== null && !PRESETS.includes(minutes)} onClick={() => { setPopOpen(false); onChange(value || ""); setTimeout(() => { inputRef.current?.focus(); inputRef.current?.select(); }, 0); }}>
+            {t("custom")}<span className="ml-auto text-xs text-ax-subtle">HH:MM</span>
+          </Option>
+          <div className="mt-1.5 border-t border-ax-border px-2.5 pb-1 pt-2">
+            <label className="flex items-center justify-between gap-2 text-xs text-ax-muted">
+              <span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden className="size-3.5" />{t("date")}</span>
+              <input type="date" value={date || today()} max={today()} onChange={(e) => onDate(e.target.value === today() ? "" : e.target.value)}
+                className="rounded-ax-sm border border-ax-border bg-ax-bg px-1.5 py-1 text-xs text-ax-text [color-scheme:dark]" />
+            </label>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Option({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" role="option" aria-selected={on} onClick={onClick}
+      className={`flex w-full items-center gap-2 rounded-ax-sm px-2.5 py-1.5 text-left transition-colors hover:bg-ax-surface-2 ${on ? "text-ax-accent" : "text-ax-text"}`}>
+      <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+      {on && <Check aria-hidden className="size-3.5 flex-none" />}
+    </button>
+  );
+}
+
+function SendButton({ busy, disabled, hoursOnly, minutes, options, onSend }: {
+  busy: boolean; disabled: boolean; hoursOnly: boolean; minutes: number | null;
+  options: ("pending_customer" | "resolved")[]; onSend: (then: Then) => void;
+}) {
+  const t = useTranslations("desk.workspace.composer");
+  const [popOpen, setPopOpen, popRef] = usePopover();
+  return (
+    <div ref={popRef} className="relative flex">
+      <button type="submit" disabled={disabled} title={t("shortcut")}
+        className="inline-flex items-center gap-2 rounded-l-ax bg-ax-accent px-4 py-2 text-sm font-semibold text-ax-accent-contrast shadow-ax-accent transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+        {busy ? <Spinner /> : hoursOnly ? <Check aria-hidden className="size-4" /> : <Send aria-hidden className="size-4" />}
+        {hoursOnly ? t("submitHours") : t("send")}
+        {!hoursOnly && minutes !== null && <span className="rounded bg-black/15 px-1.5 py-px text-xs tabular-nums">{clock(minutes)}</span>}
+      </button>
+      <button type="button" aria-label={t("sendOptions")} aria-expanded={popOpen} disabled={disabled} onClick={() => setPopOpen((o) => !o)}
+        className="grid place-items-center rounded-r-ax border-l border-black/20 bg-ax-accent px-2 text-ax-accent-contrast transition-[filter] hover:brightness-110 disabled:opacity-50">
+        <ChevronDown aria-hidden className="size-4" />
+      </button>
+      {popOpen && (
+        <div role="menu" className="ax-enter absolute bottom-full right-0 z-30 mb-2 w-60 rounded-ax-lg border border-ax-border bg-ax-surface p-1.5 shadow-ax-pop">
+          {options.map((o) => (
+            <button key={o} type="button" role="menuitem" onClick={() => { setPopOpen(false); onSend(o); }}
+              className="flex w-full items-center gap-2 rounded-ax-sm px-2.5 py-2 text-left text-sm hover:bg-ax-surface-2">
+              {t(`thenOptions.${o}`)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

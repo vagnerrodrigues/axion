@@ -1,15 +1,13 @@
 "use client";
 
-import { Building2, CalendarClock, ChevronDown, ChevronRight, Clock3, FileText, Hourglass, Mail, Phone, SlidersHorizontal, Star, User, UserCheck } from "lucide-react";
+import { Building2, CalendarClock, ChevronDown, ChevronRight, Clock3, FileText, History, Hourglass, Info, Link2, Mail, Phone, SlidersHorizontal, Star, User, UserCheck, Users } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Avatar, Card, PanelHeader, Tooltip } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
-import { PRIORITIES, STATUSES, type Contact, type Person, type Priority, type TicketDetail, type Usage } from "@/lib/desk/api";
-import { formatTotal } from "@/lib/desk/duration";
+import { api, PRIORITIES, STATUSES, type Contact, type Person, type Priority, type Team, type TicketDetail, type TicketRow, type Usage } from "@/lib/desk/api";
 import { SlaDue } from "../ui";
 import { PRIORITY_DOT, Spinner, statusTone } from "./parts";
-import { totals } from "./TimeEntries";
 
 const selectCls =
   "w-full appearance-none rounded-ax-sm border border-transparent bg-transparent py-1.5 pl-6 pr-7 text-sm font-medium text-ax-text transition-colors hover:border-ax-border hover:bg-ax-bg focus:border-ax-accent/60 focus:bg-ax-bg focus:outline-none disabled:opacity-60";
@@ -24,8 +22,8 @@ function Field({ label, children, busy }: { label: string; children: ReactNode; 
 }
 
 /** Gestão do chamado: status, prioridade, responsável e prazos, com alteração direta. */
-export function ManagementPanel({ ticket, people, meId, readOnly, onPatch }: {
-  ticket: TicketDetail; people: Person[]; meId: string; readOnly?: boolean;
+export function ManagementPanel({ ticket, readOnly, onPatch }: {
+  ticket: TicketDetail; readOnly?: boolean;
   onPatch: (change: Record<string, unknown>, key: string) => Promise<void>;
 }) {
   const t = useTranslations("desk.workspace.manage");
@@ -35,7 +33,6 @@ export function ManagementPanel({ ticket, people, meId, readOnly, onPatch }: {
   const [busy, setBusy] = useState<string | null>(null);
   const run = async (key: string, change: Record<string, unknown>) => { setBusy(key); await onPatch(change, key); setBusy(null); };
   const tone = statusTone(ticket.status);
-  const assignee = people.find((p) => p.identityId === ticket.assigneeId);
 
   return (
     <Card className="p-5" aria-label={t("title")}>
@@ -61,28 +58,6 @@ export function ManagementPanel({ ticket, people, meId, readOnly, onPatch }: {
             <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
           </div>
         </Field>
-        <Field label={t("assignee")} busy={busy === "assignee"}>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2">
-              {assignee ? <Avatar name={assignee.name} size={18} /> : <User aria-hidden className="size-4 text-ax-muted" />}
-            </span>
-            <select aria-label={t("assignee")} className={selectCls} value={ticket.assigneeId ?? ""} disabled={readOnly || !!busy}
-              onChange={(e) => run("assignee", { assigneeId: e.target.value || null })}>
-              <option value="">{t("unassigned")}</option>
-              {people.map((p) => <option key={p.identityId} value={p.identityId}>{p.identityId === meId ? t("me", { name: p.name }) : p.name}</option>)}
-              {ticket.assigneeId && !assignee && <option value={ticket.assigneeId}>{t("formerMember")}</option>}
-            </select>
-            <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
-          </div>
-        </Field>
-        {!readOnly && ticket.assigneeId !== meId && (
-          <div className="pl-[112px]">
-            <button type="button" disabled={!!busy} onClick={() => run("assignee", { assigneeId: meId })}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-ax-accent hover:underline disabled:opacity-50">
-              <UserCheck aria-hidden className="size-3.5" />{t("assignMe")}
-            </button>
-          </div>
-        )}
         <div className="!mt-3 space-y-2.5 border-t border-ax-border pt-3">
           <Field label={t("due")}>
             <span className="flex items-center gap-2 text-sm">
@@ -124,7 +99,9 @@ export function RelationPanel({ ticket, contacts, usage, readOnly, onPatch }: {
       <div className="mt-3 space-y-1">
         {ticket.client ? (
           <Link href={`/clients/${ticket.client.id}`} className="group flex items-center gap-2.5 rounded-ax-sm px-1.5 py-1.5 text-sm hover:bg-ax-surface-2">
-            <Building2 aria-hidden className="size-4 text-ax-muted" /><span className="flex-1 truncate font-medium">{ticket.client.name}</span>
+            <Building2 aria-hidden className="size-4 text-ax-muted" />
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{ticket.client.name}</span>
+              {ticket.client.taxId && <span className="block text-xs tabular-nums text-ax-muted">{t("taxId", { id: formatTaxId(ticket.client.taxId) })}</span>}</span>
             <ChevronRight aria-hidden className="size-4 text-ax-subtle group-hover:text-ax-text" />
           </Link>
         ) : <p className="px-1.5 py-1.5 text-sm text-ax-muted">{t("noClient")}</p>}
@@ -177,26 +154,146 @@ export function RelationPanel({ ticket, contacts, usage, readOnly, onPatch }: {
   );
 }
 
-/** Resumo de horas do chamado (atualiza a cada apontamento). */
-export function HoursPanel({ ticket, meId }: { ticket: TicketDetail; meId: string }) {
-  const t = useTranslations("desk.workspace.hours");
-  const s = totals(ticket.timeEntries, meId);
-  const pct = s.total ? (s.billable / s.total) * 100 : 0;
+/** CNPJ 14 dígitos -> 00.000.000/0000-00; CPF 11 -> 000.000.000-00; outro formato fica como veio. */
+export function formatTaxId(raw: string) {
+  const d = raw.replace(/\D/g, "");
+  if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+  if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+  return raw;
+}
+
+/** Detalhes do chamado: número, tipo, canal, categoria, abertura, etiquetas. */
+export function DetailsPanel({ ticket }: { ticket: TicketDetail }) {
+  const t = useTranslations("desk.workspace.details");
+  const tt = useTranslations("desk.ticket.types");
+  const format = useFormatter();
   return (
     <Card className="p-5" aria-label={t("title")}>
-      <PanelHeader icon={Clock3} title={t("title")} />
-      <p className="mt-3 flex items-baseline justify-between">
-        <span className="text-xs text-ax-muted">{t("total")}</span>
-        <span className="text-2xl font-semibold tabular-nums tracking-tight">{formatTotal(s.total)}</span>
-      </p>
-      <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-ax-surface-3" aria-hidden>
-        <span className="h-full bg-ax-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
-      </div>
-      <dl className="mt-3 space-y-1.5 text-sm">
-        <div className="flex items-center justify-between"><dt className="flex items-center gap-2 text-ax-muted"><span className="size-2 rounded-full bg-ax-accent" />{t("billable")}</dt><dd className="tabular-nums">{formatTotal(s.billable)}</dd></div>
-        <div className="flex items-center justify-between"><dt className="flex items-center gap-2 text-ax-muted"><span className="size-2 rounded-full bg-ax-subtle" />{t("nonBillable")}</dt><dd className="tabular-nums">{formatTotal(s.nonBillable)}</dd></div>
-        <div className="flex items-center justify-between border-t border-ax-border pt-1.5 text-xs"><dt className="text-ax-muted">{t("mine")}</dt><dd className="tabular-nums">{formatTotal(s.mine)}</dd></div>
+      <PanelHeader icon={Info} title={t("title")} />
+      <dl className="mt-3 space-y-2 text-sm">
+        <Field label={t("number")}><span className="font-medium tabular-nums">#{ticket.number}</span></Field>
+        <Field label={t("type")}><span>{tt(ticket.type as "incident")}</span></Field>
+        <Field label={t("channel")}><span>{t.has(`channels.${ticket.channel}` as "channels.portal") ? t(`channels.${ticket.channel}` as "channels.portal") : ticket.channel}</span></Field>
+        <Field label={t("category")}>{ticket.category ? <span className="truncate">{ticket.category.name}</span> : <span className="text-ax-muted">{t("none")}</span>}</Field>
+        {ticket.catalogItem && <Field label={t("catalog")}><span className="truncate">{ticket.catalogItem.name}</span></Field>}
+        <Field label={t("opened")}><span className="tabular-nums">{format.dateTime(new Date(ticket.createdAt), { dateStyle: "short", timeStyle: "short" })}</span></Field>
+        {ticket.resolvedAt && <Field label={t("resolved")}><span className="tabular-nums">{format.dateTime(new Date(ticket.resolvedAt), { dateStyle: "short", timeStyle: "short" })}</span></Field>}
+        {ticket.tags.length > 0 && (
+          <Field label={t("tags")}>
+            <span className="flex flex-wrap gap-1">{ticket.tags.map((g) => <span key={g} className="rounded-full bg-ax-surface-3 px-2 py-0.5 text-[11px] text-ax-muted">{g}</span>)}</span>
+          </Field>
+        )}
       </dl>
+    </Card>
+  );
+}
+
+/** Responsável e equipe, com troca direta (mesma API de alteração do chamado). */
+export function AssigneePanel({ ticket, people, teams, meId, readOnly, onPatch }: {
+  ticket: TicketDetail; people: Person[]; teams: Team[]; meId: string; readOnly?: boolean;
+  onPatch: (change: Record<string, unknown>, key: string) => Promise<void>;
+}) {
+  const t = useTranslations("desk.workspace.manage");
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = async (key: string, change: Record<string, unknown>) => { setBusy(key); await onPatch(change, key); setBusy(null); };
+  const assignee = people.find((p) => p.identityId === ticket.assigneeId);
+  return (
+    <Card className="p-5" aria-label={t("ownerTitle")}>
+      <PanelHeader icon={Users} title={t("ownerTitle")} />
+      <dl className="mt-3 space-y-1">
+        <Field label={t("assignee")} busy={busy === "assignee"}>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2">
+              {assignee ? <Avatar name={assignee.name} size={18} /> : <User aria-hidden className="size-4 text-ax-muted" />}
+            </span>
+            <select aria-label={t("assignee")} className={selectCls} value={ticket.assigneeId ?? ""} disabled={readOnly || !!busy}
+              onChange={(e) => run("assignee", { assigneeId: e.target.value || null })}>
+              <option value="">{t("unassigned")}</option>
+              {people.map((p) => <option key={p.identityId} value={p.identityId}>{p.identityId === meId ? t("me", { name: p.name }) : p.name}</option>)}
+              {ticket.assigneeId && !assignee && <option value={ticket.assigneeId}>{t("formerMember")}</option>}
+            </select>
+            <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
+          </div>
+        </Field>
+        {!readOnly && ticket.assigneeId !== meId && (
+          <div className="pl-[112px]">
+            <button type="button" disabled={!!busy} onClick={() => run("assignee", { assigneeId: meId })}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-ax-accent hover:underline disabled:opacity-50">
+              <UserCheck aria-hidden className="size-3.5" />{t("assignMe")}
+            </button>
+          </div>
+        )}
+        <Field label={t("team")} busy={busy === "team"}>
+          <div className="relative">
+            <Users aria-hidden className="pointer-events-none absolute left-1.5 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
+            <select aria-label={t("team")} className={selectCls} value={ticket.teamId ?? ""} disabled={readOnly || !!busy}
+              onChange={(e) => run("team", { teamId: e.target.value || null })}>
+              <option value="">{t("noTeam")}</option>
+              {teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              {ticket.team && !teams.some((x) => x.id === ticket.team!.id) && <option value={ticket.team.id}>{ticket.team.name}</option>}
+            </select>
+            <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
+          </div>
+        </Field>
+      </dl>
+    </Card>
+  );
+}
+
+/** Atalhos para o contexto do chamado. */
+export function QuickLinks({ ticket, canManage }: { ticket: TicketDetail; canManage: boolean }) {
+  const t = useTranslations("desk.workspace.links");
+  const links = [
+    ticket.client && { href: `/clients/${ticket.client.id}`, icon: Building2, label: t("company") },
+    ticket.contact && { href: `/contacts/${ticket.contact.id}`, icon: User, label: t("person") },
+    ticket.contract && canManage && { href: `/business/contracts/${ticket.contract.id}`, icon: FileText, label: t("contract") },
+  ].filter(Boolean) as { href: string; icon: typeof User; label: string }[];
+  if (!links.length) return null;
+  return (
+    <Card className="p-5" aria-label={t("title")}>
+      <PanelHeader icon={Link2} title={t("title")} />
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {links.map((l) => (
+          <Link key={l.href} href={l.href} className="flex items-center gap-2 rounded-ax-sm border border-ax-border bg-ax-bg px-2.5 py-2 text-xs font-medium transition-colors hover:border-ax-border-strong hover:text-ax-accent">
+            <l.icon aria-hidden className="size-3.5 flex-none text-ax-muted" /><span className="truncate">{l.label}</span>
+          </Link>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/** Últimos chamados da mesma empresa (dados reais da listagem). */
+export function RelatedTickets({ ticket }: { ticket: TicketDetail }) {
+  const t = useTranslations("desk.workspace.related");
+  const format = useFormatter();
+  const [rows, setRows] = useState<TicketRow[] | null>(null);
+  useEffect(() => {
+    if (!ticket.clientOrgId) return;
+    let alive = true;
+    api.get<{ items: TicketRow[] }>(`tickets?clientId=${ticket.clientOrgId}&limit=7`).then((r) => alive && setRows(r.items.filter((x) => x.id !== ticket.id).slice(0, 6)), () => alive && setRows([]));
+    return () => { alive = false; };
+  }, [ticket.clientOrgId, ticket.id]);
+  return (
+    <Card className="p-5" aria-label={t("title")}>
+      <PanelHeader icon={History} title={t("title")} />
+      {!ticket.clientOrgId ? <p className="mt-3 text-sm text-ax-muted">{t("empty")}</p> : rows === null ? <div className="mt-3 space-y-2">{[0, 1, 2].map((i) => <div key={i} className="ax-skeleton h-9 rounded-ax-sm" />)}</div>
+        : rows.length === 0 ? <p className="mt-3 text-sm text-ax-muted">{t("empty")}</p> : (
+        <ul className="mt-2 divide-y divide-ax-border">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link href={`/tickets/${r.id}`} className="group flex items-center gap-2.5 py-2 text-sm">
+                <span className={`size-2 flex-none rounded-full ${statusTone(r.status).dot}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate group-hover:text-ax-accent"><span className="tabular-nums text-ax-muted">#{r.number}</span> {r.subject}</span>
+                  <span className="text-xs text-ax-subtle">{format.dateTime(new Date(r.createdAt), { dateStyle: "short" })}</span>
+                </span>
+                <ChevronRight aria-hidden className="size-4 flex-none text-ax-subtle group-hover:text-ax-text" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable 
 import { and, asc, desc, eq, inArray, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import {
   businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contractPeriods, contracts, identities, memberCosts, problemTickets, problems,
-  slaPolicies, slaTargets, ticketApprovals, ticketAttachments, ticketMessages, tickets, timeEntries,
+  auditEvents, serviceCategories, slaPolicies, slaTargets, teams, ticketApprovals, ticketAttachments, ticketMessages, ticketReads, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -149,17 +149,25 @@ export class TicketsService {
       const time = await tx.select({
         id: timeEntries.id, identityId: timeEntries.identityId, workDate: timeEntries.workDate, minutes: timeEntries.minutes,
         billable: timeEntries.billable, description: timeEntries.description, createdAt: timeEntries.createdAt, updatedAt: timeEntries.updatedAt,
-        invoicedAt: timeEntries.invoicedAt, authorName: identities.name,
+        invoicedAt: timeEntries.invoicedAt, messageId: timeEntries.messageId, authorName: identities.name,
         locked: sql<boolean>`exists (select 1 from ${contractPeriods} p where p.tenant_id = ${timeEntries.tenantId} and p.contract_id = ${timeEntries.contractId}
           and ${timeEntries.workDate} between p.period_start and p.period_end)`,
       }).from(timeEntries)
         .leftJoin(identities, eq(identities.id, timeEntries.identityId))
         .where(eq(timeEntries.ticketId, id)).orderBy(asc(timeEntries.createdAt));
-      const [client] = t.clientOrgId ? await tx.select({ id: clientOrgs.id, name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)) : [];
+      const [client] = t.clientOrgId ? await tx.select({ id: clientOrgs.id, name: clientOrgs.name, taxId: clientOrgs.taxId }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)) : [];
+      const [category] = t.categoryId ? await tx.select({ id: serviceCategories.id, name: serviceCategories.name }).from(serviceCategories).where(eq(serviceCategories.id, t.categoryId)) : [];
+      const [team] = t.teamId ? await tx.select({ id: teams.id, name: teams.name }).from(teams).where(eq(teams.id, t.teamId)) : [];
       const [contact] = t.contactId ? await tx.select({ id: clientContacts.id, name: clientContacts.name, email: clientContacts.email, phone: clientContacts.phone,
         jobTitle: clientContacts.jobTitle, isVip: clientContacts.isVip, clientOrgId: clientContacts.clientOrgId, identityId: clientContacts.identityId }).from(clientContacts).where(eq(clientContacts.id, t.contactId)) : [];
       const [contract] = t.contractId ? await tx.select({ id: contracts.id, code: contracts.code, name: contracts.name, type: contracts.type })
         .from(contracts).where(eq(contracts.id, t.contractId)) : [];
+      // "Lida às": última vez que o solicitante abriu a conversa no portal.
+      const requesterIds = [t.requesterIdentityId, contact?.identityId].filter((x): x is string => !!x);
+      const [read] = requesterIds.length
+        ? await tx.select({ at: sql<string | null>`max(${ticketReads.lastReadAt})` }).from(ticketReads)
+          .where(and(eq(ticketReads.ticketId, id), inArray(ticketReads.identityId, requesterIds)))
+        : [];
       const { search: _s, ...ticket } = t as typeof t & { search?: unknown };
       const approvals = await tx.select({ id: ticketApprovals.id, approverId: ticketApprovals.approverId, approverName: identities.name,
         status: ticketApprovals.status, comment: ticketApprovals.comment, decidedAt: ticketApprovals.decidedAt })
@@ -170,7 +178,8 @@ export class TicketsService {
       const linkedProblems = await tx.select({ id: problems.id, number: problems.number, title: problems.title, status: problems.status })
         .from(problemTickets).innerJoin(problems, eq(problems.id, problemTickets.problemId)).where(eq(problemTickets.ticketId, id));
       return {
-        ...ticket, client: client ?? null, contact: contact ?? null, contract: contract ?? null, catalogItem: catalogItem ?? null, approvals, problems: linkedProblems,
+        ...ticket, client: client ?? null, contact: contact ?? null, contract: contract ?? null, category: category ?? null, team: team ?? null,
+        requesterReadAt: read?.at ? new Date(read.at).toISOString() : null, catalogItem: catalogItem ?? null, approvals, problems: linkedProblems,
         // Mensagem escrita pelo cliente no portal aparece como "contact" para a equipe.
         messages: messages.map((m) => ({
           ...m, authorType: m.authorId && (m.authorId === t.requesterIdentityId || m.authorId === contact?.identityId) ? "contact" : m.authorType,
@@ -258,7 +267,7 @@ export class TicketsService {
       await this.log(tx, ctx, "ticket.message_added", ticketId, { messageId: msg!.id, visibility: input.visibility, attachments: ids.length || undefined });
       // Mesmo envio: o texto vira a descrição do apontamento (tudo ou nada).
       const timeEntry = input.timeEntry
-        ? await this.addTimeInTx(tx, ctx, ticketId, { ...input.timeEntry, description: input.body.slice(0, 2000) })
+        ? await this.addTimeInTx(tx, ctx, ticketId, { ...input.timeEntry, description: input.body.slice(0, 2000) }, msg!.id)
         : null;
       return { ...msg!, timeEntry };
     });
@@ -268,7 +277,7 @@ export class TicketsService {
     return this.tx(ctx, (tx) => this.addTimeInTx(tx, ctx, ticketId, input));
   }
 
-  private async addTimeInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateTimeEntry) {
+  private async addTimeInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateTimeEntry, messageId?: string) {
     const [t] = await tx.select({ id: tickets.id, clientOrgId: tickets.clientOrgId, contractId: tickets.contractId })
       .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
     if (!t) throw notFound("ticket");
@@ -286,9 +295,9 @@ export class TicketsService {
     const [row] = await tx.insert(timeEntries).values({
       tenantId: ctx.tenantId, identityId: ctx.identityId, ticketId, clientOrgId: t.clientOrgId, contractId: t.contractId,
       workDate, minutes: input.minutes, billable: input.billable,
-      description: input.description, billRate, costRate: mc?.hourlyCost ?? null,
+      description: input.description, billRate, costRate: mc?.hourlyCost ?? null, messageId,
     }).returning();
-    await this.log(tx, ctx, "time_entry.created", ticketId, { timeEntryId: row!.id, minutes: input.minutes, contractId: t.contractId });
+    await this.log(tx, ctx, "time_entry.created", ticketId, { timeEntryId: row!.id, minutes: input.minutes, billable: input.billable, contractId: t.contractId, messageId });
     return row!;
   }
 
@@ -323,6 +332,20 @@ export class TicketsService {
       await this.log(tx, ctx, "time_entry.deleted", ticketId, {
         timeEntryId: entryId, identityId: cur.identityId, minutes: cur.minutes, billable: cur.billable, workDate: cur.workDate, description: cur.description,
       });
+    });
+  }
+
+  /** Trilha do chamado (auditoria append-only) com o nome de quem agiu. */
+  history(ctx: TenantCtx, ticketId: string) {
+    return this.tx(ctx, async (tx) => {
+      const [t] = await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+      if (!t) throw notFound("ticket");
+      return tx.select({
+        id: auditEvents.id, action: auditEvents.action, actorType: auditEvents.actorType, actorName: identities.name,
+        metadata: auditEvents.metadata, createdAt: auditEvents.createdAt,
+      }).from(auditEvents).leftJoin(identities, eq(identities.id, auditEvents.actorId))
+        .where(and(eq(auditEvents.tenantId, ctx.tenantId), eq(auditEvents.targetType, "ticket"), eq(auditEvents.targetId, ticketId)))
+        .orderBy(desc(auditEvents.createdAt)).limit(200);
     });
   }
 

@@ -1,7 +1,7 @@
 import { Body, ConflictException, Controller, Get, Injectable, Module, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import { and, asc, desc, eq, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { catalogItems, clientContacts, clientOrgs, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
+import { catalogItems, clientContacts, clientOrgs, ticketMessages, ticketReads, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthModule } from "../auth/auth.module.js";
 import { mapDbError, notFound } from "../common/errors.js";
@@ -72,6 +72,9 @@ export class PortalService {
         approvalStatus: tickets.approvalStatus, customFields: tickets.customFields, catalogItemId: tickets.catalogItemId,
       }).from(tickets).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1);
       if (!t) throw notFound("ticket");
+      // Marca a leitura da conversa: a equipe vê "Lida às" nas respostas públicas.
+      await tx.insert(ticketReads).values({ tenantId: ctx.tenantId, ticketId: id, identityId: ctx.identityId })
+        .onConflictDoUpdate({ target: [ticketReads.tenantId, ticketReads.ticketId, ticketReads.identityId], set: { lastReadAt: new Date() } });
       const messages = await tx.select({ id: ticketMessages.id, body: ticketMessages.body, authorId: ticketMessages.authorId, createdAt: ticketMessages.createdAt })
         .from(ticketMessages).where(and(eq(ticketMessages.ticketId, id), eq(ticketMessages.visibility, "public"))).orderBy(asc(ticketMessages.createdAt));
       const [item] = t.catalogItemId
