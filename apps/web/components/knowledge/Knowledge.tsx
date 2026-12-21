@@ -1,0 +1,151 @@
+"use client";
+
+import { BookOpen } from "lucide-react";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useEffect, useState, type FormEvent } from "react";
+import { useMe } from "@/components/desk/AppShell";
+import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
+import { EmptyState } from "@/components/ui/primitives";
+import { Link, useRouter } from "@/i18n/navigation";
+import { api, ApiError } from "@/lib/desk/api";
+
+const STATUSES = ["draft", "published", "archived"] as const;
+type ArticleStatus = (typeof STATUSES)[number];
+type Visibility = "public" | "internal";
+interface Row { id: string; title: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryName: string | null; authorName: string | null; updatedAt: string }
+interface Article { id: string; title: string; body: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryId: string | null }
+interface Category { id: string; name: string; status: string }
+
+const PUBLISHERS = ["admin", "manager", "coordinator"];
+const TONE: Record<ArticleStatus, string> = { draft: "bg-ax-warning/15 text-ax-warning", published: "bg-ax-success/15 text-ax-success", archived: "bg-ax-surface-2 text-ax-muted" };
+
+function StatusPill({ s }: { s: ArticleStatus }) {
+  const t = useTranslations("knowledge.status");
+  return <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ${TONE[s]}`}>{t(s)}</span>;
+}
+
+export function ArticleList() {
+  const t = useTranslations("knowledge");
+  const format = useFormatter();
+  const me = useMe();
+  const [status, setStatus] = useState<ArticleStatus | "all">("all");
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const p = new URLSearchParams();
+    if (status !== "all") p.set("status", status);
+    if (q.trim()) p.set("q", q.trim());
+    const id = setTimeout(() => api.get<Row[]>(`kb/articles?${p}`).then((r) => { if (alive) { setRows(r); setFailed(false); } }, () => alive && setFailed(true)), q ? 250 : 0);
+    return () => { alive = false; clearTimeout(id); };
+  }, [status, q]);
+
+  return (
+    <Page title={t("title")} actions={!me.support && <Link className={btn} href="/knowledge/new">{t("new")}</Link>}>
+      <p className="-mt-3 mb-5 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div role="tablist" className="flex max-w-full gap-1 overflow-x-auto rounded-ax bg-ax-surface p-1">
+          {(["all", ...STATUSES] as const).map((s) => (
+            <button key={s} role="tab" aria-selected={status === s} type="button" onClick={() => setStatus(s)}
+              className={`rounded-ax-sm px-3 py-1.5 text-sm ${status === s ? "bg-ax-surface-2 font-medium" : "text-ax-muted hover:text-ax-text"}`}>{t(s === "all" ? "all" : `filter.${s}`)}</button>
+          ))}
+        </div>
+        <input className={`${input} max-w-xs`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} />
+      </div>
+      {failed ? <Empty>{t("loadError")}</Empty> : rows === null ? <Empty>{t("loading")}</Empty> : rows.length === 0 ? <div className={card}><EmptyState icon={BookOpen} title={t("empty")} body={t("emptyBody")} /></div> : (
+        <ul className={`${card} divide-y divide-ax-border`}>
+          {rows.map((a) => (
+            <li key={a.id}>
+              <Link href={`/knowledge/${a.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-ax-surface-2">
+                <span className="min-w-[14rem] flex-1">
+                  <span className="block font-medium">{a.title}</span>
+                  <span className="text-xs text-ax-muted">{[a.categoryName, a.authorName, format.dateTime(new Date(a.updatedAt), { dateStyle: "short" })].filter(Boolean).join(" · ")}</span>
+                </span>
+                <span className="text-xs text-ax-muted">{t(`visibility.${a.visibility}`)}</span>
+                <StatusPill s={a.status} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Page>
+  );
+}
+
+/** `id` = "new" cria um rascunho. Quem não publica edita só rascunho. */
+export function ArticleEditor({ id }: { id: string }) {
+  const t = useTranslations("knowledge");
+  const tc = useTranslations("common");
+  const locale = useLocale();
+  const router = useRouter();
+  const me = useMe();
+  const creating = id === "new";
+  const [a, setA] = useState<Article | null>(creating ? { id, title: "", body: "", status: "draft", visibility: "internal", locale, categoryId: null } : null);
+  const [categories, setCategories] = useState<Category[] | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (!creating) api.get<Article>(`kb/articles/${id}`).then((r) => alive && setA(r), () => alive && setMissing(true));
+    api.get<Category[]>("categories").then((r) => alive && setCategories(r), () => alive && setCategories([]));
+    return () => { alive = false; };
+  }, [id, creating]);
+
+  if (!a || !categories) return <Page title={t("title")}><Empty>{missing ? t("notFound") : t("loading")}</Empty></Page>;
+  const publisher = PUBLISHERS.includes(me.role ?? "");
+  const readOnly = !!me.support || (a.status !== "draft" && !publisher);
+
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const next = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+    const body = { title: String(f.get("title")), body: String(f.get("body")), locale: f.get("locale"), visibility: f.get("visibility"), categoryId: String(f.get("categoryId")) || null };
+    setBusy(true); setNotice(null);
+    try {
+      if (creating) {
+        const r = await api.post<{ id: string }>("kb/articles", body);
+        router.replace(`/knowledge/${r.id}`);
+        return;
+      }
+      const r = await api.patch<Article>(`kb/articles/${id}`, { ...body, ...(next ? { status: next } : {}) });
+      setA(r);
+      setNotice({ ok: true, text: t(next === "published" ? "published" : "saved") });
+    } catch (err) { setNotice({ ok: false, text: t(err instanceof ApiError && err.code === "publisher_required" ? "publisherOnly" : "saveError") }); }
+    setBusy(false);
+  }
+
+  return (
+    <Page title={creating ? t("new") : a.title} actions={!creating && <StatusPill s={a.status} />}>
+      <form key={a.id} onSubmit={save} className={`${card} p-5`}>
+        <fieldset disabled={readOnly || busy} className="grid gap-4 md:grid-cols-3">
+          <label className="grid gap-1 text-sm md:col-span-3">{t("fields.title")}<input className={input} name="title" required minLength={3} maxLength={200} defaultValue={a.title} placeholder={t("fields.titleHint")} /></label>
+          <label className="grid gap-1 text-sm md:col-span-3">{t("fields.body")}<textarea className={`${input} min-h-72 leading-relaxed`} name="body" required maxLength={30_000} defaultValue={a.body} placeholder={t("fields.bodyHint")} /></label>
+          <label className="grid min-w-0 content-start gap-1 text-sm">{t("fields.visibility")}
+            <select className={input} name="visibility" defaultValue={a.visibility}>{(["internal", "public"] as const).map((v) => <option key={v} value={v}>{t(`visibility.${v}`)}</option>)}</select>
+            <span className="text-xs text-ax-muted">{t("fields.visibilityHint")}</span>
+          </label>
+          <label className="grid min-w-0 content-start gap-1 text-sm">{t("fields.category")}
+            <select className={input} name="categoryId" defaultValue={a.categoryId ?? ""}>
+              <option value="">{t("fields.noCategory")}</option>
+              {categories.filter((c) => c.status === "active" || c.id === a.categoryId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label className="grid min-w-0 content-start gap-1 text-sm">{t("fields.locale")}
+            <select className={input} name="locale" defaultValue={a.locale}>{(["pt-BR", "en", "es"] as const).map((l) => <option key={l} value={l}>{tc(`languages.${l}`)}</option>)}</select>
+          </label>
+          {!readOnly && (
+            <div className="flex flex-wrap gap-2 md:col-span-3">
+              <button className={creating || a.status === "published" || !publisher ? btn : ghostBtn} type="submit">{t(creating ? "createDraft" : "save")}</button>
+              {!creating && publisher && a.status !== "published" && <button className={btn} type="submit" value="published">{t("publish")}</button>}
+              {!creating && publisher && a.status === "published" && <button className={ghostBtn} type="submit" value="archived">{t("archive")}</button>}
+            </div>
+          )}
+        </fieldset>
+        {(readOnly || !publisher) && <p className="mt-4 text-xs text-ax-muted">{t("publisherOnly")}</p>}
+        {notice && <p role={notice.ok ? "status" : "alert"} className={`mt-4 text-sm ${notice.ok ? "text-ax-success" : "text-ax-danger"}`}>{notice.text}</p>}
+      </form>
+    </Page>
+  );
+}

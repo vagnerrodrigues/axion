@@ -258,7 +258,8 @@
       "changes": "Mudanças",
       "releases": "Releases",
       "observability": "Observabilidade",
-      "aiCenter": "Central da IA"
+      "aiCenter": "Central da IA",
+      "knowledge": "Conhecimento"
     },
     "priority": {
       "critical": "Crítica",
@@ -691,7 +692,12 @@
         "toTeam": "Equipe {name}",
         "note": "Adicionar observação",
         "finish": "Finalizar",
-        "priorityTo": "Prioridade:"
+        "priorityTo": "Prioridade:",
+        "article": "Criar artigo com a IA",
+        "articleWorking": "Escrevendo o rascunho do artigo…",
+        "articleAiOff": "A IA não está ligada para esta organização.",
+        "articleQuota": "O limite diário da IA foi atingido.",
+        "articleError": "Não foi possível criar o artigo. Tente de novo."
       },
       "history": {
         "role": {
@@ -1981,7 +1987,10 @@
       "description": "Descrição",
       "descriptionHint": "O que aconteceu, desde quando, mensagem de erro, quem é afetado…",
       "priority": "Urgência",
-      "send": "Abrir chamado"
+      "send": "Abrir chamado",
+      "manual": "Abrir manualmente",
+      "chat": "Abrir conversando",
+      "chatLead": "Conte o que está acontecendo. O assistente faz algumas perguntas, tenta resolver com você e, se precisar, prepara o chamado."
     },
     "ticket": {
       "back": "Meus chamados",
@@ -2079,7 +2088,8 @@
       "propose_ticket_update": "proposta de alteração",
       "other": "dados do AXION",
       "list_services": "catálogo de serviços",
-      "propose_reply": "proposta de resposta"
+      "propose_reply": "proposta de resposta",
+      "search_knowledge": "base de conhecimento"
     },
     "proposal": {
       "title": "Proposta da IA",
@@ -2108,11 +2118,18 @@
       "urgency": "Urgência",
       "message": "Mensagem",
       "replied": "Mensagem enviada:",
-      "ticketClosed": "Este chamado foi encerrado. Peça para abrir um novo."
+      "ticketClosed": "Este chamado foi encerrado. Peça para abrir um novo.",
+      "attached": "Ao confirmar, esta conversa vai junto para a equipe de atendimento.",
+      "portalType": {
+        "incident": "Algo parou de funcionar",
+        "service_request": "Pedido novo",
+        "question": "Dúvida"
+      }
     },
     "demoPortal": "Modo de demonstração: só pedidos simples são reconhecidos.",
     "emptyTitlePortal": "Como posso ajudar?",
-    "emptyBodyPortal": "Conte o problema com suas palavras. Posso consultar seus chamados, sugerir os primeiros passos e preparar um chamado para você confirmar. Só respondo sobre suporte."
+    "emptyBodyPortal": "Conte o problema com suas palavras. Posso consultar seus chamados, sugerir os primeiros passos e preparar um chamado para você confirmar. Só respondo sobre suporte.",
+    "greeting": "Olá, {name}! Me conte o que te traz aqui. Como posso apoiar hoje?"
   },
   "aiCenter": {
     "title": "Central da IA",
@@ -2314,7 +2331,60 @@
       "sefaz_status": {
         "name": "Consultar a SEFAZ",
         "desc": "Disponibilidade da NF-e por estado no monitor do AXION."
+      },
+      "search_knowledge": {
+        "name": "Consultar a base de conhecimento",
+        "desc": "Procura artigos publicados para responder à equipe e ao cliente."
+      },
+      "article_draft": {
+        "name": "Rascunhar artigo",
+        "desc": "Transforma um chamado resolvido em rascunho. Só vai ao ar quando uma pessoa publica."
       }
     }
+  },
+  "knowledge": {
+    "title": "Base de conhecimento",
+    "lead": "Soluções que a IA consulta ao atender. Artigo liberado para clientes também é usado no portal, antes de abrir chamado.",
+    "new": "Novo artigo",
+    "all": "Todos",
+    "search": "Buscar artigo",
+    "loading": "Carregando…",
+    "loadError": "Não foi possível carregar os artigos.",
+    "empty": "Nenhum artigo por aqui",
+    "emptyBody": "Escreva um artigo ou crie um a partir de um chamado resolvido, em Mais ações.",
+    "notFound": "Artigo não encontrado.",
+    "filter": {
+      "draft": "Rascunhos",
+      "published": "Publicados",
+      "archived": "Arquivados"
+    },
+    "status": {
+      "draft": "Rascunho",
+      "published": "Publicado",
+      "archived": "Arquivado"
+    },
+    "visibility": {
+      "internal": "Só a equipe",
+      "public": "Equipe e clientes"
+    },
+    "fields": {
+      "title": "Título",
+      "titleHint": "Como a pessoa descreveria o problema",
+      "body": "Conteúdo",
+      "bodyHint": "Sintoma, causa e passo a passo da solução",
+      "visibility": "Quem pode ler",
+      "visibilityHint": "Liberado para clientes, vale para todas as empresas. Não inclua dados de um cliente.",
+      "category": "Categoria",
+      "noCategory": "Sem categoria",
+      "locale": "Idioma"
+    },
+    "createDraft": "Criar rascunho",
+    "save": "Salvar",
+    "publish": "Publicar",
+    "archive": "Arquivar",
+    "saved": "Artigo salvo.",
+    "published": "Artigo publicado. A IA já pode usar.",
+    "saveError": "Não foi possível salvar. Tente de novo.",
+    "publisherOnly": "Só administrador, gestor ou coordenador publica e altera artigo publicado."
   }
 }

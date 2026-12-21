@@ -7,6 +7,7 @@ const TRIAGE = "2026-12-19", ASSISTANT = "2026-12-21";
 
 /** Triagem não é ferramenta do assistente: é uma execução própria (`ai_runs.kind`). */
 export const TRIAGE_SKILL = "ticket_triage";
+export const ARTICLE_SKILL = "article_draft";
 
 /**
  * Habilidades da IA mostradas na Central. As do assistente têm o mesmo nome da ferramenta em
@@ -15,6 +16,8 @@ export const TRIAGE_SKILL = "ticket_triage";
  */
 export const SKILLS: readonly Skill[] = [
   { key: TRIAGE_SKILL, area: "tickets", autonomy: "proposes", since: TRIAGE, source: "ticket" },
+  { key: ARTICLE_SKILL, area: "tickets", autonomy: "proposes", since: ASSISTANT, source: "ticket" },
+  { key: "search_knowledge", area: "tickets", autonomy: "reads", since: ASSISTANT, source: "assistant" },
   { key: "propose_ticket", area: "tickets", autonomy: "proposes", since: ASSISTANT, source: "assistant" },
   { key: "propose_ticket_update", area: "tickets", autonomy: "proposes", since: ASSISTANT, source: "assistant" },
   { key: "operations_overview", area: "tickets", autonomy: "reads", since: ASSISTANT, source: "assistant" },

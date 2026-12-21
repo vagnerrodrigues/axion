@@ -104,7 +104,7 @@ function RunItem({ r }: { r: Run }) {
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-ax bg-ax-surface-3 text-ax-muted"><Kind className="size-[18px]" /></span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
-          <span className="font-medium">{chat ? t(portal ? "activity.portalChat" : "activity.chat") : t("skill.ticket_triage.name")}</span>
+          <span className="font-medium">{chat ? t(portal ? "activity.portalChat" : "activity.chat") : t(r.kind === "article_draft" ? "skill.article_draft.name" : "skill.ticket_triage.name")}</span>
           <span className={`inline-flex items-center gap-1 text-xs ${S.tone}`}><S.icon aria-hidden className="size-3.5" />{t(`runStatus.${r.status}`)}</span>
           {r.demo && <span className="rounded bg-ax-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-ax-warning">{t("activity.demoTag")}</span>}
           <time dateTime={r.createdAt} className="text-xs text-ax-muted sm:ml-auto">{format.dateTime(new Date(r.createdAt), { dateStyle: "short", timeStyle: "short" })}</time>

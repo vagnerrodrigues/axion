@@ -4,6 +4,7 @@ import { ArrowUp, CircleAlert, FlaskConical, History, Search, Sparkles, Square, 
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { iconBtn, Spinner } from "@/components/desk/ticket/parts";
+import { useMe } from "@/components/desk/AppShell";
 import { Link, usePathname } from "@/i18n/navigation";
 import { ROUTES, sendMessage, type AiStatus, type AssistantMessage, type Audience, type ConversationSummary, type Proposal } from "@/lib/assistant/api";
 import { parseText, refHref, type Inline, type Ref } from "@/lib/assistant/text";
@@ -18,12 +19,14 @@ const errorKey = (code: string): ErrorKey => (ERRORS as readonly string[]).inclu
 /**
  * Conversa com a IA ao lado de qualquer tela. Em telas largas divide o espaço com o conteúdo; nas menores,
  * abre por cima. Fica montada ao navegar, então a conversa acompanha a pessoa de uma tela para outra.
+ * `inline` = a conversa é o conteúdo da tela (abertura de chamado no portal), com a saudação no lugar das sugestões.
  */
-export function AssistantPanel({ open, onClose, audience = "staff" }: { open: boolean; onClose: () => void; audience?: Audience }) {
+export function AssistantPanel({ open, onClose, audience = "staff", inline = false }: { open: boolean; onClose?: () => void; audience?: Audience; inline?: boolean }) {
   const t = useTranslations("assistant");
   const portal = audience === "portal";
   const routes = ROUTES[audience];
   const locale = useLocale();
+  const firstName = useMe().identity.name.trim().split(/\s+/)[0]!;
   const pathname = usePathname();
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [view, setView] = useState<"chat" | "history">("chat");
@@ -66,7 +69,11 @@ export function AssistantPanel({ open, onClose, audience = "staff" }: { open: bo
         if (e.type === "start") { started = true; setConversationId(e.conversationId); }
         else if (e.type === "tool") setLive((l) => l && { ...l, tool: e.name });
         else if (e.type === "text") { partial += e.delta; setLive({ text: partial, tool: null }); }
-        else if (e.type === "done") setMessages((m) => [...m, e.message]);
+        else if (e.type === "done") {
+          setMessages((m) => [...m, e.message]);
+          // O cartão é alto e chega de uma vez: sem isto, os botões ficariam abaixo da dobra.
+          if (e.message.proposals.length) requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
+        }
         else setError(errorKey(e.code));
       }, ctl.signal);
     } catch (e) {
@@ -102,14 +109,14 @@ export function AssistantPanel({ open, onClose, audience = "staff" }: { open: bo
     : (["overview", "breached", "month", "create"] as const);
 
   return (
-    <aside aria-label={t("title")} hidden={!open} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
-      className={`${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-50 w-full flex-col border-l border-ax-border bg-ax-sidebar shadow-ax-pop sm:w-[430px] min-[1400px]:sticky min-[1400px]:top-0 min-[1400px]:z-30 min-[1400px]:h-dvh min-[1400px]:shrink-0 min-[1400px]:shadow-none`}>
+    <aside aria-label={t("title")} hidden={!open} onKeyDown={(e) => { if (e.key === "Escape") onClose?.(); }}
+      className={inline ? "flex h-[calc(100dvh-20rem)] sm:h-[calc(100dvh-15rem)] min-h-[420px] flex-col overflow-hidden rounded-ax-xl border border-ax-border bg-ax-surface shadow-ax-card" : `${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-50 w-full flex-col border-l border-ax-border bg-ax-sidebar shadow-ax-pop sm:w-[430px] min-[1400px]:sticky min-[1400px]:top-0 min-[1400px]:z-30 min-[1400px]:h-dvh min-[1400px]:shrink-0 min-[1400px]:shadow-none`}>
       <header className="flex h-16 flex-none items-center gap-1 border-b border-ax-border pl-5 pr-3">
         <Sparkles aria-hidden className="size-[18px] text-ax-accent" />
         <h2 className="ml-2 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("title")}</h2>
         <button type="button" className={iconBtn} title={t("new")} aria-label={t("new")} onClick={() => show(null, [])}><SquarePen aria-hidden className="size-4" /></button>
         <button type="button" className={iconBtn} title={t("history")} aria-label={t("history")} aria-pressed={view === "history"} onClick={() => setView((v) => (v === "chat" ? "history" : "chat"))}><History aria-hidden className="size-4" /></button>
-        <button type="button" className={iconBtn} title={t("close")} aria-label={t("close")} onClick={onClose}><X aria-hidden className="size-4" /></button>
+        {onClose && <button type="button" className={iconBtn} title={t("close")} aria-label={t("close")} onClick={onClose}><X aria-hidden className="size-4" /></button>}
       </header>
 
       {mock && (
@@ -121,7 +128,8 @@ export function AssistantPanel({ open, onClose, audience = "staff" }: { open: bo
       {view === "history" ? <HistoryList audience={audience} current={conversationId} onOpen={show} /> : (
         <>
           <div ref={scroller} className="flex-1 overflow-y-auto px-5 py-5">
-            {messages.length === 0 && !live && (
+            {inline && <div className="mb-5"><RichText text={t("greeting", { name: firstName })} /></div>}
+            {!inline && messages.length === 0 && !live && (
               <div className="flex min-h-full flex-col justify-end">
                 <p className="text-lg font-semibold tracking-tight">{t(portal ? "emptyTitlePortal" : "emptyTitle")}</p>
                 <p className="mt-1.5 text-sm leading-relaxed text-ax-muted">{t(portal ? "emptyBodyPortal" : "emptyBody")}</p>

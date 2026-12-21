@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 import type { TenantCtx } from "../../common/tenant.guard.js";
 import { portalTicketSchema, PortalService } from "../../portal/portal.js";
-import type { Proposal, Ref } from "./assistant.types.js";
+import { PORTAL_TYPES, type Proposal, type Ref, type Locale } from "./assistant.types.js";
 import { cut, list } from "./tools.js";
 import { makeToolbox, tool, ToolError, type Toolbox, type Tools } from "./toolbox.js";
 
@@ -14,11 +14,11 @@ import { makeToolbox, tool, ToolError, type Toolbox, type Tools } from "./toolbo
 export class PortalTools {
   constructor(private readonly portal: PortalService) {}
 
-  toolbox(ctx: TenantCtx): Toolbox {
-    return makeToolbox((ref, propose) => this.tools(ctx, ref, propose));
+  toolbox(ctx: TenantCtx, locale: Locale = "pt-BR"): Toolbox {
+    return makeToolbox((ref, propose) => this.tools(ctx, locale, ref, propose));
   }
 
-  private tools(ctx: TenantCtx, ref: (r: Ref) => void, propose: (p: Proposal) => void): Tools {
+  private tools(ctx: TenantCtx, locale: Locale, ref: (r: Ref) => void, propose: (p: Proposal) => void): Tools {
     const ticketRef = (t: { id: string; number: number; subject: string }) => ref({ kind: "ticket", id: t.id, key: `#${t.number}`, label: t.subject });
     const find = async (number: number) => {
       const [t] = await this.portal.list(ctx, { number });
@@ -49,6 +49,11 @@ export class PortalTools {
           };
         },
       }),
+      search_knowledge: tool({
+        description: "Procura na base de conhecimento artigos liberados para clientes. Use as palavras do problema: programa, tela, código e texto do erro. Devolve o artigo inteiro; confira se trata do mesmo problema antes de usar.",
+        schema: z.object({ q: z.string().trim().min(3).max(300) }),
+        run: async (i) => ({ articles: (await this.portal.knowledge(ctx, i.q)).map((a) => ({ title: a.title, body: cut(a.body, 5000), updated_at: a.updatedAt })) }),
+      }),
       list_services: tool({
         description: "Serviços do catálogo que a pessoa pode pedir por formulário no portal.",
         schema: z.object({}),
@@ -56,9 +61,12 @@ export class PortalTools {
       }),
       propose_ticket: tool({
         description: "Propõe abrir um chamado em nome da pessoa. Nada é criado até ela confirmar no cartão.",
-        schema: portalTicketSchema.extend({ description: z.string().trim().max(10_000).optional().describe("O que aconteceu, desde quando, mensagem de erro, quem é afetado: só o que a pessoa contou.") }),
+        schema: portalTicketSchema.extend({
+          description: z.string().trim().max(10_000).optional().describe("O que aconteceu, desde quando, mensagem de erro, quem é afetado: só o que a pessoa contou, e o que já foi tentado."),
+          type: z.enum(PORTAL_TYPES).describe("incident = algo que funcionava e parou ou está com erro; service_request = demanda nova: acesso, instalação, relatório, melhoria, configuração; question = só uma dúvida."),
+        }),
         run: async (i) => {
-          propose({ action: "portal.create_ticket", payload: { ticket: i } });
+          propose({ action: "portal.create_ticket", payload: { ticket: i, locale } });
           return { proposed: true, waiting_for: "human_confirmation" };
         },
       }),

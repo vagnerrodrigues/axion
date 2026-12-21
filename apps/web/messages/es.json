@@ -258,7 +258,8 @@
       "changes": "Cambios",
       "releases": "Versiones",
       "observability": "Observabilidad",
-      "aiCenter": "Central de IA"
+      "aiCenter": "Central de IA",
+      "knowledge": "Conocimiento"
     },
     "priority": {
       "critical": "Crítica",
@@ -691,7 +692,12 @@
         "toTeam": "Equipo {name}",
         "note": "Agregar observación",
         "finish": "Finalizar",
-        "priorityTo": "Prioridad:"
+        "priorityTo": "Prioridad:",
+        "article": "Crear artículo con IA",
+        "articleWorking": "Redactando el borrador del artículo…",
+        "articleAiOff": "La IA no está activada para esta organización.",
+        "articleQuota": "Se alcanzó el límite diario de la IA.",
+        "articleError": "No se pudo crear el artículo. Inténtelo de nuevo."
       },
       "history": {
         "role": {
@@ -1981,7 +1987,10 @@
       "description": "Descripción",
       "descriptionHint": "Qué pasó, desde cuándo, mensaje de error, a quién afecta…",
       "priority": "Urgencia",
-      "send": "Abrir ticket"
+      "send": "Abrir ticket",
+      "manual": "Abrir manualmente",
+      "chat": "Abrir conversando",
+      "chatLead": "Cuente qué ocurre. El asistente hace algunas preguntas, intenta resolverlo con usted y, si hace falta, prepara el ticket."
     },
     "ticket": {
       "back": "Mis tickets",
@@ -2079,7 +2088,8 @@
       "propose_ticket_update": "propuesta de cambio",
       "other": "datos de AXION",
       "list_services": "catálogo de servicios",
-      "propose_reply": "propuesta de respuesta"
+      "propose_reply": "propuesta de respuesta",
+      "search_knowledge": "base de conocimiento"
     },
     "proposal": {
       "title": "Propuesta de la IA",
@@ -2108,11 +2118,18 @@
       "urgency": "Urgencia",
       "message": "Mensaje",
       "replied": "Mensaje enviado:",
-      "ticketClosed": "Este ticket fue cerrado. Pida abrir uno nuevo."
+      "ticketClosed": "Este ticket fue cerrado. Pida abrir uno nuevo.",
+      "attached": "Al confirmar, esta conversación se envía también al equipo de atención.",
+      "portalType": {
+        "incident": "Algo dejó de funcionar",
+        "service_request": "Pedido nuevo",
+        "question": "Consulta"
+      }
     },
     "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
     "emptyTitlePortal": "¿Cómo puedo ayudar?",
-    "emptyBodyPortal": "Cuente el problema con sus palabras. Puedo consultar sus tickets, sugerir los primeros pasos y preparar un ticket para que usted lo confirme. Solo respondo sobre soporte."
+    "emptyBodyPortal": "Cuente el problema con sus palabras. Puedo consultar sus tickets, sugerir los primeros pasos y preparar un ticket para que usted lo confirme. Solo respondo sobre soporte.",
+    "greeting": "¡Hola, {name}! Cuénteme qué le trae por aquí. ¿Cómo puedo ayudarle hoy?"
   },
   "aiCenter": {
     "title": "Central de IA",
@@ -2314,7 +2331,60 @@
       "sefaz_status": {
         "name": "Consultar la SEFAZ",
         "desc": "Disponibilidad de la factura electrónica de Brasil por estado en el monitor de AXION."
+      },
+      "search_knowledge": {
+        "name": "Consultar la base de conocimiento",
+        "desc": "Busca artículos publicados para responder al equipo y al cliente."
+      },
+      "article_draft": {
+        "name": "Redactar artículo",
+        "desc": "Convierte un ticket resuelto en borrador. Solo se publica cuando lo hace una persona."
       }
     }
+  },
+  "knowledge": {
+    "title": "Base de conocimiento",
+    "lead": "Soluciones que la IA consulta al atender. Los artículos liberados para clientes también se usan en el portal, antes de abrir un ticket.",
+    "new": "Nuevo artículo",
+    "all": "Todos",
+    "search": "Buscar artículo",
+    "loading": "Cargando…",
+    "loadError": "No se pudieron cargar los artículos.",
+    "empty": "No hay artículos aquí",
+    "emptyBody": "Escriba un artículo o cree uno a partir de un ticket resuelto, en Más acciones.",
+    "notFound": "Artículo no encontrado.",
+    "filter": {
+      "draft": "Borradores",
+      "published": "Publicados",
+      "archived": "Archivados"
+    },
+    "status": {
+      "draft": "Borrador",
+      "published": "Publicado",
+      "archived": "Archivado"
+    },
+    "visibility": {
+      "internal": "Solo el equipo",
+      "public": "Equipo y clientes"
+    },
+    "fields": {
+      "title": "Título",
+      "titleHint": "Cómo describiría la persona el problema",
+      "body": "Contenido",
+      "bodyHint": "Síntoma, causa y solución paso a paso",
+      "visibility": "Quién puede leerlo",
+      "visibilityHint": "Liberado para clientes, vale para todas las empresas. No incluya datos de un cliente.",
+      "category": "Categoría",
+      "noCategory": "Sin categoría",
+      "locale": "Idioma"
+    },
+    "createDraft": "Crear borrador",
+    "save": "Guardar",
+    "publish": "Publicar",
+    "archive": "Archivar",
+    "saved": "Artículo guardado.",
+    "published": "Artículo publicado. La IA ya puede usarlo.",
+    "saveError": "No se pudo guardar. Inténtelo de nuevo.",
+    "publisherOnly": "Solo un administrador, gestor o coordinador publica o modifica un artículo publicado."
   }
 }

@@ -53,6 +53,7 @@ export function ProposalCard({ proposal: p, audience, onDecided }: { proposal: P
     const { ticket } = p.payload;
     add(t("subject"), ticket.subject);
     add(t("description"), ticket.description && <span className="whitespace-pre-wrap">{ticket.description}</span>);
+    add(t("type"), ticket.type && t(`portalType.${ticket.type}`));
     add(t("urgency"), tp(ticket.priority));
   } else if (p.action === "portal.reply") {
     add(t("ticket"), <Link className="hover:underline" href={`${base}/tickets/${p.payload.ticketId}`}>#{p.payload.number} {p.payload.subject}</Link>);
@@ -75,6 +76,7 @@ export function ProposalCard({ proposal: p, audience, onDecided }: { proposal: P
           <div key={label} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2"><dt className="text-ax-muted">{label}</dt><dd className="break-words">{value}</dd></div>
         ))}
       </dl>
+      {p.action === "portal.create_ticket" && p.status === "pending" && <p className="mt-3 text-xs text-ax-muted">{t("attached")}</p>}
       {error && <p role="alert" className="mt-3 text-xs text-ax-danger">{error}</p>}
       {p.status === "pending" ? (
         <div className="mt-3.5 grid grid-cols-2 gap-2">
