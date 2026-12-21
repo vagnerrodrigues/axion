@@ -5,6 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { aiJobs, createDb, tenants, tickets, withContext } from "../src/index.js";
 import { APP_URL, OWNER_URL } from "./env.js";
 
+// A fila é uma só no banco, então nada mais pode enfileirar durante este arquivo: o turbo.json roda os
+// testes da API (que abrem chamados) só depois dos testes deste pacote.
 const { db, close } = createDb(APP_URL, { max: 3 });
 const owner = postgres(OWNER_URL, { max: 1, onnotice: () => {} });
 afterAll(async () => { await owner`DELETE FROM ai_jobs`; await close(); await owner.end(); });
