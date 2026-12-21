@@ -50,6 +50,14 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | DELETE | /v1/ai/assistant/conversations/:id | dona | Apaga a conversa e cancela propostas pendentes |
 | * | /v1/portal/assistant/... | solicitante | Mesmas rotas acima (`messages`, `conversations`), mais `GET status` e `POST proposals/:id/approve` ou `/reject`. Só alcança os chamados da própria pessoa. 429 `ai_person_quota`: teto diário por cliente |
 
+**Central da IA** (só admin e gestor; `days` = 7, 30 ou 90, padrão 30). Os números cobrem o modo atual do servidor: demonstração e IA real não se somam. Texto e conteúdo das conversas nunca aparecem.
+
+| Método | Rota | Quem | O que faz |
+|---|---|---|---|
+| GET | /v1/ai/center | gestão | Estado da IA, uso contra o limite diário, totais, decisões, série por dia, falhas e modelos |
+| GET | /v1/ai/center/skills | gestão | Habilidades com autonomia, uso, última vez e aprovação |
+| GET | /v1/ai/center/runs | gestão | Execuções, 30 por página. `skill`, `status` (`succeeded`, `failed`, `refused`, `pending`) e `before` (id de `next`) |
+
 Propostas do assistente usam `/v1/ai/approvals/:id/approve` e `/reject`, só pela dona da conversa. 409 `proposal_stale`: o chamado mudou depois da proposta.
 
 ## Insights

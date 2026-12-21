@@ -150,6 +150,13 @@ describe("Assistente no portal do cliente", () => {
     await post(ex, `portal/assistant/proposals/${events.at(-1).message.proposals[0].id}/approve`).expect(404);
   });
 
+  it("a Central da IA mostra o uso do portal sem o texto da conversa", async () => {
+    await say(ana, "abrir chamado: SEGREDO-DA-CONVERSA");
+    const r = await request(http).get("/v1/ai/center/runs").set(staff).expect(200);
+    expect(r.body.items[0]).toMatchObject({ kind: "portal_chat", requestedBy: "Ana", tools: ["propose_ticket"], approvals: [{ action: "portal.create_ticket", status: "pending" }] });
+    expect(r.text).not.toContain("SEGREDO-DA-CONVERSA");
+  });
+
   it("cada cliente tem o próprio teto diário", async () => {
     const prev = process.env.AI_PORTAL_DAILY_RUNS_PER_PERSON;
     process.env.AI_PORTAL_DAILY_RUNS_PER_PERSON = "1";

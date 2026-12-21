@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, type LucideIcon,
+  Activity, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -12,19 +12,19 @@ import { Avatar } from "@/components/ui/primitives";
 import { AxionLogo } from "./AxionLogo";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
-  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability";
+  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
 export interface NavGroup { key: "start" | "manage" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
 /**
- * Navegação por grupos. Business só para admin/gestor; Plataforma para operadores;
+ * Navegação por grupos. Business e Central da IA só para admin/gestor; Plataforma para operadores;
  * a conta master (sem organização) vê só Plataforma e Configurações.
  */
 export function navFor(me: Me): NavGroup[] {
   if (!me.tenant) return [{ key: "system", items: [{ href: "/platform", key: "platform", icon: Server }, { href: "/settings", key: "settings", icon: Settings }] }];
   const managers = ["admin", "manager"].includes(me.role ?? "");
   return [
-    { key: "start", items: [{ href: "/", key: "home", icon: House }] },
+    { key: "start", items: [{ href: "/", key: "home", icon: House }, ...(managers ? [{ href: "/ai", key: "aiCenter" as const, icon: BrainCircuit }] : [])] },
     {
       key: "manage", items: [
         { href: "/tickets", key: "tickets", icon: Headset },

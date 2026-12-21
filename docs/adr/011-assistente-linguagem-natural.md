@@ -42,3 +42,5 @@ palavras, de qualquer tela. Isso dá ao modelo acesso a muito mais dado, então 
 - `AI_PROVIDER=mock` responde por palavras-chave com dados reais e avisa na tela que é demonstração.
 - Pendente: busca semântica em artigos e chamados resolvidos (bloco 4), propor resposta ao cliente e
   apontamento de horas, conjunto de avaliação com perguntas reais.
+- Toda ferramenta nova entra também em `ai/center/skills.ts` e em `aiCenter.skill` nas três línguas: é o
+  catálogo da Central da IA (`/ai`). O teste `ai-center.e2e.test.ts` quebra se faltar.

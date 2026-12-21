@@ -257,7 +257,8 @@
       "problems": "Problemas",
       "changes": "Cambios",
       "releases": "Versiones",
-      "observability": "Observabilidad"
+      "observability": "Observabilidad",
+      "aiCenter": "Central de IA"
     },
     "priority": {
       "critical": "Crítica",
@@ -2088,5 +2089,208 @@
     "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
     "emptyTitlePortal": "¿Cómo puedo ayudar?",
     "emptyBodyPortal": "Cuente el problema con sus palabras. Puedo consultar sus tickets, sugerir los primeros pasos y preparar un ticket para que usted lo confirme. Solo respondo sobre soporte."
+  },
+  "aiCenter": {
+    "title": "Central de IA",
+    "lead": "Qué hizo la IA, con qué resultado, cuánto consumió y qué sabe hacer.",
+    "forbidden": "La Central de IA es solo para administradores y gestores.",
+    "loadError": "No se pudo cargar. Inténtelo de nuevo.",
+    "demo": "Modo de demostración: la IA real aún no está activada en este servidor. Los números de abajo son solo de ejecuciones de demostración y no se mezclan con los de la IA real.",
+    "seconds": "{n, number, ::.0} s",
+    "tabs": {
+      "label": "Secciones de la Central de IA",
+      "overview": "Visión general",
+      "skills": "Habilidades",
+      "activity": "Actividad"
+    },
+    "period": {
+      "label": "Período",
+      "days": "{n} días"
+    },
+    "kpi": {
+      "info": "Cómo se calcula",
+      "runs": "Ejecuciones",
+      "runsInfo": "Análisis de tickets y respuestas del asistente en el período.",
+      "people": "{n, plural, =0 {nadie la usó} one {la usó # persona} other {la usaron # personas}}",
+      "approval": "Propuestas aprobadas",
+      "approvalInfo": "De las propuestas de la IA que alguien decidió en el período, cuántas se aprobaron.",
+      "decided": "{approved} de {total} decididas",
+      "noDecisions": "Ninguna propuesta decidida en el período.",
+      "pending": "Esperando decisión",
+      "pendingInfo": "Sugerencias en tickets que alguien del equipo debe aprobar o descartar. Las propuestas del chat no se cuentan, porque solo decide quien conversó.",
+      "problems": "Fallos y rechazos",
+      "problemsInfo": "Ejecuciones que no terminaron o que la IA se negó a responder.",
+      "ofRuns": "{pct} de las ejecuciones"
+    },
+    "chart": {
+      "title": "Ejecuciones por día",
+      "aria": "Ejecuciones de la IA por día en los últimos {n} días",
+      "day": "Día",
+      "runs": "Ejecuciones",
+      "empty": "Ninguna ejecución en el período",
+      "emptyBody": "Analice un ticket con la IA o converse con el asistente para empezar."
+    },
+    "engine": {
+      "title": "Motor de IA",
+      "state": {
+        "on": "Activada",
+        "demo": "Demostración",
+        "off": "Desactivada: falta configurar la clave en el servidor",
+        "module": "Desactivada para su organización"
+      },
+      "model": "Modelo: {model}",
+      "daily": "Uso en las últimas 24 h",
+      "of": "{used, number} de {limit, number}",
+      "tokensIn": "Tokens leídos",
+      "tokensOut": "Tokens escritos",
+      "latency": "Tiempo medio",
+      "byModel": "Ejecuciones por modelo"
+    },
+    "errors": {
+      "title": "Qué salió mal",
+      "see": "Ver fallos",
+      "count": "{n, plural, one {# vez} other {# veces}}, última el {when}",
+      "aborted": "La persona interrumpió la respuesta",
+      "api_400": "El proveedor rechazó el formato del pedido",
+      "api_401": "Clave de IA inválida",
+      "api_403": "Clave de IA sin permiso",
+      "api_429": "Límite de uso del proveedor alcanzado",
+      "api_500": "Error interno del proveedor de IA",
+      "api_529": "Proveedor de IA sobrecargado",
+      "other": "Código del error: {code}",
+      "unknown": "Motivo no informado"
+    },
+    "areas": {
+      "tickets": "Tickets",
+      "customers": "Empresas y personas",
+      "team": "Equipo",
+      "itsm": "ITSM",
+      "finance": "Contratos y rentabilidad",
+      "ops": "Monitoreo"
+    },
+    "autonomy": {
+      "reads": "Solo consulta",
+      "proposes": "Propone, usted aprueba",
+      "acts": "Categoría sola, el resto usted lo aprueba"
+    },
+    "skills": {
+      "count": "{n, plural, one {# habilidad} other {# habilidades}}",
+      "used": "{n, plural, =0 {ninguna usada} one {# usada} other {# usadas}} en los últimos {days} días",
+      "managersOnly": "Solo gestores",
+      "uses": "{n, plural, one {# uso} other {# usos}}",
+      "unused": "Sin uso en el período",
+      "approved": "{pct} aprobadas en {n, plural, one {# decisión} other {# decisiones}}",
+      "since": "Desde {date}",
+      "autoApplied": "{n, plural, one {# categoría aplicada} other {# categorías aplicadas}} sin aprobación"
+    },
+    "activity": {
+      "skill": "Habilidad",
+      "status": "Situación",
+      "all": "Todas",
+      "chat": "Conversación con el asistente",
+      "usedSkills": "Usó: {list}",
+      "by": "Pedido por {name}",
+      "automatic": "Automático",
+      "confidence": "Confianza {pct}",
+      "tokens": "{n, number} tokens",
+      "demoTag": "Demostración",
+      "more": "Cargar más",
+      "empty": "La IA aún no se ha usado en esta organización.",
+      "noMatch": "Ninguna ejecución con esos filtros.",
+      "private": "El texto de las conversaciones es privado: aquí solo aparece lo consultado y lo propuesto.",
+      "autoApplied": "Categoría aplicada por la IA, sin aprobación",
+      "portalChat": "Conversación en el portal del cliente"
+    },
+    "runStatus": {
+      "pending": "Esperando decisión",
+      "succeeded": "Completada",
+      "failed": "Falló",
+      "refused": "Rechazada por la IA"
+    },
+    "actions": {
+      "triage": "Sugerencia para el ticket:",
+      "create": "Propuesta de abrir ticket:",
+      "update": "Propuesta de modificar ticket:",
+      "other": "Propuesta:",
+      "reply": "Propuesta de mensaje del cliente:"
+    },
+    "decision": {
+      "pending": "esperando decisión",
+      "approved": "aprobada",
+      "rejected": "descartada",
+      "expired": "reemplazada o cancelada",
+      "approvedBy": "aprobada por {name}",
+      "rejectedBy": "descartada por {name}"
+    },
+    "skill": {
+      "ticket_triage": {
+        "name": "Triaje de ticket",
+        "desc": "Sugiere prioridad, tipo y categoría, resume el caso y redacta un borrador de respuesta."
+      },
+      "propose_ticket": {
+        "name": "Proponer ticket nuevo",
+        "desc": "Arma el ticket a partir de la conversación. Solo se abre cuando la persona confirma."
+      },
+      "propose_ticket_update": {
+        "name": "Proponer cambio en ticket",
+        "desc": "Prepara un cambio de estado, prioridad, tipo o responsable para que la persona confirme."
+      },
+      "operations_overview": {
+        "name": "Resumen de la operación",
+        "desc": "Muestra abiertos, sin responsable, SLA vencido y lo que requiere atención ahora."
+      },
+      "search_tickets": {
+        "name": "Buscar tickets",
+        "desc": "Encuentra tickets por palabra, número, empresa, estado o responsable."
+      },
+      "get_ticket": {
+        "name": "Leer un ticket",
+        "desc": "Abre el ticket con conversación, contrato y horas para resumir o sugerir respuesta."
+      },
+      "ticket_stats": {
+        "name": "Contar y comparar tickets",
+        "desc": "Totales, rankings y tiempo medio de resolución por empresa, persona, categoría o mes."
+      },
+      "search_clients": {
+        "name": "Buscar empresas",
+        "desc": "Encuentra clientes por nombre, dominio o identificación fiscal."
+      },
+      "get_client": {
+        "name": "Leer la ficha de la empresa",
+        "desc": "Consulta personas y contratos de un cliente."
+      },
+      "search_people": {
+        "name": "Buscar personas",
+        "desc": "Encuentra solicitantes por nombre, correo, teléfono o empresa."
+      },
+      "list_team": {
+        "name": "Consultar el equipo",
+        "desc": "Lista quién está activo y puede recibir tickets."
+      },
+      "hours_stats": {
+        "name": "Sumar horas",
+        "desc": "Horas registradas por empresa, persona o período. Quien no es gestor ve solo las propias."
+      },
+      "list_problems": {
+        "name": "Consultar problemas",
+        "desc": "Lista causas raíz y errores conocidos."
+      },
+      "list_changes": {
+        "name": "Consultar cambios",
+        "desc": "Lista cambios planificados, con riesgo y ventana."
+      },
+      "hour_banks": {
+        "name": "Consultar banco de horas",
+        "desc": "Saldo, consumo y contratos cerca del límite."
+      },
+      "profitability": {
+        "name": "Analizar rentabilidad",
+        "desc": "Ingresos, costo y margen por empresa, sin exponer el costo por persona."
+      },
+      "sefaz_status": {
+        "name": "Consultar la SEFAZ",
+        "desc": "Disponibilidad de la factura electrónica de Brasil por estado en el monitor de AXION."
+      }
+    }
   }
 }
