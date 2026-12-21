@@ -122,6 +122,19 @@ describe("Busca semântica na base de conhecimento", () => {
     await get(ana, "kb/search?q=impressora").expect(403);
   });
 
+  it("no atendimento do portal, o artigo achado só pelo sentido é oferecido antes de abrir chamado", async () => {
+    await article("Zebra com defeito", "Limpe o cabeçote.");
+    await drain();
+    let conversationId: string | undefined, content = "";
+    for (const message of ["A impressora parou de funcionar", "Não sai nada", "Desde hoje", "Só eu"]) {
+      const r = await post(ana, "portal/assistant/messages", { message, conversationId }).expect(200);
+      const events = r.text.split("\n\n").filter((x) => x.startsWith("data: ")).map((x) => JSON.parse(x.slice(6)));
+      conversationId = events[0].conversationId;
+      content = events.at(-1).message.content;
+    }
+    expect(content).toMatch(/Zebra com defeito[\s\S]*Limpe o cabeçote/);
+  });
+
   it("artigo que vira interno ou sai do ar some na hora; texto antigo não responde", async () => {
     const id = await article("Zebra", "Texto antigo.");
     await drain();

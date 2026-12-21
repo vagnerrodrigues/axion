@@ -47,7 +47,7 @@ function SearchTest() {
       <p className="mb-3 text-sm text-ax-muted">{t("lead")}</p>
       <form onSubmit={run} className="flex flex-wrap gap-2">
         <input className={`${input} min-w-[14rem] flex-1`} name="q" required minLength={3} maxLength={300} placeholder={t("placeholder")} aria-label={t("label")} />
-        <select className={`${input} w-auto`} value={audience} onChange={(e) => { setAudience(e.target.value as "team" | "client"); setResult(null); }} aria-label={t("audience")}>
+        <select className={`${input} sm:max-w-[12rem]`} value={audience} onChange={(e) => { setAudience(e.target.value as "team" | "client"); setResult(null); }} aria-label={t("audience")}>
           <option value="team">{t("team")}</option>
           <option value="client">{t("client")}</option>
         </select>
