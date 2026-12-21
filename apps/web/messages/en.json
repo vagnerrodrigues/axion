@@ -1994,7 +1994,7 @@
     "you": "You",
     "demo": "Demo mode: the data is real, but only simple requests are recognized. To chat freely, the server administrator needs to set up the AI key.",
     "emptyTitle": "What would you like to know?",
-    "emptyBody": "Ask in your own words about tickets, companies, hours, contracts and SLA. I can also prepare tickets and changes for you to confirm.",
+    "emptyBody": "Ask in your own words about tickets, companies, hours, contracts and SLA. I can also prepare tickets and changes for you to confirm. I only answer about support and operations.",
     "suggestions": {
       "overview": "How are operations right now?",
       "breached": "Which tickets are past their SLA?",

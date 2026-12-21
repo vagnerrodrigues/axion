@@ -1994,7 +1994,7 @@
     "you": "Você",
     "demo": "Modo de demonstração: os dados são reais, mas só pedidos simples são reconhecidos. Para conversar livremente, o administrador do servidor precisa configurar a chave da IA.",
     "emptyTitle": "O que você quer saber?",
-    "emptyBody": "Pergunte com suas palavras sobre chamados, empresas, horas, contratos e SLA. Também posso preparar chamados e alterações para você confirmar.",
+    "emptyBody": "Pergunte com suas palavras sobre chamados, empresas, horas, contratos e SLA. Também posso preparar chamados e alterações para você confirmar. Só respondo sobre suporte e a operação.",
     "suggestions": {
       "overview": "Como está a operação agora?",
       "breached": "Quais chamados estão com SLA estourado?",

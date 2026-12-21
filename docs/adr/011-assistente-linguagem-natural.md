@@ -27,6 +27,10 @@ palavras, de qualquer tela. Isso dá ao modelo acesso a muito mais dado, então 
    texto não vira link nem carrega nada.
 6. Fora do modo suporte (só leitura) e do portal do cliente. Conta no limite diário da organização
    (uma mensagem = uma execução).
+7. **Só assuntos de suporte.** Pedido do Vagner (2026-12-21): o assistente recusa o que não for da operação, do
+   uso do AXION ou de dúvida técnica que o suporte precisa resolver. A regra está nas instruções do modelo
+   (`assistant/prompt.ts`), não num filtro em código: uma pergunta fora do tema pode escapar, mas ela não dá
+   acesso a dado nem a ação, que continuam limitados pelos itens 2 e 3.
 
 ## Consequências
 - Nova capacidade = nova ferramenta, com teste de papel e de isolamento.
