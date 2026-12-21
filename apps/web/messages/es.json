@@ -294,6 +294,7 @@
         "active": "Abiertos",
         "mine": "Míos",
         "unassigned": "Sin responsable",
+        "triage": "Por aprobar",
         "all": "Todos"
       },
       "cols": {
@@ -319,6 +320,15 @@
         "contact": "Persona",
         "noContact": "Sin persona",
         "contactMismatch": "La persona no pertenece a esa empresa."
+      },
+      "emptyTriage": "No hay sugerencias esperando aprobación.",
+      "suggestion": {
+        "label": "Sugerencia de la IA:",
+        "priority": "Prioridad {value}",
+        "same": "Triaje listo",
+        "apply": "Aplicar",
+        "applyTo": "Aplicar la sugerencia al ticket #{n}",
+        "error": "No se pudo aplicar."
       }
     },
     "ticket": {
@@ -451,7 +461,7 @@
       "run": "Analizar con IA",
       "rerun": "Analizar de nuevo",
       "running": "Analizando…",
-      "hint": "La IA sugiere prioridad, tipo y un borrador de respuesta. Nada cambia sin su aprobación.",
+      "hint": "La IA sugiere categoría, prioridad, tipo y un borrador de respuesta. La prioridad y el tipo solo cambian con su aprobación.",
       "disabled": "IA no configurada en este entorno.",
       "failed": "El análisis falló. Inténtelo de nuevo.",
       "refused": "La IA no analizó este contenido.",
@@ -474,8 +484,10 @@
       "footer": "Generado por {model}. Revise antes de enviar.",
       "suggestion": "Sugerencia de la IA",
       "whatIsSuggestion": "Qué es una sugerencia",
-      "suggestionTip": "Todo con borde discontinuo es una propuesta de la IA. El ticket solo cambia cuando alguien la aplica.",
-      "current": "actual: {value}"
+      "suggestionTip": "Todo con borde discontinuo es una propuesta de la IA y solo vale cuando alguien la aplica. La categoría puede guardarse sola cuando la confianza es alta.",
+      "current": "actual: {value}",
+      "triaging": "Analizando el ticket…",
+      "autoApplied": "Aplicada por la IA ({value} de confianza)"
     },
     "cockpit": {
       "hello": "¡Hola, {name}!",
@@ -662,7 +674,8 @@
         "priority": "Prioridad actualizada.",
         "assignee": "Responsable actualizado.",
         "contact": "Persona del ticket actualizada.",
-        "team": "Equipo actualizado."
+        "team": "Equipo actualizado.",
+        "category": "Categoría actualizada."
       },
       "actions": {
         "more": "Más acciones",
@@ -740,7 +753,9 @@
         "paused": "SLA en pausa mientras espera.",
         "ownerTitle": "Responsable y equipo",
         "team": "Equipo",
-        "noTeam": "Sin equipo"
+        "noTeam": "Sin equipo",
+        "category": "Categoría",
+        "noCategory": "Sin categoría"
       },
       "relation": {
         "title": "Información del cliente",
@@ -877,7 +892,8 @@
         "removeEntry": "Eliminar registro",
         "editHint": "El mensaje no cambia; el cambio queda en el historial.",
         "noPermission": "Solo quien lo registró o un gestor puede cambiarlo.",
-        "activity": "<b>{name}</b> registró horas sin mensaje"
+        "activity": "<b>{name}</b> registró horas sin mensaje",
+        "customer": "Cliente"
       },
       "details": {
         "title": "Detalles del ticket",
@@ -938,7 +954,7 @@
         "changed": {
           "status": "Estado: {from} → {to}",
           "priority": "Prioridad: {from} → {to}",
-          "field": "{field} cambiado"
+          "field": "Campo modificado: {field}"
         },
         "fields": {
           "assigneeId": "Responsable",
@@ -1008,7 +1024,16 @@
       "save": "Guardar",
       "saved": "Guardado.",
       "invalid": "Revisa los campos: zona horaria o moneda no válidas.",
-      "error": "No se pudo guardar."
+      "error": "No se pudo guardar.",
+      "triage": {
+        "title": "Triaje automático de tickets nuevos",
+        "auto_category": "Guardar la categoría y sugerir el resto",
+        "auto_categoryHint": "Con 85% o más de confianza, la IA guarda la categoría. La prioridad y el tipo esperan aprobación.",
+        "suggest": "Solo sugerir",
+        "suggestHint": "Nada cambia hasta que alguien del equipo apruebe.",
+        "off": "Desactivado",
+        "offHint": "El análisis solo se ejecuta cuando alguien lo pide en el ticket."
+      }
     },
     "members": {
       "title": "Personas",
@@ -1981,7 +2006,14 @@
       "replyPlaceholder": "Escriba su mensaje…",
       "reopenHint": "Responder reabre el ticket.",
       "send": "Enviar",
-      "closed": "Este ticket está cerrado. Abra uno nuevo si lo necesita."
+      "closed": "Este ticket está cerrado. Abra uno nuevo si lo necesita.",
+      "yourRequest": "Su solicitud",
+      "conversation": "Conversación con el equipo",
+      "noReplies": "El equipo aún no respondió. Las respuestas aparecen aquí.",
+      "assistant": "Asistente AXION",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "shortcut": "Ctrl + Enter para enviar"
     },
     "catalog": {
       "title": "Servicios",
@@ -1993,6 +2025,9 @@
       "request": "Pedir",
       "empty": "Ningún servicio disponible",
       "emptyBody": "Use Abrir ticket para hablar con el equipo."
+    },
+    "intake": {
+      "viaAssistant": "Organizado por el asistente AXION a partir de sus respuestas"
     }
   },
   "assistant": {

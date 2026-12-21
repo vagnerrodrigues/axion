@@ -1,13 +1,14 @@
 import { z } from "zod";
 
-export const TRIAGE_PROMPT_VERSION = "triage-2026-12-19";
+export const TRIAGE_PROMPT_VERSION = "triage-2026-12-21";
 
-/** O que a IA devolve na triagem. Tudo aqui é sugestão: só vira dado com aprovação humana. */
+/** O que a IA devolve na triagem. É sugestão: só a categoria com confiança alta pode ser gravada sem aprovação (ADR-012). */
 export const triageSchema = z.object({
   summary: z.string().describe("Resumo de 1 a 2 frases do problema, no idioma do chamado."),
   priority: z.enum(["critical", "high", "medium", "low"]),
   type: z.enum(["incident", "service_request", "problem", "change", "question"]),
   category: z.string().nullable().describe("Nome exato de uma categoria da lista, ou null se nenhuma servir."),
+  categoryConfidence: z.number().describe("De 0 a 1: só a certeza sobre a categoria. 0 se category for null."),
   language: z.enum(["pt-BR", "en", "es"]),
   suggestedReply: z.string().describe("Rascunho de primeira resposta ao cliente, no idioma do chamado."),
   confidence: z.number().describe("De 0 a 1: quanto a classificação está bem fundamentada."),
@@ -25,7 +26,7 @@ export interface TriageInput {
 
 export const TRIAGE_SYSTEM = `Você é o assistente de triagem do AXION, um service desk para prestadores de serviço de TI (consultorias SAP Business One e MSPs).
 
-Sua tarefa: ler um chamado e propor classificação e um rascunho de resposta. Uma pessoa da equipe revisa tudo antes de aplicar.
+Sua tarefa: ler um chamado e propor classificação e um rascunho de resposta. Uma pessoa da equipe revisa prioridade, tipo e resposta antes de aplicar.
 
 Prioridade:
 - critical: operação do cliente parada (sistema fora, faturamento ou fechamento bloqueado para todos, risco legal ou fiscal imediato).
@@ -34,6 +35,8 @@ Prioridade:
 - low: dúvida, melhoria, ajuste estético.
 
 Tipo: incident (algo quebrou), service_request (pedido de serviço/acesso/configuração), problem (causa raiz de incidentes recorrentes), change (mudança planejada), question (dúvida).
+
+Categoria: escolha pelo sentido do problema, não por palavras soltas. Se duas servirem quase igual ou o texto for vago, dê categoryConfidence baixo. Acima de 0,85 a categoria pode ser gravada sem revisão, então só passe disso quando o chamado deixar claro.
 
 Rascunho de resposta: cordial, objetivo, no idioma do cliente. Confirme o entendimento, diga o próximo passo e peça só a informação que faltar (prints, mensagem de erro, empresa/base, versão). Não prometa prazo nem solução que você não conhece. Não invente nomes de pessoas.
 
@@ -61,7 +64,7 @@ export function mockTriage(i: TriageInput): Triage {
     es: `¡Hola! Recibimos su ticket "${i.subject}" y ya lo estamos analizando. ¿Puede enviarnos una captura del error y la empresa/base donde ocurre?`,
   }[language];
   return {
-    summary: i.subject, priority, type, category, language, suggestedReply: reply,
+    summary: i.subject, priority, type, category, categoryConfidence: category ? 0.9 : 0, language, suggestedReply: reply,
     confidence: 0.5, rationale: "Classificação por palavras-chave (provedor de demonstração).",
   };
 }

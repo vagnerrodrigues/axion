@@ -14,6 +14,8 @@ export default defineConfig({
       SIGNUP_MODE: "open",
       PLATFORM_REQUIRE_MFA: "false",
       AI_PROVIDER: "mock",
+      // A fila da triagem automática é exercitada chamando AiWorker.runOnce.
+      AI_WORKER: "off",
       // Sem rede nos testes: o coletor da SEFAZ é exercitado chamando pollOnce com HTML de fixture.
       SEFAZ_MONITOR: "off",
       // A fila de indexação é exercitada chamando runOnce; kb-search.e2e liga EMBEDDINGS_URL num servidor de teste.

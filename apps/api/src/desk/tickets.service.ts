@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import {
-  businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contractPeriods, contracts, identities, memberCosts, problemTickets, problems,
+  aiApprovals, aiJobs, aiRuns, tenants, businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contractPeriods, contracts, identities, memberCosts, problemTickets, problems,
   auditEvents, serviceCategories, slaPolicies, slaTargets, teams, ticketApprovals, ticketAttachments, ticketMessages, ticketReads, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
@@ -10,6 +10,7 @@ import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
+import { resolveModules } from "../platform/modules.js";
 import { AttachmentStore } from "./attachment-store.js";
 import { computeDueDates, type Calendar, type WeekHours } from "./sla.js";
 import type { CreateMessage, CreateTicket, CreateTimeEntry, ListTickets, UpdateTicket, UpdateTimeEntry } from "./tickets.schemas.js";
@@ -27,8 +28,8 @@ export class TicketsService {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
   }
 
-  private log(tx: Tx, ctx: TenantCtx, action: string, targetId: string, metadata?: Record<string, unknown>) {
-    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action, targetType: "ticket", targetId, metadata, ip: ctx.ip });
+  private log(tx: Tx, ctx: TenantCtx, action: string, targetId: string, metadata?: Record<string, unknown>, actor: "user" | "agent" = "user") {
+    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: actor, actorId: actor === "user" ? ctx.identityId : null, action, targetType: "ticket", targetId, metadata, ip: ctx.ip });
   }
 
   /** Política: a do contrato, senão a padrão do tenant. Devolve meta da prioridade e calendário. */
@@ -89,7 +90,15 @@ export class TicketsService {
       createdByType: "user", createdById: ctx.identityId, createdAt: now,
     }).returning();
     await this.log(tx, ctx, "ticket.created", row!.id, { number: row!.number, priority: row!.priority, channel: row!.channel });
+    if (!row!.categoryId) await this.enqueueTriage(tx, ctx, row!.id);
     return row!;
+  }
+
+  /** Chamado sem categoria entra na fila da triagem automática, na mesma transação (o worker roda depois). */
+  private async enqueueTriage(tx: Tx, ctx: TenantCtx, ticketId: string) {
+    const [t] = await tx.select({ mode: tenants.aiTriageMode, modules: tenants.modules }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+    if (!t || t.mode === "off" || !resolveModules(t.modules).ai) return;
+    await tx.insert(aiJobs).values({ tenantId: ctx.tenantId, kind: "ticket_triage", ticketId });
   }
 
   list(ctx: TenantCtx, f: ListTickets) {
@@ -108,6 +117,8 @@ export class TicketsService {
         const n = /^#?(\d+)$/.exec(f.q);
         where.push(n ? eq(tickets.number, Number(n[1])) : sql`${tickets.search} @@ plainto_tsquery('simple', ${f.q})`);
       }
+      // Sugestão da triagem esperando decisão: no máximo uma por chamado (análise nova expira a anterior).
+      if (f.ai === "pending") where.push(isNotNull(aiApprovals.id));
       if (f.before) where.push(lt(tickets.createdAt, new Date(f.before)));
       const rows = await tx.select({
         id: tickets.id, number: tickets.number, subject: tickets.subject, status: tickets.status, priority: tickets.priority,
@@ -117,12 +128,24 @@ export class TicketsService {
         firstResponseDueAt: tickets.firstResponseDueAt, firstRespondedAt: tickets.firstRespondedAt,
         resolutionBreached: tickets.resolutionBreached, firstResponseBreached: tickets.firstResponseBreached,
         tags: tickets.tags, createdAt: tickets.createdAt, updatedAt: tickets.updatedAt, version: tickets.version,
+        categoryId: tickets.categoryId, categoryName: serviceCategories.name,
+        suggestionId: aiApprovals.id, suggestionPayload: aiApprovals.payload, suggestionOutput: aiRuns.output,
       }).from(tickets)
+        .leftJoin(serviceCategories, eq(serviceCategories.id, tickets.categoryId))
+        .leftJoin(aiApprovals, and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, tickets.id),
+          eq(aiApprovals.action, "ticket.apply_triage"), eq(aiApprovals.status, "pending")))
+        .leftJoin(aiRuns, eq(aiRuns.id, aiApprovals.runId))
         .leftJoin(clientOrgs, eq(clientOrgs.id, tickets.clientOrgId))
         .leftJoin(clientContacts, eq(clientContacts.id, tickets.contactId))
         .where(and(...where)).orderBy(desc(tickets.createdAt)).limit(f.limit);
       const last = rows.at(-1);
-      return { items: rows, nextBefore: rows.length === f.limit && last ? last.createdAt.toISOString() : null };
+      const items = rows.map(({ suggestionId, suggestionPayload, suggestionOutput, ...r }) => {
+        const p = suggestionPayload as { priority: string; type: string; categoryId: string | null } | null;
+        const o = suggestionOutput as { category?: string | null; confidence?: number } | null;
+        return { ...r, suggestion: suggestionId && p
+          ? { approvalId: suggestionId, priority: p.priority, type: p.type, category: p.categoryId ? o?.category ?? null : null, confidence: o?.confidence ?? 0 } : null };
+      });
+      return { items, nextBefore: rows.length === f.limit && last ? last.createdAt.toISOString() : null };
     });
   }
 
@@ -195,7 +218,7 @@ export class TicketsService {
   }
 
   /** Mesma regra de update, dentro de uma transação já aberta (ex.: aprovar sugestão da IA). */
-  async updateInTx(tx: Tx, ctx: TenantCtx, id: string, input: UpdateTicket, meta?: Record<string, unknown>) {
+  async updateInTx(tx: Tx, ctx: TenantCtx, id: string, input: UpdateTicket, meta?: Record<string, unknown>, actor: "user" | "agent" = "user") {
     {
       const [cur] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
       if (!cur) throw notFound("ticket");
@@ -237,7 +260,7 @@ export class TicketsService {
       await this.log(tx, ctx, "ticket.updated", id, {
         ...meta,
         changes: Object.fromEntries(Object.keys(changes).map((k) => [k, { from: (cur as Record<string, unknown>)[k], to: (changes as Record<string, unknown>)[k] }])),
-      });
+      }, actor);
       const { search: _s, ...ticket } = row as typeof row & { search?: unknown };
       return ticket;
     }

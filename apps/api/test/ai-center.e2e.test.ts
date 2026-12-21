@@ -71,7 +71,10 @@ describe("Central da IA", () => {
 
     const { items: skills } = await get(A, "/skills?days=7");
     const skill = (k: string) => skills.find((s: { key: string }) => s.key === k);
-    expect(skill("ticket_triage")).toMatchObject({ uses: 2, autonomy: "proposes", decisions: { approved: 1, rejected: 0 }, managersOnly: false });
+    expect(skill("ticket_triage")).toMatchObject({ uses: 2, autonomy: "acts", decisions: { approved: 1, rejected: 0 }, managersOnly: false });
+    // Padrão da organização é gravar a categoria sozinha (ADR-012); em "só sugerir", a triagem volta a só propor.
+    await request(http).patch("/v1/tenant").set(A.auth).send({ aiTriageMode: "suggest" }).expect(200);
+    expect((await get(A, "/skills?days=7")).items.find((s: { key: string }) => s.key === "ticket_triage").autonomy).toBe("proposes");
     expect(skill("propose_ticket")).toMatchObject({ uses: 1, decisions: { approved: 0, rejected: 0 } });
     expect(skill("search_tickets")).toMatchObject({ uses: 0, lastUsedAt: null, decisions: null });
     expect(skill("profitability").managersOnly).toBe(true);

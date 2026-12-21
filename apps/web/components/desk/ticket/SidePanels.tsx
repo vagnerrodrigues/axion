@@ -1,11 +1,11 @@
 "use client";
 
-import { Building2, CalendarClock, ChevronDown, ChevronRight, Clock3, FileText, History, Hourglass, Info, Link2, Mail, Phone, SlidersHorizontal, Star, User, UserCheck, Users } from "lucide-react";
+import { Building2, CalendarClock, ChevronDown, ChevronRight, Clock3, FileText, History, Hourglass, Info, Link2, Mail, Phone, SlidersHorizontal, Star, Tag, User, UserCheck, Users } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar, Card, PanelHeader, Tooltip } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
-import { api, PRIORITIES, STATUSES, type Contact, type Person, type Priority, type Team, type TicketDetail, type TicketRow, type Usage } from "@/lib/desk/api";
+import { api, PRIORITIES, STATUSES, type Category, type Contact, type Person, type Priority, type Team, type TicketDetail, type TicketRow, type Usage } from "@/lib/desk/api";
 import { SlaDue } from "../ui";
 import { PRIORITY_DOT, Spinner, statusTone } from "./parts";
 
@@ -33,6 +33,17 @@ export function ManagementPanel({ ticket, readOnly, onPatch }: {
   const [busy, setBusy] = useState<string | null>(null);
   const run = async (key: string, change: Record<string, unknown>) => { setBusy(key); await onPatch(change, key); setBusy(null); };
   const tone = statusTone(ticket.status);
+  const [cats, setCats] = useState<Category[]>([]);
+  useEffect(() => {
+    let alive = true;
+    api.get<Category[]>("categories").then((c) => alive && setCats(c), () => {});
+    return () => { alive = false; };
+  }, []);
+  // Só as ativas, com o grupo na frente. A atual aparece mesmo se tiver sido desativada.
+  const options = cats.filter((c) => c.active)
+    .map((c) => ({ id: c.id, name: [cats.find((p) => p.id === c.parentId)?.name, c.name].filter(Boolean).join(" › ") }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (ticket.category && !options.some((o) => o.id === ticket.category!.id)) options.unshift(ticket.category);
 
   return (
     <Card className="p-5" aria-label={t("title")}>
@@ -54,6 +65,17 @@ export function ManagementPanel({ ticket, readOnly, onPatch }: {
             <select aria-label={t("priority")} className={selectCls} value={ticket.priority} disabled={readOnly || !!busy}
               onChange={(e) => run("priority", { priority: e.target.value as Priority })}>
               {PRIORITIES.map((p) => <option key={p} value={p}>{tp(p)}</option>)}
+            </select>
+            <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
+          </div>
+        </Field>
+        <Field label={t("category")} busy={busy === "category"}>
+          <div className="relative">
+            <Tag aria-hidden className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-ax-muted" />
+            <select aria-label={t("category")} className={selectCls} value={ticket.categoryId ?? ""} disabled={readOnly || !!busy}
+              onChange={(e) => run("category", { categoryId: e.target.value || null })}>
+              <option value="">{t("noCategory")}</option>
+              {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
             <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
           </div>

@@ -41,6 +41,8 @@ export const listTicketsSchema = z.object({
   clientId: z.uuid().optional(),
   contactId: z.uuid().optional(),
   contractId: z.uuid().optional(),
+  /** pending: só chamados com sugestão da triagem esperando decisão. */
+  ai: z.literal("pending").optional(),
   q: z.string().trim().max(200).optional(),
   before: z.iso.datetime().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

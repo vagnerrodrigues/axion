@@ -21,6 +21,16 @@
         "^build"
       ]
     },
+    "@axion/api#test": {
+      "dependsOn": [
+        "build",
+        "@axion/db#test"
+      ],
+      "env": [
+        "DATABASE_URL",
+        "DATABASE_APP_URL"
+      ]
+    },
     "test": {
       "dependsOn": [
         "build"

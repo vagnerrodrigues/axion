@@ -73,6 +73,8 @@ describe("Portal do cliente", () => {
     expect(JSON.stringify(t)).not.toContain("secreta");
     expect(t).not.toHaveProperty("timeEntries");
     expect(t).not.toHaveProperty("assigneeId");
+    // quem respondeu aparece pelo nome (consultor); a própria mensagem do cliente não leva nome
+    expect(t.messages[0]).toMatchObject({ mine: false, author: "Admin", authorType: "user" });
     // a leitura do cliente vira o "lida às" da equipe
     const seen = await request(http).get(`/v1/tickets/${mine}`).set(A).expect(200);
     expect(seen.body.requesterReadAt).toEqual(expect.any(String));

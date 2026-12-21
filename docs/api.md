@@ -35,7 +35,9 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | Método | Rota | Quem | O quê |
 |---|---|---|---|
 | GET | /v1/ai/status | equipe | IA ligada?, provedor e modelo |
-| GET | /v1/tickets/:id/ai | equipe | Últimas execuções e sugestões do chamado |
+| GET | /v1/tickets/:id/ai | equipe | Últimas execuções e sugestões do chamado, `job` (triagem automática: `queued`, `running`, `done`, `skipped`, `failed`) e `autoCategory` |
+| GET | /v1/tickets?ai=pending | equipe | Chamados com sugestão esperando decisão. Toda linha da lista traz `categoryName` e `suggestion` |
+| PATCH | /v1/tenant | admin | `aiTriageMode`: `auto_category` (padrão), `suggest` ou `off` (ADR-012) |
 | POST | /v1/tickets/:id/ai/triage | equipe | Roda a triagem; cria execução + sugestão pendente. 503 `ai_disabled`, 429 `ai_quota` |
 | POST | /v1/tickets/:id/kb-draft | equipe | A IA rascunha um artigo a partir do chamado resolvido; devolve o `id` do rascunho. 409 `ticket_not_resolved`, 502 `ai_failed`, 503 `ai_disabled`, 429 `ai_quota` |
 | GET, POST | /v1/kb/articles | equipe | Lista (`status`, `q`; `index` = `indexed`, `queued`, `retrying` ou null) e cria rascunho `{ title, body, locale?, visibility?, categoryId? }` |

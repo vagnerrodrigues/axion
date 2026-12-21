@@ -65,6 +65,7 @@ export const tenants = pgTable("tenants", {
   maxUsers: integer("max_users"),
   aiDailyRuns: integer("ai_daily_runs"),
   modules: jsonb("modules").$type<Record<string, boolean>>().notNull().default({}),
+  aiTriageMode: text("ai_triage_mode").$type<"off" | "suggest" | "auto_category">().notNull().default("auto_category"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -238,6 +239,8 @@ export interface AiTriage {
   suggested: { categoryId?: string; priority?: string; teamId?: string; type?: string };
   confidence: number;
   applied: boolean;
+  /** Categoria gravada pela IA na abertura, sem aprovação (confiança alta). */
+  autoCategory?: boolean;
   at: string;
 }
 
@@ -449,6 +452,20 @@ export const aiMessages = pgTable("ai_messages", {
   meta: jsonb("meta").notNull().default({}),
   runId: uuid("run_id"),
   createdAt: ts("created_at"),
+});
+
+/** Fila durável de trabalhos de IA (0019). Reserva entre organizações só pela função ai_jobs_claim. */
+export const aiJobs = pgTable("ai_jobs", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  kind: text("kind").$type<"ticket_triage">().notNull(),
+  ticketId: uuid("ticket_id").notNull(),
+  status: text("status").$type<"queued" | "running" | "done" | "skipped" | "failed">().notNull().default("queued"),
+  attempts: integer("attempts").notNull().default(0),
+  runAfter: ts("run_after"),
+  reason: text("reason"),
+  createdAt: ts("created_at"),
+  finishedAt: tsNull("finished_at"),
 });
 
 // ---- Equipe e administração (0004) ----

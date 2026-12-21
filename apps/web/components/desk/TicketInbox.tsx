@@ -1,13 +1,15 @@
 "use client";
 
+import { Check, Sparkles } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/i18n/navigation";
 import { api, ApiError, PRIORITIES, type Client, type Contact, type Contract, type Priority, type TicketRow } from "@/lib/desk/api";
+import { useMe } from "./AppShell";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, SlaDue, StatusBadge } from "./ui";
 
-const VIEWS = ["active", "mine", "unassigned", "all"] as const;
+const VIEWS = ["active", "mine", "unassigned", "triage", "all"] as const;
 type View = (typeof VIEWS)[number];
 
 function query(view: View, q: string, before?: string) {
@@ -15,6 +17,7 @@ function query(view: View, q: string, before?: string) {
   if (view === "active") p.set("status", "active");
   if (view === "mine") { p.set("status", "active"); p.set("assignee", "me"); }
   if (view === "unassigned") { p.set("status", "active"); p.set("assignee", "none"); }
+  if (view === "triage") { p.set("status", "active"); p.set("ai", "pending"); }
   if (q.trim()) p.set("q", q.trim());
   if (before) p.set("before", before);
   return `tickets?${p}`;
@@ -46,10 +49,10 @@ export function TicketInbox() {
   return (
     <Page title={t("title")} actions={<button className={btn} type="button" onClick={() => setCreating(true)}>{t("new")}</button>}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="tablist" className="flex gap-1 rounded-ax bg-ax-surface p-1">
+        <div role="tablist" className="flex max-w-full gap-1 overflow-x-auto rounded-ax bg-ax-surface p-1">
           {VIEWS.map((v) => (
             <button key={v} role="tab" aria-selected={view === v} type="button" onClick={() => setView(v)}
-              className={`rounded-ax-sm px-3 py-1.5 text-sm ${view === v ? "bg-ax-surface-2 font-medium" : "text-ax-muted hover:text-ax-text"}`}>
+              className={`flex-none rounded-ax-sm px-3 py-1.5 text-sm ${view === v ? "bg-ax-surface-2 font-medium" : "text-ax-muted hover:text-ax-text"}`}>
               {t(`views.${v}`)}
             </button>
           ))}
@@ -61,7 +64,7 @@ export function TicketInbox() {
 
       {error ? <Empty>{t("loadError")} <button className="underline" type="button" onClick={() => load()}>{t("retry")}</button></Empty>
         : rows === null ? <Empty>{t("loading")}</Empty>
-        : rows.length === 0 ? <Empty>{t("empty")}</Empty>
+        : rows.length === 0 ? <Empty>{t(view === "triage" ? "emptyTriage" : "empty")}</Empty>
         : (
           <div className={`${card} overflow-hidden`}>
             <table className="w-full text-sm">
@@ -80,7 +83,9 @@ export function TicketInbox() {
                   <tr key={r.id} className="border-b border-ax-border last:border-0 hover:bg-ax-surface-2">
                     <td className="px-4 py-3 text-ax-muted">{r.number}</td>
                     <td className="max-w-md truncate px-4 py-3"><Link href={`/tickets/${r.id}`} className="font-medium hover:text-ax-accent">{r.subject}</Link>
-                      {r.clientName && <div className="truncate text-xs text-ax-muted">{r.clientName}{r.contactName && ` › ${r.contactName}`}</div>}</td>
+                      {r.clientName && <div className="truncate text-xs text-ax-muted">{r.clientName}{r.contactName && ` › ${r.contactName}`}</div>}
+                      {r.categoryName && <div className="truncate text-xs text-ax-muted">{r.categoryName}</div>}
+                      {r.suggestion && <Suggestion row={r} onDone={load} />}</td>
                     <td className="px-4 py-3"><PriorityBadge p={r.priority} /></td>
                     <td className="px-4 py-3"><StatusBadge s={r.status} /></td>
                     <td className="px-4 py-3"><SlaDue t={r} /></td>
@@ -93,6 +98,40 @@ export function TicketInbox() {
         )}
       {next && <div className="mt-4 text-center"><button className={ghostBtn} type="button" onClick={() => load(next)}>{t("more")}</button></div>}
     </Page>
+  );
+}
+
+/** Sugestão da triagem na própria linha: mostra só o que mudaria e aplica com um clique. */
+function Suggestion({ row, onDone }: { row: TicketRow; onDone: () => Promise<void> }) {
+  const t = useTranslations("desk.tickets.suggestion");
+  const tp = useTranslations("desk.priority");
+  const tt = useTranslations("desk.ticket.types");
+  const me = useMe();
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const s = row.suggestion!;
+  const parts = [
+    s.category && s.category !== row.categoryName && s.category,
+    s.priority !== row.priority && t("priority", { value: tp(s.priority) }),
+    s.type !== row.type && tt(s.type as "incident"),
+  ].filter(Boolean);
+  async function apply() {
+    setState("busy");
+    try { await api.post(`ai/approvals/${s.approvalId}/approve`, {}); await onDone(); setState("idle"); } catch { setState("error"); }
+  }
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+      <span className="inline-flex items-center gap-1.5 rounded-ax-sm border border-dashed border-ax-accent/45 px-1.5 py-0.5">
+        <Sparkles aria-hidden className="size-3 text-ax-accent" />
+        <span className="sr-only">{t("label")}</span>{parts.length ? parts.join(" · ") : t("same")}
+      </span>
+      {!me.support && (
+        <button type="button" disabled={state === "busy"} onClick={apply} aria-label={t("applyTo", { n: row.number })}
+          className="inline-flex items-center gap-1 rounded-ax-sm px-1.5 py-0.5 font-medium text-ax-accent hover:bg-ax-accent/10 disabled:opacity-50">
+          <Check aria-hidden className="size-3" />{t("apply")}
+        </button>
+      )}
+      {state === "error" && <span role="alert" className="text-ax-danger">{t("error")}</span>}
+    </div>
   );
 }
 
