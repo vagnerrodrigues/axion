@@ -170,6 +170,25 @@ describe("Abertura de chamado em conversa", () => {
     expect(note).not.toContain("leitor de crachá");
   });
 
+  it("\"ok\" e \"obrigado\" não recomeçam o atendimento, antes ou depois de confirmar", async () => {
+    const { message, conversationId } = await talk("O elevador de carga travou", "Sem mensagem", "Hoje", "Só eu");
+    const say = async (m: string) => {
+      const r = await post(ana, "portal/assistant/messages", { message: m, conversationId }).expect(200);
+      return r.text.split("\n\n").filter((x) => x.startsWith("data: ")).map((x) => JSON.parse(x.slice(6))).at(-1).message as Msg;
+    };
+    expect((await say("ok, pode abrir")).content).toMatch(/toque em Confirmar/);
+    const ok = await post(ana, `portal/assistant/proposals/${message.proposals[0]!.id}/approve`).expect(200);
+    for (const m of ["ok", "Muito obrigado!", "Beleza, valeu"]) {
+      const a = await say(m);
+      expect(a.content).toContain(`#${ok.body.approval.result.number}`);
+      expect(a.content).not.toMatch(/mensagem de erro/);
+      expect(a.proposals).toEqual([]);
+    }
+    // Outro problema na mesma conversa abre novo atendimento.
+    expect((await say("Agora o monitor não liga")).content).toMatch(/mensagem de erro/);
+    expect((await talk("obrigado")).message.content).toMatch(/^De nada/);
+  });
+
   it("demanda nova é classificada como solicitação, sem passar por suporte", async () => {
     const { answers, message } = await talk("Preciso de um relatório novo de comissões", "SAP, para o fechamento", "Dia 30", "Só para mim");
     expect(answers[3]).toMatch(/Não achei uma solução pronta/);

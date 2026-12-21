@@ -67,6 +67,8 @@ export type Proposal =
 export interface ToolResult { content: string; isError: boolean }
 export interface ToolSpec { name: string; description: string; inputSchema: Record<string, unknown> }
 
+export interface ProposalState { action: string; status: string; summary: string }
+
 /** O que o gateway precisa para conversar. Quem chama não conhece o SDK do provedor. */
 export interface ChatRequest {
   /** Instruções fixas (prefixo com cache). */
@@ -76,6 +78,8 @@ export interface ChatRequest {
   context: string;
   history: { role: "user" | "assistant"; content: string }[];
   locale: Locale;
+  /** Situação das propostas da conversa; o modelo a recebe em `context`, a demonstração lê daqui. */
+  proposals?: ProposalState[];
   tools: ToolSpec[];
   run(name: string, input: unknown): Promise<ToolResult>;
   onText(delta: string): void;

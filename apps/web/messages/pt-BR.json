@@ -2100,7 +2100,10 @@
         "incident": "Algo parou de funcionar",
         "service_request": "Pedido novo",
         "question": "Dúvida"
-      }
+      },
+      "openedThanks": "Obrigado! A equipe já recebeu e responde pelo próprio chamado.",
+      "follow": "Acompanhar chamado",
+      "another": "Abrir outro chamado"
     },
     "demoPortal": "Modo de demonstração: só pedidos simples são reconhecidos.",
     "emptyTitlePortal": "Como posso ajudar?",
