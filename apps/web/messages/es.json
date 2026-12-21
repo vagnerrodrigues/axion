@@ -2124,7 +2124,10 @@
         "incident": "Algo dejó de funcionar",
         "service_request": "Pedido nuevo",
         "question": "Consulta"
-      }
+      },
+      "openedThanks": "¡Gracias! El equipo ya lo recibió y responderá en el propio ticket.",
+      "follow": "Seguir el ticket",
+      "another": "Abrir otro ticket"
     },
     "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
     "emptyTitlePortal": "¿Cómo puedo ayudar?",

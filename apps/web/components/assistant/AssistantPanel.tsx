@@ -95,8 +95,11 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     requestAnimationFrame(() => { input.current?.focus(); if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
   }, []);
 
-  const decided = (messageId: string, p: Proposal) =>
+  const decided = (messageId: string, p: Proposal) => {
     setMessages((list) => list.map((m) => (m.id === messageId ? { ...m, proposals: m.proposals.map((x) => (x.id === p.id ? p : x)) } : m)));
+    // O fechamento do cartão pode crescer além da tela.
+    if (messages.at(-1)?.id === messageId) requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
+  };
 
   const mock = status?.provider === "mock";
   const off = status && !status.enabled;
@@ -159,7 +162,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
                       {!!consulted(m).length && (
                         <p className="mt-2 flex items-start gap-1.5 text-xs text-ax-muted"><Search aria-hidden className="mt-0.5 size-3 flex-none" />{t("consulted", { list: [...new Set(consulted(m).map((n) => toolLabel(t, n)))].join(", ") })}</p>
                       )}
-                      {m.proposals.map((p) => <ProposalCard key={p.id} audience={audience} proposal={p} onDecided={(x) => decided(m.id, x)} />)}
+                      {m.proposals.map((p) => <ProposalCard key={p.id} audience={audience} proposal={p} onDecided={(x) => decided(m.id, x)} onNew={() => show(null, [])} />)}
                     </div>
                   )}
                 </li>
