@@ -102,6 +102,14 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod --profile seed ru
 - `migrate` define a senha do papel `axion_app` a partir de `APP_DB_PASSWORD`. Em ambiente
   gerenciado (RDS etc.), provisione o papel fora daqui.
 
+## Modelo da busca semântica
+
+O serviço `embeddings` (llama.cpp + BGE-M3) roda no próprio servidor. Na primeira subida ele baixa o modelo do
+Hugging Face (635 MB) para o volume `axion_models`; depois não precisa mais de internet. Usa até 2 GB de memória
+(`EMBEDDINGS_MEMORY`) e 4 threads (`EMBEDDINGS_THREADS`). Enquanto o modelo não responde, a busca funciona só por
+palavras e a tela Conhecimento mostra "Aguardando o modelo de busca". Acompanhar: `docker compose ... logs -f embeddings`.
+O volume não entra no backup: os vetores estão no banco e o modelo é baixado de novo.
+
 ## Anexos dos chamados
 
 Ficam no volume `attachments` do serviço `api` (`/data/attachments`). O `backup.ps1` gera, junto do dump,

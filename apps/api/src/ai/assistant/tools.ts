@@ -168,9 +168,9 @@ export class AssistantTools {
         }),
       }),
       search_knowledge: tool({
-        description: "Procura artigos publicados na base de conhecimento. Use as palavras do problema: programa, tela, código e texto do erro. visibility internal = só para a equipe, não copie para o cliente.",
+        description: "Procura artigos publicados na base de conhecimento, por sentido e por palavras. Descreva o problema numa frase, com programa, tela, código e texto do erro. similarity vai de 0 a 1 (null = achado só pelas palavras); confira se o artigo trata do mesmo problema antes de usar e cite o título. partial = artigo longo, vieram só os trechos mais próximos. visibility internal = só para a equipe, não copie para o cliente.",
         schema: z.object({ q: z.string().trim().min(3).max(300) }),
-        run: async (i) => ({ articles: (await this.kb.search(ctx, i.q)).map((a) => ({ title: a.title, body: cut(a.body, 5000), visibility: a.visibility, updated_at: a.updatedAt })) }),
+        run: async (i) => ({ articles: (await this.kb.search(ctx, i.q)).map((a) => ({ title: a.title, body: a.body, partial: a.partial || undefined, similarity: a.similarity, visibility: a.visibility, updated_at: a.updatedAt })) }),
       }),
       sefaz_status: tool({
         description: "Disponibilidade dos autorizadores da NF-e (SEFAZ) no monitor do AXION. Informe UFs (ex.: SP,MG) ou deixe vazio para todos. Se last_poll for nulo ou stale for true, o dado não é atual: diga isso.",

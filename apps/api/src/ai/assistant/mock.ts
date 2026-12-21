@@ -105,9 +105,10 @@ export async function mockChat(r: ChatRequest): Promise<string> {
       if (step === 2) {
         const h = [said(7), said(5), said(3), text];
         const terms = searchTerms(h[0]!);
-        const kb = await call<{ articles: { title: string; body: string }[] }>("search_knowledge", { q: h[0]!.slice(0, 300).padEnd(3) });
-        // Sem modelo para julgar se o artigo serve, exige uma palavra do problema no título.
-        const a = kb?.articles.find((x) => terms.some((w) => x.title.toLowerCase().includes(w)));
+        const kb = await call<{ articles: { title: string; body: string; similarity: number | null }[] }>("search_knowledge", { q: h[0]!.slice(0, 300).padEnd(3) });
+        // Sem modelo para julgar se o artigo serve, exige uma palavra do problema no título ou sentido bem próximo
+        // (0,5: acima de tudo que ficou fora do assunto na medição da ADR-013).
+        const a = kb?.articles.find((x) => (x.similarity ?? 0) >= 0.5 || terms.some((w) => x.title.toLowerCase().includes(w)));
         if (a) return `${s.article}\n\n**${a.title}**\n${a.body}\n\n${s.solved}`;
         return (await propose(h, qs)) ? s.none : help;
       }

@@ -2399,6 +2399,27 @@
     "saved": "Artigo salvo.",
     "published": "Artigo publicado. A IA já pode usar.",
     "saveError": "Não foi possível salvar. Tente de novo.",
-    "publisherOnly": "Só administrador, gestor ou coordenador publica e altera artigo publicado."
+    "publisherOnly": "Só administrador, gestor ou coordenador publica e altera artigo publicado.",
+    "index": {
+      "indexed": "Pronto para a IA",
+      "queued": "Preparando para a IA",
+      "retrying": "Aguardando o modelo de busca"
+    },
+    "try": {
+      "title": "Testar a busca da IA",
+      "lead": "Pergunte como um cliente perguntaria e veja quais artigos a IA receberia.",
+      "placeholder": "Ex.: a nota não sai e aparece um código",
+      "label": "Pergunta",
+      "audience": "Quem pergunta",
+      "team": "Equipe",
+      "client": "Cliente no portal",
+      "run": "Testar",
+      "running": "Buscando…",
+      "none": "Nenhum artigo publicado responde a essa pergunta.",
+      "error": "Não foi possível testar a busca.",
+      "wordsOnly": "A busca por sentido está desligada neste servidor. O resultado usa só as palavras da pergunta.",
+      "similarity": "{pct}% de semelhança",
+      "byWords": "Achado pelas palavras"
+    }
   }
 }

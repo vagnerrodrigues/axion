@@ -2399,6 +2399,27 @@
     "saved": "Artículo guardado.",
     "published": "Artículo publicado. La IA ya puede usarlo.",
     "saveError": "No se pudo guardar. Inténtelo de nuevo.",
-    "publisherOnly": "Solo un administrador, gestor o coordinador publica o modifica un artículo publicado."
+    "publisherOnly": "Solo un administrador, gestor o coordinador publica o modifica un artículo publicado.",
+    "index": {
+      "indexed": "Listo para la IA",
+      "queued": "Preparando para la IA",
+      "retrying": "Esperando el modelo de búsqueda"
+    },
+    "try": {
+      "title": "Probar la búsqueda de la IA",
+      "lead": "Pregunte como lo haría un cliente y vea qué artículos recibiría la IA.",
+      "placeholder": "Ej.: la factura no sale y aparece un código",
+      "label": "Pregunta",
+      "audience": "Quién pregunta",
+      "team": "Equipo",
+      "client": "Cliente en el portal",
+      "run": "Probar",
+      "running": "Buscando…",
+      "none": "Ningún artículo publicado responde a esta pregunta.",
+      "error": "No se pudo probar la búsqueda.",
+      "wordsOnly": "La búsqueda por sentido está apagada en este servidor. El resultado usa solo las palabras de la pregunta.",
+      "similarity": "{pct}% de similitud",
+      "byWords": "Encontrado por las palabras"
+    }
   }
 }

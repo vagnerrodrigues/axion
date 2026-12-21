@@ -2399,6 +2399,27 @@
     "saved": "Article saved.",
     "published": "Article published. The AI can use it now.",
     "saveError": "Couldn't save. Try again.",
-    "publisherOnly": "Only an administrator, manager or coordinator can publish or change a published article."
+    "publisherOnly": "Only an administrator, manager or coordinator can publish or change a published article.",
+    "index": {
+      "indexed": "Ready for the AI",
+      "queued": "Preparing for the AI",
+      "retrying": "Waiting for the search model"
+    },
+    "try": {
+      "title": "Test the AI search",
+      "lead": "Ask the way a client would and see which articles the AI would receive.",
+      "placeholder": "E.g. the invoice won't go out and shows a code",
+      "label": "Question",
+      "audience": "Who is asking",
+      "team": "Team",
+      "client": "Client in the portal",
+      "run": "Test",
+      "running": "Searching…",
+      "none": "No published article answers this question.",
+      "error": "The search could not be tested.",
+      "wordsOnly": "Search by meaning is off on this server. The result uses only the words in the question.",
+      "similarity": "{pct}% similar",
+      "byWords": "Found by words"
+    }
   }
 }

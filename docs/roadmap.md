@@ -17,7 +17,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | 3 | Conhecimento | base de conhecimento (3 idiomas), CSAT ao fechar | ○ |
 | — | Assistente em linguagem natural | conversa com a IA em qualquer tela, com consulta aos dados e propostas de chamado com confirmação (antecipado do bloco 11) | ✓ |
 | — | Central da IA | visão geral, habilidades e atividade da IA para a gestão (`/ai`) | ✓ |
-| 4 | IA com fontes | RAG (artigos + chamados resolvidos), resposta com fontes, resumo, custo por tenant, conjunto de avaliação | ○ |
+| 4 | IA com fontes | RAG nos artigos ✓ (modelo local, ADR-013); chamados resolvidos como fonte, resposta com fontes, resumo, custo por tenant, conjunto de avaliação ○ | ▶ |
 | 5 | Automação | Flow persistido (escalonamento de SLA, aprovação de IA) em fila, webhooks, tokens de API, OpenAPI | ○ |
 | 6 | Insights e governança | relatório mensal por cliente, margem, tempos de atendimento, tela de auditoria | ○ |
 
@@ -35,4 +35,3 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 ## Dependências externas (pedir na hora do bloco)
 - Chave da API da Anthropic no `.env.prod` (IA real).
 - Conta de e-mail (IMAP/SMTP ou provedor transacional) para o bloco 2.
-- Provedor de embeddings para o bloco 4 (decisão a registrar em ADR).

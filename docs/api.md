@@ -40,8 +40,9 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | PATCH | /v1/tenant | admin | `aiTriageMode`: `auto_category` (padrão), `suggest` ou `off` (ADR-012) |
 | POST | /v1/tickets/:id/ai/triage | equipe | Roda a triagem; cria execução + sugestão pendente. 503 `ai_disabled`, 429 `ai_quota` |
 | POST | /v1/tickets/:id/kb-draft | equipe | A IA rascunha um artigo a partir do chamado resolvido; devolve o `id` do rascunho. 409 `ticket_not_resolved`, 502 `ai_failed`, 503 `ai_disabled`, 429 `ai_quota` |
-| GET, POST | /v1/kb/articles | equipe | Lista (`status`, `q`) e cria rascunho `{ title, body, locale?, visibility?, categoryId? }` |
+| GET, POST | /v1/kb/articles | equipe | Lista (`status`, `q`; `index` = `indexed`, `queued`, `retrying` ou null) e cria rascunho `{ title, body, locale?, visibility?, categoryId? }` |
 | GET, PATCH | /v1/kb/articles/:id | equipe | Lê e altera. Publicar, arquivar ou mexer em artigo publicado: admin, gestor, coordenador (403 `publisher_required`) |
+| GET | /v1/kb/search | equipe | Testa a busca da IA: `q`, `audience` = `team` ou `client`. Devolve `{ semantic, items: [{ id, title, visibility, similarity, passage }] }` |
 | POST | /v1/ai/approvals/:id/approve | equipe | Aplica a sugestão no chamado (mesma transação, auditado) |
 | POST | /v1/ai/approvals/:id/reject | equipe | Descarta a sugestão. `{ reason? }` |
 
