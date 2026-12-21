@@ -1,30 +1,36 @@
 "use client";
 
-import { ArrowRight, Check, CircleCheck, TicketPlus, PencilLine, X } from "lucide-react";
+import { ArrowRight, Check, CircleCheck, MessageSquareReply, PencilLine, TicketPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { primaryBtn, secondaryBtn, Spinner } from "@/components/desk/ticket/parts";
 import { Link } from "@/i18n/navigation";
-import { DATA_CHANGED, type Proposal } from "@/lib/assistant/api";
+import { DATA_CHANGED, ROUTES, type Audience, type Proposal } from "@/lib/assistant/api";
 import { api, ApiError } from "@/lib/desk/api";
 
+const KIND = { "assistant.create_ticket": "create", "portal.create_ticket": "create", "assistant.update_ticket": "update", "portal.reply": "reply" } as const;
+const DONE = { create: "created", update: "updated", reply: "replied" } as const;
+const ICON = { create: TicketPlus, update: PencilLine, reply: MessageSquareReply };
+
 /** Ação proposta pela IA. Mostra os dados gravados no servidor (não o texto do modelo); só vale depois de confirmar. */
-export function ProposalCard({ proposal: p, onDecided }: { proposal: Proposal; onDecided: (p: Proposal) => void }) {
+export function ProposalCard({ proposal: p, audience, onDecided }: { proposal: Proposal; audience: Audience; onDecided: (p: Proposal) => void }) {
   const t = useTranslations("assistant.proposal");
   const tp = useTranslations("desk.priority");
   const ts = useTranslations("desk.status");
   const ty = useTranslations("desk.ticket.types");
+  const { proposals, base } = ROUTES[audience];
+  const kind = KIND[p.action];
   const [busy, setBusy] = useState<false | "approve" | "reject">(false);
   const [error, setError] = useState<string | null>(null);
 
   async function decide(action: "approve" | "reject") {
     setBusy(action); setError(null);
     try {
-      const r = await api.post<{ approval: Pick<Proposal, "status" | "result"> }>(`ai/approvals/${p.id}/${action}`, {});
+      const r = await api.post<{ approval: Pick<Proposal, "status" | "result"> }>(`${proposals}/${p.id}/${action}`, {});
       onDecided({ ...p, status: r.approval.status, result: r.approval.result });
       if (action === "approve") dispatchEvent(new Event(DATA_CHANGED));
     } catch (e) {
-      setError(t(e instanceof ApiError && e.code === "proposal_stale" ? "stale" : e instanceof ApiError && e.code === "approval_pending" ? "approvalPending" : "error"));
+      setError(t(e instanceof ApiError && e.code === "proposal_stale" ? "stale" : e instanceof ApiError && e.code === "approval_pending" ? "approvalPending" : e instanceof ApiError && e.code === "ticket_closed" ? "ticketClosed" : "error"));
     }
     setBusy(false);
   }
@@ -43,6 +49,14 @@ export function ProposalCard({ proposal: p, onDecided }: { proposal: Proposal; o
     add(t("type"), ty(ticket.type as "incident"));
     add(t("priority"), tp(ticket.priority));
     add(t("assignee"), names.assignee);
+  } else if (p.action === "portal.create_ticket") {
+    const { ticket } = p.payload;
+    add(t("subject"), ticket.subject);
+    add(t("description"), ticket.description && <span className="whitespace-pre-wrap">{ticket.description}</span>);
+    add(t("urgency"), tp(ticket.priority));
+  } else if (p.action === "portal.reply") {
+    add(t("ticket"), <Link className="hover:underline" href={`${base}/tickets/${p.payload.ticketId}`}>#{p.payload.number} {p.payload.subject}</Link>);
+    add(t("message"), <span className="whitespace-pre-wrap">{p.payload.message.body}</span>);
   } else {
     const { changes: c, names } = p.payload;
     add(t("ticket"), <Link className="hover:underline" href={`/tickets/${p.payload.ticketId}`}>#{p.payload.number} {p.payload.subject}</Link>);
@@ -51,11 +65,11 @@ export function ProposalCard({ proposal: p, onDecided }: { proposal: Proposal; o
     add(t("type"), c.type && diff(ty(c.type.from as "incident"), ty(c.type.to as "incident")));
     add(t("assignee"), c.assigneeId && diff(names.assigneeFrom ?? t("nobody"), names.assigneeTo ?? t("nobody")));
   }
-  const Icon = p.action === "assistant.create_ticket" ? TicketPlus : PencilLine;
+  const Icon = ICON[kind];
 
   return (
     <section aria-label={t("title")} className="mt-3 rounded-ax-lg border border-dashed border-ax-accent/45 bg-ax-accent/[0.06] p-3.5 text-sm">
-      <p className="mb-2.5 flex items-center gap-2 font-semibold"><Icon aria-hidden className="size-4 text-ax-accent" />{t(p.action === "assistant.create_ticket" ? "create" : "update")}</p>
+      <p className="mb-2.5 flex items-center gap-2 font-semibold"><Icon aria-hidden className="size-4 text-ax-accent" />{t(kind)}</p>
       <dl className="space-y-1.5">
         {rows.map(([label, value]) => (
           <div key={label} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2"><dt className="text-ax-muted">{label}</dt><dd className="break-words">{value}</dd></div>
@@ -69,8 +83,8 @@ export function ProposalCard({ proposal: p, onDecided }: { proposal: Proposal; o
         </div>
       ) : p.status === "approved" ? (
         <p role="status" className="mt-3 flex items-center gap-1.5 text-ax-success">
-          <CircleCheck aria-hidden className="size-4" />{t(p.action === "assistant.create_ticket" ? "created" : "updated")}
-          {p.result && <Link className="font-semibold underline-offset-2 hover:underline" href={`/tickets/${p.result.ticketId}`}>#{p.result.number}</Link>}
+          <CircleCheck aria-hidden className="size-4" />{t(DONE[kind])}
+          {p.result && <Link className="font-semibold underline-offset-2 hover:underline" href={`${base}/tickets/${p.result.ticketId}`}>#{p.result.number}</Link>}
         </p>
       ) : <p role="status" className="mt-3 text-xs text-ax-muted">{t("discarded")}</p>}
     </section>

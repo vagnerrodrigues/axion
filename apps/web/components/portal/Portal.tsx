@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowLeft, LayoutGrid, LogOut, Plus } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { ArrowLeft, LayoutGrid, LogOut, Plus, Sparkles } from "lucide-react";
+import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { btn, card, Empty, ghostBtn, input, PriorityBadge, StatusBadge } from "@/components/desk/ui";
 import { FieldInput, readAnswers } from "@/components/itsm/Catalog";
@@ -9,6 +9,7 @@ import { AxionLogo } from "@/components/shell/AxionLogo";
 import { LocaleSegment } from "@/components/shell/Sidebar";
 import { EmptyState } from "@/components/ui/primitives";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { DATA_CHANGED } from "@/lib/assistant/api";
 import type { Me } from "@/lib/auth/adapter";
 import { api, ApiError, type Priority, type Status } from "@/lib/desk/api";
 import type { CatalogField } from "@/lib/itsm";
@@ -23,8 +24,10 @@ interface PortalItem { id: string; name: string; description: string | null; fie
 const CLOSED: Status[] = ["resolved", "closed", "cancelled"];
 
 /** Moldura do portal do cliente: barra superior simples, sem a navegação da equipe. */
-export function PortalShell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; children: ReactNode }) {
+export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, children }:
+  { me: Me; onSignOut: () => void; onAssistant?: () => void; assistantOpen?: boolean; children: ReactNode }) {
   const t = useTranslations("portal");
+  const tas = useTranslations("assistant");
   const pathname = usePathname();
   const nav = [
     { href: "/portal", label: t("nav.tickets"), active: pathname === "/portal" || pathname.startsWith("/portal/tickets") },
@@ -44,6 +47,12 @@ export function PortalShell({ me, onSignOut, children }: { me: Me; onSignOut: ()
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
+            {onAssistant && (
+              <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} title="Ctrl J"
+                className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-3 text-sm font-medium transition-colors duration-150 hover:bg-ax-accent/20">
+                <Sparkles aria-hidden className="size-4 text-ax-accent" />{tas("open")}
+              </button>
+            )}
             <span className="hidden text-sm md:inline">{me.identity.name}</span>
             <LocaleSegment />
             <button type="button" onClick={onSignOut} className="flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text">
@@ -63,13 +72,16 @@ const Title = ({ children, actions }: { children: ReactNode; actions?: ReactNode
 export function PortalHome() {
   const t = useTranslations("portal");
   const format = useFormatter();
+  const now = useNow({ updateInterval: 60_000 });
   const [rows, setRows] = useState<PortalRow[] | null>(null);
   const [company, setCompany] = useState<string | null>(null);
   useEffect(() => {
     let a = true;
-    api.get<PortalRow[]>("portal/tickets").then((r) => a && setRows(r), () => a && setRows([]));
+    const load = () => api.get<PortalRow[]>("portal/tickets").then((r) => a && setRows(r), () => a && setRows((p) => p ?? []));
+    void load();
+    addEventListener(DATA_CHANGED, load);
     api.get<{ contact: { clientName: string } | null }>("portal/me").then((r) => a && setCompany(r.contact?.clientName ?? null), () => {});
-    return () => { a = false; };
+    return () => { a = false; removeEventListener(DATA_CHANGED, load); };
   }, []);
   const open = rows?.filter((r) => !CLOSED.includes(r.status)) ?? [];
   const done = rows?.filter((r) => CLOSED.includes(r.status)) ?? [];
@@ -92,7 +104,7 @@ export function PortalHome() {
                     <Link href={`/portal/tickets/${r.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-ax-surface-2">
                       <span className="text-ax-muted">#{r.number}</span>
                       <span className="min-w-0 flex-1 truncate font-medium">{r.subject}</span>
-                      <span className="text-xs text-ax-muted">{t("home.updated", { date: format.relativeTime(new Date(r.updatedAt)) })}</span>
+                      <span className="hidden text-xs text-ax-muted sm:inline">{t("home.updated", { date: format.relativeTime(new Date(r.updatedAt), now) })}</span>
                       <StatusBadge s={r.status} />
                     </Link>
                   </li>
@@ -155,8 +167,9 @@ export function PortalTicketView({ id }: { id: string }) {
   useEffect(() => {
     let a = true;
     api.get<PortalTicket>(`portal/tickets/${id}`).then((r) => a && setTk(r), () => a && setMissing(true));
-    return () => { a = false; };
-  }, [id]);
+    addEventListener(DATA_CHANGED, load); // resposta enviada pelo assistente
+    return () => { a = false; removeEventListener(DATA_CHANGED, load); };
+  }, [id, load]);
   async function reply(e: FormEvent) {
     e.preventDefault();
     if (!draft.trim()) return;

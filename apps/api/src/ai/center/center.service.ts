@@ -138,7 +138,7 @@ export class AiCenterService {
       const rows = (await tx.execute(sql`
         SELECT r.id, r.kind, r.status, r.error, r.provider, r.model, r.prompt_version, r.input_tokens, r.output_tokens, r.latency_ms, r.created_at,
           i.name AS requested_by, t.id AS ticket_id, t.number AS ticket_number, t.subject AS ticket_subject,
-          CASE WHEN r.kind = 'assistant_chat' THEN r.output->'tools' END AS tools,
+          CASE WHEN r.kind IN ('assistant_chat', 'portal_chat') THEN r.output->'tools' END AS tools,
           CASE WHEN r.kind = 'ticket_triage' THEN r.output->'confidence' END AS confidence,
           (SELECT jsonb_agg(jsonb_build_object('action', a.action, 'status', a.status, 'decidedBy', di.name, 'decidedAt', a.decided_at) ORDER BY a.id)
              FROM ai_approvals a LEFT JOIN identities di ON di.id = a.decided_by

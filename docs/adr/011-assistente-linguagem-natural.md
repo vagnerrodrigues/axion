@@ -25,8 +25,17 @@ palavras, de qualquer tela. Isso dá ao modelo acesso a muito mais dado, então 
 5. **Conteúdo de cliente é dado.** Instrução escondida num chamado não tem o que acionar: não há ferramenta
    que altere dados sozinha. A tela só cria link para registro devolvido pela API; endereço ou imagem no
    texto não vira link nem carrega nada.
-6. Fora do modo suporte (só leitura) e do portal do cliente. Conta no limite diário da organização
+6. Fora do modo suporte (só leitura). Conta no limite diário da organização
    (uma mensagem = uma execução).
+7. **Só assuntos de suporte.** Pedido do Vagner (2026-12-21): o assistente recusa o que não for da operação, do
+   uso do AXION ou de dúvida técnica que o suporte precisa resolver. A regra está nas instruções do modelo
+   (`assistant/prompt.ts`), não num filtro em código: uma pergunta fora do tema pode escapar, mas ela não dá
+   acesso a dado nem a ação, que continuam limitados pelos itens 2 e 3.
+8. **No portal do cliente, outra caixa de ferramentas.** Pedido do Vagner (2026-12-21). O papel da sessão escolhe
+   instruções e ferramentas: o solicitante usa `portal-tools.ts`, que só chama o `PortalService` (chamados
+   próprios e mensagens públicas) e o catálogo. Pode propor abrir chamado e responder no próprio chamado, sempre
+   com confirmação dele. Quem saiu da equipe e virou solicitante não reabre conversas da equipe. Cada cliente
+   tem teto diário próprio (`AI_PORTAL_DAILY_RUNS_PER_PERSON`, padrão 40), dentro do limite da organização.
 
 ## Consequências
 - Nova capacidade = nova ferramenta, com teste de papel e de isolamento.

@@ -1995,7 +1995,7 @@
     "you": "Você",
     "demo": "Modo de demonstração: os dados são reais, mas só pedidos simples são reconhecidos. Para conversar livremente, o administrador do servidor precisa configurar a chave da IA.",
     "emptyTitle": "O que você quer saber?",
-    "emptyBody": "Pergunte com suas palavras sobre chamados, empresas, horas, contratos e SLA. Também posso preparar chamados e alterações para você confirmar.",
+    "emptyBody": "Pergunte com suas palavras sobre chamados, empresas, horas, contratos e SLA. Também posso preparar chamados e alterações para você confirmar. Só respondo sobre suporte e a operação.",
     "suggestions": {
       "overview": "Como está a operação agora?",
       "breached": "Quais chamados estão com SLA estourado?",
@@ -2006,7 +2006,12 @@
       "ticketSimilar": "Já tivemos chamados parecidos com este?",
       "demoOverview": "Resumo da operação",
       "demoSearch": "Procurar nota fiscal",
-      "demoCreate": "Abrir chamado: impressora parada"
+      "demoCreate": "Abrir chamado: impressora parada",
+      "portalMine": "Como estão os meus chamados?",
+      "portalProblem": "Estou com um problema: ",
+      "portalSummary": "Em que pé está este chamado?",
+      "portalReply": "Responda neste chamado que ",
+      "demoMine": "Meus chamados"
     },
     "placeholder": "Pergunte ou peça algo",
     "send": "Enviar",
@@ -2028,7 +2033,8 @@
       "module_disabled": "A IA está desligada para a sua organização.",
       "network": "A conexão caiu antes do fim da resposta. Tente de novo.",
       "trial_expired": "O período de teste terminou.",
-      "failed": "Não foi possível concluir. Tente de novo."
+      "failed": "Não foi possível concluir. Tente de novo.",
+      "ai_person_quota": "Você atingiu o limite de perguntas de hoje. Se precisar, abra um chamado pelo portal."
     },
     "tools": {
       "operations_overview": "painel da operação",
@@ -2047,7 +2053,9 @@
       "profitability": "rentabilidade",
       "propose_ticket": "proposta de chamado",
       "propose_ticket_update": "proposta de alteração",
-      "other": "dados do AXION"
+      "other": "dados do AXION",
+      "list_services": "catálogo de serviços",
+      "propose_reply": "proposta de resposta"
     },
     "proposal": {
       "title": "Proposta da IA",
@@ -2071,8 +2079,16 @@
       "discarded": "Proposta descartada.",
       "stale": "O chamado mudou depois desta proposta. Peça de novo para usar os dados atuais.",
       "approvalPending": "Este chamado aguarda aprovação e não pode ser concluído ainda.",
-      "error": "Não foi possível registrar a decisão. Tente de novo."
-    }
+      "error": "Não foi possível registrar a decisão. Tente de novo.",
+      "reply": "Enviar mensagem à equipe",
+      "urgency": "Urgência",
+      "message": "Mensagem",
+      "replied": "Mensagem enviada:",
+      "ticketClosed": "Este chamado foi encerrado. Peça para abrir um novo."
+    },
+    "demoPortal": "Modo de demonstração: só pedidos simples são reconhecidos.",
+    "emptyTitlePortal": "Como posso ajudar?",
+    "emptyBodyPortal": "Conte o problema com suas palavras. Posso consultar seus chamados, sugerir os primeiros passos e preparar um chamado para você confirmar. Só respondo sobre suporte."
   },
   "aiCenter": {
     "title": "Central da IA",
@@ -2182,7 +2198,8 @@
       "empty": "A IA ainda não foi usada nesta organização.",
       "noMatch": "Nenhuma execução com esses filtros.",
       "private": "O texto das conversas é privado: aqui aparece só o que foi consultado e proposto.",
-      "autoApplied": "Categoria aplicada pela IA, sem aprovação"
+      "autoApplied": "Categoria aplicada pela IA, sem aprovação",
+      "portalChat": "Conversa no portal do cliente"
     },
     "runStatus": {
       "pending": "Esperando decisão",
@@ -2194,7 +2211,8 @@
       "triage": "Sugestão para o chamado:",
       "create": "Proposta de abrir chamado:",
       "update": "Proposta de alterar chamado:",
-      "other": "Proposta:"
+      "other": "Proposta:",
+      "reply": "Proposta de mensagem do cliente:"
     },
     "decision": {
       "pending": "esperando decisão",

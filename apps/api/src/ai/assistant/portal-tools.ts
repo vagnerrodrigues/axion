@@ -1,0 +1,78 @@
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+import type { TenantCtx } from "../../common/tenant.guard.js";
+import { portalTicketSchema, PortalService } from "../../portal/portal.js";
+import type { Proposal, Ref } from "./assistant.types.js";
+import { cut, list } from "./tools.js";
+import { makeToolbox, tool, ToolError, type Toolbox, type Tools } from "./toolbox.js";
+
+/**
+ * Tudo que o assistente alcança no portal do cliente. Só chama o PortalService, que já filtra pelos chamados
+ * da própria pessoa e pelas mensagens públicas: nenhuma ferramenta da equipe entra aqui.
+ */
+@Injectable()
+export class PortalTools {
+  constructor(private readonly portal: PortalService) {}
+
+  toolbox(ctx: TenantCtx): Toolbox {
+    return makeToolbox((ref, propose) => this.tools(ctx, ref, propose));
+  }
+
+  private tools(ctx: TenantCtx, ref: (r: Ref) => void, propose: (p: Proposal) => void): Tools {
+    const ticketRef = (t: { id: string; number: number; subject: string }) => ref({ kind: "ticket", id: t.id, key: `#${t.number}`, label: t.subject });
+    const find = async (number: number) => {
+      const [t] = await this.portal.list(ctx, { number });
+      if (!t) throw new ToolError(`ticket #${number} not found among this person's tickets`);
+      return t;
+    };
+    return {
+      search_tickets: tool({
+        description: "Lista os chamados da própria pessoa, do atualizado mais recentemente para o mais antigo (até 20). A busca q procura todas as palavras no assunto e na descrição: use uma ou duas palavras-chave.",
+        schema: z.object({ q: z.string().trim().max(200).optional(), only_open: z.boolean().default(false) }),
+        run: async (i) => {
+          const rows = await this.portal.list(ctx, { words: i.q?.split(/\s+/).filter(Boolean).slice(0, 8), onlyOpen: i.only_open });
+          rows.slice(0, 20).forEach(ticketRef);
+          return list(rows, (t) => ({ number: t.number, subject: t.subject, status: t.status, priority: t.priority, created_at: t.createdAt, updated_at: t.updatedAt }));
+        },
+      }),
+      get_ticket: tool({
+        description: "Abre um chamado da pessoa com a conversa trocada com a equipe. Informe number, ou id quando a tela atual for /portal/tickets/<id>.",
+        schema: z.object({ number: z.number().int().positive().optional(), id: z.uuid().optional() }),
+        run: async (i) => {
+          if (!i.id && !i.number) throw new ToolError("number or id is required");
+          const t = await this.portal.get(ctx, i.id ?? (await find(i.number!)).id, { markRead: false });
+          ticketRef(t);
+          return {
+            number: t.number, subject: t.subject, description: cut(t.description, 4000), status: t.status, priority: t.priority, approval: t.approvalStatus,
+            created_at: t.createdAt, updated_at: t.updatedAt, resolved_at: t.resolvedAt, messages_total: t.messages.length,
+            last_messages: t.messages.slice(-20).map((m) => ({ at: m.createdAt, by: m.mine ? "this_person" : "support_team", body: cut(m.body, 1500) })),
+          };
+        },
+      }),
+      list_services: tool({
+        description: "Serviços do catálogo que a pessoa pode pedir por formulário no portal.",
+        schema: z.object({}),
+        run: async () => list(await this.portal.catalogItems(ctx), (c) => ({ name: c.name, description: cut(c.description, 300), needs_approval: c.requiresApproval, asks_for: c.fields.map((f) => f.label) }), 50),
+      }),
+      propose_ticket: tool({
+        description: "Propõe abrir um chamado em nome da pessoa. Nada é criado até ela confirmar no cartão.",
+        schema: portalTicketSchema.extend({ description: z.string().trim().max(10_000).optional().describe("O que aconteceu, desde quando, mensagem de erro, quem é afetado: só o que a pessoa contou.") }),
+        run: async (i) => {
+          propose({ action: "portal.create_ticket", payload: { ticket: i } });
+          return { proposed: true, waiting_for: "human_confirmation" };
+        },
+      }),
+      propose_reply: tool({
+        description: "Propõe enviar uma mensagem da pessoa à equipe num chamado dela. Se o chamado estiver resolvido, enviar reabre. Nada é enviado até ela confirmar no cartão.",
+        schema: z.object({ number: z.number().int().positive(), body: z.string().trim().min(1).max(10_000).describe("Texto na voz da pessoa.") }),
+        run: async (i) => {
+          const t = await find(i.number);
+          ticketRef(t);
+          if (t.status === "closed" || t.status === "cancelled") throw new ToolError("this ticket is closed and cannot receive messages; propose a new ticket instead");
+          propose({ action: "portal.reply", payload: { ticketId: t.id, number: t.number, subject: t.subject, message: { body: i.body } } });
+          return { proposed: true, waiting_for: "human_confirmation", ticket: `#${t.number}`, reopens: t.status === "resolved" };
+        },
+      }),
+    };
+  }
+}
