@@ -45,6 +45,7 @@ erDiagram
 | Horas | `time_entries` | Apontamento com custo/hora e valor/hora: consumo do contrato e margem por cliente |
 | Conhecimento | `kb_articles`, `kb_chunks` | Base de conhecimento com busca textual e vetorial (1024 dim.) para o RAG |
 | Assistente | `ai_conversations`, `ai_messages` | Conversa privada: a RLS exige tenant **e** identidade (ADR-011) |
+| Fila de IA | `ai_jobs` | Um trabalho por chamado, criado na transação da abertura. Reserva só por `ai_jobs_claim` (ADR-012) |
 | Auditoria | `audit_events` (+ partições) | Append-only, pessoas, agentes de IA, contatos e sistema |
 
 ## Regras de modelagem

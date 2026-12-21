@@ -11,6 +11,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | — | Desk + Business | empresas > pessoas, contratos, SLA, chamados, horas, cockpit | ✓ |
 | — | Business (finanças) | custo/hora por pessoa, banco de horas com saldo/rollover/avulsos, fechamento de período com trava e CSV, rentabilidade por empresa e pessoa | ✓ |
 | — | IA (1º caso) | gateway, ai_runs, aprovação, triagem | ✓ |
+| — | Triagem automática | fila na abertura, categoria com 85% ou mais, sugestão na fila de chamados (ADR-012) | ✓ |
 | 1 | Equipe e administração | convite de usuários, papéis, perfil (idioma/fuso), times/filas, categorias, MFA TOTP, sessão em cookie httpOnly, Console da plataforma | ✓ |
 | 2 | Canais | portal do cliente (solicitante) ✓: convite pela ficha da pessoa, meus chamados, abrir chamado, conversa pública, catálogo; anexos, e-mail de entrada e saída, notificações ○ | ▶ |
 | 3 | Conhecimento | base de conhecimento (3 idiomas), CSAT ao fechar | ○ |

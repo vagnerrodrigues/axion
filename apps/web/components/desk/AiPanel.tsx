@@ -32,6 +32,22 @@ export function AiPanel({ ticketId, current, onApplied, onUseDraft, readOnly }: 
     return () => { alive = false; };
   }, [ticketId]);
 
+  // Triagem automática em andamento: acompanha até terminar e atualiza o chamado (a categoria pode ter mudado).
+  const triaging = !!data?.enabled && !data.runs.length && (data.job?.status === "queued" || data.job?.status === "running");
+  useEffect(() => {
+    if (!triaging) return;
+    let alive = true;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      api.get<TicketAi>(`tickets/${ticketId}/ai`).then((d) => {
+        if (!alive) return;
+        setData(d);
+        if (d.runs.length || (d.job?.status !== "queued" && d.job?.status !== "running")) void onApplied();
+      }, () => {});
+    }, 3_000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [triaging, ticketId, onApplied]);
+
   async function run() {
     setBusy("run"); setError(null);
     try {
@@ -71,7 +87,8 @@ export function AiPanel({ ticketId, current, onApplied, onUseDraft, readOnly }: 
         )} />
       {!data.enabled && <p className="mt-3 text-xs text-ax-muted">{t("disabled")}</p>}
       {error && <p role="alert" className="mt-3 text-xs text-ax-danger">{error}</p>}
-      {data.enabled && !out && !error && <p className="mt-3 text-xs leading-relaxed text-ax-muted">{t("hint")}</p>}
+      {triaging && !error && <p role="status" className="mt-3 flex items-center gap-2 text-xs text-ax-muted"><Spinner className="size-3.5" />{t("triaging")}</p>}
+      {data.enabled && !out && !triaging && !error && <p className="mt-3 text-xs leading-relaxed text-ax-muted">{t("hint")}</p>}
 
       {out && (
         <div className="mt-4 space-y-3 text-sm">
@@ -93,7 +110,13 @@ export function AiPanel({ ticketId, current, onApplied, onUseDraft, readOnly }: 
 
           <dl className="space-y-2 text-xs">
             <Row label={t("type")} value={tt(out.type as "incident")} now={current && current.type !== out.type ? tt(current.type as "incident") : null} />
-            {out.category && <Row label={t("category")} value={out.category} />}
+            {out.category && (data.autoCategory
+              ? <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-2">
+                  <dt className="text-ax-muted">{t("category")}</dt>
+                  <dd><span className="font-medium">{out.category}</span>
+                    <span className="mt-0.5 flex items-center gap-1 text-ax-success"><Check aria-hidden className="size-3" />{t("autoApplied", { value: format.number(out.categoryConfidence ?? 0, { style: "percent" }) })}</span></dd>
+                </div>
+              : <Row label={t("category")} value={out.category} />)}
             <Row label={t("priority")}
               value={<span className="inline-flex items-center gap-1.5"><span className={`size-2 rounded-full ${PRIORITY_DOT[out.priority]}`} />{tp(out.priority)}</span>}
               now={current && current.priority !== out.priority ? tp(current.priority) : null} />

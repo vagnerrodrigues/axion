@@ -184,7 +184,10 @@ export class TeamService {
 
   // ---- Categorias ----
   categories(ctx: TenantCtx) {
-    return this.tx(ctx, (tx) => tx.select().from(serviceCategories).orderBy(asc(serviceCategories.sortOrder), asc(serviceCategories.name)));
+    return this.tx(ctx, async (tx) => {
+      const rows = await tx.select().from(serviceCategories).orderBy(asc(serviceCategories.sortOrder), asc(serviceCategories.name));
+      return rows.map((c) => ({ ...c, active: c.status === "active" }));
+    });
   }
 
   createCategory(ctx: TenantCtx, input: CategoryInput) {

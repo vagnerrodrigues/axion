@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Header, HttpCode, Injectable, NotFoundException, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import { and, desc, eq, getTableColumns, gt, inArray, isNull, sql } from "drizzle-orm";
 import {
-  aiApprovals, aiRuns, auditEvents, businessCalendars, calendarHolidays, clientContacts, clientOrgs, contracts, identities, invitations,
+  aiApprovals, aiJobs, aiRuns, auditEvents, businessCalendars, calendarHolidays, clientContacts, clientOrgs, contracts, identities, invitations,
   kbArticles, memberships, serviceCategories, slaPolicies, slaTargets, supportAccessGrants, teamMembers, teams, tenants, ticketAttachments,
   opsStatusPages, ticketMessages, tickets, timeEntries, withContext, type Db, type Tx,
 } from "@axion/db";
@@ -85,7 +85,7 @@ export class GovernanceService {
         ticketAttachments: await tx.select().from(ticketAttachments),
         timeEntries: await tx.select().from(timeEntries),
         kbArticles: await tx.select().from(kbArticles),
-        aiRuns: await tx.select().from(aiRuns), aiApprovals: await tx.select().from(aiApprovals),
+        aiRuns: await tx.select().from(aiRuns), aiApprovals: await tx.select().from(aiApprovals), aiJobs: await tx.select().from(aiJobs),
         supportGrants: await tx.select().from(supportAccessGrants),
         statusPage: await tx.select().from(opsStatusPages),
         audit: await tx.select().from(auditEvents).where(gt(auditEvents.createdAt, sql`now() - interval '365 days'`)).orderBy(desc(auditEvents.createdAt)),

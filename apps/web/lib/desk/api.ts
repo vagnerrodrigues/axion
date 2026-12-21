@@ -54,6 +54,9 @@ export interface TicketRow {
   contactId?: string | null; clientName?: string | null; contactName?: string | null;
   resolutionDueAt: string | null; firstResponseDueAt: string | null; firstRespondedAt: string | null;
   resolutionBreached: boolean; firstResponseBreached: boolean; createdAt: string; version: number;
+  categoryName?: string | null;
+  /** Sugestão da triagem esperando decisão. */
+  suggestion?: { approvalId: string; priority: Priority; type: string; category: string | null; confidence: number } | null;
 }
 export interface Attachment { id: string; fileName: string; contentType: string; sizeBytes: number }
 export interface Message {
@@ -115,14 +118,19 @@ export interface SlaPolicy {
 }
 export interface AiTriageOutput {
   summary: string; priority: Priority; type: string; category: string | null; language: string;
-  suggestedReply: string; confidence: number; rationale: string;
+  suggestedReply: string; confidence: number; categoryConfidence?: number; rationale: string;
 }
 export interface AiRun { id: string; status: "succeeded" | "failed" | "refused"; model: string; provider: string; output: AiTriageOutput | null; error: string | null; createdAt: string; latencyMs: number }
 export interface AiApproval {
   id: string; runId: string; action: string; status: "pending" | "approved" | "rejected" | "expired";
   payload: { priority: Priority; type: string; categoryId: string | null }; decidedAt: string | null; createdAt: string;
 }
-export interface TicketAi { enabled: boolean; moduleEnabled?: boolean; provider: string; model: string | null; runs: AiRun[]; approvals: AiApproval[] }
+export interface TicketAi { enabled: boolean; moduleEnabled?: boolean; provider: string; model: string | null; runs: AiRun[]; approvals: AiApproval[];
+  /** Triagem automática da abertura (null = não entrou na fila). */
+  job?: { status: "queued" | "running" | "done" | "skipped" | "failed"; reason: string | null } | null;
+  /** A categoria atual foi gravada pela IA, sem aprovação. */
+  autoCategory?: boolean;
+}
 export interface Cockpit {
   timezone: string;
   tickets: {
@@ -158,7 +166,9 @@ export interface Member { identityId: string; name: string; email: string; role:
 export interface Invitation { id: string; email: string; role: Role; expiresAt: string; createdAt: string; token?: string }
 export interface Team { id: string; name: string; description: string | null; members: { identityId: string; isLead: boolean }[] }
 export interface Category { id: string; name: string; description: string | null; parentId: string | null; defaultTeamId: string | null; defaultPriority: Priority | null; active: boolean }
-export interface TenantInfo { id: string; name: string; defaultLocale: string; timezone: string; currency: string }
+export interface TenantInfo { id: string; name: string; defaultLocale: string; timezone: string; currency: string; aiTriageMode: TriageMode }
+export const TRIAGE_MODES = ["auto_category", "suggest", "off"] as const;
+export type TriageMode = (typeof TRIAGE_MODES)[number];
 
 export interface HistoryEvent {
   id: string; action: string; actorType: string; actorName: string | null; createdAt: string;

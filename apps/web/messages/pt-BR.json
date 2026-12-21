@@ -294,6 +294,7 @@
         "active": "Em aberto",
         "mine": "Meus",
         "unassigned": "Sem responsável",
+        "triage": "Para aprovar",
         "all": "Todos"
       },
       "cols": {
@@ -319,6 +320,15 @@
         "contact": "Pessoa",
         "noContact": "Sem pessoa",
         "contactMismatch": "A pessoa não pertence a essa empresa."
+      },
+      "emptyTriage": "Nenhuma sugestão esperando aprovação.",
+      "suggestion": {
+        "label": "Sugestão da IA:",
+        "priority": "Prioridade {value}",
+        "same": "Triagem pronta",
+        "apply": "Aplicar",
+        "applyTo": "Aplicar a sugestão no chamado #{n}",
+        "error": "Não foi possível aplicar."
       }
     },
     "ticket": {
@@ -451,7 +461,7 @@
       "run": "Analisar com IA",
       "rerun": "Analisar de novo",
       "running": "Analisando…",
-      "hint": "A IA sugere prioridade, tipo e um rascunho de resposta. Nada muda sem a sua aprovação.",
+      "hint": "A IA sugere categoria, prioridade, tipo e um rascunho de resposta. Prioridade e tipo só mudam com a sua aprovação.",
       "disabled": "IA não configurada neste ambiente.",
       "failed": "A análise falhou. Tente de novo.",
       "refused": "A IA não analisou este conteúdo.",
@@ -474,8 +484,10 @@
       "footer": "Gerado por {model}. Revise antes de enviar.",
       "suggestion": "Sugestão da IA",
       "whatIsSuggestion": "O que é uma sugestão",
-      "suggestionTip": "Tudo com borda tracejada é proposta da IA. O chamado só muda quando alguém aplica a sugestão.",
-      "current": "atual: {value}"
+      "suggestionTip": "Tudo com borda tracejada é proposta da IA e só vale quando alguém aplica. A categoria pode ser gravada sozinha quando a confiança é alta.",
+      "current": "atual: {value}",
+      "triaging": "Analisando o chamado…",
+      "autoApplied": "Aplicada pela IA ({value} de confiança)"
     },
     "cockpit": {
       "hello": "Olá, {name}!",
@@ -662,7 +674,8 @@
         "priority": "Prioridade atualizada.",
         "assignee": "Responsável atualizado.",
         "contact": "Pessoa do chamado atualizada.",
-        "team": "Equipe atualizada."
+        "team": "Equipe atualizada.",
+        "category": "Categoria atualizada."
       },
       "actions": {
         "more": "Mais ações",
@@ -740,7 +753,9 @@
         "paused": "SLA pausado enquanto aguarda retorno.",
         "ownerTitle": "Responsável e equipe",
         "team": "Equipe",
-        "noTeam": "Sem equipe"
+        "noTeam": "Sem equipe",
+        "category": "Categoria",
+        "noCategory": "Sem categoria"
       },
       "relation": {
         "title": "Informações do cliente",
@@ -939,7 +954,7 @@
         "changed": {
           "status": "Status: {from} → {to}",
           "priority": "Prioridade: {from} → {to}",
-          "field": "{field} alterado"
+          "field": "Campo alterado: {field}"
         },
         "fields": {
           "assigneeId": "Responsável",
@@ -1009,7 +1024,16 @@
       "save": "Salvar",
       "saved": "Salvo.",
       "invalid": "Confira os campos: fuso ou moeda inválidos.",
-      "error": "Não foi possível salvar."
+      "error": "Não foi possível salvar.",
+      "triage": {
+        "title": "Triagem automática de chamados novos",
+        "auto_category": "Gravar a categoria e sugerir o resto",
+        "auto_categoryHint": "Com 85% ou mais de confiança, a IA grava a categoria. Prioridade e tipo esperam aprovação.",
+        "suggest": "Só sugerir",
+        "suggestHint": "Nada muda até alguém da equipe aprovar.",
+        "off": "Desligada",
+        "offHint": "A análise só roda quando alguém pedir no chamado."
+      }
     },
     "members": {
       "title": "Pessoas",

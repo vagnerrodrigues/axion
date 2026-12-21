@@ -23,6 +23,7 @@ export const tenantSchema = z.object({
   defaultLocale: z.enum(["pt-BR", "en", "es"]).optional(),
   timezone: z.string().min(1).max(64).refine((tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } }).optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  aiTriageMode: z.enum(["off", "suggest", "auto_category"]).optional(),
 });
 
 export type Invite = z.infer<typeof inviteSchema>;
