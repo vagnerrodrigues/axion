@@ -1,7 +1,7 @@
 import { Body, ConflictException, Controller, Get, Injectable, Module, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import { and, asc, desc, eq, ilike, notInArray, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { catalogItems, clientContacts, clientOrgs, ticketMessages, ticketReads, tickets, withContext, type Db, type Tx } from "@axion/db";
+import { catalogItems, clientContacts, clientOrgs, identities, ticketMessages, ticketReads, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthModule } from "../auth/auth.module.js";
 import { mapDbError, notFound } from "../common/errors.js";
@@ -82,8 +82,9 @@ export class PortalService {
       // Marca a leitura da conversa: a equipe vê "Lida às" nas respostas públicas.
       if (markRead) await tx.insert(ticketReads).values({ tenantId: ctx.tenantId, ticketId: id, identityId: ctx.identityId })
         .onConflictDoUpdate({ target: [ticketReads.tenantId, ticketReads.ticketId, ticketReads.identityId], set: { lastReadAt: new Date() } });
-      const messages = await tx.select({ id: ticketMessages.id, body: ticketMessages.body, authorId: ticketMessages.authorId, createdAt: ticketMessages.createdAt })
-        .from(ticketMessages).where(and(eq(ticketMessages.ticketId, id), eq(ticketMessages.visibility, "public"))).orderBy(asc(ticketMessages.createdAt));
+      const messages = await tx.select({ id: ticketMessages.id, body: ticketMessages.body, authorId: ticketMessages.authorId, authorType: ticketMessages.authorType,
+        authorName: identities.name, createdAt: ticketMessages.createdAt })
+        .from(ticketMessages).leftJoin(identities, eq(identities.id, ticketMessages.authorId)).where(and(eq(ticketMessages.ticketId, id), eq(ticketMessages.visibility, "public"))).orderBy(asc(ticketMessages.createdAt));
       const [item] = t.catalogItemId
         ? await tx.select({ name: catalogItems.name, fields: catalogItems.fields }).from(catalogItems).where(eq(catalogItems.id, t.catalogItemId)).limit(1)
         : [];
@@ -91,7 +92,11 @@ export class PortalService {
       const answers = (customFields as { answers?: Record<string, unknown> } | null)?.answers ?? null;
       return {
         ...rest, catalog: item ? { name: item.name, fields: item.fields.map((f) => ({ key: f.key, label: f.label, type: f.type })), answers } : null,
-        messages: messages.map((m) => ({ id: m.id, body: m.body, createdAt: m.createdAt, mine: m.authorId === ctx.identityId })),
+        // Nome de quem respondeu (consultor) para o cliente ver com quem fala; IA e sistema sem nome de pessoa.
+        messages: messages.map((m) => ({
+          id: m.id, body: m.body, createdAt: m.createdAt, mine: m.authorId === ctx.identityId,
+          author: m.authorId === ctx.identityId ? null : m.authorType === "user" ? m.authorName ?? null : null, authorType: m.authorType,
+        })),
       };
     });
   }
