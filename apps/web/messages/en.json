@@ -606,7 +606,27 @@
       "moveHint": "Changing the company does not change past tickets.",
       "tickets": "Tickets",
       "noTickets": "No tickets from this person.",
-      "newTicket": "Open ticket"
+      "newTicket": "Open ticket",
+      "portal": {
+        "title": "Customer portal access",
+        "none": "No access. Invite them so they can open and follow their own tickets.",
+        "invited": "Invitation created, valid until {date}. Waiting for them to set a password.",
+        "active": "Has active portal access.",
+        "invite": "Invite to portal",
+        "reinvite": "Generate new invitation",
+        "revoke": "Revoke access",
+        "needsEmail": "Add the person's email to invite them.",
+        "linkHint": "Send this link to {email}. They will set their own password and enter the portal. It is valid for 7 days and is shown only now.",
+        "link": "Invitation link",
+        "copy": "Copy",
+        "copied": "Copied",
+        "errors": {
+          "generic": "Couldn't complete that. Please try again.",
+          "email_required": "The person needs an email.",
+          "already_member": "That email already belongs to a team member.",
+          "contact_inactive": "Reactivate the person before inviting."
+        }
+      }
     },
     "search": {
       "open": "Global search",
@@ -1796,6 +1816,64 @@
       "unknown": "No information",
       "via": "Authorizer: {a}",
       "contingency": "contingency {a}: {status}"
+    }
+  },
+  "portal": {
+    "nav": {
+      "label": "Portal",
+      "tickets": "My tickets",
+      "new": "Open ticket",
+      "catalog": "Services"
+    },
+    "signOut": "Sign out",
+    "loading": "Loading…",
+    "error": "Couldn't send. Check and try again.",
+    "yes": "Yes",
+    "no": "No",
+    "home": {
+      "title": "My tickets",
+      "company": "Company: {name}",
+      "empty": "No tickets yet",
+      "emptyBody": "Open a ticket or request a service from the catalog.",
+      "open": "In progress",
+      "done": "Closed",
+      "updated": "updated {date}"
+    },
+    "new": {
+      "title": "Open a ticket",
+      "lead": "Describe what is happening. For standard requests, use the",
+      "catalogLink": "service catalog.",
+      "subject": "Subject",
+      "description": "Description",
+      "descriptionHint": "What happened, since when, error message, who is affected…",
+      "priority": "Urgency",
+      "send": "Open ticket"
+    },
+    "ticket": {
+      "back": "My tickets",
+      "notFound": "Ticket not found.",
+      "opened": "Opened {date}",
+      "awaitingApproval": "Your request is awaiting approval.",
+      "rejected": "Your request was not approved.",
+      "request": "Request: {name}",
+      "you": "You",
+      "team": "Support team",
+      "reply": "Reply",
+      "replyPlaceholder": "Write your message…",
+      "reopenHint": "Replying reopens the ticket.",
+      "send": "Send",
+      "closed": "This ticket is closed. Open a new one if needed."
+    },
+    "catalog": {
+      "title": "Services",
+      "lead": "Request a standard service by filling in the form.",
+      "needsApproval": "This request needs approval before work starts.",
+      "details": "Details",
+      "send": "Send request",
+      "cancel": "Cancel",
+      "request": "Request",
+      "empty": "No services available",
+      "emptyBody": "Use Open ticket to reach the team."
     }
   }
 }

@@ -86,14 +86,7 @@ function RequestForm({ item, onClose }: { item: CatalogItem; onClose: () => void
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const answers: Record<string, unknown> = {};
-    for (const fd of item.fields) {
-      if (fd.type === "checkbox") answers[fd.key] = f.get(`f_${fd.key}`) === "on";
-      else {
-        const v = String(f.get(`f_${fd.key}`) ?? "").trim();
-        if (v) answers[fd.key] = fd.type === "number" ? Number(v) : v;
-      }
-    }
+    const answers = readAnswers(item.fields, f);
     setBusy(true); setError(null); setFieldErrors({});
     try {
       const r = await api.post<{ id: string }>(`catalog/${item.id}/requests`, {
@@ -137,7 +130,20 @@ function RequestForm({ item, onClose }: { item: CatalogItem; onClose: () => void
   );
 }
 
-function FieldInput({ field: f, error }: { field: CatalogField; error?: string }) {
+/** Respostas do formulário do item (campos f_<key>). */
+export function readAnswers(fields: CatalogField[], f: FormData) {
+  const answers: Record<string, unknown> = {};
+  for (const fd of fields) {
+    if (fd.type === "checkbox") answers[fd.key] = f.get(`f_${fd.key}`) === "on";
+    else {
+      const v = String(f.get(`f_${fd.key}`) ?? "").trim();
+      if (v) answers[fd.key] = fd.type === "number" ? Number(v) : v;
+    }
+  }
+  return answers;
+}
+
+export function FieldInput({ field: f, error }: { field: CatalogField; error?: string }) {
   const t = useTranslations("itsm.catalog");
   const name = `f_${f.key}`;
   const label = <>{f.label}{f.required && <span className="text-ax-accent"> *</span>}</>;

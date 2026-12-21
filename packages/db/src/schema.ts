@@ -417,6 +417,8 @@ export const invitations = pgTable("invitations", {
   acceptedBy: uuid("accepted_by"),
   revokedAt: tsNull("revoked_at"),
   createdAt: ts("created_at"),
+  /** Portal do cliente (0016): convite de solicitante ligado a uma pessoa. */
+  contactId: uuid("contact_id"),
 });
 
 /** Operadores da plataforma (acima dos tenants). Mantida pelo migrate via PLATFORM_ADMIN_EMAILS. */

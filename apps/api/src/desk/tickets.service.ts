@@ -69,7 +69,7 @@ export class TicketsService {
 
   /** Abre o chamado dentro de uma transação já aberta (ex.: requisição do catálogo com aprovação). */
   async createInTx(tx: Tx, ctx: TenantCtx, input: CreateTicket,
-    extra: { catalogItemId?: string; customFields?: Record<string, unknown>; approvalStatus?: "none" | "pending" } = {}) {
+    extra: { catalogItemId?: string; customFields?: Record<string, unknown>; approvalStatus?: "none" | "pending"; requesterIdentityId?: string } = {}) {
     let clientOrgId = input.clientOrgId;
     if (input.contactId) {
       const org = await this.contactOrg(tx, input.contactId);
@@ -157,7 +157,7 @@ export class TicketsService {
         .where(eq(timeEntries.ticketId, id)).orderBy(asc(timeEntries.createdAt));
       const [client] = t.clientOrgId ? await tx.select({ id: clientOrgs.id, name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)) : [];
       const [contact] = t.contactId ? await tx.select({ id: clientContacts.id, name: clientContacts.name, email: clientContacts.email, phone: clientContacts.phone,
-        jobTitle: clientContacts.jobTitle, isVip: clientContacts.isVip, clientOrgId: clientContacts.clientOrgId }).from(clientContacts).where(eq(clientContacts.id, t.contactId)) : [];
+        jobTitle: clientContacts.jobTitle, isVip: clientContacts.isVip, clientOrgId: clientContacts.clientOrgId, identityId: clientContacts.identityId }).from(clientContacts).where(eq(clientContacts.id, t.contactId)) : [];
       const [contract] = t.contractId ? await tx.select({ id: contracts.id, code: contracts.code, name: contracts.name, type: contracts.type })
         .from(contracts).where(eq(contracts.id, t.contractId)) : [];
       const { search: _s, ...ticket } = t as typeof t & { search?: unknown };
@@ -171,7 +171,11 @@ export class TicketsService {
         .from(problemTickets).innerJoin(problems, eq(problems.id, problemTickets.problemId)).where(eq(problemTickets.ticketId, id));
       return {
         ...ticket, client: client ?? null, contact: contact ?? null, contract: contract ?? null, catalogItem: catalogItem ?? null, approvals, problems: linkedProblems,
-        messages: messages.map((m) => ({ ...m, attachments: files.filter((f) => f.messageId === m.id) })),
+        // Mensagem escrita pelo cliente no portal aparece como "contact" para a equipe.
+        messages: messages.map((m) => ({
+          ...m, authorType: m.authorId && (m.authorId === t.requesterIdentityId || m.authorId === contact?.identityId) ? "contact" : m.authorType,
+          attachments: files.filter((f) => f.messageId === m.id),
+        })),
         timeEntries: time,
       };
     });

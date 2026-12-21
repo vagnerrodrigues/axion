@@ -606,7 +606,27 @@
       "moveHint": "Mudar a empresa não altera os chamados antigos.",
       "tickets": "Chamados",
       "noTickets": "Nenhum chamado desta pessoa.",
-      "newTicket": "Abrir chamado"
+      "newTicket": "Abrir chamado",
+      "portal": {
+        "title": "Acesso ao portal do cliente",
+        "none": "Sem acesso. Convide para que a pessoa abra e acompanhe os próprios chamados.",
+        "invited": "Convite gerado, válido até {date}. Aguardando a pessoa criar a senha.",
+        "active": "Com acesso ativo ao portal.",
+        "invite": "Convidar para o portal",
+        "reinvite": "Gerar novo convite",
+        "revoke": "Retirar acesso",
+        "needsEmail": "Cadastre o e-mail da pessoa para poder convidar.",
+        "linkHint": "Envie este link para {email}. Por ele a pessoa cria a própria senha e entra no portal. O link vale 7 dias e aparece só agora.",
+        "link": "Link de convite",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "errors": {
+          "generic": "Não foi possível concluir. Tente de novo.",
+          "email_required": "A pessoa precisa de e-mail.",
+          "already_member": "Esse e-mail já é de alguém da equipe.",
+          "contact_inactive": "Reative a pessoa antes de convidar."
+        }
+      }
     },
     "search": {
       "open": "Busca global",
@@ -1796,6 +1816,64 @@
       "unknown": "Sem informação",
       "via": "Autoriza: {a}",
       "contingency": "contingência {a}: {status}"
+    }
+  },
+  "portal": {
+    "nav": {
+      "label": "Portal",
+      "tickets": "Meus chamados",
+      "new": "Abrir chamado",
+      "catalog": "Serviços"
+    },
+    "signOut": "Sair",
+    "loading": "Carregando…",
+    "error": "Não foi possível enviar. Revise e tente de novo.",
+    "yes": "Sim",
+    "no": "Não",
+    "home": {
+      "title": "Meus chamados",
+      "company": "Empresa: {name}",
+      "empty": "Nenhum chamado ainda",
+      "emptyBody": "Abra um chamado ou peça um serviço do catálogo.",
+      "open": "Em andamento",
+      "done": "Encerrados",
+      "updated": "atualizado {date}"
+    },
+    "new": {
+      "title": "Abrir chamado",
+      "lead": "Descreva o que está acontecendo. Para pedidos padronizados, use o",
+      "catalogLink": "catálogo de serviços.",
+      "subject": "Assunto",
+      "description": "Descrição",
+      "descriptionHint": "O que aconteceu, desde quando, mensagem de erro, quem é afetado…",
+      "priority": "Urgência",
+      "send": "Abrir chamado"
+    },
+    "ticket": {
+      "back": "Meus chamados",
+      "notFound": "Chamado não encontrado.",
+      "opened": "Aberto em {date}",
+      "awaitingApproval": "Seu pedido está aguardando aprovação.",
+      "rejected": "Seu pedido não foi aprovado.",
+      "request": "Pedido: {name}",
+      "you": "Você",
+      "team": "Equipe de atendimento",
+      "reply": "Responder",
+      "replyPlaceholder": "Escreva sua mensagem…",
+      "reopenHint": "Responder reabre o chamado.",
+      "send": "Enviar",
+      "closed": "Este chamado está encerrado. Abra um novo se precisar."
+    },
+    "catalog": {
+      "title": "Serviços",
+      "lead": "Peça um serviço padronizado preenchendo o formulário.",
+      "needsApproval": "Este pedido passa por aprovação antes do atendimento.",
+      "details": "Detalhes",
+      "send": "Enviar pedido",
+      "cancel": "Cancelar",
+      "request": "Pedir",
+      "empty": "Nenhum serviço disponível",
+      "emptyBody": "Use Abrir chamado para falar com a equipe."
     }
   }
 }

@@ -1,0 +1,106 @@
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { INestApplication } from "@nestjs/common";
+
+let app: INestApplication;
+let http: ReturnType<INestApplication["getHttpServer"]>;
+const PASS = "senha-muito-segura-123";
+const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
+
+beforeAll(async () => {
+  const { createApp } = await import("../dist/app.factory.js");
+  app = await createApp();
+  await app.init();
+  http = app.getHttpServer();
+});
+afterAll(async () => { await app?.close(); });
+
+describe("Portal do cliente", () => {
+  let A: Record<string, string>;
+  let C: Record<string, string>;
+  let acme = "", ana = "", anaEmail = "", bruno = "", forAna = "", forBruno = "", mine = "";
+
+  beforeAll(async () => {
+    const s = await request(http).post("/v1/auth/signup").send({ tenantName: "Prestador Portal", name: "Admin", email: `prt-${randomUUID()}@test.axion`, password: PASS }).expect(201);
+    A = bearer(s.body.token);
+    acme = (await request(http).post("/v1/clients").set(A).send({ name: "Acme Ltda" }).expect(201)).body.id;
+    anaEmail = `ana-${randomUUID()}@acme.com`;
+    ana = (await request(http).post(`/v1/clients/${acme}/contacts`).set(A).send({ name: "Ana Souza", email: anaEmail }).expect(201)).body.id;
+    bruno = (await request(http).post(`/v1/clients/${acme}/contacts`).set(A).send({ name: "Bruno Lima", email: `bruno-${randomUUID()}@acme.com` }).expect(201)).body.id;
+    forAna = (await request(http).post("/v1/tickets").set(A).send({ subject: "Aberto pela equipe para a Ana", contactId: ana }).expect(201)).body.id;
+    forBruno = (await request(http).post("/v1/tickets").set(A).send({ subject: "Chamado do Bruno", contactId: bruno }).expect(201)).body.id;
+  });
+
+  it("convite da pessoa: link, a pessoa cria a senha e entra como solicitante", async () => {
+    const noEmail = (await request(http).post(`/v1/clients/${acme}/contacts`).set(A).send({ name: "Sem Email" }).expect(201)).body.id;
+    expect((await request(http).post(`/v1/contacts/${noEmail}/portal-invite`).set(A).expect(400)).body.code).toBe("email_required");
+    const first = await request(http).post(`/v1/contacts/${ana}/portal-invite`).set(A).expect(201);
+    expect((await request(http).get(`/v1/contacts/${ana}`).set(A).expect(200)).body.portal.status).toBe("invited");
+    // um novo convite substitui o anterior
+    const inv = await request(http).post(`/v1/contacts/${ana}/portal-invite`).set(A).expect(201);
+    await request(http).get(`/v1/auth/invitations/${first.body.token}`).expect(410);
+    const prev = await request(http).get(`/v1/auth/invitations/${inv.body.token}`).expect(200);
+    expect(prev.body).toMatchObject({ email: anaEmail, role: "requester", existingAccount: false });
+    const acc = await request(http).post(`/v1/auth/invitations/${inv.body.token}/accept`).send({ name: "Ana Souza", password: PASS }).expect(201);
+    C = bearer(acc.body.token);
+    expect((await request(http).get(`/v1/contacts/${ana}`).set(A).expect(200)).body.portal.status).toBe("active");
+    expect((await request(http).get("/v1/portal/me").set(C).expect(200)).body.contact).toMatchObject({ id: ana, clientName: "Acme Ltda" });
+    expect((await request(http).post(`/v1/contacts/${ana}/portal-invite`).set(A).expect(409)).body.code).toBe("portal_active");
+  });
+
+  it("solicitante não acessa a área da equipe", async () => {
+    await request(http).get("/v1/tickets").set(C).expect(403);
+    await request(http).get(`/v1/tickets/${forAna}`).set(C).expect(403);
+    await request(http).get("/v1/clients").set(C).expect(403);
+    await request(http).get("/v1/portal/tickets").set(A).expect(403);
+  });
+
+  it("vê só os próprios chamados e só mensagens públicas", async () => {
+    mine = (await request(http).post("/v1/portal/tickets").set(C).send({ subject: "Erro ao emitir NF-e", description: "Rejeição 539" }).expect(201)).body.id;
+    const staffView = await request(http).get(`/v1/tickets/${mine}`).set(A).expect(200);
+    expect(staffView.body).toMatchObject({ channel: "portal", contactId: ana, clientOrgId: acme });
+    const list = (await request(http).get("/v1/portal/tickets").set(C).expect(200)).body.map((t: { id: string }) => t.id);
+    expect(list).toEqual(expect.arrayContaining([mine, forAna]));
+    expect(list).not.toContain(forBruno);
+    await request(http).get(`/v1/portal/tickets/${forBruno}`).set(C).expect(404);
+    await request(http).post(`/v1/portal/tickets/${forBruno}/messages`).set(C).send({ body: "oi" }).expect(404);
+
+    await request(http).post(`/v1/tickets/${mine}/messages`).set(A).send({ body: "nota interna secreta", visibility: "internal" }).expect(201);
+    await request(http).post(`/v1/tickets/${mine}/messages`).set(A).send({ body: "Estamos verificando" }).expect(201);
+    const t = (await request(http).get(`/v1/portal/tickets/${mine}`).set(C).expect(200)).body;
+    expect(t.messages.map((m: { body: string }) => m.body)).toEqual(["Estamos verificando"]);
+    expect(JSON.stringify(t)).not.toContain("secreta");
+    expect(t).not.toHaveProperty("timeEntries");
+    expect(t).not.toHaveProperty("assigneeId");
+  });
+
+  it("resposta do cliente não conta como primeira resposta e reabre o aguardando cliente", async () => {
+    const t0 = (await request(http).get(`/v1/tickets/${forAna}`).set(A).expect(200)).body;
+    await request(http).post(`/v1/portal/tickets/${forAna}/messages`).set(C).send({ body: "Alguma novidade?" }).expect(201);
+    const t1 = (await request(http).get(`/v1/tickets/${forAna}`).set(A).expect(200)).body;
+    expect(t1.firstRespondedAt).toBeNull();
+    expect(t1.messages.at(-1)).toMatchObject({ body: "Alguma novidade?", authorType: "contact" });
+    await request(http).patch(`/v1/tickets/${forAna}`).set(A).send({ version: t1.version, status: "pending_customer" }).expect(200);
+    await request(http).post(`/v1/portal/tickets/${forAna}/messages`).set(C).send({ body: "Segue o print" }).expect(201);
+    expect((await request(http).get(`/v1/tickets/${forAna}`).set(A).expect(200)).body.status).toBe("open");
+    expect(t0.status).toBe("new");
+  });
+
+  it("pede pelo catálogo, sem ver o aprovador", async () => {
+    const item = (await request(http).post("/v1/catalog").set(A).send({ name: "Novo usuário SAP", fields: [{ key: "nome", label: "Nome", type: "text", required: true }] }).expect(201)).body;
+    const items = (await request(http).get("/v1/portal/catalog").set(C).expect(200)).body;
+    expect(items.find((i: { id: string }) => i.id === item.id)).not.toHaveProperty("approverId");
+    expect((await request(http).post(`/v1/portal/catalog/${item.id}/requests`).set(C).send({ answers: {} }).expect(400)).body.code).toBe("invalid_answers");
+    const r = await request(http).post(`/v1/portal/catalog/${item.id}/requests`).set(C).send({ answers: { nome: "João" } }).expect(201);
+    const t = (await request(http).get(`/v1/portal/tickets/${r.body.id}`).set(C).expect(200)).body;
+    expect(t.catalog).toMatchObject({ name: "Novo usuário SAP", answers: { nome: "João" } });
+  });
+
+  it("retirar o acesso encerra a sessão do cliente", async () => {
+    await request(http).delete(`/v1/contacts/${ana}/portal-access`).set(A).expect(200);
+    const r = await request(http).get("/v1/portal/tickets").set(C);
+    expect([401, 403]).toContain(r.status);
+    expect((await request(http).get(`/v1/contacts/${ana}`).set(A).expect(200)).body.portal.status).toBe("none");
+  });
+});

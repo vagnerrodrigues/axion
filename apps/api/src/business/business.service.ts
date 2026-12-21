@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, getTableColumns, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { hashToken, newSessionToken } from "../auth/tokens.js";
+import { and, asc, desc, eq, getTableColumns, gt, gte, ilike, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import {
-  businessCalendars, clientContacts, clientOrgs, contracts, slaPolicies, slaTargets, tickets, timeEntries,
+  businessCalendars, clientContacts, clientOrgs, contracts, identities, invitations, memberships, sessions, slaPolicies, slaTargets, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -112,7 +113,63 @@ export class BusinessService {
         id: tickets.id, number: tickets.number, subject: tickets.subject, status: tickets.status, priority: tickets.priority,
         clientOrgId: tickets.clientOrgId, createdAt: tickets.createdAt,
       }).from(tickets).where(eq(tickets.contactId, id)).orderBy(desc(tickets.createdAt)).limit(30);
-      return { ...c, tickets: recent, openTickets: recent.filter((t) => !(CLOSED_STATUSES as readonly string[]).includes(t.status)).length };
+      return { ...c, tickets: recent, openTickets: recent.filter((t) => !(CLOSED_STATUSES as readonly string[]).includes(t.status)).length,
+        portal: await this.portalStatus(tx, c.id, c.identityId) };
+    });
+  }
+
+  /** Acesso ao portal: ativo (conta ligada e vínculo ativo), convidado (convite em aberto) ou nenhum. */
+  private async portalStatus(tx: Tx, contactId: string, identityId: string | null) {
+    if (identityId) {
+      const [m] = await tx.select({ deactivatedAt: memberships.deactivatedAt }).from(memberships).where(eq(memberships.identityId, identityId)).limit(1);
+      if (m && !m.deactivatedAt) return { status: "active" as const };
+    }
+    const [inv] = await tx.select({ createdAt: invitations.createdAt, expiresAt: invitations.expiresAt }).from(invitations)
+      .where(and(eq(invitations.contactId, contactId), isNull(invitations.acceptedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date())))
+      .orderBy(desc(invitations.createdAt)).limit(1);
+    return inv ? { status: "invited" as const, invitedAt: inv.createdAt, expiresAt: inv.expiresAt } : { status: "none" as const };
+  }
+
+  /**
+   * Convida a pessoa para o portal: gera link de convite (a pessoa cria a própria senha).
+   * Um convite em aberto por pessoa: um novo substitui o anterior. O token sai uma única vez.
+   */
+  invitePortal(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const [c] = await tx.select().from(clientContacts).where(eq(clientContacts.id, id)).limit(1);
+      if (!c) throw notFound("client_contact");
+      if (!c.email) throw new BadRequestException({ code: "email_required" });
+      if (c.status !== "active") throw new ConflictException({ code: "contact_inactive" });
+      if ((await this.portalStatus(tx, c.id, c.identityId)).status === "active") throw new ConflictException({ code: "portal_active" });
+      const [staff] = await tx.select({ role: memberships.role }).from(memberships).innerJoin(identities, eq(identities.id, memberships.identityId))
+        .where(and(eq(identities.email, c.email), isNull(memberships.deactivatedAt))).limit(1);
+      if (staff) throw new ConflictException({ code: "already_member" });
+      await tx.update(invitations).set({ revokedAt: new Date() })
+        .where(and(eq(invitations.email, c.email), isNull(invitations.acceptedAt), isNull(invitations.revokedAt)));
+      const token = newSessionToken();
+      const [inv] = await tx.insert(invitations).values({
+        tenantId: ctx.tenantId, email: c.email, role: "requester", tokenHash: hashToken(token), invitedBy: ctx.identityId,
+        expiresAt: new Date(Date.now() + 7 * 24 * 3_600_000), contactId: c.id,
+      }).returning({ id: invitations.id, expiresAt: invitations.expiresAt });
+      await this.log(tx, ctx, "contact.portal_invited", "client_contact", c.id, { invitationId: inv!.id });
+      return { token, expiresAt: inv!.expiresAt };
+    });
+  }
+
+  /** Tira o acesso ao portal: cancela convites, desativa o vínculo e encerra as sessões nesta organização. */
+  revokePortal(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const [c] = await tx.select().from(clientContacts).where(eq(clientContacts.id, id)).limit(1);
+      if (!c) throw notFound("client_contact");
+      await tx.update(invitations).set({ revokedAt: new Date() })
+        .where(and(eq(invitations.contactId, c.id), isNull(invitations.acceptedAt), isNull(invitations.revokedAt)));
+      if (c.identityId) {
+        await tx.update(memberships).set({ deactivatedAt: new Date() })
+          .where(and(eq(memberships.identityId, c.identityId), eq(memberships.role, "requester"), isNull(memberships.deactivatedAt)));
+        await tx.update(sessions).set({ revokedAt: new Date() }).where(and(eq(sessions.identityId, c.identityId), eq(sessions.tenantId, ctx.tenantId), isNull(sessions.revokedAt)));
+      }
+      await this.log(tx, ctx, "contact.portal_revoked", "client_contact", c.id);
+      return { status: "none" as const };
     });
   }
 

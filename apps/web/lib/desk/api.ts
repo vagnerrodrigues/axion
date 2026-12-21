@@ -90,6 +90,7 @@ export interface Contact {
   locale: "pt-BR" | "en" | "es" | null; status: "active" | "inactive"; openTickets: number; clientName?: string;
 }
 export interface ContactDetail extends Contact {
+  portal: { status: "none" | "invited" | "active"; invitedAt?: string; expiresAt?: string };
   clientName: string;
   tickets: { id: string; number: number; subject: string; status: Status; priority: Priority; clientOrgId: string | null; createdAt: string }[];
 }

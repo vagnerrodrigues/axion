@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { api, ApiError, type Client, type Contact, type ContactDetail } from "@/lib/desk/api";
+import { useMe } from "./AppShell";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, StatusBadge } from "./ui";
 
 const LOCALES = ["pt-BR", "en", "es"] as const;
@@ -228,6 +229,7 @@ export function PersonDetail({ id }: { id: string }) {
           <div><dt className="text-xs text-ax-muted">{t("tickets")}</dt><dd>{t("openTickets", { n: p.openTickets })}</dd></div>
         </dl>
       )}
+      <PortalAccess p={p} onChange={load} />
       <h2 className="mb-3 font-semibold">{t("tickets")}</h2>
       {p.tickets.length === 0 ? <Empty>{t("noTickets")}</Empty> : (
         <ul className={`${card} divide-y divide-ax-border text-sm`}>
@@ -244,5 +246,68 @@ export function PersonDetail({ id }: { id: string }) {
         </ul>
       )}
     </Page>
+  );
+}
+
+/** Acesso ao portal do cliente: convite por link (a pessoa cria a própria senha) e retirada do acesso. */
+function PortalAccess({ p, onChange }: { p: ContactDetail; onChange: () => Promise<void> }) {
+  const t = useTranslations("desk.people.portal");
+  const format = useFormatter();
+  const me = useMe();
+  const canManage = ["admin", "manager", "coordinator"].includes(me.role ?? "") && !me.support;
+  const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function invite() {
+    setBusy(true); setError(null); setCopied(false);
+    try {
+      const r = await api.post<{ token: string }>(`contacts/${p.id}/portal-invite`, {});
+      setLink(`${location.origin}${location.pathname.replace(/\/contacts.*$/, "")}/invite#${r.token}`);
+      await onChange();
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : "";
+      setError(code === "email_required" || code === "already_member" || code === "contact_inactive" ? t(`errors.${code}`) : t("errors.generic"));
+    } finally { setBusy(false); }
+  }
+  async function revoke() {
+    setBusy(true); setError(null);
+    try { await api.del(`contacts/${p.id}/portal-access`); setLink(null); await onChange(); } catch { setError(t("errors.generic")); } finally { setBusy(false); }
+  }
+  async function copy() {
+    if (!link) return;
+    await navigator.clipboard.writeText(link).then(() => setCopied(true), () => {});
+  }
+
+  const s = p.portal.status;
+  return (
+    <section className={`${card} mb-6 space-y-3 p-4 text-sm`} aria-labelledby="portal-access">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="portal-access" className="font-semibold">{t("title")}</h2>
+          <p className="text-xs text-ax-muted">
+            {s === "active" ? t("active") : s === "invited" ? t("invited", { date: format.dateTime(new Date(p.portal.expiresAt!), { dateStyle: "short" }) }) : t("none")}
+          </p>
+        </div>
+        {canManage && (
+          <div className="flex gap-2">
+            {s !== "active" && <button className={btn} type="button" disabled={busy || !p.email || p.status !== "active"} onClick={invite}>{s === "invited" ? t("reinvite") : t("invite")}</button>}
+            {s !== "none" && <button className={ghostBtn} type="button" disabled={busy} onClick={revoke}>{t("revoke")}</button>}
+          </div>
+        )}
+      </div>
+      {!p.email && <p className="text-xs text-ax-warning">{t("needsEmail")}</p>}
+      {link && (
+        <div className="space-y-2 rounded-ax-sm border border-ax-accent/40 bg-ax-accent/5 p-3">
+          <p className="text-xs">{t("linkHint", { email: p.email ?? "" })}</p>
+          <div className="flex gap-2">
+            <input className={`${input} font-mono text-xs`} readOnly value={link} aria-label={t("link")} onFocus={(e) => e.currentTarget.select()} />
+            <button className={ghostBtn} type="button" onClick={copy}>{copied ? t("copied") : t("copy")}</button>
+          </div>
+        </div>
+      )}
+      {error && <p role="alert" className="text-xs text-ax-danger">{error}</p>}
+    </section>
   );
 }

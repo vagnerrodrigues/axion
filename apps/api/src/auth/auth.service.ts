@@ -4,7 +4,7 @@ import {
 } from "@nestjs/common";
 import { hash, verify } from "@node-rs/argon2";
 import { and, eq, isNull, or, lt, sql } from "drizzle-orm";
-import { identities, invitations, memberships, sessions, supportAccessGrants, tenantRequests, tenants, withContext, type Db } from "@axion/db";
+import { clientContacts, identities, invitations, memberships, sessions, supportAccessGrants, tenantRequests, tenants, withContext, type Db } from "@axion/db";
 import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js";
 import { assertSeat } from "../team/team.service.js";
 import { resolveModules, trialExpired } from "../platform/modules.js";
@@ -209,7 +209,7 @@ export class AuthService {
     const rows = await withContext(this.db, {}, (tx) =>
       tx.execute(sql`SELECT * FROM invitation_by_token(${hashToken(token)})`)) as unknown as {
         id: string; tenant_id: string; tenant_name: string; email: string; role: string;
-        expires_at: Date; accepted_at: Date | null; revoked_at: Date | null;
+        expires_at: Date; accepted_at: Date | null; revoked_at: Date | null; contact_id: string | null;
       }[];
     const inv = rows[0];
     if (!inv) throw new NotFoundException({ code: "invitation_not_found" });
@@ -250,7 +250,7 @@ export class AuthService {
     await withContext(this.db, { tenantId, identityId }, async (tx) => {
       const [m] = await tx.select().from(memberships)
         .where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, identityId))).limit(1);
-      if (!m || m.deactivatedAt) await assertSeat(tx, tenantId, false);
+      if ((!m || m.deactivatedAt || m.role === "requester") && inv.role !== "requester") await assertSeat(tx, tenantId, false);
       if (m) {
         await tx.update(memberships).set({ role: inv.role as never, deactivatedAt: null })
           .where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, identityId)));
@@ -260,8 +260,15 @@ export class AuthService {
       const [upd] = await tx.update(invitations).set({ acceptedAt: new Date(), acceptedBy: identityId })
         .where(and(eq(invitations.id, inv.id), isNull(invitations.acceptedAt), isNull(invitations.revokedAt))).returning();
       if (!upd) throw new GoneException({ code: "invitation_expired" });
+      // Portal do cliente: liga a pessoa à conta. Sem contato no convite, liga pela mesma e-mail se a pessoa ainda não tem acesso.
+      let contactId: string | null = null;
+      if (inv.role === "requester") {
+        const cond = inv.contact_id ? eq(clientContacts.id, inv.contact_id) : and(eq(clientContacts.email, inv.email), isNull(clientContacts.identityId));
+        const [linked] = await tx.update(clientContacts).set({ identityId }).where(cond).returning({ id: clientContacts.id });
+        contactId = linked?.id ?? null;
+      }
       await this.audit.record(tx, { tenantId, actorType: "user", actorId: identityId, action: "team.invitation_accepted",
-        targetType: "invitation", targetId: inv.id, metadata: { role: inv.role }, ip });
+        targetType: "invitation", targetId: inv.id, metadata: { role: inv.role, contactId: contactId ?? undefined }, ip });
     });
     const sessionToken = newSessionToken();
     await this.db.insert(sessions).values({ tokenHash: hashToken(sessionToken), identityId, tenantId, expiresAt: new Date(Date.now() + SESSION_TTL_MS) });

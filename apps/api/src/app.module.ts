@@ -11,6 +11,7 @@ import { TeamModule } from "./team/team.module.js";
 import { PlatformModule } from "./platform/platform.js";
 import { InsightsModule } from "./insights/insights.module.js";
 import { ItsmModule } from "./itsm/itsm.module.js";
+import { PortalModule } from "./portal/portal.js";
 import { OpsModule } from "./ops/ops.js";
 import { HealthController } from "./health/health.controller.js";
 
@@ -25,6 +26,7 @@ import { HealthController } from "./health/health.controller.js";
     AiModule,
     InsightsModule,
     ItsmModule,
+    PortalModule,
     OpsModule,
     TeamModule,
     PlatformModule,

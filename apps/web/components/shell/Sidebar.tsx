@@ -118,7 +118,7 @@ export function Sidebar({ me, onSignOut, onNavigate }: { me: Me; onSignOut: () =
 const SHORT: Record<string, string> = { "pt-BR": "PT", en: "EN", es: "ES" };
 
 /** Seletor de idioma compacto (troca só o segmento de idioma da rota). */
-function LocaleSegment() {
+export function LocaleSegment() {
   const tc = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();

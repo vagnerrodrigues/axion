@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb, identities, invitations, memberships, tenants, withContext } from "../src/index.js";
+import { clientContacts, clientOrgs, createDb, identities, invitations, memberships, tenants, withContext } from "../src/index.js";
 import { APP_URL } from "./env.js";
 
 const { db, close } = createDb(APP_URL, { max: 2 });
@@ -86,5 +86,45 @@ describe("Solicitações de organização (0007)", () => {
     await expect(withContext(db, { identityId: B.identityId }, (tx) =>
       tx.insert(tenantRequests).values({ identityId: B.identityId, organizationName: "Burla", status: "approved", decidedAt: new Date() }))).rejects.toThrow();
     await expect(withContext(db, { identityId: A.identityId }, (tx) => tx.execute(sql`SELECT * FROM platform_tenant_requests(NULL)`))).rejects.toThrow();
+  });
+});
+
+describe("Convite do portal do cliente (0016)", () => {
+  const contactOf = (tenantId: string, email: string) => withContext(db, { tenantId }, async (tx) => {
+    const [org] = await tx.insert(clientOrgs).values({ tenantId, name: `Empresa ${randomUUID()}` }).returning();
+    const [c] = await tx.insert(clientContacts).values({ tenantId, clientOrgId: org!.id, name: "Cliente", email }).returning();
+    return c!;
+  });
+  const inviteFor = (tenantId: string, contactId: string, role: "requester" | "technician" = "requester") =>
+    withContext(db, { tenantId }, (tx) => tx.insert(invitations).values({
+      tenantId, email: `p-${randomUUID()}@t.io`, role, tokenHash: hash(randomUUID()), expiresAt: new Date(Date.now() + 86400_000), contactId,
+    }).returning());
+
+  it("convite liga a uma pessoa do mesmo tenant e o token devolve o contato", async () => {
+    const c = await contactOf(A.tenantId, `c-${randomUUID()}@t.io`);
+    const token = randomUUID();
+    await withContext(db, { tenantId: A.tenantId }, (tx) => tx.insert(invitations).values({
+      tenantId: A.tenantId, email: c.email!, role: "requester", tokenHash: hash(token), expiresAt: new Date(Date.now() + 86400_000), contactId: c.id,
+    }));
+    const rows = await withContext(db, {}, (tx) => tx.execute(sql`SELECT * FROM invitation_by_token(${hash(token)})`)) as unknown as { contact_id: string }[];
+    expect(rows[0]!.contact_id).toBe(c.id);
+  });
+
+  it("não aponta para pessoa de outro tenant", async () => {
+    const other = await contactOf(B.tenantId, `c-${randomUUID()}@t.io`);
+    await expect(inviteFor(A.tenantId, other.id)).rejects.toThrow();
+  });
+
+  it("convite de portal é sempre de solicitante", async () => {
+    const c = await contactOf(A.tenantId, `c-${randomUUID()}@t.io`);
+    await expect(inviteFor(A.tenantId, c.id, "technician")).rejects.toThrow();
+  });
+
+  it("uma identidade é no máximo uma pessoa por tenant", async () => {
+    const c1 = await contactOf(A.tenantId, `c-${randomUUID()}@t.io`);
+    const c2 = await contactOf(A.tenantId, `c-${randomUUID()}@t.io`);
+    await withContext(db, { tenantId: A.tenantId }, (tx) => tx.update(clientContacts).set({ identityId: A.identityId }).where(sql`id = ${c1.id}`));
+    await expect(withContext(db, { tenantId: A.tenantId }, (tx) =>
+      tx.update(clientContacts).set({ identityId: A.identityId }).where(sql`id = ${c2.id}`))).rejects.toThrow();
   });
 });

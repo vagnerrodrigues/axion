@@ -11,5 +11,6 @@ import { ProblemsController, ProblemsService } from "./problems.js";
   imports: [AuthModule, DeskModule],
   controllers: [CatalogController, ApprovalsController, ProblemsController, ChangesController, ReleasesController],
   providers: [CatalogService, ProblemsService, ChangesService, TenantGuard],
+  exports: [CatalogService],
 })
 export class ItsmModule {}

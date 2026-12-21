@@ -606,7 +606,27 @@
       "moveHint": "Cambiar la empresa no altera los tickets anteriores.",
       "tickets": "Tickets",
       "noTickets": "Esta persona no tiene tickets.",
-      "newTicket": "Abrir ticket"
+      "newTicket": "Abrir ticket",
+      "portal": {
+        "title": "Acceso al portal del cliente",
+        "none": "Sin acceso. Invítela para que abra y siga sus propios tickets.",
+        "invited": "Invitación generada, válida hasta {date}. Esperando que cree la contraseña.",
+        "active": "Con acceso activo al portal.",
+        "invite": "Invitar al portal",
+        "reinvite": "Generar nueva invitación",
+        "revoke": "Quitar acceso",
+        "needsEmail": "Registre el correo de la persona para poder invitarla.",
+        "linkHint": "Envíe este enlace a {email}. Con él la persona crea su contraseña y entra al portal. Vale 7 días y se muestra solo ahora.",
+        "link": "Enlace de invitación",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "errors": {
+          "generic": "No se pudo completar. Inténtelo de nuevo.",
+          "email_required": "La persona necesita un correo.",
+          "already_member": "Ese correo ya pertenece a alguien del equipo.",
+          "contact_inactive": "Reactive a la persona antes de invitar."
+        }
+      }
     },
     "search": {
       "open": "Búsqueda global",
@@ -1796,6 +1816,64 @@
       "unknown": "Sin información",
       "via": "Autoriza: {a}",
       "contingency": "contingencia {a}: {status}"
+    }
+  },
+  "portal": {
+    "nav": {
+      "label": "Portal",
+      "tickets": "Mis tickets",
+      "new": "Abrir ticket",
+      "catalog": "Servicios"
+    },
+    "signOut": "Salir",
+    "loading": "Cargando…",
+    "error": "No se pudo enviar. Revise e inténtelo de nuevo.",
+    "yes": "Sí",
+    "no": "No",
+    "home": {
+      "title": "Mis tickets",
+      "company": "Empresa: {name}",
+      "empty": "Aún no hay tickets",
+      "emptyBody": "Abra un ticket o pida un servicio del catálogo.",
+      "open": "En curso",
+      "done": "Cerrados",
+      "updated": "actualizado {date}"
+    },
+    "new": {
+      "title": "Abrir un ticket",
+      "lead": "Describa lo que ocurre. Para pedidos estándar, use el",
+      "catalogLink": "catálogo de servicios.",
+      "subject": "Asunto",
+      "description": "Descripción",
+      "descriptionHint": "Qué pasó, desde cuándo, mensaje de error, a quién afecta…",
+      "priority": "Urgencia",
+      "send": "Abrir ticket"
+    },
+    "ticket": {
+      "back": "Mis tickets",
+      "notFound": "Ticket no encontrado.",
+      "opened": "Abierto el {date}",
+      "awaitingApproval": "Su pedido está esperando aprobación.",
+      "rejected": "Su pedido no fue aprobado.",
+      "request": "Pedido: {name}",
+      "you": "Usted",
+      "team": "Equipo de soporte",
+      "reply": "Responder",
+      "replyPlaceholder": "Escriba su mensaje…",
+      "reopenHint": "Responder reabre el ticket.",
+      "send": "Enviar",
+      "closed": "Este ticket está cerrado. Abra uno nuevo si lo necesita."
+    },
+    "catalog": {
+      "title": "Servicios",
+      "lead": "Pida un servicio estándar llenando el formulario.",
+      "needsApproval": "Este pedido requiere aprobación antes de la atención.",
+      "details": "Detalles",
+      "send": "Enviar pedido",
+      "cancel": "Cancelar",
+      "request": "Pedir",
+      "empty": "Ningún servicio disponible",
+      "emptyBody": "Use Abrir ticket para hablar con el equipo."
     }
   }
 }

@@ -130,7 +130,7 @@ export class CatalogService extends ItsmBase {
   }
 
   /** Requisição pelo catálogo: chamado do tipo service_request com as respostas e, se o item pedir, aprovação. */
-  request(ctx: TenantCtx, id: string, input: RequestInput) {
+  request(ctx: TenantCtx, id: string, input: RequestInput, extra: { requesterIdentityId?: string } = {}) {
     return this.tx(ctx, async (tx) => {
       const [item] = await tx.select().from(catalogItems).where(and(eq(catalogItems.id, id), eq(catalogItems.status, "active"))).limit(1);
       if (!item) throw notFound("catalog_item");
@@ -142,7 +142,7 @@ export class CatalogService extends ItsmBase {
         contactId: input.contactId, clientOrgId: input.clientOrgId, contractId: input.contractId,
       }, {
         catalogItemId: item.id, customFields: { catalog: { itemId: item.id, name: item.name }, answers },
-        approvalStatus: item.requiresApproval ? "pending" : "none",
+        approvalStatus: item.requiresApproval ? "pending" : "none", ...extra,
       });
       if (item.requiresApproval && item.approverId) {
         await tx.insert(ticketApprovals).values({ tenantId: ctx.tenantId, ticketId: ticket.id, approverId: item.approverId });

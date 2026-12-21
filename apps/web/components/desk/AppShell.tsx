@@ -8,6 +8,7 @@ import { AxionLogo } from "@/components/shell/AxionLogo";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { AuthError, authAdapter, type Me } from "@/lib/auth/adapter";
+import { PortalShell } from "@/components/portal/Portal";
 import { AnnouncementBar } from "./AnnouncementBar";
 
 const MeContext = createContext<Me | null>(null);
@@ -49,6 +50,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (me && !me.tenant && !MASTER_PATHS.some((x) => pathname.startsWith(x))) router.replace("/platform");
+    // Cliente (solicitante) só usa o portal.
+    if (me?.tenant && me.role === "requester" && !pathname.startsWith("/portal")) router.replace("/portal");
+    if (me?.tenant && me.role !== "requester" && pathname.startsWith("/portal")) router.replace("/");
   }, [me, pathname, router]);
 
   if (failed && !me)
@@ -78,6 +82,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const master = !me.tenant;
   if (master && !MASTER_PATHS.some((x) => pathname.startsWith(x))) return null; // o efeito acima leva ao Console
   const signOut = async () => { await authAdapter.signOut(); router.replace("/login"); };
+  if (me.role === "requester") {
+    if (!pathname.startsWith("/portal")) return null; // o efeito acima leva ao portal
+    return <MeContext.Provider value={me}><PortalShell me={me} onSignOut={signOut}><AnnouncementBar />{children}</PortalShell></MeContext.Provider>;
+  }
+  if (pathname.startsWith("/portal")) return null; // equipe não usa o portal: o efeito acima leva ao início
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">

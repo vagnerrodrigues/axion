@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
 import { Ctx, MANAGERS, Roles, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import {
@@ -34,6 +34,11 @@ export class ContactsController {
   @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.getContact(c, id); }
   @Patch(":id")
   update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateContactSchema)) b: UpdateContact) { return this.svc.updateContact(c, id, b); }
+  /** Portal do cliente: link de convite (a pessoa cria a senha) e retirada do acesso. */
+  @Post(":id/portal-invite") @Roles(...MANAGERS, "coordinator")
+  invitePortal(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.invitePortal(c, id); }
+  @Delete(":id/portal-access") @Roles(...MANAGERS, "coordinator")
+  revokePortal(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.revokePortal(c, id); }
 }
 
 @Controller("contracts")

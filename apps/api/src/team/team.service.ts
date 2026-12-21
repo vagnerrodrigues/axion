@@ -14,15 +14,17 @@ import type { CategoryInput, Invite, TeamInput, TenantInput, UpdateMember } from
 const INVITE_TTL_MS = 7 * 24 * 3_600_000;
 
 /** Limite de usuários do plano: membros ativos (+ convites abertos, ao convidar) não passam de max_users. */
+/** Assentos contam só a equipe: solicitantes (clientes no portal) não consomem o limite de usuários do plano. */
 export async function assertSeat(tx: Tx, tenantId: string, countInvites: boolean) {
   const { maxUsers } = await tenantLimits(tx, tenantId);
   if (maxUsers == null) return;
   const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(memberships)
-    .where(and(eq(memberships.tenantId, tenantId), isNull(memberships.deactivatedAt))) as [{ n: number }];
+    .where(and(eq(memberships.tenantId, tenantId), isNull(memberships.deactivatedAt), ne(memberships.role, "requester"))) as [{ n: number }];
   let used = n;
   if (countInvites) {
     const [{ i }] = await tx.select({ i: sql<number>`count(*)::int` }).from(invitations)
-      .where(and(eq(invitations.tenantId, tenantId), isNull(invitations.acceptedAt), isNull(invitations.revokedAt), sql`${invitations.expiresAt} > now()`)) as [{ i: number }];
+      .where(and(eq(invitations.tenantId, tenantId), isNull(invitations.acceptedAt), isNull(invitations.revokedAt), sql`${invitations.expiresAt} > now()`,
+        ne(invitations.role, "requester"))) as [{ i: number }];
     used += i;
   }
   if (used >= maxUsers) throw new ConflictException({ code: "user_limit", limit: maxUsers });
@@ -83,7 +85,11 @@ export class TeamService {
       if (input.active === false && !m.deactivatedAt) patch.deactivatedAt = new Date();
       if (input.active === true) patch.deactivatedAt = null;
       if (!Object.keys(patch).length) return m;
-      if (input.active === true && m.deactivatedAt) await assertSeat(tx, ctx.tenantId, false);
+      // Ocupa assento quem volta a ficar ativo na equipe ou deixa de ser solicitante.
+      const staffAfter = (input.role ?? m.role) !== "requester";
+      const reactivated = input.active === true && !!m.deactivatedAt;
+      const promoted = m.role === "requester" && staffAfter && !m.deactivatedAt;
+      if (staffAfter && (reactivated || promoted)) await assertSeat(tx, ctx.tenantId, false);
       const [row] = await tx.update(memberships).set(patch)
         .where(and(eq(memberships.tenantId, ctx.tenantId), eq(memberships.identityId, identityId))).returning();
       await this.log(tx, ctx, "team.member_updated", "identity", identityId, { from: { role: m.role, active: !m.deactivatedAt }, to: input });
@@ -115,7 +121,7 @@ export class TeamService {
         .innerJoin(identities, eq(identities.id, memberships.identityId))
         .where(and(eq(memberships.tenantId, ctx.tenantId), eq(identities.email, input.email), isNull(memberships.deactivatedAt))).limit(1);
       if (member) throw new ConflictException({ code: "already_member" });
-      await assertSeat(tx, ctx.tenantId, true);
+      if (input.role !== "requester") await assertSeat(tx, ctx.tenantId, true);
       const token = newSessionToken();
       const [inv] = await tx.insert(invitations).values({
         tenantId: ctx.tenantId, email: input.email, role: input.role, tokenHash: hashToken(token),
