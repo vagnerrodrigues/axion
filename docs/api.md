@@ -50,6 +50,7 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | GET | /v1/ai/assistant/conversations | equipe | Últimas 50 conversas da própria pessoa |
 | GET | /v1/ai/assistant/conversations/:id | dona | Mensagens com fontes e propostas |
 | DELETE | /v1/ai/assistant/conversations/:id | dona | Apaga a conversa e cancela propostas pendentes |
+| * | /v1/portal/assistant/... | solicitante | Mesmas rotas acima (`messages`, `conversations`), mais `GET status` e `POST proposals/:id/approve` ou `/reject`. Só alcança os chamados da própria pessoa. 429 `ai_person_quota`: teto diário por cliente |
 
 **Central da IA** (só admin e gestor; `days` = 7, 30 ou 90, padrão 30). Os números cobrem o modo atual do servidor: demonstração e IA real não se somam. Texto e conteúdo das conversas nunca aparecem.
 

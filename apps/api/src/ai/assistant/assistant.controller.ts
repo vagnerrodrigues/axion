@@ -2,18 +2,17 @@ import { Body, Controller, Delete, Get, HttpCode, Logger, Param, ParseUUIDPipe, 
 import type { Response } from "express";
 import { Ctx, STAFF, Tenant, type TenantCtx } from "../../common/tenant.guard.js";
 import { ZodPipe } from "../../common/zod.pipe.js";
+import { AiService } from "../ai.service.js";
 import { AssistantService } from "./assistant.service.js";
 import { sendSchema, type AssistantEvent, type SendInput } from "./assistant.types.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
 const PING_MS = 15_000;
 
-/** Assistente em linguagem natural: só equipe. Cada pessoa vê apenas as próprias conversas (RLS). */
-@Controller("ai/assistant")
-@Tenant(...STAFF)
-export class AssistantController {
+/** Rotas comuns. O papel da sessão escolhe instruções e ferramentas no serviço; cada pessoa vê só as próprias conversas (RLS). */
+abstract class AssistantRoutes {
   private readonly log = new Logger("Assistant");
-  constructor(private readonly svc: AssistantService) {}
+  constructor(protected readonly svc: AssistantService) {}
 
   @Get("conversations") list(@Ctx() c: TenantCtx) { return this.svc.list(c); }
   @Get("conversations/:id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.get(c, id); }
@@ -41,5 +40,30 @@ export class AssistantController {
       clearInterval(ping);
       res.end();
     }
+  }
+}
+
+@Controller("ai/assistant")
+@Tenant(...STAFF)
+export class AssistantController extends AssistantRoutes {
+  constructor(svc: AssistantService) { super(svc); }
+}
+
+/** Assistente do portal do cliente: só os chamados do próprio solicitante. */
+@Controller("portal/assistant")
+@Tenant("requester")
+export class PortalAssistantController extends AssistantRoutes {
+  constructor(svc: AssistantService, private readonly ai: AiService) { super(svc); }
+
+  @Get("status") async status(@Ctx() c: TenantCtx) {
+    const { enabled, moduleEnabled, provider } = await this.ai.tenantStatus(c);
+    return { enabled, moduleEnabled, provider };
+  }
+  @Post("proposals/:id/approve") @HttpCode(200) approve(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.decide(c, id, true); }
+  @Post("proposals/:id/reject") @HttpCode(200) reject(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.decide(c, id, false); }
+
+  private async decide(c: TenantCtx, id: string, approve: boolean) {
+    const { approval } = await this.ai.decide(c, id, approve);
+    return { approval: { id: approval.id, status: approval.status, result: approval.result } };
   }
 }

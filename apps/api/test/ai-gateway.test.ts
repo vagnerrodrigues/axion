@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AiGateway } from "../dist/ai/ai.gateway.js";
 import { citedRefs, trimHistory } from "../dist/ai/assistant/assistant.service.js";
+import { ASSISTANT_SYSTEM } from "../dist/ai/assistant/prompt.js";
 import type { ChatRequest } from "../dist/ai/assistant/assistant.types.js";
 
 // Servidor local que imita o streaming do provedor: exercita o laço de ferramentas sem rede nem chave.
@@ -11,7 +12,7 @@ interface Reply { stop: string; content: Block[]; hang?: boolean }
 let server: Server;
 let gateway: AiGateway;
 let replies: Reply[] = [];
-let bodies: { messages: { role: string; content: Block[] | string }[]; tool_choice: { type: string } }[] = [];
+let bodies: { system: unknown; messages: { role: string; content: Block[] | string }[]; tool_choice: { type: string } }[] = [];
 
 function stream(r: Reply): string {
   const ev = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
@@ -56,7 +57,7 @@ const ask = (over: Partial<ChatRequest> = {}) => {
   const calls: unknown[] = [];
   let text = "";
   const req: ChatRequest = {
-    system: "s", context: "c", history: [{ role: "user", content: "oi" }], locale: "pt-BR", signal: new AbortController().signal,
+    system: "s", promptVersion: "v", context: "c", history: [{ role: "user", content: "oi" }], locale: "pt-BR", signal: new AbortController().signal,
     tools: [{ name: "look", description: "d", inputSchema: { type: "object", properties: {} } }],
     run: async (name, input) => { calls.push([name, input]); return { content: "{}", isError: false }; },
     onText: (d) => { text += d; }, ...over,
@@ -108,6 +109,15 @@ describe("AiGateway.chat", () => {
     const abort = new AbortController();
     const { result } = await ask({ signal: abort.signal, onText: () => setTimeout(() => abort.abort(), 20) });
     expect(result).toMatchObject({ status: "failed", error: "aborted", output: "começo" });
+  });
+});
+
+describe("instruções do assistente", () => {
+  it("a regra de escopo de suporte chega ao modelo em toda ida", async () => {
+    replies = [{ stop: "tool_use", content: [use("a")] }, { stop: "end_turn", content: [{ type: "text", text: "ok" }] }];
+    await ask({ system: ASSISTANT_SYSTEM });
+    expect(bodies).toHaveLength(2);
+    for (const b of bodies) expect(JSON.stringify(b.system)).toContain("você só atende assuntos do suporte");
   });
 });
 

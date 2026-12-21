@@ -6,10 +6,11 @@ import { mapDbError, notFound } from "../common/errors.js";
 import type { TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { TicketsService } from "../desk/tickets.service.js";
+import { PortalService } from "../portal/portal.js";
 import { tenantLimits } from "../platform/modules.js";
 import { AiGateway } from "./ai.gateway.js";
 import type { Triage } from "./triage.js";
-import { createTicketPayload, updateTicketPayload } from "./assistant/assistant.types.js";
+import { createTicketPayload, portalCreatePayload, portalReplyPayload, updateTicketPayload } from "./assistant/assistant.types.js";
 
 const MAX_MSG = 4000;
 /** Mudança proposta pela triagem: só campos que a aprovação pode aplicar no chamado. */
@@ -30,6 +31,7 @@ export class AiService {
     private readonly audit: AuditService,
     private readonly gateway: AiGateway,
     private readonly tickets: TicketsService,
+    private readonly portal: PortalService,
   ) {}
 
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
@@ -61,6 +63,12 @@ export class AiService {
     const u = await this.dailyUsage(tx, ctx);
     if (!u.moduleEnabled) throw new ForbiddenException({ code: "module_disabled", module: "ai" });
     if (u.used >= u.limit) throw new HttpException({ code: "ai_quota" }, HttpStatus.TOO_MANY_REQUESTS);
+    // No portal cada cliente tem o próprio teto, para um só não gastar a cota de toda a organização.
+    if (ctx.role === "requester") {
+      const since = new Date(Date.now() - 24 * 3600_000);
+      const [mine] = await tx.select({ n: sql<number>`count(*)::int` }).from(aiRuns).where(and(eq(aiRuns.requestedBy, ctx.identityId), gte(aiRuns.createdAt, since)));
+      if (mine!.n >= Number(process.env.AI_PORTAL_DAILY_RUNS_PER_PERSON || 40)) throw new HttpException({ code: "ai_person_quota" }, HttpStatus.TOO_MANY_REQUESTS);
+    }
   }
 
   /** Contexto do worker: organização sem pessoa. Só para o que a própria triagem automática faz. */
@@ -195,6 +203,8 @@ export class AiService {
     return this.tx(ctx, async (tx) => {
       const [ap] = await tx.select().from(aiApprovals).where(eq(aiApprovals.id, approvalId)).limit(1).for("update");
       if (!ap) throw notFound("approval");
+      // Solicitante decide só o que ele mesmo pediu no portal; proposta da equipe não existe para ele (e vice-versa).
+      if (ap.action.startsWith("portal.") !== (ctx.role === "requester")) throw notFound("approval");
       // Proposta nascida numa conversa é de quem conversou: a RLS esconde a conversa dos demais.
       if (ap.targetType === "conversation") {
         const [c] = await tx.select({ id: aiConversations.id }).from(aiConversations).where(eq(aiConversations.id, ap.targetId)).limit(1);
@@ -257,6 +267,15 @@ export class AiService {
         changes[key] = c.to;
       }
       await this.tickets.updateInTx(tx, ctx, p.ticketId, { version: cur.version, ...changes }, { via: "ai_approval", approvalId: ap.id });
+      return { ticketId: p.ticketId, number: p.number };
+    }
+    if (ap.action === "portal.create_ticket") {
+      const t = await this.portal.createInTx(tx, ctx, portalCreatePayload.parse(ap.payload).ticket);
+      return { ticketId: t.id, number: t.number };
+    }
+    if (ap.action === "portal.reply") {
+      const p = portalReplyPayload.parse(ap.payload);
+      await this.portal.replyInTx(tx, ctx, p.ticketId, p.message);
       return { ticketId: p.ticketId, number: p.number };
     }
     throw new BadRequestException({ code: "unknown_action" });

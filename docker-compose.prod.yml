@@ -100,6 +100,7 @@ services:
       AI_DAILY_RUNS_PER_TENANT: ${AI_DAILY_RUNS_PER_TENANT:-500}
       # Fila da triagem automática na abertura (ADR-012). off desliga.
       AI_WORKER: ${AI_WORKER:-on}
+      AI_PORTAL_DAILY_RUNS_PER_PERSON: ${AI_PORTAL_DAILY_RUNS_PER_PERSON:-40}
       # Observabilidade: coletor do portal de disponibilidade da NF-e (precisa sair para www.nfe.fazenda.gov.br).
       SEFAZ_MONITOR: ${SEFAZ_MONITOR:-on}
       SEFAZ_MONITOR_INTERVAL_SEC: ${SEFAZ_MONITOR_INTERVAL_SEC:-300}

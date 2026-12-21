@@ -2019,7 +2019,7 @@
     "you": "You",
     "demo": "Demo mode: the data is real, but only simple requests are recognized. To chat freely, the server administrator needs to set up the AI key.",
     "emptyTitle": "What would you like to know?",
-    "emptyBody": "Ask in your own words about tickets, companies, hours, contracts and SLA. I can also prepare tickets and changes for you to confirm.",
+    "emptyBody": "Ask in your own words about tickets, companies, hours, contracts and SLA. I can also prepare tickets and changes for you to confirm. I only answer about support and operations.",
     "suggestions": {
       "overview": "How are operations right now?",
       "breached": "Which tickets are past their SLA?",
@@ -2030,7 +2030,12 @@
       "ticketSimilar": "Have we had tickets similar to this one?",
       "demoOverview": "Operations summary",
       "demoSearch": "Search invoice",
-      "demoCreate": "Open ticket: printer down"
+      "demoCreate": "Open ticket: printer down",
+      "portalMine": "How are my tickets going?",
+      "portalProblem": "I have a problem: ",
+      "portalSummary": "Where does this ticket stand?",
+      "portalReply": "Reply on this ticket that ",
+      "demoMine": "My tickets"
     },
     "placeholder": "Ask or request something",
     "send": "Send",
@@ -2052,7 +2057,8 @@
       "module_disabled": "AI is turned off for your organization.",
       "network": "The connection dropped before the response finished. Please try again.",
       "trial_expired": "The trial period has ended.",
-      "failed": "Could not complete the request. Please try again."
+      "failed": "Could not complete the request. Please try again.",
+      "ai_person_quota": "You have reached today's question limit. If you need to, open a ticket in the portal."
     },
     "tools": {
       "operations_overview": "operations dashboard",
@@ -2071,7 +2077,9 @@
       "profitability": "profitability",
       "propose_ticket": "ticket proposal",
       "propose_ticket_update": "change proposal",
-      "other": "AXION data"
+      "other": "AXION data",
+      "list_services": "service catalog",
+      "propose_reply": "reply proposal"
     },
     "proposal": {
       "title": "AI proposal",
@@ -2095,8 +2103,16 @@
       "discarded": "Proposal discarded.",
       "stale": "The ticket changed after this proposal. Ask again to use the current data.",
       "approvalPending": "This ticket is waiting for approval and cannot be completed yet.",
-      "error": "Could not record the decision. Please try again."
-    }
+      "error": "Could not record the decision. Please try again.",
+      "reply": "Send message to the team",
+      "urgency": "Urgency",
+      "message": "Message",
+      "replied": "Message sent:",
+      "ticketClosed": "This ticket was closed. Ask to open a new one."
+    },
+    "demoPortal": "Demo mode: only simple requests are recognized.",
+    "emptyTitlePortal": "How can I help?",
+    "emptyBodyPortal": "Describe the problem in your own words. I can check your tickets, suggest first steps and prepare a ticket for you to confirm. I only answer about support."
   },
   "aiCenter": {
     "title": "AI Center",
@@ -2206,7 +2222,8 @@
       "empty": "The AI has not been used in this organization yet.",
       "noMatch": "No runs match these filters.",
       "private": "Conversation text is private: only what was looked up and proposed appears here.",
-      "autoApplied": "Category set by the AI, without approval"
+      "autoApplied": "Category set by the AI, without approval",
+      "portalChat": "Client portal conversation"
     },
     "runStatus": {
       "pending": "Awaiting decision",
@@ -2218,7 +2235,8 @@
       "triage": "Ticket suggestion:",
       "create": "Proposal to open a ticket:",
       "update": "Proposal to change a ticket:",
-      "other": "Proposal:"
+      "other": "Proposal:",
+      "reply": "Proposed client message:"
     },
     "decision": {
       "pending": "awaiting decision",

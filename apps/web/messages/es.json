@@ -2019,7 +2019,7 @@
     "you": "Usted",
     "demo": "Modo de demostración: los datos son reales, pero solo se reconocen pedidos simples. Para conversar libremente, el administrador del servidor debe configurar la clave de la IA.",
     "emptyTitle": "¿Qué quiere saber?",
-    "emptyBody": "Pregunte con sus palabras sobre tickets, empresas, horas, contratos y SLA. También puedo preparar tickets y cambios para que usted los confirme.",
+    "emptyBody": "Pregunte con sus palabras sobre tickets, empresas, horas, contratos y SLA. También puedo preparar tickets y cambios para que usted los confirme. Solo respondo sobre soporte y la operación.",
     "suggestions": {
       "overview": "¿Cómo está la operación ahora?",
       "breached": "¿Qué tickets tienen el SLA vencido?",
@@ -2030,7 +2030,12 @@
       "ticketSimilar": "¿Ya tuvimos tickets parecidos a este?",
       "demoOverview": "Resumen de la operación",
       "demoSearch": "Buscar factura",
-      "demoCreate": "Abrir ticket: impresora caída"
+      "demoCreate": "Abrir ticket: impresora caída",
+      "portalMine": "¿Cómo van mis tickets?",
+      "portalProblem": "Tengo un problema: ",
+      "portalSummary": "¿En qué estado está este ticket?",
+      "portalReply": "Responda en este ticket que ",
+      "demoMine": "Mis tickets"
     },
     "placeholder": "Pregunte o pida algo",
     "send": "Enviar",
@@ -2052,7 +2057,8 @@
       "module_disabled": "La IA está desactivada para su organización.",
       "network": "La conexión se cortó antes del final de la respuesta. Inténtelo de nuevo.",
       "trial_expired": "El período de prueba terminó.",
-      "failed": "No se pudo completar. Inténtelo de nuevo."
+      "failed": "No se pudo completar. Inténtelo de nuevo.",
+      "ai_person_quota": "Alcanzó el límite de preguntas de hoy. Si lo necesita, abra un ticket en el portal."
     },
     "tools": {
       "operations_overview": "panel de la operación",
@@ -2071,7 +2077,9 @@
       "profitability": "rentabilidad",
       "propose_ticket": "propuesta de ticket",
       "propose_ticket_update": "propuesta de cambio",
-      "other": "datos de AXION"
+      "other": "datos de AXION",
+      "list_services": "catálogo de servicios",
+      "propose_reply": "propuesta de respuesta"
     },
     "proposal": {
       "title": "Propuesta de la IA",
@@ -2095,8 +2103,16 @@
       "discarded": "Propuesta descartada.",
       "stale": "El ticket cambió después de esta propuesta. Pídalo de nuevo para usar los datos actuales.",
       "approvalPending": "Este ticket espera aprobación y todavía no se puede completar.",
-      "error": "No se pudo registrar la decisión. Inténtelo de nuevo."
-    }
+      "error": "No se pudo registrar la decisión. Inténtelo de nuevo.",
+      "reply": "Enviar mensaje al equipo",
+      "urgency": "Urgencia",
+      "message": "Mensaje",
+      "replied": "Mensaje enviado:",
+      "ticketClosed": "Este ticket fue cerrado. Pida abrir uno nuevo."
+    },
+    "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
+    "emptyTitlePortal": "¿Cómo puedo ayudar?",
+    "emptyBodyPortal": "Cuente el problema con sus palabras. Puedo consultar sus tickets, sugerir los primeros pasos y preparar un ticket para que usted lo confirme. Solo respondo sobre soporte."
   },
   "aiCenter": {
     "title": "Central de IA",
@@ -2206,7 +2222,8 @@
       "empty": "La IA aún no se ha usado en esta organización.",
       "noMatch": "Ninguna ejecución con esos filtros.",
       "private": "El texto de las conversaciones es privado: aquí solo aparece lo consultado y lo propuesto.",
-      "autoApplied": "Categoría aplicada por la IA, sin aprobación"
+      "autoApplied": "Categoría aplicada por la IA, sin aprobación",
+      "portalChat": "Conversación en el portal del cliente"
     },
     "runStatus": {
       "pending": "Esperando decisión",
@@ -2218,7 +2235,8 @@
       "triage": "Sugerencia para el ticket:",
       "create": "Propuesta de abrir ticket:",
       "update": "Propuesta de modificar ticket:",
-      "other": "Propuesta:"
+      "other": "Propuesta:",
+      "reply": "Propuesta de mensaje del cliente:"
     },
     "decision": {
       "pending": "esperando decisión",

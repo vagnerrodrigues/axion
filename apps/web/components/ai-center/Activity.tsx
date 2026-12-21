@@ -93,7 +93,10 @@ function RunItem({ r }: { r: Run }) {
   const format = useFormatter();
   const errorLabel = useErrorLabel();
   const S = STATUS[r.status];
-  const chat = r.kind === "assistant_chat";
+  const ta = useTranslations("assistant.tools");
+  const portal = r.kind === "portal_chat";
+  const chat = portal || r.kind === "assistant_chat";
+  const toolName = (k: string) => (isSkill(k) ? t(`skill.${k}.name`) : ta.has(k as "other") ? ta(k as "other") : k);
   const Kind = chat ? MessagesSquare : Headset;
   const tokens = r.inputTokens + r.outputTokens;
   return (
@@ -101,13 +104,13 @@ function RunItem({ r }: { r: Run }) {
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-ax bg-ax-surface-3 text-ax-muted"><Kind className="size-[18px]" /></span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
-          <span className="font-medium">{chat ? t("activity.chat") : t("skill.ticket_triage.name")}</span>
+          <span className="font-medium">{chat ? t(portal ? "activity.portalChat" : "activity.chat") : t("skill.ticket_triage.name")}</span>
           <span className={`inline-flex items-center gap-1 text-xs ${S.tone}`}><S.icon aria-hidden className="size-3.5" />{t(`runStatus.${r.status}`)}</span>
           {r.demo && <span className="rounded bg-ax-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-ax-warning">{t("activity.demoTag")}</span>}
           <time dateTime={r.createdAt} className="text-xs text-ax-muted sm:ml-auto">{format.dateTime(new Date(r.createdAt), { dateStyle: "short", timeStyle: "short" })}</time>
         </div>
         {r.ticket && <Link href={`/tickets/${r.ticket.id}`} className="mt-1 block truncate text-sm text-ax-accent hover:underline">#{r.ticket.number} {r.ticket.subject}</Link>}
-        {r.tools.length > 0 && <p className="mt-1 text-sm text-ax-muted">{t("activity.usedSkills", { list: format.list(r.tools.map((k) => (isSkill(k) ? t(`skill.${k}.name`) : k))) })}</p>}
+        {r.tools.length > 0 && <p className="mt-1 text-sm text-ax-muted">{t("activity.usedSkills", { list: format.list(r.tools.map(toolName)) })}</p>}
         {r.status !== "succeeded" && <p className="mt-1 text-sm text-ax-muted">{errorLabel(r.error)}</p>}
         {r.autoApplied && <p className="mt-1 text-sm text-ax-success">{t("activity.autoApplied")}</p>}
         {r.approvals.map((a, i) => <Decision key={i} a={a} />)}
@@ -123,7 +126,8 @@ function RunItem({ r }: { r: Run }) {
   );
 }
 
-const ACTIONS: Record<string, "triage" | "create" | "update"> = { "ticket.apply_triage": "triage", "assistant.create_ticket": "create", "assistant.update_ticket": "update" };
+const ACTIONS: Record<string, "triage" | "create" | "update" | "reply"> = { "ticket.apply_triage": "triage", "assistant.create_ticket": "create", "assistant.update_ticket": "update",
+  "portal.create_ticket": "create", "portal.reply": "reply" };
 function Decision({ a }: { a: RunApproval }) {
   const t = useTranslations("aiCenter");
   const tone = a.status === "approved" ? "text-ax-success" : a.status === "pending" ? "text-ax-warning" : "text-ax-muted";
