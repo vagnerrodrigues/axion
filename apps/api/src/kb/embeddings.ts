@@ -14,7 +14,7 @@ export class Embeddings {
   private readonly url = process.env.EMBEDDINGS_URL === "off" ? "" : (process.env.EMBEDDINGS_URL ?? "").replace(/\/+$/, "");
   readonly model = process.env.EMBEDDINGS_MODEL || "bge-m3";
   /** Semelhança mínima (0 a 1) para um trecho contar como resposta. Depende do modelo. */
-  readonly minScore = Number(process.env.EMBEDDINGS_MIN_SCORE || 0.5);
+  readonly minScore = Number(process.env.EMBEDDINGS_MIN_SCORE || 0.4);
 
   get enabled() { return this.url !== ""; }
 

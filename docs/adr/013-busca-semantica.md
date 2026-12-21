@@ -19,11 +19,17 @@ era preciso escolher quem transforma texto em vetor. Opções levadas ao Vagner:
    sem reindexar. No portal: publicado, público e da empresa da pessoa.
 5. **Comparação exata dentro da organização**, sem o índice HNSW: ele é global e o filtro de organização viria
    depois da escolha dos vizinhos, perdendo respostas. Rever quando uma organização passar de ~50 mil trechos.
-6. **Falha não derruba nada.** Modelo fora do ar: a busca segue por palavras e a indexação tenta de novo sozinha.
+6. **Corte de semelhança baixo (0,40), de propósito.** Medido com o modelo real, 8 artigos e 20 perguntas: em 9 das 11
+   que tinham resposta o artigo certo veio em primeiro, com nota de 0,37 a 0,64; as 9 fora do assunto chegaram a
+   0,49. As faixas se cruzam, então nenhum corte separa as duas. Preferimos trazer artigo a mais: a IA é
+   instruída a conferir se trata do mesmo problema antes de usar.
+7. **Falha não derruba nada.** Modelo fora do ar: a busca segue por palavras e a indexação tenta de novo sozinha.
 
 ## Consequências
 - Trocar de modelo com 1024 dimensões = mudar `EMBEDDINGS_MODEL`; a API reindexa sozinha ao subir. Outra dimensão
   exige migração. `EMBEDDINGS_MIN_SCORE` depende do modelo e precisa ser recalibrado.
 - A indexação não chama a IA paga, então não conta no limite diário nem entra em `ai_runs`.
+- Medido em 4 núcleos: 30 a 90 ms por pergunta, cerca de 0,4 s por trecho de artigo, 0,8 GB de memória.
+- Próximo ganho de precisão, se a base crescer: um modelo de reordenação (reranker) sobre os 10 primeiros.
 - Fora daqui: chamados resolvidos como fonte. Hoje eles viram conhecimento quando uma pessoa publica o artigo
   (ADR-011, item 10).
