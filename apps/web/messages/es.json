@@ -2005,7 +2005,12 @@
       "ticketSimilar": "¿Ya tuvimos tickets parecidos a este?",
       "demoOverview": "Resumen de la operación",
       "demoSearch": "Buscar factura",
-      "demoCreate": "Abrir ticket: impresora caída"
+      "demoCreate": "Abrir ticket: impresora caída",
+      "portalMine": "¿Cómo van mis tickets?",
+      "portalProblem": "Tengo un problema: ",
+      "portalSummary": "¿En qué estado está este ticket?",
+      "portalReply": "Responda en este ticket que ",
+      "demoMine": "Mis tickets"
     },
     "placeholder": "Pregunte o pida algo",
     "send": "Enviar",
@@ -2027,7 +2032,8 @@
       "module_disabled": "La IA está desactivada para su organización.",
       "network": "La conexión se cortó antes del final de la respuesta. Inténtelo de nuevo.",
       "trial_expired": "El período de prueba terminó.",
-      "failed": "No se pudo completar. Inténtelo de nuevo."
+      "failed": "No se pudo completar. Inténtelo de nuevo.",
+      "ai_person_quota": "Alcanzó el límite de preguntas de hoy. Si lo necesita, abra un ticket en el portal."
     },
     "tools": {
       "operations_overview": "panel de la operación",
@@ -2046,7 +2052,9 @@
       "profitability": "rentabilidad",
       "propose_ticket": "propuesta de ticket",
       "propose_ticket_update": "propuesta de cambio",
-      "other": "datos de AXION"
+      "other": "datos de AXION",
+      "list_services": "catálogo de servicios",
+      "propose_reply": "propuesta de respuesta"
     },
     "proposal": {
       "title": "Propuesta de la IA",
@@ -2070,7 +2078,15 @@
       "discarded": "Propuesta descartada.",
       "stale": "El ticket cambió después de esta propuesta. Pídalo de nuevo para usar los datos actuales.",
       "approvalPending": "Este ticket espera aprobación y todavía no se puede completar.",
-      "error": "No se pudo registrar la decisión. Inténtelo de nuevo."
-    }
+      "error": "No se pudo registrar la decisión. Inténtelo de nuevo.",
+      "reply": "Enviar mensaje al equipo",
+      "urgency": "Urgencia",
+      "message": "Mensaje",
+      "replied": "Mensaje enviado:",
+      "ticketClosed": "Este ticket fue cerrado. Pida abrir uno nuevo."
+    },
+    "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
+    "emptyTitlePortal": "¿Cómo puedo ayudar?",
+    "emptyBodyPortal": "Cuente el problema con sus palabras. Puedo consultar sus tickets, sugerir los primeros pasos y preparar un ticket para que usted lo confirme. Solo respondo sobre soporte."
   }
 }

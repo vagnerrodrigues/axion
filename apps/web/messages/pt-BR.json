@@ -2005,7 +2005,12 @@
       "ticketSimilar": "Já tivemos chamados parecidos com este?",
       "demoOverview": "Resumo da operação",
       "demoSearch": "Procurar nota fiscal",
-      "demoCreate": "Abrir chamado: impressora parada"
+      "demoCreate": "Abrir chamado: impressora parada",
+      "portalMine": "Como estão os meus chamados?",
+      "portalProblem": "Estou com um problema: ",
+      "portalSummary": "Em que pé está este chamado?",
+      "portalReply": "Responda neste chamado que ",
+      "demoMine": "Meus chamados"
     },
     "placeholder": "Pergunte ou peça algo",
     "send": "Enviar",
@@ -2027,7 +2032,8 @@
       "module_disabled": "A IA está desligada para a sua organização.",
       "network": "A conexão caiu antes do fim da resposta. Tente de novo.",
       "trial_expired": "O período de teste terminou.",
-      "failed": "Não foi possível concluir. Tente de novo."
+      "failed": "Não foi possível concluir. Tente de novo.",
+      "ai_person_quota": "Você atingiu o limite de perguntas de hoje. Se precisar, abra um chamado pelo portal."
     },
     "tools": {
       "operations_overview": "painel da operação",
@@ -2046,7 +2052,9 @@
       "profitability": "rentabilidade",
       "propose_ticket": "proposta de chamado",
       "propose_ticket_update": "proposta de alteração",
-      "other": "dados do AXION"
+      "other": "dados do AXION",
+      "list_services": "catálogo de serviços",
+      "propose_reply": "proposta de resposta"
     },
     "proposal": {
       "title": "Proposta da IA",
@@ -2070,7 +2078,15 @@
       "discarded": "Proposta descartada.",
       "stale": "O chamado mudou depois desta proposta. Peça de novo para usar os dados atuais.",
       "approvalPending": "Este chamado aguarda aprovação e não pode ser concluído ainda.",
-      "error": "Não foi possível registrar a decisão. Tente de novo."
-    }
+      "error": "Não foi possível registrar a decisão. Tente de novo.",
+      "reply": "Enviar mensagem à equipe",
+      "urgency": "Urgência",
+      "message": "Mensagem",
+      "replied": "Mensagem enviada:",
+      "ticketClosed": "Este chamado foi encerrado. Peça para abrir um novo."
+    },
+    "demoPortal": "Modo de demonstração: só pedidos simples são reconhecidos.",
+    "emptyTitlePortal": "Como posso ajudar?",
+    "emptyBodyPortal": "Conte o problema com suas palavras. Posso consultar seus chamados, sugerir os primeiros passos e preparar um chamado para você confirmar. Só respondo sobre suporte."
   }
 }

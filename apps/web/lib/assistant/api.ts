@@ -5,6 +5,8 @@ import { splitEvents, type Ref } from "./text";
 type Change<T> = { from: T; to: T };
 interface ProposalBase { id: string; status: "pending" | "approved" | "rejected" | "expired"; result: { ticketId: string; number: number } | null }
 export type Proposal = ProposalBase & (
+  | { action: "portal.create_ticket"; payload: { ticket: { subject: string; description?: string; priority: Priority } } }
+  | { action: "portal.reply"; payload: { ticketId: string; number: number; subject: string; message: { body: string } } }
   | {
     action: "assistant.create_ticket";
     payload: {
@@ -35,15 +37,22 @@ export type AssistantEvent =
   | { type: "done"; message: AssistantMessage }
   | { type: "error"; code: string };
 
+/** Quem conversa: a equipe ou o cliente no portal. Muda as rotas da API e os links. */
+export type Audience = "staff" | "portal";
+export const ROUTES = {
+  staff: { status: "ai/status", chat: "ai/assistant", proposals: "ai/approvals", base: "" },
+  portal: { status: "portal/assistant/status", chat: "portal/assistant", proposals: "portal/assistant/proposals", base: "/portal" },
+} as const satisfies Record<Audience, Record<"status" | "chat" | "proposals" | "base", string>>;
+
 /** Avisa as telas abertas que um dado mudou pela conversa (ex.: o chamado que está na tela). */
 export const DATA_CHANGED = "axion:data-changed";
 
 /** Envia a pergunta e entrega os eventos conforme chegam. Sem `done` nem `error`, a conexão caiu. */
-export async function sendMessage(body: { message: string; conversationId?: string; locale: string; page?: string },
+export async function sendMessage(audience: Audience, body: { message: string; conversationId?: string; locale: string; page?: string },
   onEvent: (e: AssistantEvent) => void, signal: AbortSignal) {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/v1/ai/assistant/messages`, { ...API_INIT, method: "POST", body: JSON.stringify(body), signal });
+    res = await fetch(`${API_URL}/v1/${ROUTES[audience].chat}/messages`, { ...API_INIT, method: "POST", body: JSON.stringify(body), signal });
   } catch {
     throw new ApiError(0, "network", null);
   }

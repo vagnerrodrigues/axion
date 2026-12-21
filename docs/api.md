@@ -48,6 +48,7 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | GET | /v1/ai/assistant/conversations | equipe | Últimas 50 conversas da própria pessoa |
 | GET | /v1/ai/assistant/conversations/:id | dona | Mensagens com fontes e propostas |
 | DELETE | /v1/ai/assistant/conversations/:id | dona | Apaga a conversa e cancela propostas pendentes |
+| * | /v1/portal/assistant/... | solicitante | Mesmas rotas acima (`messages`, `conversations`), mais `GET status` e `POST proposals/:id/approve` ou `/reject`. Só alcança os chamados da própria pessoa. 429 `ai_person_quota`: teto diário por cliente |
 
 Propostas do assistente usam `/v1/ai/approvals/:id/approve` e `/reject`, só pela dona da conversa. 409 `proposal_stale`: o chamado mudou depois da proposta.
 

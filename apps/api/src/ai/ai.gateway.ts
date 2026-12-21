@@ -3,7 +3,6 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { Injectable, Logger } from "@nestjs/common";
 import type { ChatRequest } from "./assistant/assistant.types.js";
 import { mockChat } from "./assistant/mock.js";
-import { ASSISTANT_PROMPT_VERSION } from "./assistant/prompt.js";
 import { mockTriage, TRIAGE_PROMPT_VERSION, TRIAGE_SYSTEM, triageSchema, triageUserContent, type Triage, type TriageInput } from "./triage.js";
 
 export type AiProvider = "anthropic" | "mock" | "off";
@@ -92,7 +91,7 @@ export class AiGateway {
 
   /** Conversa com ferramentas e resposta em streaming. Texto parcial sai por onText; o retorno traz o texto inteiro. */
   async chat(r: ChatRequest): Promise<GatewayResult<string>> {
-    const base = { provider: this.provider, model: this.provider === "mock" ? "mock-assistant" : this.model, promptVersion: ASSISTANT_PROMPT_VERSION };
+    const base = { provider: this.provider, model: this.provider === "mock" ? "mock-assistant" : this.model, promptVersion: r.promptVersion };
     const started = Date.now();
     const usage = { inputTokens: 0, outputTokens: 0 };
     const done = (x: Pick<GatewayResult<string>, "status" | "output" | "error"> & { model?: string }) =>

@@ -5,13 +5,13 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { iconBtn, Spinner } from "@/components/desk/ticket/parts";
 import { Link, usePathname } from "@/i18n/navigation";
-import { sendMessage, type AiStatus, type AssistantMessage, type ConversationSummary, type Proposal } from "@/lib/assistant/api";
+import { ROUTES, sendMessage, type AiStatus, type AssistantMessage, type Audience, type ConversationSummary, type Proposal } from "@/lib/assistant/api";
 import { parseText, refHref, type Inline, type Ref } from "@/lib/assistant/text";
 import { api, ApiError } from "@/lib/desk/api";
 import { ProposalCard } from "./ProposalCard";
 
 const MAX_CHARS = 4000;
-const ERRORS = ["ai_quota", "ai_disabled", "module_disabled", "network", "trial_expired"] as const;
+const ERRORS = ["ai_quota", "ai_person_quota", "ai_disabled", "module_disabled", "network", "trial_expired"] as const;
 type ErrorKey = (typeof ERRORS)[number] | "failed";
 const errorKey = (code: string): ErrorKey => (ERRORS as readonly string[]).includes(code) ? (code as ErrorKey) : "failed";
 
@@ -19,8 +19,10 @@ const errorKey = (code: string): ErrorKey => (ERRORS as readonly string[]).inclu
  * Conversa com a IA ao lado de qualquer tela. Em telas largas divide o espaço com o conteúdo; nas menores,
  * abre por cima. Fica montada ao navegar, então a conversa acompanha a pessoa de uma tela para outra.
  */
-export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AssistantPanel({ open, onClose, audience = "staff" }: { open: boolean; onClose: () => void; audience?: Audience }) {
   const t = useTranslations("assistant");
+  const portal = audience === "portal";
+  const routes = ROUTES[audience];
   const locale = useLocale();
   const pathname = usePathname();
   const [status, setStatus] = useState<AiStatus | null>(null);
@@ -37,10 +39,10 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    api.get<AiStatus>("ai/status").then((s) => alive && setStatus(s), () => {});
+    api.get<AiStatus>(routes.status).then((s) => alive && setStatus(s), () => {});
     input.current?.focus();
     return () => { alive = false; };
-  }, [open]);
+  }, [open, routes]);
   useEffect(() => () => abort.current?.abort(), []);
 
   // Acompanha o texto chegando, a não ser que a pessoa tenha rolado para cima.
@@ -59,7 +61,7 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
     requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
     let partial = "", started = false;
     try {
-      await sendMessage({ message, conversationId: conversationId ?? undefined, locale, page: /^\/[\w\-/]*$/.test(pathname) ? pathname : undefined }, (e) => {
+      await sendMessage(audience, { message, conversationId: conversationId ?? undefined, locale, page: /^\/[\w\-/]*$/.test(pathname) ? pathname : undefined }, (e) => {
         if (ctl.signal.aborted) return;
         if (e.type === "start") { started = true; setConversationId(e.conversationId); }
         else if (e.type === "tool") setLive((l) => l && { ...l, tool: e.name });
@@ -92,7 +94,10 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
   const mock = status?.provider === "mock";
   const off = status && !status.enabled;
   const onTicket = /^\/tickets\/[\w-]+/.test(pathname);
-  const suggestions = mock ? (["demoOverview", "demoSearch", "demoCreate"] as const)
+  const suggestions = portal
+    ? mock ? (["demoMine", "demoCreate"] as const)
+      : pathname.startsWith("/portal/tickets/") ? (["portalSummary", "portalReply"] as const) : (["portalMine", "portalProblem"] as const)
+    : mock ? (["demoOverview", "demoSearch", "demoCreate"] as const)
     : onTicket ? (["ticketSummary", "ticketReply", "ticketSimilar"] as const)
     : (["overview", "breached", "month", "create"] as const);
 
@@ -109,22 +114,22 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
 
       {mock && (
         <p role="status" className="flex flex-none gap-2.5 border-b border-ax-warning/30 bg-ax-warning/10 px-5 py-2.5 text-xs leading-relaxed">
-          <FlaskConical aria-hidden className="mt-0.5 size-4 flex-none text-ax-warning" />{t("demo")}
+          <FlaskConical aria-hidden className="mt-0.5 size-4 flex-none text-ax-warning" />{t(portal ? "demoPortal" : "demo")}
         </p>
       )}
 
-      {view === "history" ? <HistoryList current={conversationId} onOpen={show} /> : (
+      {view === "history" ? <HistoryList audience={audience} current={conversationId} onOpen={show} /> : (
         <>
           <div ref={scroller} className="flex-1 overflow-y-auto px-5 py-5">
             {messages.length === 0 && !live && (
               <div className="flex min-h-full flex-col justify-end">
-                <p className="text-lg font-semibold tracking-tight">{t("emptyTitle")}</p>
-                <p className="mt-1.5 text-sm leading-relaxed text-ax-muted">{t("emptyBody")}</p>
+                <p className="text-lg font-semibold tracking-tight">{t(portal ? "emptyTitlePortal" : "emptyTitle")}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-ax-muted">{t(portal ? "emptyBodyPortal" : "emptyBody")}</p>
                 {!off && (
                   <ul className="mt-5 space-y-2">
                     {suggestions.map((k) => (
                       <li key={k}>
-                        <button type="button" onClick={() => (k === "create" ? (setDraft(t(`suggestions.${k}`)), input.current?.focus()) : void send(t(`suggestions.${k}`)))}
+                        <button type="button" onClick={() => (k === "create" || k === "portalProblem" || k === "portalReply" ? (setDraft(t(`suggestions.${k}`)), input.current?.focus()) : void send(t(`suggestions.${k}`)))}
                           className="w-full rounded-ax border border-ax-border bg-ax-surface px-3.5 py-2.5 text-left text-sm transition-colors duration-150 hover:border-ax-border-strong hover:bg-ax-surface-2">{t(`suggestions.${k}`)}</button>
                       </li>
                     ))}
@@ -139,14 +144,14 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
                     <p className="ml-auto w-fit max-w-[88%] whitespace-pre-wrap break-words rounded-ax-lg bg-ax-surface-3 px-3.5 py-2.5 text-sm leading-relaxed"><span className="sr-only">{t("you")}: </span>{m.content}</p>
                   ) : (
                     <div>
-                      <RichText text={m.content} refs={m.meta.refs} />
+                      <RichText text={m.content} refs={m.meta.refs} base={routes.base} />
                       {m.meta.status && m.meta.status !== "ok" && (
                         <p className="mt-2 flex items-center gap-1.5 text-xs text-ax-warning"><CircleAlert aria-hidden className="size-3.5" />{t(m.meta.status === "refused" ? "refused" : m.meta.error === "aborted" ? "stopped" : "incomplete")}</p>
                       )}
                       {!!consulted(m).length && (
                         <p className="mt-2 flex items-start gap-1.5 text-xs text-ax-muted"><Search aria-hidden className="mt-0.5 size-3 flex-none" />{t("consulted", { list: [...new Set(consulted(m).map((n) => toolLabel(t, n)))].join(", ") })}</p>
                       )}
-                      {m.proposals.map((p) => <ProposalCard key={p.id} proposal={p} onDecided={(x) => decided(m.id, x)} />)}
+                      {m.proposals.map((p) => <ProposalCard key={p.id} audience={audience} proposal={p} onDecided={(x) => decided(m.id, x)} />)}
                     </div>
                   )}
                 </li>
@@ -191,9 +196,9 @@ type T = ReturnType<typeof useTranslations<"assistant">>;
 /** Ferramenta nova na API antes da tradução: mostra um nome genérico em vez de quebrar. */
 const toolLabel = (t: T, name: string) => (t.has(`tools.${name as "get_ticket"}`) ? t(`tools.${name as "get_ticket"}`) : t("tools.other"));
 
-function RichText({ text, refs }: { text: string; refs?: Ref[] }) {
+function RichText({ text, refs, base }: { text: string; refs?: Ref[]; base?: string }) {
   const line = (parts: Inline[]) => parts.map((p, i) =>
-    p.type === "ref" ? <Link key={i} href={refHref(p.ref)} title={p.ref.label} className="font-medium text-ax-accent underline-offset-2 hover:underline">{p.text}</Link>
+    p.type === "ref" ? <Link key={i} href={refHref(p.ref, base)} title={p.ref.label} className="font-medium text-ax-accent underline-offset-2 hover:underline">{p.text}</Link>
       : p.type === "bold" ? <strong key={i} className="font-semibold">{p.text}</strong> : <span key={i}>{p.text}</span>);
   return (
     <div className="space-y-2.5 break-words text-sm leading-relaxed">
@@ -205,21 +210,22 @@ function RichText({ text, refs }: { text: string; refs?: Ref[] }) {
   );
 }
 
-function HistoryList({ current, onOpen }: { current: string | null; onOpen: (id: string | null, messages: AssistantMessage[]) => void }) {
+function HistoryList({ audience, current, onOpen }: { audience: Audience; current: string | null; onOpen: (id: string | null, messages: AssistantMessage[]) => void }) {
   const t = useTranslations("assistant");
   const format = useFormatter();
+  const path = `${ROUTES[audience].chat}/conversations`;
   const [rows, setRows] = useState<ConversationSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
-    api.get<ConversationSummary[]>("ai/assistant/conversations").then((r) => alive && setRows(r), () => alive && setFailed(true));
+    api.get<ConversationSummary[]>(path).then((r) => alive && setRows(r), () => alive && setFailed(true));
     return () => { alive = false; };
-  }, []);
+  }, [path]);
 
-  const open = (id: string) => api.get<{ messages: AssistantMessage[] }>(`ai/assistant/conversations/${id}`).then((c) => onOpen(id, c.messages), () => setFailed(true));
+  const open = (id: string) => api.get<{ messages: AssistantMessage[] }>(`${path}/${id}`).then((c) => onOpen(id, c.messages), () => setFailed(true));
   const remove = async (id: string) => {
     try {
-      await api.del(`ai/assistant/conversations/${id}`);
+      await api.del(`${path}/${id}`);
       setRows((r) => r?.filter((x) => x.id !== id) ?? null);
       if (id === current) onOpen(null, []);
     } catch { setFailed(true); }

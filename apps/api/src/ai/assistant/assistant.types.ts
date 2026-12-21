@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { portalMessageSchema, portalTicketSchema } from "../../portal/portal.js";
 import { PRIORITIES, STATUSES, TYPES } from "../../desk/tickets.schemas.js";
 
 export const LOCALES = ["pt-BR", "en", "es"] as const;
@@ -52,7 +53,13 @@ export const updateTicketPayload = z.object({
 export type CreateTicketPayload = z.infer<typeof createTicketPayload>;
 export type UpdateTicketPayload = z.infer<typeof updateTicketPayload>;
 
+/** Propostas do portal: só o que o próprio cliente já pode fazer pela tela dele. */
+export const portalCreatePayload = z.object({ ticket: portalTicketSchema });
+export const portalReplyPayload = z.object({ ticketId: z.uuid(), number: z.number().int(), subject: z.string(), message: portalMessageSchema });
+
 export type Proposal =
+  | { action: "portal.create_ticket"; payload: z.infer<typeof portalCreatePayload> }
+  | { action: "portal.reply"; payload: z.infer<typeof portalReplyPayload> }
   | { action: "assistant.create_ticket"; payload: CreateTicketPayload }
   | { action: "assistant.update_ticket"; payload: UpdateTicketPayload };
 
@@ -63,6 +70,7 @@ export interface ToolSpec { name: string; description: string; inputSchema: Reco
 export interface ChatRequest {
   /** Instruções fixas (prefixo com cache). */
   system: string;
+  promptVersion: string;
   /** Contexto da vez: data, pessoa, tela. Fica depois do cache. */
   context: string;
   history: { role: "user" | "assistant"; content: string }[];

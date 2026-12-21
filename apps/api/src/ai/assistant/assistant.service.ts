@@ -1,5 +1,5 @@
 import { Injectable, ServiceUnavailableException } from "@nestjs/common";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { aiApprovals, aiConversations, aiMessages, aiRuns, identities, tenants, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../../audit/audit.service.js";
 import { mapDbError, notFound } from "../../common/errors.js";
@@ -8,7 +8,8 @@ import { InjectDb } from "../../db/db.module.js";
 import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
 import type { AssistantEvent, ChatRequest, MessageMeta, Ref, SendInput } from "./assistant.types.js";
-import { ASSISTANT_SYSTEM, contextBlock } from "./prompt.js";
+import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "./prompt.js";
+import { PortalTools } from "./portal-tools.js";
 import { AssistantTools } from "./tools.js";
 
 const HISTORY_MESSAGES = 30;
@@ -49,20 +50,27 @@ export class AssistantService {
     private readonly gateway: AiGateway,
     private readonly ai: AiService,
     private readonly tools: AssistantTools,
+    private readonly portalTools: PortalTools,
   ) {}
 
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
   }
 
+  /** Quem era da equipe e virou solicitante não reabre conversa que consultou dado interno. */
+  private visible(ctx: TenantCtx) {
+    return ctx.role !== "requester" ? undefined
+      : sql`NOT EXISTS (SELECT 1 FROM ai_messages m JOIN ai_runs r ON r.id = m.run_id WHERE m.conversation_id = ${aiConversations}.id AND r.kind <> 'portal_chat')`;
+  }
+
   list(ctx: TenantCtx) {
     return this.tx(ctx, (tx) => tx.select({ id: aiConversations.id, title: aiConversations.title, updatedAt: aiConversations.updatedAt })
-      .from(aiConversations).orderBy(desc(aiConversations.updatedAt)).limit(50));
+      .from(aiConversations).where(this.visible(ctx)).orderBy(desc(aiConversations.updatedAt)).limit(50));
   }
 
   get(ctx: TenantCtx, id: string) {
     return this.tx(ctx, async (tx) => {
-      const c = await this.conversation(tx, id);
+      const c = await this.conversation(tx, ctx, id);
       const rows = await tx.select().from(aiMessages).where(eq(aiMessages.conversationId, id)).orderBy(asc(aiMessages.createdAt), asc(aiMessages.id));
       const proposals = await this.proposals(tx, id);
       return { id: c.id, title: c.title, messages: rows.map((m) => view(m, proposals)) };
@@ -71,7 +79,7 @@ export class AssistantService {
 
   remove(ctx: TenantCtx, id: string) {
     return this.tx(ctx, async (tx) => {
-      await this.conversation(tx, id);
+      await this.conversation(tx, ctx, id);
       await tx.update(aiApprovals).set({ status: "expired", decidedAt: new Date() })
         .where(and(eq(aiApprovals.targetType, "conversation"), eq(aiApprovals.targetId, id), eq(aiApprovals.status, "pending")));
       await tx.delete(aiConversations).where(eq(aiConversations.id, id));
@@ -79,8 +87,8 @@ export class AssistantService {
     });
   }
 
-  private async conversation(tx: Tx, id: string) {
-    const [c] = await tx.select().from(aiConversations).where(eq(aiConversations.id, id)).limit(1);
+  private async conversation(tx: Tx, ctx: TenantCtx, id: string) {
+    const [c] = await tx.select().from(aiConversations).where(and(eq(aiConversations.id, id), this.visible(ctx))).limit(1);
     if (!c) throw notFound("conversation");
     return c;
   }
@@ -95,7 +103,7 @@ export class AssistantService {
     return this.tx(ctx, async (tx) => {
       await this.ai.assertAllowed(tx, ctx);
       const conv = input.conversationId
-        ? await this.conversation(tx, input.conversationId)
+        ? await this.conversation(tx, ctx, input.conversationId)
         : (await tx.insert(aiConversations).values({ tenantId: ctx.tenantId, identityId: ctx.identityId, title: input.message.split("\n")[0]!.slice(0, 80) }).returning())[0]!;
       await tx.insert(aiMessages).values({ tenantId: ctx.tenantId, identityId: ctx.identityId, conversationId: conv.id, role: "user", content: input.message });
       await tx.update(aiConversations).set({ updatedAt: new Date() }).where(eq(aiConversations.id, conv.id));
@@ -117,10 +125,11 @@ export class AssistantService {
   /** Conversa com o modelo (fora de transação) e grava execução, auditoria, resposta e propostas juntas. */
   async run(ctx: TenantCtx, turn: Turn, emit: (e: AssistantEvent) => void, signal: AbortSignal) {
     emit({ type: "start", conversationId: turn.conversationId, title: turn.title });
-    const box = this.tools.toolbox(ctx);
+    const portal = ctx.role === "requester";
+    const box = portal ? this.portalTools.toolbox(ctx) : this.tools.toolbox(ctx);
     const used: string[] = [];
     const r = await this.gateway.chat({
-      system: ASSISTANT_SYSTEM, context: turn.context, history: turn.history, locale: turn.input.locale, tools: box.specs, signal,
+      system: portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: turn.context, history: turn.history, locale: turn.input.locale, tools: box.specs, signal,
       onText: (delta) => emit({ type: "text", delta }),
       run: (name, input) => {
         if (!used.includes(name)) used.push(name);
@@ -135,7 +144,7 @@ export class AssistantService {
     const message = await this.tx(ctx, async (tx) => {
       // O texto da conversa é privado: a execução e a auditoria guardam só o que foi consultado e proposto.
       const [run] = await tx.insert(aiRuns).values({
-        tenantId: ctx.tenantId, kind: "assistant_chat", targetType: "conversation", targetId: turn.conversationId,
+        tenantId: ctx.tenantId, kind: portal ? "portal_chat" : "assistant_chat", targetType: "conversation", targetId: turn.conversationId,
         provider: r.provider, model: r.model, promptVersion: r.promptVersion, status: r.status, error: r.error,
         output: { tools: used, proposals: ok ? box.proposals.map((p) => p.action) : [] },
         inputTokens: r.inputTokens, outputTokens: r.outputTokens, latencyMs: r.latencyMs, requestedBy: ctx.identityId,

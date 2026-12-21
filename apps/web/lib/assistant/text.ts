@@ -18,7 +18,8 @@ export type Inline = { type: "text" | "bold"; text: string } | { type: "ref"; re
 export type Block = { type: "p"; lines: Inline[][] } | { type: "ul" | "ol"; items: Inline[][] };
 
 const PATHS: Record<Ref["kind"], string> = { ticket: "/tickets", client: "/clients", contact: "/contacts", problem: "/problems", change: "/changes" };
-export const refHref = (r: Pick<Ref, "kind" | "id">) => `${PATHS[r.kind]}/${r.id}`;
+/** `base` é "/portal" no portal do cliente. */
+export const refHref = (r: Pick<Ref, "kind" | "id">, base = "") => `${base}${PATHS[r.kind]}/${r.id}`;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

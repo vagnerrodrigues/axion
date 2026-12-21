@@ -1,5 +1,5 @@
 import { Body, ConflictException, Controller, Get, Injectable, Module, Param, ParseUUIDPipe, Post } from "@nestjs/common";
-import { and, asc, desc, eq, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, notInArray, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { catalogItems, clientContacts, clientOrgs, ticketMessages, ticketReads, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -22,14 +22,14 @@ export const portalTicketSchema = z.object({
 });
 export const portalMessageSchema = z.object({ body: z.string().trim().min(1).max(50_000) });
 export const portalRequestSchema = requestSchema.pick({ answers: true, details: true });
-type PortalTicket = z.infer<typeof portalTicketSchema>;
-type PortalMessage = z.infer<typeof portalMessageSchema>;
+export type PortalTicket = z.infer<typeof portalTicketSchema>;
+export type PortalMessage = z.infer<typeof portalMessageSchema>;
 type PortalRequest = z.infer<typeof portalRequestSchema>;
 
 /**
  * Portal do cliente (papel requester). O solicitante só enxerga os próprios chamados
  * (abertos por ele ou em nome da pessoa ligada à conta) e só as mensagens públicas.
- * Nada de horas, custos, notas internas, responsável interno ou IA.
+ * Nada de horas, custos, notas internas ou responsável interno. O assistente do portal lê por aqui também.
  */
 @Injectable()
 export class PortalService {
@@ -57,14 +57,20 @@ export class PortalService {
     return this.tx(ctx, async (tx) => ({ contact: await this.contact(tx, ctx) }));
   }
 
-  list(ctx: TenantCtx) {
+  list(ctx: TenantCtx, f: { number?: number; words?: string[]; onlyOpen?: boolean } = {}) {
     return this.tx(ctx, async (tx) => tx.select({
       id: tickets.id, number: tickets.number, subject: tickets.subject, status: tickets.status, priority: tickets.priority,
       type: tickets.type, createdAt: tickets.createdAt, updatedAt: tickets.updatedAt,
-    }).from(tickets).where(await this.mine(tx, ctx)).orderBy(desc(tickets.updatedAt)).limit(200));
+    }).from(tickets).where(and(
+      await this.mine(tx, ctx),
+      f.number ? eq(tickets.number, f.number) : undefined,
+      f.onlyOpen ? notInArray(tickets.status, ["resolved", "closed", "cancelled"]) : undefined,
+      ...(f.words ?? []).map((w) => { const like = `%${w.replace(/[\\%_]/g, "\\$&")}%`; return or(ilike(tickets.subject, like), ilike(tickets.description, like)); }),
+    )).orderBy(desc(tickets.updatedAt)).limit(200));
   }
 
-  get(ctx: TenantCtx, id: string) {
+  /** `markRead: false` quando quem lê é o assistente, não a pessoa. */
+  get(ctx: TenantCtx, id: string, { markRead = true } = {}) {
     return this.tx(ctx, async (tx) => {
       const [t] = await tx.select({
         id: tickets.id, number: tickets.number, subject: tickets.subject, description: tickets.description, status: tickets.status,
@@ -73,7 +79,7 @@ export class PortalService {
       }).from(tickets).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1);
       if (!t) throw notFound("ticket");
       // Marca a leitura da conversa: a equipe vê "Lida às" nas respostas públicas.
-      await tx.insert(ticketReads).values({ tenantId: ctx.tenantId, ticketId: id, identityId: ctx.identityId })
+      if (markRead) await tx.insert(ticketReads).values({ tenantId: ctx.tenantId, ticketId: id, identityId: ctx.identityId })
         .onConflictDoUpdate({ target: [ticketReads.tenantId, ticketReads.ticketId, ticketReads.identityId], set: { lastReadAt: new Date() } });
       const messages = await tx.select({ id: ticketMessages.id, body: ticketMessages.body, authorId: ticketMessages.authorId, createdAt: ticketMessages.createdAt })
         .from(ticketMessages).where(and(eq(ticketMessages.ticketId, id), eq(ticketMessages.visibility, "public"))).orderBy(asc(ticketMessages.createdAt));
@@ -90,32 +96,36 @@ export class PortalService {
   }
 
   create(ctx: TenantCtx, input: PortalTicket) {
-    return this.tx(ctx, async (tx) => {
-      const c = await this.contact(tx, ctx);
-      const t = await this.tickets.createInTx(tx, ctx, {
-        subject: input.subject, description: input.description, priority: input.priority, type: "incident", channel: "portal",
-        contactId: c?.id,
-      }, { requesterIdentityId: ctx.identityId });
-      return { id: t.id, number: t.number };
-    });
+    return this.tx(ctx, (tx) => this.createInTx(tx, ctx, input));
+  }
+
+  async createInTx(tx: Tx, ctx: TenantCtx, input: PortalTicket) {
+    const c = await this.contact(tx, ctx);
+    const t = await this.tickets.createInTx(tx, ctx, {
+      subject: input.subject, description: input.description, priority: input.priority, type: "incident", channel: "portal",
+      contactId: c?.id,
+    }, { requesterIdentityId: ctx.identityId });
+    return { id: t.id, number: t.number };
   }
 
   /** Resposta do cliente: sempre pública; não conta como primeira resposta da equipe. Aguardando cliente ou resolvido volta para aberto. */
   reply(ctx: TenantCtx, id: string, input: PortalMessage) {
-    return this.tx(ctx, async (tx) => {
-      const [t] = await tx.select({ id: tickets.id, status: tickets.status }).from(tickets).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1);
-      if (!t) throw notFound("ticket");
-      if (t.status === "closed" || t.status === "cancelled") throw new ConflictException({ code: "ticket_closed" });
-      const [msg] = await tx.insert(ticketMessages).values({
-        tenantId: ctx.tenantId, ticketId: id, visibility: "public", authorType: "user", authorId: ctx.identityId, body: input.body,
-      }).returning({ id: ticketMessages.id, createdAt: ticketMessages.createdAt });
-      if (t.status === "pending_customer" || t.status === "resolved") {
-        await tx.update(tickets).set({ status: "open", resolvedAt: null }).where(eq(tickets.id, id));
-      }
-      await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ticket.message_added",
-        targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, visibility: "public", via: "portal", reopened: t.status === "resolved" || undefined }, ip: ctx.ip });
-      return msg!;
-    });
+    return this.tx(ctx, (tx) => this.replyInTx(tx, ctx, id, input));
+  }
+
+  async replyInTx(tx: Tx, ctx: TenantCtx, id: string, input: PortalMessage) {
+    const [t] = await tx.select({ id: tickets.id, status: tickets.status }).from(tickets).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1);
+    if (!t) throw notFound("ticket");
+    if (t.status === "closed" || t.status === "cancelled") throw new ConflictException({ code: "ticket_closed" });
+    const [msg] = await tx.insert(ticketMessages).values({
+      tenantId: ctx.tenantId, ticketId: id, visibility: "public", authorType: "user", authorId: ctx.identityId, body: input.body,
+    }).returning({ id: ticketMessages.id, createdAt: ticketMessages.createdAt });
+    if (t.status === "pending_customer" || t.status === "resolved") {
+      await tx.update(tickets).set({ status: "open", resolvedAt: null }).where(eq(tickets.id, id));
+    }
+    await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ticket.message_added",
+      targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, visibility: "public", via: "portal", reopened: t.status === "resolved" || undefined }, ip: ctx.ip });
+    return msg!;
   }
 
   catalogItems(ctx: TenantCtx) {
@@ -149,5 +159,6 @@ export class PortalController {
   imports: [AuthModule, DeskModule, ItsmModule],
   controllers: [PortalController],
   providers: [PortalService, TenantGuard],
+  exports: [PortalService],
 })
 export class PortalModule {}

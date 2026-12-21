@@ -2005,7 +2005,12 @@
       "ticketSimilar": "Have we had tickets similar to this one?",
       "demoOverview": "Operations summary",
       "demoSearch": "Search invoice",
-      "demoCreate": "Open ticket: printer down"
+      "demoCreate": "Open ticket: printer down",
+      "portalMine": "How are my tickets going?",
+      "portalProblem": "I have a problem: ",
+      "portalSummary": "Where does this ticket stand?",
+      "portalReply": "Reply on this ticket that ",
+      "demoMine": "My tickets"
     },
     "placeholder": "Ask or request something",
     "send": "Send",
@@ -2027,7 +2032,8 @@
       "module_disabled": "AI is turned off for your organization.",
       "network": "The connection dropped before the response finished. Please try again.",
       "trial_expired": "The trial period has ended.",
-      "failed": "Could not complete the request. Please try again."
+      "failed": "Could not complete the request. Please try again.",
+      "ai_person_quota": "You have reached today's question limit. If you need to, open a ticket in the portal."
     },
     "tools": {
       "operations_overview": "operations dashboard",
@@ -2046,7 +2052,9 @@
       "profitability": "profitability",
       "propose_ticket": "ticket proposal",
       "propose_ticket_update": "change proposal",
-      "other": "AXION data"
+      "other": "AXION data",
+      "list_services": "service catalog",
+      "propose_reply": "reply proposal"
     },
     "proposal": {
       "title": "AI proposal",
@@ -2070,7 +2078,15 @@
       "discarded": "Proposal discarded.",
       "stale": "The ticket changed after this proposal. Ask again to use the current data.",
       "approvalPending": "This ticket is waiting for approval and cannot be completed yet.",
-      "error": "Could not record the decision. Please try again."
-    }
+      "error": "Could not record the decision. Please try again.",
+      "reply": "Send message to the team",
+      "urgency": "Urgency",
+      "message": "Message",
+      "replied": "Message sent:",
+      "ticketClosed": "This ticket was closed. Ask to open a new one."
+    },
+    "demoPortal": "Demo mode: only simple requests are recognized.",
+    "emptyTitlePortal": "How can I help?",
+    "emptyBodyPortal": "Describe the problem in your own words. I can check your tickets, suggest first steps and prepare a ticket for you to confirm. I only answer about support."
   }
 }

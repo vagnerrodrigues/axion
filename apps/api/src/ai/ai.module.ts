@@ -7,17 +7,19 @@ import { ItsmModule } from "../itsm/itsm.module.js";
 import { OpsModule } from "../ops/ops.js";
 import { TeamModule } from "../team/team.module.js";
 import { DeskModule } from "../desk/desk.module.js";
+import { PortalModule } from "../portal/portal.js";
 import { AiController } from "./ai.controller.js";
 import { AiGateway } from "./ai.gateway.js";
 import { AiService } from "./ai.service.js";
-import { AssistantController } from "./assistant/assistant.controller.js";
+import { AssistantController, PortalAssistantController } from "./assistant/assistant.controller.js";
 import { AssistantService } from "./assistant/assistant.service.js";
 import { AssistantQueries } from "./assistant/queries.js";
+import { PortalTools } from "./assistant/portal-tools.js";
 import { AssistantTools } from "./assistant/tools.js";
 
 @Module({
-  imports: [AuthModule, DeskModule, BusinessModule, InsightsModule, ItsmModule, TeamModule, OpsModule],
-  controllers: [AiController, AssistantController],
-  providers: [AiGateway, AiService, AssistantService, AssistantTools, AssistantQueries, TenantGuard],
+  imports: [AuthModule, DeskModule, BusinessModule, InsightsModule, ItsmModule, TeamModule, OpsModule, PortalModule],
+  controllers: [AiController, AssistantController, PortalAssistantController],
+  providers: [AiGateway, AiService, AssistantService, AssistantTools, PortalTools, AssistantQueries, TenantGuard],
 })
 export class AiModule {}

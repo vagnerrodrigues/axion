@@ -57,7 +57,7 @@ const ask = (over: Partial<ChatRequest> = {}) => {
   const calls: unknown[] = [];
   let text = "";
   const req: ChatRequest = {
-    system: "s", context: "c", history: [{ role: "user", content: "oi" }], locale: "pt-BR", signal: new AbortController().signal,
+    system: "s", promptVersion: "v", context: "c", history: [{ role: "user", content: "oi" }], locale: "pt-BR", signal: new AbortController().signal,
     tools: [{ name: "look", description: "d", inputSchema: { type: "object", properties: {} } }],
     run: async (name, input) => { calls.push([name, input]); return { content: "{}", isError: false }; },
     onText: (d) => { text += d; }, ...over,
