@@ -126,4 +126,22 @@ describe("Estação de trabalho do chamado", () => {
     const plain = await request(http).post(`/v1/tickets/${ticketId}/messages`).set(A.auth).send({ body: "Só resposta" }).expect(201);
     expect(plain.body.timeEntry).toBeNull();
   });
+
+  it("apontamento fica ligado à mensagem e entra no histórico", async () => {
+    const r = await request(http).post(`/v1/tickets/${ticketId}/messages`).set(tech)
+      .send({ body: "Revisei o XML com o cliente.", visibility: "internal", timeEntry: { minutes: 30, billable: true } }).expect(201);
+    expect(r.body.timeEntry.messageId).toBe(r.body.id);
+    const t = await request(http).get(`/v1/tickets/${ticketId}`).set(A.auth).expect(200);
+    const linked = t.body.timeEntries.filter((e: { messageId: string | null }) => e.messageId === r.body.id);
+    expect(linked).toHaveLength(1);
+    // editar o apontamento não cria outro
+    await request(http).patch(`/v1/tickets/${ticketId}/time-entries/${linked[0].id}`).set(tech).send({ minutes: 45 }).expect(200);
+    const t2 = await request(http).get(`/v1/tickets/${ticketId}`).set(A.auth).expect(200);
+    expect(t2.body.timeEntries.filter((e: { messageId: string | null }) => e.messageId === r.body.id)).toMatchObject([{ minutes: 45 }]);
+    expect(t2.body).toHaveProperty("requesterReadAt", null);
+    const h = await request(http).get(`/v1/tickets/${ticketId}/history`).set(A.auth).expect(200);
+    const actions = h.body.map((e: { action: string }) => e.action);
+    expect(actions).toEqual(expect.arrayContaining(["time_entry.created", "time_entry.updated", "ticket.message_added"]));
+    expect(h.body[0]).toHaveProperty("actorName");
+  });
 });

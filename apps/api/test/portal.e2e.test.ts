@@ -73,6 +73,9 @@ describe("Portal do cliente", () => {
     expect(JSON.stringify(t)).not.toContain("secreta");
     expect(t).not.toHaveProperty("timeEntries");
     expect(t).not.toHaveProperty("assigneeId");
+    // a leitura do cliente vira o "lida às" da equipe
+    const seen = await request(http).get(`/v1/tickets/${mine}`).set(A).expect(200);
+    expect(seen.body.requesterReadAt).toEqual(expect.any(String));
   });
 
   it("resposta do cliente não conta como primeira resposta e reabre o aguardando cliente", async () => {

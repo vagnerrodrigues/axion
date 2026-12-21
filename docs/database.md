@@ -126,3 +126,11 @@ Top consultas:
 SELECT calls, round(mean_exec_time::numeric, 2) AS ms, query
 FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 20;
 ```
+
+## 0017 — apontamento por mensagem e leitura do cliente
+
+- `time_entries.message_id`: o apontamento feito no mesmo envio da mensagem fica ligado a ela
+  (FK composta `(tenant_id, message_id)`, índice único: no máximo um apontamento por mensagem).
+  Registros antigos foram ligados pelo mesmo autor, texto e horário (< 5 s), fora de períodos fechados.
+- `ticket_reads (tenant_id, ticket_id, identity_id, last_read_at)`: o portal grava quando o solicitante
+  abre o chamado; a equipe vê "Lida às" nas respostas públicas. RLS `ENABLE` + `FORCE`.

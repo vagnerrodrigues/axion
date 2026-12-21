@@ -322,6 +322,8 @@ export const timeEntries = pgTable("time_entries", {
   tenantId: uuid("tenant_id").notNull(),
   identityId: uuid("identity_id").notNull(),
   ticketId: uuid("ticket_id"),
+  /** Mensagem que gerou o apontamento (no máximo um por mensagem). */
+  messageId: uuid("message_id"),
   clientOrgId: uuid("client_org_id"),
   contractId: uuid("contract_id"),
   workDate: date("work_date").notNull(),
@@ -336,6 +338,14 @@ export const timeEntries = pgTable("time_entries", {
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });
+
+/** Última leitura da conversa por pessoa (o portal marca ao abrir o chamado). */
+export const ticketReads = pgTable("ticket_reads", {
+  tenantId: uuid("tenant_id").notNull(),
+  ticketId: uuid("ticket_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  lastReadAt: ts("last_read_at"),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.ticketId, t.identityId] })]);
 
 export const kbArticles = pgTable("kb_articles", {
   id: uuid("id").primaryKey().defaultRandom(),
