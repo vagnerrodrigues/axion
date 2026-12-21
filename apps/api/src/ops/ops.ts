@@ -180,6 +180,6 @@ export class PublicStatusController {
   imports: [AuthModule],
   controllers: [OpsController, PublicStatusController],
   providers: [OpsService, SefazMonitor, TenantGuard],
-  exports: [SefazMonitor],
+  exports: [SefazMonitor, OpsService],
 })
 export class OpsModule {}

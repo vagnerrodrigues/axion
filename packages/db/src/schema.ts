@@ -411,6 +411,30 @@ export const aiApprovals = pgTable("ai_approvals", {
   decidedBy: uuid("decided_by"),
   decidedAt: tsNull("decided_at"),
   reason: text("reason"),
+  /** O que a aprovação produziu (ex.: chamado aberto). */
+  result: jsonb("result"),
+  createdAt: ts("created_at"),
+});
+
+// ---- Assistente em linguagem natural (0018): conversa privada da pessoa (RLS por tenant + identidade) ----
+export const aiMessageRole = pgEnum("ai_message_role", ["user", "assistant"]);
+export const aiConversations = pgTable("ai_conversations", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  title: text("title").notNull(),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+export const aiMessages = pgTable("ai_messages", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  role: aiMessageRole("role").notNull(),
+  content: text("content").notNull(),
+  meta: jsonb("meta").notNull().default({}),
+  runId: uuid("run_id"),
   createdAt: ts("created_at"),
 });
 

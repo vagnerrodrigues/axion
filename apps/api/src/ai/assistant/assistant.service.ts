@@ -1,0 +1,175 @@
+import { Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { aiApprovals, aiConversations, aiMessages, aiRuns, identities, tenants, withContext, type Db, type Tx } from "@axion/db";
+import { AuditService } from "../../audit/audit.service.js";
+import { mapDbError, notFound } from "../../common/errors.js";
+import type { TenantCtx } from "../../common/tenant.guard.js";
+import { InjectDb } from "../../db/db.module.js";
+import { AiGateway } from "../ai.gateway.js";
+import { AiService } from "../ai.service.js";
+import type { AssistantEvent, ChatRequest, MessageMeta, Ref, SendInput } from "./assistant.types.js";
+import { ASSISTANT_SYSTEM, contextBlock } from "./prompt.js";
+import { AssistantTools } from "./tools.js";
+
+const HISTORY_MESSAGES = 30;
+const HISTORY_CHARS = 60_000;
+const MAX_REFS = 15;
+
+type Message = typeof aiMessages.$inferSelect;
+type Approval = typeof aiApprovals.$inferSelect;
+interface Turn { conversationId: string; title: string; input: SendInput; history: ChatRequest["history"]; context: string }
+
+/** Só vira link o registro citado na resposta: o código (#12) ou o nome, sem confundir #12 com #123. */
+export function citedRefs(text: string, refs: Iterable<Ref>): Ref[] {
+  return [...refs].filter((r) => {
+    for (let i = text.indexOf(r.key); i >= 0; i = text.indexOf(r.key, i + 1))
+      if (!/[\p{L}\p{N}]/u.test(text[i + r.key.length] ?? "") && !/[\p{L}\p{N}]/u.test(text[i - 1] ?? "")) return true;
+    return false;
+  }).slice(0, MAX_REFS);
+}
+
+/** Histórico que cabe no orçamento, do mais novo para trás, começando sempre por uma pergunta. */
+export function trimHistory(rows: { role: "user" | "assistant"; content: string }[]) {
+  const out: ChatRequest["history"] = [];
+  let size = 0;
+  for (const m of rows.toReversed()) {
+    size += m.content.length;
+    if (out.length && size > HISTORY_CHARS) break;
+    out.unshift({ role: m.role, content: m.content });
+  }
+  while (out[0]?.role === "assistant") out.shift();
+  return out;
+}
+
+@Injectable()
+export class AssistantService {
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly audit: AuditService,
+    private readonly gateway: AiGateway,
+    private readonly ai: AiService,
+    private readonly tools: AssistantTools,
+  ) {}
+
+  private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
+    return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
+  }
+
+  list(ctx: TenantCtx) {
+    return this.tx(ctx, (tx) => tx.select({ id: aiConversations.id, title: aiConversations.title, updatedAt: aiConversations.updatedAt })
+      .from(aiConversations).orderBy(desc(aiConversations.updatedAt)).limit(50));
+  }
+
+  get(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const c = await this.conversation(tx, id);
+      const rows = await tx.select().from(aiMessages).where(eq(aiMessages.conversationId, id)).orderBy(asc(aiMessages.createdAt), asc(aiMessages.id));
+      const proposals = await this.proposals(tx, id);
+      return { id: c.id, title: c.title, messages: rows.map((m) => view(m, proposals)) };
+    });
+  }
+
+  remove(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      await this.conversation(tx, id);
+      await tx.update(aiApprovals).set({ status: "expired", decidedAt: new Date() })
+        .where(and(eq(aiApprovals.targetType, "conversation"), eq(aiApprovals.targetId, id), eq(aiApprovals.status, "pending")));
+      await tx.delete(aiConversations).where(eq(aiConversations.id, id));
+      await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ai.conversation_deleted", targetType: "conversation", targetId: id, ip: ctx.ip });
+    });
+  }
+
+  private async conversation(tx: Tx, id: string) {
+    const [c] = await tx.select().from(aiConversations).where(eq(aiConversations.id, id)).limit(1);
+    if (!c) throw notFound("conversation");
+    return c;
+  }
+
+  private proposals(tx: Tx, conversationId: string) {
+    return tx.select().from(aiApprovals).where(and(eq(aiApprovals.targetType, "conversation"), eq(aiApprovals.targetId, conversationId))).orderBy(asc(aiApprovals.createdAt), asc(aiApprovals.id));
+  }
+
+  /** Confere permissão e limite, grava a pergunta e monta o contexto. Erro aqui ainda sai como HTTP normal. */
+  prepare(ctx: TenantCtx, input: SendInput): Promise<Turn> {
+    if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
+    return this.tx(ctx, async (tx) => {
+      await this.ai.assertAllowed(tx, ctx);
+      const conv = input.conversationId
+        ? await this.conversation(tx, input.conversationId)
+        : (await tx.insert(aiConversations).values({ tenantId: ctx.tenantId, identityId: ctx.identityId, title: input.message.split("\n")[0]!.slice(0, 80) }).returning())[0]!;
+      await tx.insert(aiMessages).values({ tenantId: ctx.tenantId, identityId: ctx.identityId, conversationId: conv.id, role: "user", content: input.message });
+      await tx.update(aiConversations).set({ updatedAt: new Date() }).where(eq(aiConversations.id, conv.id));
+
+      const rows = await tx.select().from(aiMessages).where(eq(aiMessages.conversationId, conv.id))
+        .orderBy(desc(aiMessages.createdAt), desc(aiMessages.id)).limit(HISTORY_MESSAGES);
+      const usable = rows.reverse().filter((m) => m.content.trim() && ((m.meta as MessageMeta).status ?? "ok") === "ok");
+      const [org] = await tx.select({ name: tenants.name, timezone: tenants.timezone }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+      const [me] = await tx.select({ name: identities.name }).from(identities).where(eq(identities.id, ctx.identityId)).limit(1);
+      const proposals = (await this.proposals(tx, conv.id)).slice(-10).map((p) => ({ action: p.action, status: p.status, summary: summary(p) }));
+      return {
+        conversationId: conv.id, title: conv.title, input, history: trimHistory(usable),
+        context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", person: me?.name ?? "",
+          role: ctx.role, locale: input.locale, page: input.page, proposals }),
+      };
+    });
+  }
+
+  /** Conversa com o modelo (fora de transação) e grava execução, auditoria, resposta e propostas juntas. */
+  async run(ctx: TenantCtx, turn: Turn, emit: (e: AssistantEvent) => void, signal: AbortSignal) {
+    emit({ type: "start", conversationId: turn.conversationId, title: turn.title });
+    const box = this.tools.toolbox(ctx);
+    const used: string[] = [];
+    const r = await this.gateway.chat({
+      system: ASSISTANT_SYSTEM, context: turn.context, history: turn.history, locale: turn.input.locale, tools: box.specs, signal,
+      onText: (delta) => emit({ type: "text", delta }),
+      run: (name, input) => {
+        if (!used.includes(name)) used.push(name);
+        emit({ type: "tool", name });
+        return box.run(name, input);
+      },
+    });
+    const ok = r.status === "succeeded";
+    const text = r.output ?? "";
+    const meta: MessageMeta = { status: ok ? "ok" : r.status === "refused" ? "refused" : "failed", ...(r.error ? { error: r.error } : {}), tools: used, refs: citedRefs(text, box.refs.values()) };
+
+    const message = await this.tx(ctx, async (tx) => {
+      // O texto da conversa é privado: a execução e a auditoria guardam só o que foi consultado e proposto.
+      const [run] = await tx.insert(aiRuns).values({
+        tenantId: ctx.tenantId, kind: "assistant_chat", targetType: "conversation", targetId: turn.conversationId,
+        provider: r.provider, model: r.model, promptVersion: r.promptVersion, status: r.status, error: r.error,
+        output: { tools: used, proposals: ok ? box.proposals.map((p) => p.action) : [] },
+        inputTokens: r.inputTokens, outputTokens: r.outputTokens, latencyMs: r.latencyMs, requestedBy: ctx.identityId,
+      }).returning();
+      await this.audit.record(tx, {
+        tenantId: ctx.tenantId, actorType: "agent", actorId: null, action: "ai.assistant_chat", targetType: "conversation", targetId: turn.conversationId,
+        metadata: { runId: run!.id, status: r.status, model: r.model, tools: used, requestedBy: ctx.identityId }, ip: ctx.ip,
+      });
+      // Conversa apagada enquanto a resposta era escrita: fica só o registro da execução.
+      const [alive] = await tx.select({ id: aiConversations.id }).from(aiConversations).where(eq(aiConversations.id, turn.conversationId)).limit(1).for("update");
+      if (!alive) return null;
+      const [msg] = await tx.insert(aiMessages).values({
+        tenantId: ctx.tenantId, identityId: ctx.identityId, conversationId: turn.conversationId, role: "assistant", content: text, meta, runId: run!.id,
+      }).returning();
+      await tx.update(aiConversations).set({ updatedAt: new Date() }).where(eq(aiConversations.id, turn.conversationId));
+      const approvals = ok && box.proposals.length
+        ? await tx.insert(aiApprovals).values(box.proposals.map((p) => ({
+          tenantId: ctx.tenantId, runId: run!.id, action: p.action, targetType: "conversation", targetId: turn.conversationId, payload: p.payload,
+        }))).returning()
+        : [];
+      return view(msg!, approvals);
+    });
+    if (message) emit({ type: "done", message });
+    else emit({ type: "error", code: "not_found" });
+  }
+}
+
+const view = (m: Message, proposals: Approval[]) => ({
+  id: m.id, role: m.role, content: m.content, meta: m.meta as MessageMeta, createdAt: m.createdAt,
+  proposals: proposals.filter((p) => m.runId && p.runId === m.runId).map((p) => ({ id: p.id, action: p.action, payload: p.payload, status: p.status, result: p.result })),
+});
+
+function summary(p: Approval) {
+  const done = p.result as { number?: number } | null;
+  const payload = p.payload as { ticket?: { subject?: string }; number?: number };
+  return done?.number ? `#${done.number}` : payload.number ? `#${payload.number}` : payload.ticket?.subject ?? "";
+}

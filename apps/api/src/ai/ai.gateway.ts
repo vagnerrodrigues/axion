@@ -1,6 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { Injectable, Logger } from "@nestjs/common";
+import type { ChatRequest } from "./assistant/assistant.types.js";
+import { mockChat } from "./assistant/mock.js";
+import { ASSISTANT_PROMPT_VERSION } from "./assistant/prompt.js";
 import { mockTriage, TRIAGE_PROMPT_VERSION, TRIAGE_SYSTEM, triageSchema, triageUserContent, type Triage, type TriageInput } from "./triage.js";
 
 export type AiProvider = "anthropic" | "mock" | "off";
@@ -15,6 +18,19 @@ export interface GatewayResult<T> {
   inputTokens: number;
   outputTokens: number;
   latencyMs: number;
+}
+
+/** Idas ao modelo por mensagem. Na última, ele responde com o que já consultou. */
+const MAX_ROUNDS = 10;
+type BetaBlock = Anthropic.Beta.BetaContentBlock;
+
+/**
+ * Recusa no meio da resposta: o provedor troca de modelo e marca o ponto com um bloco `fallback`.
+ * Pensamento e chamadas de ferramenta de antes da troca não valem mais e não podem ser reenviados.
+ */
+export function usableBlocks(content: BetaBlock[]): BetaBlock[] {
+  const last = content.findLastIndex((b) => b.type === "fallback");
+  return content.filter((b, i) => i >= last || !["thinking", "redacted_thinking", "tool_use"].includes(b.type));
 }
 
 /**
@@ -71,6 +87,62 @@ export class AiGateway {
       const msg = e instanceof Anthropic.APIError ? `api_${e.status ?? "error"}` : e instanceof Error ? e.name : "error";
       this.log.warn(`triage falhou: ${msg}`);
       return { ...base, status: "failed", output: null, error: msg, inputTokens: 0, outputTokens: 0, latencyMs: Date.now() - started };
+    }
+  }
+
+  /** Conversa com ferramentas e resposta em streaming. Texto parcial sai por onText; o retorno traz o texto inteiro. */
+  async chat(r: ChatRequest): Promise<GatewayResult<string>> {
+    const base = { provider: this.provider, model: this.provider === "mock" ? "mock-assistant" : this.model, promptVersion: ASSISTANT_PROMPT_VERSION };
+    const started = Date.now();
+    const usage = { inputTokens: 0, outputTokens: 0 };
+    const done = (x: Pick<GatewayResult<string>, "status" | "output" | "error"> & { model?: string }) =>
+      ({ ...base, ...usage, ...x, latencyMs: Date.now() - started });
+    let text = "";
+    const emit = (delta: string) => { text += delta; r.onText(delta); };
+    try {
+      if (this.provider === "mock") {
+        await mockChat({ ...r, onText: emit });
+        return done({ status: "succeeded", output: text, error: null });
+      }
+      const messages: Anthropic.Beta.BetaMessageParam[] = r.history.map((m) => ({ role: m.role, content: m.content }));
+      for (let round = 1; ; round++) {
+        let fresh = true; // texto de uma nova rodada começa em outro parágrafo
+        const stream = this.anthropic().beta.messages.stream({
+          model: this.model,
+          max_tokens: 16_000,
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          cache_control: { type: "ephemeral" },
+          system: [{ type: "text", text: r.system, cache_control: { type: "ephemeral" } }, { type: "text", text: r.context }],
+          tools: r.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema as Anthropic.Beta.BetaTool.InputSchema })),
+          tool_choice: { type: round < MAX_ROUNDS ? "auto" : "none" },
+          messages,
+          output_config: { effort: this.effort },
+        }, { signal: r.signal });
+        stream.on("text", (delta) => {
+          emit(fresh && text ? `\n\n${delta}` : delta);
+          fresh = false;
+        });
+        const res = await stream.finalMessage();
+        usage.inputTokens += res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0);
+        usage.outputTokens += res.usage.output_tokens;
+        if (res.stop_reason === "refusal") return done({ status: "refused", output: text || null, error: res.stop_details?.category ?? "refusal" });
+        const content = usableBlocks(res.content);
+        const calls = content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+        if (res.stop_reason !== "tool_use" || !calls.length) {
+          const ok = res.stop_reason === "end_turn" && text.trim() !== "";
+          return done({ model: res.model, status: ok ? "succeeded" : "failed", output: text || null, error: ok ? null : `stop:${res.stop_reason}` });
+        }
+        const results = await Promise.all(calls.map(async (c): Promise<Anthropic.Beta.BetaToolResultBlockParam> => {
+          const out = await r.run(c.name, c.input);
+          return { type: "tool_result", tool_use_id: c.id, content: out.content, is_error: out.isError };
+        }));
+        messages.push({ role: "assistant", content: content as Anthropic.Beta.BetaContentBlockParam[] }, { role: "user", content: results });
+      }
+    } catch (e) {
+      const msg = r.signal.aborted ? "aborted" : e instanceof Anthropic.APIError ? `api_${e.status ?? "error"}` : e instanceof Error ? e.name : "error";
+      if (msg !== "aborted") this.log.warn(`assistente falhou: ${msg}`);
+      return done({ status: "failed", output: text || null, error: msg });
     }
   }
 }

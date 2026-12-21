@@ -1,6 +1,6 @@
-import { ForbiddenException, ConflictException, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, ConflictException, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
-import { aiApprovals, aiRuns, clientOrgs, serviceCategories, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
+import { aiApprovals, aiConversations, aiRuns, clientOrgs, serviceCategories, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import type { TenantCtx } from "../common/tenant.guard.js";
@@ -8,6 +8,7 @@ import { InjectDb } from "../db/db.module.js";
 import { TicketsService } from "../desk/tickets.service.js";
 import { tenantLimits } from "../platform/modules.js";
 import { AiGateway } from "./ai.gateway.js";
+import { createTicketPayload, updateTicketPayload } from "./assistant/assistant.types.js";
 
 const MAX_MSG = 4000;
 /** Mudança proposta pela triagem: só campos que a aprovação pode aplicar no chamado. */
@@ -37,19 +38,24 @@ export class AiService {
     return { ...base, enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai };
   }
 
+  /** Módulo ligado e limite diário da organização. Vale para toda execução de IA. */
+  async assertAllowed(tx: Tx, ctx: TenantCtx) {
+    const lim = await tenantLimits(tx, ctx.tenantId);
+    if (!lim.modules.ai) throw new ForbiddenException({ code: "module_disabled", module: "ai" });
+    const limit = lim.aiDailyRuns ?? Number(process.env.AI_DAILY_RUNS_PER_TENANT ?? 500);
+    const since = new Date(Date.now() - 24 * 3600_000);
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(aiRuns).where(gte(aiRuns.createdAt, since)) as [{ n: number }];
+    if (n >= limit) throw new HttpException({ code: "ai_quota" }, HttpStatus.TOO_MANY_REQUESTS);
+  }
+
   /** Roda a triagem. A chamada ao modelo fica fora da transação para não segurar conexão. */
   async triageTicket(ctx: TenantCtx, ticketId: string) {
     if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
     const input = await this.tx(ctx, async (tx) => {
-      const lim = await tenantLimits(tx, ctx.tenantId);
-      if (!lim.modules.ai) throw new ForbiddenException({ code: "module_disabled", module: "ai" });
-      const limit = lim.aiDailyRuns ?? Number(process.env.AI_DAILY_RUNS_PER_TENANT ?? 500);
+      await this.assertAllowed(tx, ctx);
       const [t] = await tx.select({ subject: tickets.subject, description: tickets.description, clientOrgId: tickets.clientOrgId })
         .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
       if (!t) throw notFound("ticket");
-      const since = new Date(Date.now() - 24 * 3600_000);
-      const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(aiRuns).where(gte(aiRuns.createdAt, since)) as [{ n: number }];
-      if (n >= limit) throw new HttpException({ code: "ai_quota" }, HttpStatus.TOO_MANY_REQUESTS);
       const msgs = await tx.select({ body: ticketMessages.body }).from(ticketMessages)
         .where(and(eq(ticketMessages.ticketId, ticketId), eq(ticketMessages.visibility, "public")))
         .orderBy(asc(ticketMessages.createdAt)).limit(5);
@@ -112,6 +118,11 @@ export class AiService {
     return this.tx(ctx, async (tx) => {
       const [ap] = await tx.select().from(aiApprovals).where(eq(aiApprovals.id, approvalId)).limit(1).for("update");
       if (!ap) throw notFound("approval");
+      // Proposta nascida numa conversa é de quem conversou: a RLS esconde a conversa dos demais.
+      if (ap.targetType === "conversation") {
+        const [c] = await tx.select({ id: aiConversations.id }).from(aiConversations).where(eq(aiConversations.id, ap.targetId)).limit(1);
+        if (!c) throw notFound("approval");
+      }
       if (ap.status !== "pending") throw new ConflictException({ code: "already_decided", status: ap.status });
       const now = new Date();
       let ticket: unknown = null;
@@ -131,8 +142,9 @@ export class AiService {
           aiTriage: { model: run?.model ?? "", suggested: { ...p, categoryId: p.categoryId ?? undefined }, confidence, applied: true, at: now.toISOString() },
         }).where(eq(tickets.id, ap.targetId));
       }
+      const result = approve && ap.targetType === "conversation" ? await this.applyProposal(tx, ctx, ap) : null;
       const [row] = await tx.update(aiApprovals).set({
-        status: approve ? "approved" : "rejected", decidedBy: ctx.identityId, decidedAt: now, reason: reason ?? null,
+        result, status: approve ? "approved" : "rejected", decidedBy: ctx.identityId, decidedAt: now, reason: reason ?? null,
       }).where(eq(aiApprovals.id, approvalId)).returning();
       await this.audit.record(tx, {
         tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId,
@@ -141,5 +153,31 @@ export class AiService {
       });
       return { approval: row!, ticket };
     });
+  }
+
+  /** Aplica a proposta do assistente pelas mesmas regras da tela. A pessoa que confirma é a autora da mudança. */
+  private async applyProposal(tx: Tx, ctx: TenantCtx, ap: typeof aiApprovals.$inferSelect) {
+    if (ap.action === "assistant.create_ticket") {
+      const { ticket } = createTicketPayload.parse(ap.payload);
+      const t = await this.tickets.createInTx(tx, ctx, { ...ticket, channel: "chat" });
+      return { ticketId: t.id, number: t.number };
+    }
+    if (ap.action === "assistant.update_ticket") {
+      const p = updateTicketPayload.parse(ap.payload);
+      const [cur] = await tx.select({ version: tickets.version, status: tickets.status, priority: tickets.priority, type: tickets.type, assigneeId: tickets.assigneeId })
+        .from(tickets).where(eq(tickets.id, p.ticketId)).limit(1);
+      if (!cur) throw notFound("ticket");
+      const changes: Record<string, unknown> = {};
+      for (const key of ["status", "priority", "type", "assigneeId"] as const) {
+        const c = p.changes[key];
+        if (!c) continue;
+        // Alguém mexeu depois da proposta: a pessoa confirmou outra situação, então não aplica.
+        if (cur[key] !== c.from) throw new ConflictException({ code: "proposal_stale", field: key });
+        changes[key] = c.to;
+      }
+      await this.tickets.updateInTx(tx, ctx, p.ticketId, { version: cur.version, ...changes }, { via: "ai_approval", approvalId: ap.id });
+      return { ticketId: p.ticketId, number: p.number };
+    }
+    throw new BadRequestException({ code: "unknown_action" });
   }
 }

@@ -9,6 +9,6 @@ import { FinanceController, FinanceService } from "./finance.js";
   imports: [AuthModule],
   controllers: [ClientsController, ContactsController, ContractsController, SlaController, FinanceController],
   providers: [BusinessService, FinanceService, TenantGuard],
-  exports: [BusinessService],
+  exports: [BusinessService, FinanceService],
 })
 export class BusinessModule {}
