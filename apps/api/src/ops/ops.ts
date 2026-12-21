@@ -128,7 +128,12 @@ export class SefazMonitor implements OnApplicationBootstrap, OnApplicationShutdo
     try {
       let snapshot: ReturnType<typeof parseSefazPage> | null = null;
       let error: string | null = null;
-      try { snapshot = parseSefazPage(await fetchHtml()); } catch (e) { error = (e as Error).message || "error"; }
+      try { snapshot = parseSefazPage(await fetchHtml()); } catch (e) {
+        const err = e as Error & { code?: string; cause?: { code?: string } };
+        // Código do erro de rede/TLS junto (ex.: UNABLE_TO_GET_ISSUER_CERT_LOCALLY): é o que se procura no log.
+        const code = err.code ?? err.cause?.code;
+        error = [code, err.message].filter((x, i, a) => x && a.indexOf(x) === i).join(": ") || "error";
+      }
       const rows = snapshot?.cells ?? [];
       const res = (await withContext(this.db, {}, (tx) => tx.execute(sql`
         SELECT ops_sefaz_record(${new Date(started).toISOString()}::timestamptz, ${snapshot?.checkedAt?.toISOString() ?? null}::timestamptz,

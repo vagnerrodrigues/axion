@@ -113,17 +113,22 @@ describe("painel: disponibilidade, linha do tempo e incidentes", () => {
 describe("download do portal", () => {
   it("segue o redirecionamento de detecção de cookie devolvendo o cookie", async () => {
     const calls: { url: string; cookie: string | null }[] = [];
-    const fake = (async (url: string, init: RequestInit) => {
-      const cookie = (init.headers as Record<string, string>).Cookie ?? null;
+    const fake = async (url: string, headers: Record<string, string>) => {
+      const cookie = headers.Cookie ?? null;
       calls.push({ url, cookie });
-      if (!cookie) return new Response(null, { status: 302, headers: { Location: "/portal/disponibilidade.aspx?AspxAutoDetectCookieSupport=1", "Set-Cookie": "AspxAutoDetectCookieSupport=1; path=/" } });
-      return new Response("<html>ok</html>", { status: 200 });
-    }) as unknown as typeof fetch;
+      if (!cookie) return { status: 302, headers: { location: "/portal/disponibilidade.aspx?AspxAutoDetectCookieSupport=1", "set-cookie": ["AspxAutoDetectCookieSupport=1; path=/"] }, body: "" };
+      return { status: 200, headers: {}, body: "<html>ok</html>" };
+    };
     const html = await fetchSefazPage("https://www.nfe.fazenda.gov.br/portal/disponibilidade.aspx", 5000, fake);
     expect(html).toBe("<html>ok</html>");
     expect(calls).toEqual([
       { url: "https://www.nfe.fazenda.gov.br/portal/disponibilidade.aspx", cookie: null },
       { url: "https://www.nfe.fazenda.gov.br/portal/disponibilidade.aspx?AspxAutoDetectCookieSupport=1", cookie: "AspxAutoDetectCookieSupport=1" },
     ]);
+  });
+
+  it("não segue redirecionamento para http nem aceita erro HTTP", async () => {
+    await expect(fetchSefazPage("https://x.test/", 5000, async () => ({ status: 302, headers: { location: "http://x.test/" }, body: "" }))).rejects.toThrow("non-https");
+    await expect(fetchSefazPage("https://x.test/", 5000, async () => ({ status: 503, headers: {}, body: "" }))).rejects.toThrow("HTTP 503");
   });
 });
