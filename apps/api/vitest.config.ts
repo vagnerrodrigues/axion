@@ -14,6 +14,8 @@ export default defineConfig({
       SIGNUP_MODE: "open",
       PLATFORM_REQUIRE_MFA: "false",
       AI_PROVIDER: "mock",
+      // Sem rede nos testes: o coletor da SEFAZ é exercitado chamando pollOnce com HTML de fixture.
+      SEFAZ_MONITOR: "off",
       // Chave só de teste (32 bytes em hex). Produção gera a própria.
       APP_ENCRYPTION_KEY: "0f".repeat(32),
     },

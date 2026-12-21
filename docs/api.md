@@ -112,3 +112,11 @@ tenants passam por funções `SECURITY DEFINER` que conferem o operador; o papel
 
 Console exige do operador: senha inicial já trocada (403 `password_change_required`, coluna `must_change_password`,
 migração 0008) e MFA ligado (403 `mfa_setup_required`; `PLATFORM_REQUIRE_MFA=false` só em teste).
+
+## Ops / Observabilidade (migração 0015)
+
+| Método | Rota | Quem | O quê |
+|---|---|---|---|
+| GET | /v1/ops/sefaz?ufs=SP,SC | equipe | Disponibilidade da NF-e por autorizador: estado atual por serviço, disponibilidade da Autorização (24 h / 7 dias), linha do tempo de 24 h em janelas de 30 min, ocorrências de 7 dias. `?ufs=` vazio = todos; sem o parâmetro usa as UFs da página de status |
+| GET / PUT | /v1/ops/status-page | equipe / admin, gestor | Página pública da organização `{ slug, enabled, title, ufs }`. 409 `duplicate` se o endereço já é de outra organização. Auditado (`ops.status_page_saved`) |
+| GET | /v1/public/status/:slug | público | Mesmo painel, filtrado pelas UFs da página. Só páginas ligadas de organizações ativas; sem mensagem de erro da coleta. 60 req/min por IP |
