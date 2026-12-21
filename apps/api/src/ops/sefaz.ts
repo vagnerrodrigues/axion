@@ -1,4 +1,6 @@
 import type { SefazStatus } from "@axion/db";
+import { BUNDLED_INTERMEDIATES } from "./ca-bundle.js";
+import { extraRootsFromEnv, httpsGet, type HttpsResponse } from "./https-fetch.js";
 
 /**
  * Monitor de disponibilidade da NF-e: leitura do portal nacional
@@ -130,39 +132,46 @@ export function parseSefazPage(html: string): SefazSnapshot {
   return { checkedAt, cells, avgTimes };
 }
 
+/** Uma requisição GET (injetável nos testes). */
+export type HttpGet = (url: string, headers: Record<string, string>, timeoutMs: number) => Promise<HttpsResponse>;
+
+const defaultGet: HttpGet = (url, headers, timeoutMs) =>
+  httpsGet(url, { headers, timeoutMs, intermediates: BUNDLED_INTERMEDIATES, extraRoots: extraRootsFromEnv() });
+
 /**
  * Baixa a página. O portal é ASP.NET com detecção de cookie: a primeira resposta redireciona para
  * ?AspxAutoDetectCookieSupport=1 e grava um cookie; sem devolvê-lo, entra em laço. Por isso os
- * redirecionamentos são seguidos à mão, levando os cookies recebidos.
+ * redirecionamentos são seguidos à mão, levando os cookies recebidos. TLS sempre verificado
+ * (ver https-fetch.ts para a cadeia do Let's Encrypt "Root YR").
  */
-export async function fetchSefazPage(url = SEFAZ_URL, timeoutMs = 20_000, fetchImpl: typeof fetch = fetch): Promise<string> {
+export async function fetchSefazPage(url = SEFAZ_URL, timeoutMs = 20_000, get: HttpGet = defaultGet): Promise<string> {
   const jar = new Map<string, string>();
   let next = url;
-  const signal = AbortSignal.timeout(timeoutMs);
+  const deadline = Date.now() + timeoutMs;
   for (let hop = 0; hop < 6; hop++) {
-    const res = await fetchImpl(next, {
-      redirect: "manual",
-      signal,
-      headers: {
-        "User-Agent": "AXION-Observability/1.0 (+status monitor)",
-        Accept: "text/html",
-        "Accept-Language": "pt-BR",
-        ...(jar.size ? { Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") } : {}),
-      },
-    });
-    for (const c of res.headers.getSetCookie?.() ?? []) {
+    const left = deadline - Date.now();
+    if (left <= 0) throw new Error("timeout");
+    const res = await get(next, {
+      "User-Agent": "AXION-Observability/1.0 (+status monitor)",
+      Accept: "text/html",
+      "Accept-Language": "pt-BR",
+      ...(jar.size ? { Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") } : {}),
+    }, left);
+    const setCookie = res.headers["set-cookie"];
+    for (const c of Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : []) {
       const [pair] = c.split(";");
       const eq = pair!.indexOf("=");
       if (eq > 0) jar.set(pair!.slice(0, eq).trim(), pair!.slice(eq + 1).trim());
     }
     if (res.status >= 300 && res.status < 400) {
-      const loc = res.headers.get("location");
+      const loc = res.headers.location;
       if (!loc) throw new Error(`redirect without location (${res.status})`);
       next = new URL(loc, next).toString();
+      if (!next.startsWith("https://")) throw new Error("redirect to non-https");
       continue;
     }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.text();
+    if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
+    return res.body;
   }
   throw new Error("too many redirects");
 }

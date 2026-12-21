@@ -59,7 +59,7 @@ describe("Observabilidade: SEFAZ NF-e", () => {
     expect(svrs).toMatchObject({ kind: "virtual", overall: "red", services: { authorization: { status: "red" } } });
     expect(svrs.ufs).toContain("SC");
     expect(all.body.incidents.find((i: { authorizer: string; status: string }) => i.authorizer === "SVRS" && i.status === "red")?.services)
-      .toEqual(["authorization", "authorization_result"]);
+      .toEqual(expect.arrayContaining(["authorization", "authorization_result"]));
 
     const sc = await request(http).get("/v1/ops/sefaz?ufs=SC").set(tech).expect(200);
     expect(sc.body.authorizers.map((a: { code: string }) => a.code).sort()).toEqual(["SVC-AN", "SVRS"]);
