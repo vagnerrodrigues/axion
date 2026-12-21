@@ -68,8 +68,19 @@ export interface SefazSnapshot {
   avgTimes: Record<string, string>;
 }
 
-const plain = (html: string) =>
-  html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const NAMED: Record<string, string> = {
+  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+  aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", atilde: "ã", otilde: "õ", ccedil: "ç",
+  acirc: "â", ecirc: "ê", ocirc: "ô", agrave: "à",
+  Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Atilde: "Ã", Otilde: "Õ", Ccedil: "Ç",
+  Acirc: "Â", Ecirc: "Ê", Ocirc: "Ô", Agrave: "À",
+};
+/** O ASP.NET costuma escrever acentos como entidades ("Autoriza&#231;&#227;o4"): decodifica antes de comparar. */
+export const decodeEntities = (s: string) =>
+  s.replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&([a-z]+);/gi, (m, n: string) => NAMED[n] ?? m);
+const plain = (html: string) => decodeEntities(html.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Bolinha do portal → estado. Célula vazia = serviço não oferecido por esse autorizador. */
@@ -117,7 +128,7 @@ export function parseSefazPage(html: string): SefazSnapshot {
     if (!/^[A-Z-]{2,10}$/.test(authorizer)) continue;
     tds.slice(1).forEach((td, i) => {
       const header = headers[i + 1] ?? "";
-      if (header.startsWith("tempo medio")) {
+      if (header.startsWith("tempo")) {
         const v = plain(td);
         if (v && v !== "-") avgTimes[authorizer] = v.slice(0, 20);
         return;

@@ -23,6 +23,16 @@ describe("portal da NF-e: leitura da tabela de disponibilidade", () => {
     expect(s.avgTimes).toEqual({});
   });
 
+  it("entende acentos escritos como entidades HTML (como o servidor do portal envia)", () => {
+    const s = parseSefazPage(fixture("sefaz-entities.html"));
+    expect(s.checkedAt?.toISOString()).toBe("2026-12-21T01:36:30.000Z");
+    expect([...new Set(s.cells.map((c) => c.service))]).toEqual([
+      "authorization", "authorization_result", "disablement", "protocol_query", "service_status", "registry_query", "event_reception",
+    ]);
+    expect(s.cells.every((c) => c.status === "green")).toBe(true);
+    expect(s.cells).toHaveLength(14 * 7 - 4);
+  });
+
   it("reconhece amarelo, vermelho e o tempo médio", () => {
     const s = parseSefazPage(fixture("sefaz-degraded.html"));
     const get = (a: string, sv: string) => s.cells.find((c) => c.authorizer === a && c.service === sv)?.status;
