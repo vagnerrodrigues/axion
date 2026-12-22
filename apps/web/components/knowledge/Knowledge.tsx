@@ -14,7 +14,12 @@ type ArticleStatus = (typeof STATUSES)[number];
 type Visibility = "public" | "internal";
 interface Row { id: string; title: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryName: string | null; authorName: string | null; updatedAt: string; index: "indexed" | "queued" | "retrying" | null }
 interface Hit { id: string; title: string; visibility: Visibility; similarity: number | null; passage: string }
-interface Article { id: string; title: string; body: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryId: string | null }
+/** Campos do conteúdo e a altura de cada um. */
+const SECTIONS = { symptom: "min-h-28", cause: "min-h-28", solution: "min-h-28", steps: "min-h-48", notes: "min-h-20" } as const;
+type Section = keyof typeof SECTIONS;
+const SECTION_KEYS = Object.keys(SECTIONS) as Section[];
+const MAX: Record<Section, number> = { symptom: 5_000, cause: 5_000, solution: 10_000, steps: 10_000, notes: 30_000 };
+interface Article extends Record<Section, string | null> { id: string; title: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryId: string | null }
 interface Category { id: string; name: string; status: string }
 
 const PUBLISHERS = ["admin", "manager", "coordinator"];
@@ -136,7 +141,7 @@ export function ArticleEditor({ id }: { id: string }) {
   const router = useRouter();
   const me = useMe();
   const creating = id === "new";
-  const [a, setA] = useState<Article | null>(creating ? { id, title: "", body: "", status: "draft", visibility: "internal", locale, categoryId: null } : null);
+  const [a, setA] = useState<Article | null>(creating ? { id, title: "", symptom: null, cause: null, solution: null, steps: null, notes: null, status: "draft", visibility: "internal", locale, categoryId: null } : null);
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -156,7 +161,7 @@ export function ArticleEditor({ id }: { id: string }) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const next = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
-    const body = { title: String(f.get("title")), body: String(f.get("body")), locale: f.get("locale"), visibility: f.get("visibility"), categoryId: String(f.get("categoryId")) || null };
+    const body = { title: String(f.get("title")), ...Object.fromEntries(SECTION_KEYS.map((k) => [k, String(f.get(k))])), locale: f.get("locale"), visibility: f.get("visibility"), categoryId: String(f.get("categoryId")) || null };
     setBusy(true); setNotice(null);
     try {
       if (creating) {
@@ -167,7 +172,7 @@ export function ArticleEditor({ id }: { id: string }) {
       const r = await api.patch<Article>(`kb/articles/${id}`, { ...body, ...(next ? { status: next } : {}) });
       setA(r);
       setNotice({ ok: true, text: t(next === "published" ? "published" : "saved") });
-    } catch (err) { setNotice({ ok: false, text: t(err instanceof ApiError && err.code === "publisher_required" ? "publisherOnly" : "saveError") }); }
+    } catch (err) { setNotice({ ok: false, text: t(!(err instanceof ApiError) ? "saveError" : err.code === "publisher_required" ? "publisherOnly" : err.code === "content_required" ? "contentRequired" : "saveError") }); }
     setBusy(false);
   }
 
@@ -176,7 +181,9 @@ export function ArticleEditor({ id }: { id: string }) {
       <form key={a.id} onSubmit={save} className={`${card} p-5`}>
         <fieldset disabled={readOnly || busy} className="grid gap-4 md:grid-cols-3">
           <label className="grid gap-1 text-sm md:col-span-3">{t("fields.title")}<input className={input} name="title" required minLength={3} maxLength={200} defaultValue={a.title} placeholder={t("fields.titleHint")} /></label>
-          <label className="grid gap-1 text-sm md:col-span-3">{t("fields.body")}<textarea className={`${input} min-h-72 leading-relaxed`} name="body" required maxLength={30_000} defaultValue={a.body} placeholder={t("fields.bodyHint")} /></label>
+          {SECTION_KEYS.map((k) => (
+            <label key={k} className="grid gap-1 text-sm md:col-span-3">{t(`fields.${k}`)}<textarea className={`${input} ${SECTIONS[k]} leading-relaxed`} name={k} maxLength={MAX[k]} defaultValue={a[k] ?? ""} placeholder={t(`fields.${k}Hint`)} /></label>
+          ))}
           <label className="grid min-w-0 content-start gap-1 text-sm">{t("fields.visibility")}
             <select className={input} name="visibility" defaultValue={a.visibility}>{(["internal", "public"] as const).map((v) => <option key={v} value={v}>{t(`visibility.${v}`)}</option>)}</select>
             <span className="text-xs text-ax-muted">{t("fields.visibilityHint")}</span>

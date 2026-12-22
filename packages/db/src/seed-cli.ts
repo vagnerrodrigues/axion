@@ -250,8 +250,8 @@ try {
     }
 
     for (const [title, body, cat] of kbDefs) {
-      await tx`INSERT INTO kb_articles (tenant_id, title, body, status, visibility, category_id, author_id, published_at)
-               VALUES (${tenantId}, ${title}, ${body}, 'published', 'internal', ${categories[cat]!.id}, ${identityIds[2]!}, now())`;
+      await tx`INSERT INTO kb_articles (tenant_id, title, body, notes, status, visibility, category_id, author_id, published_at)
+               VALUES (${tenantId}, ${title}, ${body}, ${body}, 'published', 'internal', ${categories[cat]!.id}, ${identityIds[2]!}, now())`;
     }
     return { teamIds, policies, categories, clients };
   });

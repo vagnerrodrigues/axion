@@ -2384,8 +2384,16 @@
     "fields": {
       "title": "Título",
       "titleHint": "Como a pessoa descreveria o problema",
-      "body": "Conteúdo",
-      "bodyHint": "Sintoma, causa e passo a passo da solução",
+      "symptom": "Sintoma",
+      "symptomHint": "O que a pessoa vê: tela, comportamento e mensagem de erro",
+      "cause": "Causa",
+      "causeHint": "Por que acontece, se souber",
+      "solution": "Solução",
+      "solutionHint": "O que resolve, em poucas frases",
+      "steps": "Passo a passo",
+      "stepsHint": "1. Primeiro passo\n2. Segundo passo",
+      "notes": "Informações adicionais",
+      "notesHint": "Versões, exceções, links ou qualquer texto que não caiba acima",
       "visibility": "Quem pode ler",
       "visibilityHint": "Liberado para clientes, vale para todas as empresas. Não inclua dados de um cliente.",
       "category": "Categoria",
@@ -2420,6 +2428,7 @@
       "wordsOnly": "A busca por sentido está desligada neste servidor. O resultado usa só as palavras da pergunta.",
       "similarity": "{pct}% de semelhança",
       "byWords": "Achado pelas palavras"
-    }
+    },
+    "contentRequired": "Preencha pelo menos um campo do artigo."
   }
 }
