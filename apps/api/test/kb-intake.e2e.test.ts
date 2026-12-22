@@ -22,7 +22,7 @@ const patch = (a: Auth, path: string, body: object) => request(http).patch(`/v1/
 const get = (a: Auth, path: string) => request(http).get(`/v1/${path}`).set(a);
 
 async function article(title: string, body: string, visibility: "public" | "internal", publish = true) {
-  const { id } = (await post(admin, "kb/articles", { title, body, visibility }).expect(201)).body as { id: string };
+  const { id } = (await post(admin, "kb/articles", { title, notes: body, visibility }).expect(201)).body as { id: string };
   if (publish) await patch(admin, `kb/articles/${id}`, { status: "published" }).expect(200);
   return id;
 }
@@ -78,13 +78,13 @@ afterAll(async () => { await app?.close(); await owner.end(); });
 
 describe("Base de conhecimento", () => {
   it("técnico escreve rascunho; só gestor ou coordenador publica e mexe no publicado", async () => {
-    const { id } = (await post(tech, "kb/articles", { title: "Rascunho do técnico", body: "Passos" }).expect(201)).body;
-    await patch(tech, `kb/articles/${id}`, { body: "Passos revisados" }).expect(200);
+    const { id } = (await post(tech, "kb/articles", { title: "Rascunho do técnico", notes: "Passos" }).expect(201)).body;
+    await patch(tech, `kb/articles/${id}`, { notes: "Passos revisados" }).expect(200);
     expect((await patch(tech, `kb/articles/${id}`, { status: "published" }).expect(403)).body.code).toBe("publisher_required");
     const pub = await patch(admin, `kb/articles/${id}`, { status: "published" }).expect(200);
     expect(pub.body).toMatchObject({ status: "published", body: "Passos revisados" });
     expect(pub.body.publishedAt).toBeTruthy();
-    await patch(tech, `kb/articles/${id}`, { body: "troca" }).expect(403);
+    await patch(tech, `kb/articles/${id}`, { notes: "troca" }).expect(403);
     await patch(admin, `kb/articles/${id}`, { status: "archived" }).expect(200);
     const audit = await owner`SELECT action FROM audit_events WHERE tenant_id = ${tenantId} AND target_id = ${id} ORDER BY created_at`;
     expect(audit.map((a) => a.action)).toEqual(["kb.article_created", "kb.article_updated", "kb.article_updated", "kb.article_updated"]);
@@ -198,5 +198,34 @@ describe("Abertura de chamado em conversa", () => {
   it("abertura manual continua igual", async () => {
     const r = await post(ana, "portal/tickets", { subject: "Pelo formulário", priority: "low" }).expect(201);
     expect((await get(admin, `tickets/${r.body.id}`).expect(200)).body).toMatchObject({ subject: "Pelo formulário", type: "incident", messages: [] });
+  });
+});
+
+describe("Artigo em campos", () => {
+  const full = { title: "Impressora fiscal sem comunicação", symptom: "Erro ao imprimir", cause: "Cabo solto", solution: "Reconectar o cabo.", steps: "1. Desligue.\n2. Ligue.", visibility: "public" };
+  it("guarda cada campo e monta o texto que a IA lê", async () => {
+    const { id } = (await post(admin, "kb/articles", full).expect(201)).body;
+    const a = (await get(admin, `kb/articles/${id}`).expect(200)).body;
+    expect(a).toMatchObject({ ...full, notes: null });
+    expect(a.body).toBe("Sintoma:\nErro ao imprimir\n\nCausa:\nCabo solto\n\nSolução:\nReconectar o cabo.\n\nPasso a passo:\n1. Desligue.\n2. Ligue.");
+    // Mudar um campo não mexe nos outros; o idioma troca os nomes; publicar sozinho não muda o texto.
+    const b = (await patch(admin, `kb/articles/${id}`, { cause: "", locale: "en" }).expect(200)).body;
+    expect(b).toMatchObject({ cause: null, symptom: "Erro ao imprimir" });
+    expect(b.body).toMatch(/^Symptom:\nErro ao imprimir\n\nSolution:/);
+    expect((await patch(admin, `kb/articles/${id}`, { status: "published" }).expect(200)).body.body).toBe(b.body);
+    expect(await found("impressora fiscal")).toContain(full.title);
+  });
+
+  it("não aceita artigo sem nenhum conteúdo", async () => {
+    expect((await post(admin, "kb/articles", { title: "Vazio", symptom: "  " }).expect(400)).body.code).toBe("content_required");
+    const { id } = (await post(admin, "kb/articles", { title: "Um campo", notes: "texto" }).expect(201)).body;
+    expect((await patch(admin, `kb/articles/${id}`, { notes: "" }).expect(400)).body.code).toBe("content_required");
+  });
+
+  it("artigo gravado só com texto corrido aparece inteiro e sobrevive a uma edição", async () => {
+    const [row] = await owner`INSERT INTO kb_articles (tenant_id, title, body) VALUES (${tenantId}, 'Antigo', 'Texto corrido') RETURNING id`;
+    expect((await get(admin, `kb/articles/${row!.id}`).expect(200)).body.notes).toBe("Texto corrido");
+    const r = (await patch(admin, `kb/articles/${row!.id}`, { title: "Antigo revisado" }).expect(200)).body;
+    expect(r).toMatchObject({ notes: "Texto corrido", body: "Texto corrido" });
   });
 });

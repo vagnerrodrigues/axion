@@ -25,6 +25,10 @@ era preciso escolher quem transforma texto em vetor. Opções levadas ao Vagner:
    instruída a conferir se trata do mesmo problema antes de usar.
 7. **Falha não derruba nada.** Modelo fora do ar: a busca segue por palavras e a indexação tenta de novo sozinha.
 
+8. **Artigo em campos** (pedido do Vagner, 2026-12-22): sintoma, causa, solução, passo a passo e informações
+   adicionais. A API monta o texto (`body`) com o nome de cada campo, e é esse texto que a busca indexa e a IA lê.
+   Artigo antigo, em texto corrido, ficou inteiro em informações adicionais.
+
 ## Consequências
 - Trocar de modelo com 1024 dimensões = mudar `EMBEDDINGS_MODEL`; a API reindexa sozinha ao subir. Outra dimensão
   exige migração. `EMBEDDINGS_MIN_SCORE` depende do modelo e precisa ser recalibrado.

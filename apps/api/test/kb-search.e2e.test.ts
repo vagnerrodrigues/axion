@@ -31,7 +31,7 @@ const get = (a: Auth, path: string) => request(http).get(`/v1/${path}`).set(a);
 /** Outras suítes deixam artigos publicados na fila: processa até esvaziar. */
 const drain = async () => { while (await indexer.runOnce()); };
 async function article(title: string, body: string, visibility: "public" | "internal" = "public", a = admin) {
-  const { id } = (await post(a, "kb/articles", { title, body, visibility }).expect(201)).body as { id: string };
+  const { id } = (await post(a, "kb/articles", { title, notes: body, visibility }).expect(201)).body as { id: string };
   await patch(a, `kb/articles/${id}`, { status: "published" }).expect(200);
   return id;
 }
@@ -112,7 +112,7 @@ describe("Busca semântica na base de conhecimento", () => {
     const beta = await article("Zebra da Beta", "Dados da Beta.");
     await owner`UPDATE kb_articles SET client_org_id = ${betaId} WHERE id = ${beta}`;
     await article("Zebra de outra organização", "Segredo do concorrente.", "public", other);
-    const draft = (await post(admin, "kb/articles", { title: "Zebra em rascunho", body: "Em revisão.", visibility: "public" }).expect(201)).body.id;
+    const draft = (await post(admin, "kb/articles", { title: "Zebra em rascunho", notes: "Em revisão.", visibility: "public" }).expect(201)).body.id;
     await drain();
     expect((await portal("a impressora está falhando")).map((a) => a.title)).toEqual(["Zebra pública"]);
     expect(await titles("a impressora está falhando", "client")).toEqual(["Zebra pública"]);
@@ -141,7 +141,7 @@ describe("Busca semântica na base de conhecimento", () => {
     await patch(admin, `kb/articles/${id}`, { visibility: "internal" }).expect(200);
     expect(await portal("impressora falhando")).toEqual([]);
     expect(await chunks(id)).toEqual(["Texto antigo."]); // só mudou quem lê: não reindexa
-    await patch(admin, `kb/articles/${id}`, { body: "Texto novo." }).expect(200);
+    await patch(admin, `kb/articles/${id}`, { notes: "Texto novo." }).expect(200);
     expect(await chunks(id)).toEqual([]);
     await drain();
     expect(await chunks(id)).toEqual(["Texto novo."]);
@@ -152,7 +152,7 @@ describe("Busca semântica na base de conhecimento", () => {
 
   it("edição no meio da indexação: a versão antiga não é gravada", async () => {
     const id = await article("Zebra", "Versão um.");
-    onEmbed = async () => { onEmbed = null; await patch(admin, `kb/articles/${id}`, { body: "Versão dois." }).expect(200); };
+    onEmbed = async () => { onEmbed = null; await patch(admin, `kb/articles/${id}`, { notes: "Versão dois." }).expect(200); };
     await indexer.runOnce();
     expect(await chunks(id)).toEqual([]);
     await drain();

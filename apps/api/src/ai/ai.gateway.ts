@@ -112,8 +112,9 @@ export class AiGateway {
       usage.inputTokens = res.usage.input_tokens; usage.outputTokens = res.usage.output_tokens;
       if (res.stop_reason === "refusal") return done({ status: "refused", output: null, error: res.stop_details?.category ?? "refusal" });
       const o = res.parsed_output;
-      if (!o || o.title.trim().length < 3 || !o.body.trim()) return done({ status: "failed", output: null, error: `unparsed:${res.stop_reason}` });
-      return done({ status: "succeeded", output: { ...o, title: o.title.trim().slice(0, 200), body: o.body.trim().slice(0, 30_000) }, error: null });
+      if (!o || o.title.trim().length < 3 || ![o.symptom, o.solution, o.steps].some((x) => x?.trim())) return done({ status: "failed", output: null, error: `unparsed:${res.stop_reason}` });
+      return done({ status: "succeeded", output: { ...o, title: o.title.trim().slice(0, 200), symptom: o.symptom.trim().slice(0, 5000), cause: o.cause?.trim().slice(0, 5000) || null,
+        solution: o.solution.trim().slice(0, 10_000), steps: o.steps?.trim().slice(0, 10_000) || null }, error: null });
     } catch (e) {
       const msg = e instanceof Anthropic.APIError ? `api_${e.status ?? "error"}` : e instanceof Error ? e.name : "error";
       this.log.warn(`rascunho de artigo falhou: ${msg}`);

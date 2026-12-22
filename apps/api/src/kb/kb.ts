@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Injectable, Module, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Module, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { identities, kbArticles, kbChunks, kbIndex, serviceCategories, withContext, type Db, type Tx } from "@axion/db";
@@ -10,20 +10,25 @@ import { ZodPipe } from "../common/zod.pipe.js";
 import { InjectDb } from "../db/db.module.js";
 import { Embeddings } from "./embeddings.js";
 import { KbIndexer } from "./kb.indexer.js";
+import { composeBody, SECTIONS } from "./sections.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
 /** Quem publica (ou mexe no que já está publicado) responde pelo que o cliente lê. Técnico escreve rascunho. */
 export const PUBLISHERS: Role[] = ["admin", "manager", "coordinator"];
 
+/** Campo vazio é gravado como null. Pelo menos um precisa ter texto (400 content_required). */
+const section = (max: number) => z.string().trim().max(max).nullable().transform((v) => v || null).optional();
+const sectionShape = { symptom: section(5_000), cause: section(5_000), solution: section(10_000), steps: section(10_000), notes: section(30_000) };
+
 export const articleSchema = z.object({
   title: z.string().trim().min(3).max(200),
-  body: z.string().trim().min(1).max(30_000),
+  ...sectionShape,
   locale: z.enum(["pt-BR", "en", "es"]).default("pt-BR"),
   visibility: z.enum(["public", "internal"]).default("internal"),
   categoryId: z.uuid().nullable().optional(),
 });
 export const updateArticleSchema = z.object({
-  title: articleSchema.shape.title.optional(), body: articleSchema.shape.body.optional(),
+  title: articleSchema.shape.title.optional(), ...sectionShape,
   locale: z.enum(["pt-BR", "en", "es"]).optional(), visibility: z.enum(["public", "internal"]).optional(),
   categoryId: z.uuid().nullable().optional(), status: z.enum(["draft", "published", "archived"]).optional(),
 });
@@ -97,11 +102,12 @@ export class KbService {
   private async find(tx: Tx, id: string) {
     const { search: _s, ...cols } = kbArticles;
     const [a] = await tx.select({
-      id: cols.id, title: cols.title, body: cols.body, status: cols.status, visibility: cols.visibility, locale: cols.locale,
+      id: cols.id, title: cols.title, body: cols.body, symptom: cols.symptom, cause: cols.cause, solution: cols.solution, steps: cols.steps, notes: cols.notes, status: cols.status, visibility: cols.visibility, locale: cols.locale,
       categoryId: cols.categoryId, authorId: cols.authorId, publishedAt: cols.publishedAt, createdAt: cols.createdAt, updatedAt: cols.updatedAt,
     }).from(kbArticles).where(eq(kbArticles.id, id)).limit(1);
     if (!a) throw notFound("kb_article");
-    return a;
+    // Artigo gravado sem campos (carga direta no banco): o texto aparece nas informações adicionais.
+    return SECTIONS.some((k) => a[k]) ? a : { ...a, notes: a.body };
   }
 
   create(ctx: TenantCtx, input: ArticleInput) {
@@ -110,18 +116,24 @@ export class KbService {
 
   /** Todo artigo nasce rascunho, inclusive o escrito pela IA a partir de um chamado. */
   async createInTx(tx: Tx, ctx: TenantCtx, input: ArticleInput, from?: { ticketId: string; runId: string }) {
-    const [row] = await tx.insert(kbArticles).values({ ...input, tenantId: ctx.tenantId, status: "draft", authorId: ctx.identityId }).returning({ id: kbArticles.id });
+    const body = composeBody(input, input.locale);
+    if (!body) throw new BadRequestException({ code: "content_required" });
+    const [row] = await tx.insert(kbArticles).values({ ...input, body, tenantId: ctx.tenantId, status: "draft", authorId: ctx.identityId }).returning({ id: kbArticles.id });
     await this.log(tx, ctx, "kb.article_created", row!.id, { title: input.title, ...from });
     return { id: row!.id };
   }
 
   update(ctx: TenantCtx, id: string, input: UpdateArticle) {
     return this.tx(ctx, async (tx) => {
-      const [cur] = await tx.select({ status: kbArticles.status, publishedAt: kbArticles.publishedAt }).from(kbArticles).where(eq(kbArticles.id, id)).limit(1).for("update");
-      if (!cur) throw notFound("kb_article");
+      const [locked] = await tx.select({ id: kbArticles.id }).from(kbArticles).where(eq(kbArticles.id, id)).limit(1).for("update");
+      if (!locked) throw notFound("kb_article");
+      const cur = await this.find(tx, id);
       const status = input.status ?? cur.status;
       if ((cur.status !== "draft" || status !== "draft") && !PUBLISHERS.includes(ctx.role)) throw new ForbiddenException({ code: "publisher_required" });
-      await tx.update(kbArticles).set({ ...input, publishedAt: status === "published" ? cur.publishedAt ?? new Date() : cur.publishedAt }).where(eq(kbArticles.id, id));
+      const sections = Object.fromEntries(SECTIONS.map((k) => [k, input[k] === undefined ? cur[k] : input[k]]));
+      const body = composeBody(sections, input.locale ?? cur.locale);
+      if (!body) throw new BadRequestException({ code: "content_required" });
+      await tx.update(kbArticles).set({ ...input, ...sections, body, publishedAt: status === "published" ? cur.publishedAt ?? new Date() : cur.publishedAt }).where(eq(kbArticles.id, id));
       await this.log(tx, ctx, "kb.article_updated", id, {
         fields: Object.keys(input), visibility: input.visibility, ...(status !== cur.status ? { status: { from: cur.status, to: status } } : {}),
       });

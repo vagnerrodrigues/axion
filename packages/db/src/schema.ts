@@ -354,7 +354,13 @@ export const kbArticles = pgTable("kb_articles", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
   title: text("title").notNull(),
+  /** Montado pela API a partir dos campos abaixo. É o que a busca indexa e a IA lê. */
   body: text("body").notNull(),
+  symptom: text("symptom"),
+  cause: text("cause"),
+  solution: text("solution"),
+  steps: text("steps"),
+  notes: text("notes"),
   locale: localeCode("locale").notNull().default("pt-BR"),
   status: kbStatus("status").notNull().default("draft"),
   visibility: messageVisibility("visibility").notNull().default("internal"),

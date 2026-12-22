@@ -2384,8 +2384,16 @@
     "fields": {
       "title": "Title",
       "titleHint": "How the person would describe the problem",
-      "body": "Content",
-      "bodyHint": "Symptom, cause and step-by-step solution",
+      "symptom": "Symptom",
+      "symptomHint": "What the person sees: screen, behavior and error message",
+      "cause": "Cause",
+      "causeHint": "Why it happens, if known",
+      "solution": "Solution",
+      "solutionHint": "What fixes it, in a few sentences",
+      "steps": "Step by step",
+      "stepsHint": "1. First step\n2. Second step",
+      "notes": "Additional information",
+      "notesHint": "Versions, exceptions, links or any text that does not fit above",
       "visibility": "Who can read it",
       "visibilityHint": "Released to customers means every company. Do not include any customer's data.",
       "category": "Category",
@@ -2420,6 +2428,7 @@
       "wordsOnly": "Search by meaning is off on this server. The result uses only the words in the question.",
       "similarity": "{pct}% similar",
       "byWords": "Found by words"
-    }
+    },
+    "contentRequired": "Fill in at least one field of the article."
   }
 }
