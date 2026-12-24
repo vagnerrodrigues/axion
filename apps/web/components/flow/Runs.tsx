@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Ban, ChartNoAxesColumn, CircleCheck, CircleDot, CircleX, Clock3, ListChecks, UserRoundPlus, RotateCcw, type LucideIcon } from "lucide-react";
-import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { useMe } from "@/components/desk/AppShell";
@@ -12,6 +12,7 @@ import { api } from "@/lib/desk/api";
 import { canManageFlows, canSeeInsights, flowBase, RUN_STATUSES, type FlowKind, type FlowRow, type Run, type RunJob, type RunRow, type Runs, type RunStatus, type RunStep, type Waiting } from "@/lib/flow";
 import { ChangesView, DataView } from "./form/FormFields";
 import { FlowDiagram, type Marks } from "./FlowDiagram";
+import { CopyLine } from "./HookPanel";
 import { InsightsPanel, periodOf } from "./Insights";
 import { Pending, RunStatusPill, Shell, useActionError, useFailure, useResource, useTook, useTriggerLabel } from "./common";
 
@@ -106,7 +107,7 @@ export function RunItem({ r, hideFlow, hideTicket }: { r: RunRow; hideFlow?: boo
           <span className="font-medium">{r.number != null ? `#${r.number} ${r.title ?? r.flowName}` : hideFlow ? trigger(r.triggerType) : r.flowName}</span><RunStatusPill s={r.status} />
           <time dateTime={r.startedAt} className="ml-auto text-xs text-ax-muted">{format.dateTime(new Date(r.startedAt), { dateStyle: "short", timeStyle: "short" })}</time>
         </span>
-        {r.number != null && <span className="mt-1 block truncate text-sm text-ax-muted">{[hideFlow ? null : r.flowName, r.startedBy].filter(Boolean).join(" · ")}</span>}
+        {r.number != null && <span className="mt-1 block truncate text-sm text-ax-muted">{[hideFlow ? null : r.flowName, r.startedBy, r.requesterCompany, r.origin !== "team" && t(`origin.${r.origin}`)].filter(Boolean).join(" · ")}</span>}
         {!hideTicket && r.ticketNumber != null && <span className="mt-1 block truncate text-sm text-ax-muted">#{r.ticketNumber} {r.ticketSubject}</span>}
         {r.status === "failed" && <span className="mt-1 block text-sm text-ax-danger">{failure(r.error)}</span>}
         {r.status === "running" && r.kind === "process" && r.waitingOn?.map((w, i) => <WaitLine key={i} w={w} />)}
@@ -125,7 +126,7 @@ function WaitLine({ w }: { w: Waiting }) {
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const due = w.dueAt ? new Date(w.dueAt) : null;
-  const owner = w.owner ?? (w.role ? tr(w.role) : null);
+  const owner = w.external ? t("requester") : w.owner ?? (w.role ? tr(w.role) : null);
   return (
     <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><CircleDot aria-hidden className="size-3.5 text-ax-info" /><span>{w.name ?? t(`kind.${w.kind}`)}</span>
       <span className="text-ax-muted">{[owner && t("with", { name: owner }), t("since", { when: format.relativeTime(new Date(w.since), now) })].filter(Boolean).join(" · ")}</span>
@@ -169,7 +170,7 @@ export function RunDetail({ id }: { id: string }) {
         {r.kind === "process" && <Fact label={t("process")}><Link className="hover:text-ax-accent" href={`/processes/${r.flowId}`}>{r.flowName}</Link></Fact>}
         {(r.kind === "automation" || r.ticketId) && <Fact label={t("ticket")}>{r.ticketId ? <Link className="text-ax-accent hover:underline" href={`/tickets/${r.ticketId}`}>#{r.ticketNumber} {r.ticketSubject}</Link> : "—"}</Fact>}
         {r.record && <Fact label={t("record")}><Link className="text-ax-accent hover:underline" href={`/forms/records/${r.record.id}`}>#{r.record.number} {r.record.title}</Link></Fact>}
-        <Fact label={t("startedBy")}>{r.startedBy ? t("person", { name: r.startedBy }) : trigger(r.triggerType)}</Fact>
+        {r.origin !== "team" ? <Requester r={r} onError={(e) => push("error", errorText(e))} /> : <Fact label={t("startedBy")}>{r.startedBy ? t("person", { name: r.startedBy }) : trigger(r.triggerType)}</Fact>}
         <Fact label={t("version")}><Link className="hover:text-ax-accent" href={`${flowBase(r.kind)}/${r.flowId}`}>{t("versionN", { n: r.version })}</Link></Fact>
         <Fact label={t("started")}>{format.dateTime(new Date(r.startedAt), { dateStyle: "short", timeStyle: "medium" })}{r.finishedAt && <span className="text-ax-muted"> · {t("took", { time: took(r.startedAt, r.finishedAt) })}</span>}</Fact>
       </dl>
@@ -188,6 +189,25 @@ export function RunDetail({ id }: { id: string }) {
   );
 }
 
+/** Quem pediu de fora e, se veio do link, a forma de dar um novo endereço de acompanhamento. */
+function Requester({ r, onError }: { r: Run; onError: (e: unknown) => void }) {
+  const t = useTranslations("flow.runs");
+  const me = useMe();
+  const locale = useLocale();
+  const [url, setUrl] = useState<string | null>(null);
+  async function renew() {
+    if (!confirm(t("newTrackConfirm"))) return;
+    try { setUrl(`${location.origin}/${locale}/track/${(await api.post<{ token: string }>(`flows/instances/${r.id}/tracking`, {})).token}`); } catch (e) { onError(e); }
+  }
+  return <><Fact label={t("startedBy")}>
+    {r.startedBy}{r.requesterCompany && ` · ${r.requesterCompany}`}
+    <span className="block text-xs text-ax-muted">{[r.requesterEmail, r.origin !== "team" && t(`origin.${r.origin}`)].filter(Boolean).join(" · ")}</span>
+    {r.origin === "link" && canSeeInsights(me.role) && !me.support && !url && <button type="button" className="mt-1 text-xs text-ax-accent hover:underline" onClick={renew}>{t("newTrack")}</button>}
+  </Fact>
+    {url && <div className="order-last col-span-full"><Fact label={t("newTrackReady")}><CopyLine value={url} /></Fact></div>}
+  </>;
+}
+
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return <div className="min-w-0"><dt className="text-xs text-ax-muted">{label}</dt><dd className="mt-0.5 break-words">{children}</dd></div>;
 }
@@ -199,7 +219,7 @@ function JobItem({ j, ticketId, process }: { j: RunJob; ticketId: string | null;
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const at = (iso: string) => format.dateTime(new Date(iso), { dateStyle: "short", timeStyle: "short" });
-  const owner = j.assigneeName ?? (j.assigneeRole ? tr(j.assigneeRole) : null);
+  const owner = j.external ? t("requester") : j.assigneeName ?? (j.assigneeRole ? tr(j.assigneeRole) : null);
   return (
     <li className="px-5 py-3.5 text-sm">
       <p className="flex flex-wrap items-center gap-x-3"><span className="font-medium">{j.nodeName ?? t(`kind.${j.kind}`)}</span><span className="text-ax-muted">{t(`kind.${j.kind}`)}</span></p>
@@ -255,7 +275,8 @@ function StepDetail({ s }: { s: RunStep }) {
     if (d.timedOut === true) lines.push(t("timedOut"));
     if (d.timedOut === false) lines.push(t("arrived"));
     if (Array.isArray(d.changed)) lines.push(d.changed.length ? t("changed", { n: d.changed.length }) : t("unchanged"));
-    if (typeof d.recipients === "number") lines.push(t("notified", { n: d.recipients }));
+    if (d.message) lines.push(t("toldRequester"));
+    if (typeof d.recipients === "number" && !(d.message && !d.recipients)) lines.push(t("notified", { n: d.recipients }));
     if (d.recordId) lines.push(t(d.event === "updated" ? "recordUpdated" : "recordCreated", { n: Number(d.number) }));
     if (d.messageId && !d.decision) lines.push(t("commented"));
     if (typeof d.status === "number") lines.push(t("delivered", { endpoint: str("endpoint"), status: d.status }));
@@ -263,7 +284,7 @@ function StepDetail({ s }: { s: RunStep }) {
     if (["approved", "rejected", "expired", "no_change"].includes(decision)) lines.push(t(`decision.${decision as "approved"}`));
     if (str("outcome") && str("outcome") !== "done") lines.push(t("outcome", { value: str("label") || str("outcome") }));
   }
-  if (s.actorName) lines.push(t("by", { name: s.actorName }));
+  if (d.external) lines.push(t("byRequester")); else if (s.actorName) lines.push(t("by", { name: s.actorName }));
   return <>
     {lines.length > 0 && <p className="mt-0.5 text-ax-muted">{lines.join(" · ")}</p>}
     {(str("comment") || str("reason")) && <p className="mt-1 whitespace-pre-wrap rounded-ax-sm bg-ax-bg px-3 py-2">{str("comment") || str("reason")}</p>}

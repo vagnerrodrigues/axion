@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactN
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { usePortalAi } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, PriorityBadge, StatusBadge } from "@/components/desk/ui";
+import { CaseRows, type CaseRow, type OpenProcess } from "@/components/requests/Requests";
 import { FieldInput, readAnswers } from "@/components/itsm/Catalog";
 import { AxionLogo } from "@/components/shell/AxionLogo";
 import { LocaleSegment } from "@/components/shell/Sidebar";
@@ -35,9 +36,9 @@ export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, childre
   const tas = useTranslations("assistant");
   const pathname = usePathname();
   const nav = [
-    { href: "/portal", label: t("nav.tickets"), active: pathname === "/portal" || pathname.startsWith("/portal/tickets") },
+    { href: "/portal", label: t("nav.tickets"), active: pathname === "/portal" || pathname.startsWith("/portal/tickets") || (pathname.startsWith("/portal/requests") && !pathname.startsWith("/portal/requests/new")) },
     { href: "/portal/new", label: t("nav.new"), active: pathname.startsWith("/portal/new") },
-    { href: "/portal/catalog", label: t("nav.catalog"), active: pathname.startsWith("/portal/catalog") },
+    { href: "/portal/catalog", label: t("nav.catalog"), active: pathname.startsWith("/portal/catalog") || pathname.startsWith("/portal/requests/new") },
   ];
   return (
     <div className="min-h-screen">
@@ -79,12 +80,14 @@ export function PortalHome() {
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const [rows, setRows] = useState<PortalRow[] | null>(null);
+  const [cases, setCases] = useState<CaseRow[]>([]);
   const [company, setCompany] = useState<string | null>(null);
   useEffect(() => {
     let a = true;
     const load = () => api.get<PortalRow[]>("portal/tickets").then((r) => a && setRows(r), () => a && setRows((p) => p ?? []));
     void load();
     addEventListener(DATA_CHANGED, load);
+    api.get<CaseRow[]>("portal/cases").then((r) => a && setCases(r), () => {});
     api.get<{ contact: { clientName: string } | null }>("portal/me").then((r) => a && setCompany(r.contact?.clientName ?? null), () => {});
     return () => { a = false; removeEventListener(DATA_CHANGED, load); };
   }, []);
@@ -96,7 +99,8 @@ export function PortalHome() {
         {t("home.title")}
       </Title>
       {company && <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("home.company", { name: company })}</p>}
-      {!rows ? <Empty>{t("loading")}</Empty> : rows.length === 0 ? (
+      {cases.length > 0 && <CaseRows rows={cases} />}
+      {!rows ? <Empty>{t("loading")}</Empty> : rows.length === 0 ? cases.length === 0 && (
         <div className={card}><EmptyState icon={LayoutGrid} title={t("home.empty")} body={t("home.emptyBody")} /></div>
       ) : (
         <div className="space-y-8">
@@ -303,13 +307,15 @@ export function PortalCatalog() {
   const t = useTranslations("portal");
   const router = useRouter();
   const [items, setItems] = useState<PortalItem[] | null>(null);
+  const [processes, setProcesses] = useState<OpenProcess[]>([]);
   const [open, setOpen] = useState<PortalItem | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let a = true;
-    api.get<PortalItem[]>("portal/catalog").then((r) => a && setItems(r), () => a && setItems([]));
+    // Processos antes dos serviços: a tela só aparece com os dois.
+    Promise.all([api.get<OpenProcess[]>("portal/processes").catch(() => []), api.get<PortalItem[]>("portal/catalog").catch(() => [])]).then(([p, r]) => { if (a) { setProcesses(p); setItems(r); } });
     return () => { a = false; };
   }, []);
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -345,10 +351,17 @@ export function PortalCatalog() {
           </div>
         </form>
       )}
-      {!items ? <Empty>{t("loading")}</Empty> : items.length === 0 ? (
+      {!items ? <Empty>{t("loading")}</Empty> : items.length + processes.length === 0 ? (
         <div className={card}><EmptyState icon={LayoutGrid} title={t("catalog.empty")} body={t("catalog.emptyBody")} /></div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {processes.map((p) => (
+            <div key={p.id} className={`${card} flex flex-col gap-3 p-5`}>
+              <h2 className="font-semibold">{p.name}</h2>
+              {p.description && <p className="text-sm text-ax-muted">{p.description}</p>}
+              <div className="mt-auto"><Link className={`${btn} inline-block`} href={`/portal/requests/new/${p.id}`}>{t("catalog.request")}</Link></div>
+            </div>
+          ))}
           {items.map((it) => (
             <div key={it.id} className={`${card} flex flex-col gap-3 p-5`}>
               <h2 className="font-semibold">{it.name}</h2>

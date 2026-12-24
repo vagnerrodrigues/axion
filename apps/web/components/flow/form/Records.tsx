@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, ArrowLeft, ClipboardPen, Clock3, Database, Download, Pencil, PencilRuler } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, ClipboardPen, Clock3, Database, Download, Pencil, PencilRuler, Share2 } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
@@ -15,7 +15,7 @@ import { formsApi, type FormInfo, type RecordDetail, type RecordList, type Recor
 import { Pending, useActionError, useResource } from "../common";
 import { RunList } from "../Runs";
 import { ChangesView, DataView, FormFields, useForm, useValue } from "./FormFields";
-import { FormStatusPill } from "./Library";
+import { FormStatusPill, UseForm } from "./Library";
 
 const back = "-mt-3 mb-5 inline-flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text";
 const TABS = ["records", "requests", "archived"] as const;
@@ -30,13 +30,14 @@ export function FormPage({ id }: { id: string }) {
   const design = f.can.design && !me.support;
   return (
     <Page title={<span className="flex flex-wrap items-center gap-3">{f.name}{f.status !== "active" && <FormStatusPill s={f.status} />}</span>} actions={<>
+      {design && f.flowId && <Link href={`/processes/${f.flowId}`} className={`${ghostBtn} inline-flex items-center gap-2`}><Share2 aria-hidden className="size-4" />{t("openToClients")}</Link>}
       {design && <Link href={`/forms/${id}/edit`} className={`${ghostBtn} inline-flex items-center gap-2`}><PencilRuler aria-hidden className="size-4" />{t("editForm")}</Link>}
       {f.status === "active" && f.spec?.keepRecords && !me.support && <Link href={`/forms/${id}/new`} className={`${btn} inline-flex items-center gap-2`}><ClipboardPen aria-hidden className="size-4" />{t("fill")}</Link>}</>}>
       <Link href="/forms" className={back}><ArrowLeft aria-hidden className="size-4" />{t("back")}</Link>
       {f.description && <p className="mb-2 max-w-3xl text-sm text-ax-muted">{f.description}</p>}
       {f.spec?.approver && <p className="mb-5 text-sm text-ax-muted"><ApprovedBy f={f} /></p>}
       {f.status === "active" && f.spec?.keepRecords ? <Records f={f} /> : <>
-        <p className="mb-5 max-w-3xl text-sm text-ax-muted">{t(f.spec ? "libraryOnly" : "notPublished")}</p>
+        {f.spec && design ? <UseForm f={f} /> : <p className="mb-5 max-w-3xl text-sm text-ax-muted">{t(f.spec ? "libraryOnly" : "notPublished")}</p>}
         {f.spec && <section className={`${card} max-w-3xl p-5 sm:p-6`} inert><FormFields fields={f.spec.fields} value={{}} set={() => {}} errors={new Map()} currency={f.currency} disabled /></section>}</>}
     </Page>
   );

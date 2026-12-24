@@ -44,7 +44,7 @@ export function Properties({ modeler: m, el, kind: flowKind, dir, labels, issues
   const fromWebhook = svc(m, "elementRegistry").filter((e) => e.businessObject.$type === "bpmn:StartEvent" && e.businessObject.trigger === "webhook.received").length > 0;
   const process = flowKind === "process";
   // Dados do caso para inserir em textos, com o caminho que o motor lê.
-  const tokens = process ? [{ path: "case.title", label: t("caseTokens.title") }, { path: "case.number", label: t("caseTokens.number") }, { path: "starter.name", label: t("caseTokens.starter") },
+  const tokens = process ? [{ path: "case.title", label: t("caseTokens.title") }, { path: "case.number", label: t("caseTokens.number") }, { path: "starter.name", label: t("caseTokens.starter") }, { path: "starter.company", label: t("caseTokens.company") },
     ...allFields(m).filter((f) => f.type !== "table").map((f) => ({ path: `data.${f.key}${isRef(f) ? ".name" : ""}`, label: f.label }))] : null;
   return (
     <IsProcess value={process}><CaseTokens value={tokens}><FromWebhook value={fromWebhook}><div className="grid gap-4">

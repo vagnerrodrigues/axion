@@ -28,11 +28,14 @@ export interface Flow extends Omit<FlowRow, "running" | "failed" | "completed" |
 }
 export interface FlowTemplate { key: string; name: string; description: string }
 
+/** De onde veio o pedido: a equipe, o portal do cliente ou um link público. */
+export type Origin = "team" | "portal" | "link";
+export interface FlowAccess { portal: boolean; link: boolean; linkKey: string | null; showSteps: boolean; message: string | null; active: boolean; issues: FlowIssue[] }
 export type WaitKind = "action" | "timer" | "task" | "message" | "approval";
 /** Onde o caso está: etapa, com quem, desde quando e até quando. */
-export interface Waiting { name: string | null; kind: WaitKind; nodeId: string; since: string; dueAt: string | null; owner: string | null; role: Role | null }
+export interface Waiting { name: string | null; kind: WaitKind; nodeId: string; since: string; dueAt: string | null; owner: string | null; role: Role | null; external: boolean }
 export interface RunRow {
-  id: string; kind: FlowKind; number: number | null; title: string | null; startedBy: string | null; flowId: string; flowName: string; version: number; status: RunStatus; triggerType: string;
+  id: string; kind: FlowKind; number: number | null; title: string | null; startedBy: string | null; origin: Origin; requesterCompany: string | null; flowId: string; flowName: string; version: number; status: RunStatus; triggerType: string;
   ticketId: string | null; ticketNumber: number | null; ticketSubject: string | null; error: string | null; startedAt: string; finishedAt: string | null;
   waitingOn: Waiting[] | null;
 }
@@ -42,7 +45,7 @@ export interface RunStep {
 }
 export interface RunJob {
   id: string; nodeId: string; nodeName: string | null; kind: WaitKind; taskType: string | null; status: "queued" | "running" | "waiting" | "failed"; attempts: number;
-  runAfter: string | null; dueAt: string | null; overdueAt: string | null; assigneeRole: Role | null; assigneeName: string | null; messageName: string | null; error: string | null; createdAt: string;
+  runAfter: string | null; dueAt: string | null; overdueAt: string | null; assigneeRole: Role | null; external: boolean; assigneeName: string | null; messageName: string | null; error: string | null; createdAt: string;
 }
 /** Pessoa e empresa guardam o nome da época em que foram escolhidas. */
 export type CaseData = Record<string, unknown>;
@@ -52,12 +55,12 @@ export interface FormError { field: string; code: "required" | "invalid" | "min"
 /** Registro que o caso criou ou propõe mudar; `changes` enquanto a mudança espera. */
 export type Changes = Record<string, [unknown, unknown]>;
 export interface CaseRecord { id: string; formId: string; number: number; title: string; change: boolean; changes: Changes | null }
-export interface Run extends Omit<RunRow, "waitingOn">, Collected { record: CaseRecord | null; xml: string; steps: RunStep[]; jobs: RunJob[] }
+export interface Run extends Omit<RunRow, "waitingOn">, Collected { requesterEmail: string | null; record: CaseRecord | null; xml: string; steps: RunStep[]; jobs: RunJob[] }
 export interface Runs { items: RunRow[]; nextBefore: string | null }
 
 export interface FlowTask {
   id: string; kind: FlowKind; caseNumber: number | null; caseTitle: string | null; hasForm: boolean; instanceId: string; flowId: string; flowName: string; name: string | null; instructions: string | null; outcomes: { key: string; label: string; commentRequired?: boolean }[] | null;
-  assigneeId: string | null; assigneeTeamId: string | null; assigneeName: string | null; assigneeRole: Role | null; dueAt: string | null; overdueAt: string | null; createdAt: string;
+  assigneeId: string | null; assigneeTeamId: string | null; assigneeName: string | null; assigneeRole: Role | null; /** Espera quem pediu, que não é da equipe. */ external: boolean; origin: Origin; dueAt: string | null; overdueAt: string | null; createdAt: string;
   ticketId: string | null; ticketNumber: number | null; ticketSubject: string | null; canComplete: boolean; canReassign: boolean;
   /** O desenho não deixa quem pediu decidir esta etapa. */
   ownRequest: boolean; answer: string | null; finishedAt: string | null;
@@ -72,7 +75,7 @@ export interface ProcessStat {
   id: string; name: string; status: FlowStatus; open: number; late: number; failed: number; started: number; completed: number; avg: number | null; prevCompleted: number; prevAvg: number | null;
   slowest: { nodeId: string; name: string | null; share: number; open: number } | null;
 }
-export interface ProcessInsights extends ProcessStat { version: number; xml: string; steps: StepStat[]; owners: { name: string | null; role: Role | null; team: boolean; open: number; late: number; oldest: string }[] }
+export interface ProcessInsights extends ProcessStat { version: number; xml: string; steps: StepStat[]; owners: { name: string | null; role: Role | null; team: boolean; external: boolean; open: number; late: number; oldest: string }[] }
 
 /** Proposta de uma etapa de IA, esperando (ou já com) a decisão de uma pessoa. */
 export interface FlowProposal {

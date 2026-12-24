@@ -112,6 +112,22 @@ export function approvalXml(o: { name: string; formId: string; version: number; 
 const recordTitleKey = (fields: FormField[]) => fields.find((f) => f.type === "text")?.key;
 
 /** Pontos de partida da biblioteca. */
+/** Ponto de partida de um processo que começa por um formulário da biblioteca: pedir, atender, fim. */
+export function processXml(o: { name: string; formId: string; version: number; fields: FormField[]; locale: FlowLocale }): string {
+  const t = pick(o.locale);
+  const first = recordTitleKey(o.fields);
+  return buildBpmn({
+    id: "axion_process", name: o.name,
+    lanes: [{ id: "LaneStarter", name: t("Solicitante", "Requester", "Solicitante"), rows: 1, assignee: "starter" }, { id: "LaneTeam", name: t("Atendimento", "Fulfilment", "Atención"), rows: 1, assignee: "coordinator" }],
+    nodes: [
+      { id: "Start", kind: "start", at: [0, 0], trigger: "form.submitted", name: o.name, config: { title: first ? `{{data.${first}}}` : "", form: o.fields, library: { formId: o.formId, version: o.version } } },
+      { id: "Do", kind: "task", at: [1, 1], name: t("Atender a solicitação", "Handle the request", "Atender la solicitud"), config: { assignee: "lane" } },
+      { id: "End", kind: "end", at: [2, 1], name: t("Fim", "End", "Fin") },
+    ],
+    flows: [{ from: "Start", to: "Do" }, { from: "Do", to: "End" }],
+  });
+}
+
 export const FORM_TEMPLATES = ["blank", "supplier", "equipment", "expense"] as const;
 export type FormTemplateKey = (typeof FORM_TEMPLATES)[number];
 export function formTemplate(key: FormTemplateKey, locale: FlowLocale): { name: string; description: string; spec: FormSpec } {

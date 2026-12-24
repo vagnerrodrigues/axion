@@ -87,6 +87,19 @@ describe("biblioteca de formulários", () => {
     expect(f.spec.fields.at(-1).key).toBe("serie");
   });
 
+  it("formulário publicado vira o início de um processo novo", async () => {
+    const A = await signup("Forms P"), B = await signup("Forms Q");
+    const draft = (await post(A.auth, "forms", { name: "Visita técnica" }).expect(201)).body;
+    await post(A.auth, "flows", { formId: draft.id }).expect(404); // rascunho ainda não serve
+    const id = await make(A, { name: "Pedido de acesso", spec: { fields: [{ key: "cnpj", label: "CNPJ", type: "text", required: true }], keepRecords: false } });
+    await post(B.auth, "flows", { formId: id }).expect(404);
+    const f = (await post(A.auth, "flows", { formId: id, locale: "pt-BR" }).expect(201)).body;
+    expect(await get(A.auth, `flows/${f.id}`)).toMatchObject({ name: "Pedido de acesso", kind: "process", status: "draft", issues: [] });
+    await post(A.auth, `flows/${f.id}/publish`, { rev: f.rev }).expect(200);
+    expect((await post(A.auth, `flows/${f.id}/start`, { data: { cnpj: "12.345.678/0001-90" } }).expect(201)).body.title).toBe("12.345.678/0001-90");
+    expect((await get(A.auth, `forms/${id}`)).usedBy).toMatchObject([{ kind: "flow", id: f.id, name: "Pedido de acesso" }]);
+  });
+
   it("cadastro sem aprovação: grava, busca, corrige com histórico, não repete, arquiva e exporta", async () => {
     const A = await signup("Forms C");
     const tech = await member(A, "technician"), other = await member(A, "technician");

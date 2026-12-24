@@ -18,7 +18,7 @@ export interface StepStat {
   /** Parte do tempo total do processo gasta nesta etapa, contando o que ainda espera: a maior é o gargalo. */
   share: number;
 }
-export interface OwnerStat { name: string | null; role: Role | null; team: boolean; open: number; late: number; oldest: string }
+export interface OwnerStat { name: string | null; role: Role | null; team: boolean; external: boolean; open: number; late: number; oldest: string }
 interface Totals { flowId: string; open: number; late: number; failed: number; started: number; completed: number; avg: number | null; prevCompleted: number; prevAvg: number | null }
 
 const OPEN = sql`('queued', 'running', 'waiting', 'failed')`;
@@ -51,12 +51,12 @@ export class FlowInsights extends ItsmBase {
       const only = sql`AND i.flow_id = ${id}`;
       const [totals, steps] = [await this.totals(tx, days, only), await this.steps(tx, days, only)];
       const owners = (await tx.execute(sql`
-        SELECT coalesce(p.name, t.name) AS name, j.assignee_role AS role, (t.id IS NOT NULL) AS team, count(*)::int AS open,
+        SELECT coalesce(p.name, t.name) AS name, j.assignee_role AS role, (t.id IS NOT NULL) AS team, j.external, count(*)::int AS open,
           (count(*) FILTER (WHERE j.due_at < now()))::int AS late, min(j.created_at) AS oldest
         FROM flow_jobs j JOIN flow_instances i ON i.tenant_id = j.tenant_id AND i.id = j.instance_id
           LEFT JOIN identities p ON p.id = j.assignee_id LEFT JOIN teams t ON t.tenant_id = j.tenant_id AND t.id = j.assignee_team_id
         WHERE j.kind = 'task' AND j.status = 'waiting' ${only}
-        GROUP BY j.assignee_id, j.assignee_team_id, j.assignee_role, p.name, t.name, t.id ORDER BY late DESC, open DESC, oldest LIMIT 50`)) as unknown as (Omit<OwnerStat, "oldest"> & { oldest: string | Date })[];
+        GROUP BY j.external, j.assignee_id, j.assignee_team_id, j.assignee_role, p.name, t.name, t.id ORDER BY late DESC, open DESC, oldest LIMIT 50`)) as unknown as (Omit<OwnerStat, "oldest"> & { oldest: string | Date })[];
       const list = steps.get(id) ?? [];
       return { ...f, days, ...one(totals.get(id)), slowest: worst(list), steps: list, owners: owners.map((o) => ({ ...o, oldest: iso(o.oldest)! })) };
     });

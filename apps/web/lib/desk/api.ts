@@ -6,10 +6,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+type Init = { credentials: RequestCredentials; headers: Record<string, string> };
+async function request<T>(init: Init, method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/v1/${path}`, { ...API_INIT, method, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${API_URL}/v1/${path}`, { ...init, method, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, "network", null);
   }
@@ -19,19 +20,19 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
-export const api = {
-  get: <T,>(p: string) => request<T>("GET", p),
-  post: <T,>(p: string, b: unknown) => request<T>("POST", p, b),
-  patch: <T,>(p: string, b: unknown) => request<T>("PATCH", p, b),
-  put: <T,>(p: string, b: unknown) => request<T>("PUT", p, b),
-  del: (p: string) => request<void>("DELETE", p),
+const client = (init: Init) => ({
+  get: <T,>(p: string) => request<T>(init, "GET", p),
+  post: <T,>(p: string, b: unknown) => request<T>(init, "POST", p, b),
+  patch: <T,>(p: string, b: unknown) => request<T>(init, "PATCH", p, b),
+  put: <T,>(p: string, b: unknown) => request<T>(init, "PUT", p, b),
+  del: (p: string) => request<void>(init, "DELETE", p),
   /** Envia um arquivo como corpo bruto (anexos). */
   upload: async <T,>(p: string, file: File): Promise<T> => {
     let res: Response;
     try {
       res = await fetch(`${API_URL}/v1/${p}`, {
-        ...API_INIT, method: "POST", body: file,
-        headers: { ...API_INIT.headers, "Content-Type": "application/octet-stream", "x-file-type": file.type || "application/octet-stream" },
+        ...init, method: "POST", body: file,
+        headers: { ...init.headers, "Content-Type": "application/octet-stream", "x-file-type": file.type || "application/octet-stream" },
       });
     } catch {
       throw new ApiError(0, "network", null);
@@ -41,7 +42,11 @@ export const api = {
     return data as T;
   },
   url: (p: string) => `${API_URL}/v1/${p}`,
-};
+});
+
+export const api = client(API_INIT);
+/** Páginas abertas a quem não tem conta: a sessão de quem por acaso está logado não vai junto. */
+export const publicApi = client({ credentials: "omit", headers: { "Content-Type": "application/json" } });
 
 export type Priority = "critical" | "high" | "medium" | "low";
 export type Status = "new" | "open" | "pending_customer" | "pending_vendor" | "on_hold" | "resolved" | "closed" | "cancelled";
