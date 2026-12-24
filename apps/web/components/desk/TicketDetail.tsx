@@ -234,7 +234,7 @@ function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onR
   const toArticle = async () => {
     notify("success", t("actions.articleWorking"));
     try { router.push(`/knowledge/${(await api.post<{ id: string }>(`tickets/${ticket.id}/kb-draft`, {})).id}`); }
-    catch (e) { notify("error", t(e instanceof ApiError && e.code === "ai_disabled" ? "actions.articleAiOff" : e instanceof ApiError && e.code === "ai_quota" ? "actions.articleQuota" : "actions.articleError")); }
+    catch (e) { notify("error", t(e instanceof ApiError && e.code === "ai_disabled" ? "actions.articleAiOff" : e instanceof ApiError && e.code === "ai_unavailable" ? "actions.articleAiDown" : e instanceof ApiError && e.code === "ai_quota" ? "actions.articleQuota" : "actions.articleError")); }
   };
 
   return (

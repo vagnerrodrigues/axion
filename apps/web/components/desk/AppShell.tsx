@@ -58,7 +58,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isPortal) return;
     let alive = true;
-    api.get<AiStatus>(ROUTES.portal.status).then((s) => alive && setPortalAi(s.enabled), () => alive && setPortalAi(false));
+    api.get<AiStatus>(ROUTES.portal.status).then((s) => alive && setPortalAi(s.enabled && s.available), () => alive && setPortalAi(false));
     return () => { alive = false; };
   }, [isPortal]);
 

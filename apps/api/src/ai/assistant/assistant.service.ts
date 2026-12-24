@@ -1,4 +1,4 @@
-import { Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { aiApprovals, aiConversations, aiMessages, aiRuns, identities, tenants, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../../audit/audit.service.js";
@@ -15,6 +15,7 @@ import { AssistantTools } from "./tools.js";
 const HISTORY_MESSAGES = 30;
 const HISTORY_CHARS = 60_000;
 const MAX_REFS = 15;
+const WARM_MS = 30_000;
 
 type Message = typeof aiMessages.$inferSelect;
 type Approval = typeof aiApprovals.$inferSelect;
@@ -43,7 +44,10 @@ export function trimHistory(rows: { role: "user" | "assistant"; content: string 
 }
 
 @Injectable()
-export class AssistantService {
+export class AssistantService implements OnApplicationBootstrap, OnApplicationShutdown {
+  private warmTimer?: NodeJS.Timeout;
+  private warm = false;
+  private stopped = false;
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly audit: AuditService,
@@ -52,6 +56,31 @@ export class AssistantService {
     private readonly tools: AssistantTools,
     private readonly portalTools: PortalTools,
   ) {}
+
+  /**
+   * Modelo próprio lê as instruções uma vez e reaproveita. Lê antes da primeira pergunta (e de novo se ele reiniciar),
+   * para a espera não cair em quem perguntar primeiro.
+   */
+  onApplicationBootstrap() {
+    if (!this.gateway.needsWarmUp) return;
+    // Uma leitura por vez: em CPU ela pode passar de um minuto, e o próximo giro só é marcado quando esta termina.
+    const tick = async () => {
+      if (!(await this.gateway.available())) this.warm = false;
+      else if (!this.warm) this.warm = await this.warmUp();
+      if (this.stopped) return;
+      this.warmTimer = setTimeout(() => void tick(), WARM_MS);
+      this.warmTimer.unref();
+    };
+    void tick();
+  }
+  onApplicationShutdown() { this.stopped = true; clearTimeout(this.warmTimer); }
+
+  /** Só instruções e lista de ferramentas: nenhum dado de organização entra aqui. */
+  private async warmUp() {
+    const nobody = { tenantId: "", identityId: "", ip: null };
+    return (await this.gateway.warmUp(PORTAL_SYSTEM, this.portalTools.toolbox({ ...nobody, role: "requester" }).specs))
+      && this.gateway.warmUp(ASSISTANT_SYSTEM, this.tools.toolbox({ ...nobody, role: "admin" }).specs);
+  }
 
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
@@ -98,8 +127,8 @@ export class AssistantService {
   }
 
   /** Confere permissão e limite, grava a pergunta e monta o contexto. Erro aqui ainda sai como HTTP normal. */
-  prepare(ctx: TenantCtx, input: SendInput): Promise<Turn> {
-    if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
+  async prepare(ctx: TenantCtx, input: SendInput): Promise<Turn> {
+    await this.ai.assertAvailable();
     return this.tx(ctx, async (tx) => {
       await this.ai.assertAllowed(tx, ctx);
       const conv = input.conversationId

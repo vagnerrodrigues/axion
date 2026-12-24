@@ -488,7 +488,8 @@
       "suggestionTip": "Todo con borde discontinuo es una propuesta de la IA y solo vale cuando alguien la aplica. La categoría puede guardarse sola cuando la confianza es alta.",
       "current": "actual: {value}",
       "triaging": "Analizando el ticket…",
-      "autoApplied": "Aplicada por la IA ({value} de confianza)"
+      "autoApplied": "Aplicada por la IA ({value} de confianza)",
+      "unavailable": "La IA no está disponible en este momento. Inténtelo de nuevo en unos instantes."
     },
     "cockpit": {
       "hello": "¡Hola, {name}!",
@@ -698,7 +699,8 @@
         "articleWorking": "Redactando el borrador del artículo…",
         "articleAiOff": "La IA no está activada para esta organización.",
         "articleQuota": "Se alcanzó el límite diario de la IA.",
-        "articleError": "No se pudo crear el artículo. Inténtelo de nuevo."
+        "articleError": "No se pudo crear el artículo. Inténtelo de nuevo.",
+        "articleAiDown": "La IA no está disponible en este momento. Inténtelo de nuevo en unos instantes."
       },
       "history": {
         "role": {
@@ -2046,7 +2048,7 @@
     "history": "Conversaciones anteriores",
     "close": "Cerrar asistente",
     "you": "Usted",
-    "demo": "Modo de demostración: los datos son reales, pero solo se reconocen pedidos simples. Para conversar libremente, el administrador del servidor debe configurar la clave de la IA.",
+    "demo": "Modo de demostración: los datos son reales, pero solo se reconocen pedidos simples. Para conversar libremente, el administrador del servidor debe activar el modelo de IA de la plataforma.",
     "emptyTitle": "¿Qué quiere saber?",
     "emptyBody": "Pregunte con sus palabras sobre tickets, empresas, horas, contratos y SLA. También puedo preparar tickets y cambios para que usted los confirme. Solo respondo sobre soporte y la operación.",
     "suggestions": {
@@ -2087,7 +2089,8 @@
       "network": "La conexión se cortó antes del final de la respuesta. Inténtelo de nuevo.",
       "trial_expired": "El período de prueba terminó.",
       "failed": "No se pudo completar. Inténtelo de nuevo.",
-      "ai_person_quota": "Alcanzó el límite de preguntas de hoy. Si lo necesita, abra un ticket en el portal."
+      "ai_person_quota": "Alcanzó el límite de preguntas de hoy. Si lo necesita, abra un ticket en el portal.",
+      "ai_unavailable": "La IA no está disponible en este momento. Su mensaje no se perdió: inténtelo de nuevo en unos instantes."
     },
     "tools": {
       "operations_overview": "panel de la operación",
@@ -2199,8 +2202,9 @@
       "state": {
         "on": "Activada",
         "demo": "Demostración",
-        "off": "Desactivada: falta configurar la clave en el servidor",
-        "module": "Desactivada para su organización"
+        "off": "Apagada: falta configurar el modelo en el servidor",
+        "module": "Desactivada para su organización",
+        "down": "No disponible: el modelo no responde"
       },
       "model": "Modelo: {model}",
       "daily": "Uso en las últimas 24 h",
@@ -2222,7 +2226,11 @@
       "api_500": "Error interno del proveedor de IA",
       "api_529": "Proveedor de IA sobrecargado",
       "other": "Código del error: {code}",
-      "unknown": "Motivo no informado"
+      "unknown": "Motivo no informado",
+      "local_timeout": "El modelo tardó demasiado en responder",
+      "local_unreachable": "El servidor del modelo no respondió",
+      "local_interrupted": "La respuesta del modelo se cortó",
+      "api_error": "El servidor del modelo falló al responder"
     },
     "areas": {
       "tickets": "Tickets",

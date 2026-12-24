@@ -56,8 +56,8 @@ export class PortalAssistantController extends AssistantRoutes {
   constructor(svc: AssistantService, private readonly ai: AiService) { super(svc); }
 
   @Get("status") async status(@Ctx() c: TenantCtx) {
-    const { enabled, moduleEnabled, provider } = await this.ai.tenantStatus(c);
-    return { enabled, moduleEnabled, provider };
+    const { enabled, moduleEnabled, provider, available } = await this.ai.tenantStatus(c);
+    return { enabled, moduleEnabled, provider, available };
   }
   @Post("proposals/:id/approve") @HttpCode(200) approve(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.decide(c, id, true); }
   @Post("proposals/:id/reject") @HttpCode(200) reject(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.decide(c, id, false); }

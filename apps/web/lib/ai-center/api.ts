@@ -13,7 +13,7 @@ export const isSkill = (k: string): k is SkillKey => (SKILL_KEYS as readonly str
 export const AREAS = ["tickets", "customers", "team", "itsm", "finance", "ops"] as const;
 
 export interface Overview {
-  status: { enabled: boolean; moduleEnabled: boolean; provider: "anthropic" | "mock" | "off"; model: string | null };
+  status: { enabled: boolean; moduleEnabled: boolean; available: boolean; provider: "local" | "anthropic" | "mock" | "off"; model: string | null };
   demo: boolean; days: number;
   today: { used: number; limit: number };
   totals: { runs: number; succeeded: number; failed: number; refused: number; inputTokens: number; outputTokens: number; avgLatencyMs: number | null; people: number };

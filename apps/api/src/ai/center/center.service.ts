@@ -39,6 +39,7 @@ export class AiCenterService {
   private scope(col: SQL) { return this.demo ? sql`${col} = 'mock'` : sql`${col} <> 'mock'`; }
 
   async overview(ctx: TenantCtx, days: number) {
+    const available = await this.gateway.available();
     return this.tx(ctx, async (tx) => {
       const rows = async (q: SQL) => (await tx.execute(q)) as unknown as Row[];
       const one = async (q: SQL) => (await rows(q))[0] ?? {};
@@ -73,7 +74,7 @@ export class AiCenterService {
         WHERE ${inScope} GROUP BY r.model ORDER BY n DESC LIMIT 5`);
 
       return {
-        status: { ...this.ai.status(), enabled: this.gateway.enabled && usage.moduleEnabled, moduleEnabled: usage.moduleEnabled },
+        status: { ...this.ai.status(), enabled: this.gateway.enabled && usage.moduleEnabled, moduleEnabled: usage.moduleEnabled, available },
         demo: this.demo, days,
         today: { used: usage.used, limit: usage.limit },
         totals: {

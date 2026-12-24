@@ -33,7 +33,7 @@ function Panels({ d }: { d: Data }) {
   const problems = d.totals.failed + d.totals.refused;
   const compact = (n: number) => format.number(n, { notation: "compact", maximumFractionDigits: 1 });
   const date = (day: string) => new Date(`${day}T00:00:00Z`);
-  const state = d.status.provider === "off" ? "off" : !d.status.moduleEnabled ? "module" : d.demo ? "demo" : "on";
+  const state = d.status.provider === "off" ? "off" : !d.status.moduleEnabled ? "module" : d.demo ? "demo" : !d.status.available ? "down" : "on";
   const used = Math.min(1, d.today.limit ? d.today.used / d.today.limit : 1);
 
   return (

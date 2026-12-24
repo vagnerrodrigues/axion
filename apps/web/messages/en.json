@@ -488,7 +488,8 @@
       "suggestionTip": "Anything with a dashed border is an AI proposal and only counts once someone applies it. The category can be saved automatically when confidence is high.",
       "current": "current: {value}",
       "triaging": "Analyzing the ticket…",
-      "autoApplied": "Applied by AI ({value} confidence)"
+      "autoApplied": "Applied by AI ({value} confidence)",
+      "unavailable": "The AI is unavailable right now. Try again in a moment."
     },
     "cockpit": {
       "hello": "Hello, {name}!",
@@ -698,7 +699,8 @@
         "articleWorking": "Writing the article draft…",
         "articleAiOff": "AI is not enabled for this organization.",
         "articleQuota": "The daily AI limit has been reached.",
-        "articleError": "Couldn't create the article. Try again."
+        "articleError": "Couldn't create the article. Try again.",
+        "articleAiDown": "The AI is unavailable right now. Try again in a moment."
       },
       "history": {
         "role": {
@@ -2046,7 +2048,7 @@
     "history": "Past conversations",
     "close": "Close assistant",
     "you": "You",
-    "demo": "Demo mode: the data is real, but only simple requests are recognized. To chat freely, the server administrator needs to set up the AI key.",
+    "demo": "Demo mode: the data is real, but only simple requests are recognized. To chat freely, the server administrator needs to turn on the platform AI model.",
     "emptyTitle": "What would you like to know?",
     "emptyBody": "Ask in your own words about tickets, companies, hours, contracts and SLA. I can also prepare tickets and changes for you to confirm. I only answer about support and operations.",
     "suggestions": {
@@ -2087,7 +2089,8 @@
       "network": "The connection dropped before the response finished. Please try again.",
       "trial_expired": "The trial period has ended.",
       "failed": "Could not complete the request. Please try again.",
-      "ai_person_quota": "You have reached today's question limit. If you need to, open a ticket in the portal."
+      "ai_person_quota": "You have reached today's question limit. If you need to, open a ticket in the portal.",
+      "ai_unavailable": "The AI is unavailable right now. Your message was not lost: try again in a moment."
     },
     "tools": {
       "operations_overview": "operations dashboard",
@@ -2199,8 +2202,9 @@
       "state": {
         "on": "On",
         "demo": "Demo",
-        "off": "Off: the server key is not configured",
-        "module": "Off for your organization"
+        "off": "Off: the model is not configured on the server",
+        "module": "Off for your organization",
+        "down": "Unavailable: the model is not responding"
       },
       "model": "Model: {model}",
       "daily": "Usage in the last 24 h",
@@ -2222,7 +2226,11 @@
       "api_500": "Internal error at the AI provider",
       "api_529": "AI provider overloaded",
       "other": "Error code: {code}",
-      "unknown": "Reason not provided"
+      "unknown": "Reason not provided",
+      "local_timeout": "The model took too long to respond",
+      "local_unreachable": "The model server did not respond",
+      "local_interrupted": "The model response was cut off",
+      "api_error": "The model server failed to respond"
     },
     "areas": {
       "tickets": "Tickets",

@@ -59,7 +59,13 @@ export class AiService {
   async tenantStatus(ctx: TenantCtx) {
     const lim = await this.tx(ctx, (tx) => tenantLimits(tx, ctx.tenantId));
     const base = this.status();
-    return { ...base, enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai };
+    return { ...base, enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, available: await this.gateway.available() };
+  }
+
+  /** Desligada e fora do ar são avisos diferentes: o segundo passa sozinho, e nada é gravado nem consumido. */
+  async assertAvailable() {
+    if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
+    if (!(await this.gateway.available())) throw new ServiceUnavailableException({ code: "ai_unavailable" });
   }
 
   /** Consumo das últimas 24 h contra o limite diário da organização. */
@@ -122,7 +128,7 @@ export class AiService {
    */
   async proposeForFlow(tenantId: string, ticketId: string, step: { instruction: string; allow: ProposalField[]; flowId: string; flowName: string; instanceId: string; nodeId: string },
     link: (tx: Tx, r: { approvalId: string | null; runId: string; summary: string }) => Promise<void>) {
-    if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
+    await this.assertAvailable();
     const ctx = this.systemCtx(tenantId);
     const input = await this.tx(ctx, async (tx) => {
       await this.assertAllowed(tx, ctx);
@@ -183,7 +189,7 @@ export class AiService {
 
   /** Roda a triagem. auto = na abertura, sem pessoa pedindo. A chamada ao modelo fica fora da transação para não segurar conexão. */
   async triageTicket(ctx: TenantCtx, ticketId: string, auto = false) {
-    if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
+    await this.assertAvailable();
     const input = await this.tx(ctx, async (tx) => {
       await this.assertAllowed(tx, ctx);
       const [t] = await tx.select({ subject: tickets.subject, description: tickets.description, clientOrgId: tickets.clientOrgId,

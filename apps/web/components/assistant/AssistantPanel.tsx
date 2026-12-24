@@ -12,7 +12,7 @@ import { api, ApiError } from "@/lib/desk/api";
 import { ProposalCard } from "./ProposalCard";
 
 const MAX_CHARS = 4000;
-const ERRORS = ["ai_quota", "ai_person_quota", "ai_disabled", "module_disabled", "network", "trial_expired"] as const;
+const ERRORS = ["ai_quota", "ai_person_quota", "ai_disabled", "ai_unavailable", "module_disabled", "network", "trial_expired"] as const;
 type ErrorKey = (typeof ERRORS)[number] | "failed";
 const errorKey = (code: string): ErrorKey => (ERRORS as readonly string[]).includes(code) ? (code as ErrorKey) : "failed";
 

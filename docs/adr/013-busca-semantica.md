@@ -9,8 +9,8 @@ era preciso escolher quem transforma texto em vetor. Opções levadas ao Vagner:
 
 ## Decisão
 1. **BGE-M3 (licença MIT, 1024 dimensões, multilíngue) servido pelo llama.cpp**, no serviço `embeddings` do compose.
-   Artigos e perguntas não saem do servidor para indexar ou buscar. O que a IA usa para responder continua indo
-   para a Anthropic, como antes. O Ollama foi descartado pelo tamanho da imagem (8,6 GB).
+   Artigos e perguntas não saem do servidor para indexar ou buscar. Com o modelo próprio (ADR-015), a resposta também
+   é gerada sem sair para terceiros. O Ollama foi descartado pelo tamanho da imagem (8,6 GB).
 2. **Fila por gatilho.** `kb_index` tem um registro por artigo publicado, criado por gatilho em `kb_articles`: tela,
    rascunho da IA e seed entram igual. Editar ou arquivar apaga os trechos antigos na mesma transação.
 3. **Busca híbrida.** Sentido e palavras rodam juntos e são unidos pela posição (RRF). Código de erro e nome de

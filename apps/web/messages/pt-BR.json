@@ -488,7 +488,8 @@
       "suggestionTip": "Tudo com borda tracejada é proposta da IA e só vale quando alguém aplica. A categoria pode ser gravada sozinha quando a confiança é alta.",
       "current": "atual: {value}",
       "triaging": "Analisando o chamado…",
-      "autoApplied": "Aplicada pela IA ({value} de confiança)"
+      "autoApplied": "Aplicada pela IA ({value} de confiança)",
+      "unavailable": "A IA está fora do ar no momento. Tente de novo em instantes."
     },
     "cockpit": {
       "hello": "Olá, {name}!",
@@ -698,7 +699,8 @@
         "articleWorking": "Escrevendo o rascunho do artigo…",
         "articleAiOff": "A IA não está ligada para esta organização.",
         "articleQuota": "O limite diário da IA foi atingido.",
-        "articleError": "Não foi possível criar o artigo. Tente de novo."
+        "articleError": "Não foi possível criar o artigo. Tente de novo.",
+        "articleAiDown": "A IA está fora do ar no momento. Tente de novo em instantes."
       },
       "history": {
         "role": {
@@ -2046,7 +2048,7 @@
     "history": "Conversas anteriores",
     "close": "Fechar assistente",
     "you": "Você",
-    "demo": "Modo de demonstração: os dados são reais, mas só pedidos simples são reconhecidos. Para conversar livremente, o administrador do servidor precisa configurar a chave da IA.",
+    "demo": "Modo de demonstração: os dados são reais, mas só pedidos simples são reconhecidos. Para conversar livremente, o administrador do servidor precisa ligar o modelo de IA da plataforma.",
     "emptyTitle": "O que você quer saber?",
     "emptyBody": "Pergunte com suas palavras sobre chamados, empresas, horas, contratos e SLA. Também posso preparar chamados e alterações para você confirmar. Só respondo sobre suporte e a operação.",
     "suggestions": {
@@ -2087,7 +2089,8 @@
       "network": "A conexão caiu antes do fim da resposta. Tente de novo.",
       "trial_expired": "O período de teste terminou.",
       "failed": "Não foi possível concluir. Tente de novo.",
-      "ai_person_quota": "Você atingiu o limite de perguntas de hoje. Se precisar, abra um chamado pelo portal."
+      "ai_person_quota": "Você atingiu o limite de perguntas de hoje. Se precisar, abra um chamado pelo portal.",
+      "ai_unavailable": "A IA está fora do ar no momento. Sua mensagem não se perdeu: tente de novo em instantes."
     },
     "tools": {
       "operations_overview": "painel da operação",
@@ -2199,8 +2202,9 @@
       "state": {
         "on": "Ligada",
         "demo": "Demonstração",
-        "off": "Desligada: falta configurar a chave no servidor",
-        "module": "Desligada para a sua organização"
+        "off": "Desligada: falta configurar o modelo no servidor",
+        "module": "Desligada para a sua organização",
+        "down": "Fora do ar: o modelo não está respondendo"
       },
       "model": "Modelo: {model}",
       "daily": "Uso nas últimas 24 h",
@@ -2222,7 +2226,11 @@
       "api_500": "Erro interno do provedor da IA",
       "api_529": "Provedor da IA sobrecarregado",
       "other": "Código do erro: {code}",
-      "unknown": "Motivo não informado"
+      "unknown": "Motivo não informado",
+      "local_timeout": "O modelo demorou demais para responder",
+      "local_unreachable": "O servidor do modelo não respondeu",
+      "local_interrupted": "A resposta do modelo foi cortada",
+      "api_error": "O servidor do modelo falhou ao responder"
     },
     "areas": {
       "tickets": "Chamados",

@@ -92,8 +92,14 @@ services:
       APP_VERSION: ${APP_VERSION:-}
       # Cadastro público: approval (pedido aprovado no Console), open ou closed.
       SIGNUP_MODE: ${SIGNUP_MODE:-approval}
-      # IA (ADR-010). Sem chave e sem AI_PROVIDER, a IA fica desligada.
+      # IA (ADR-015): modelo próprio em AI_LOCAL_URL, em qualquer host. Sem ele e sem AI_PROVIDER, fica desligada.
       AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_LOCAL_URL: ${AI_LOCAL_URL:-}
+      AI_LOCAL_MODEL: ${AI_LOCAL_MODEL:-S5-nano}
+      AI_LOCAL_API_KEY: ${AI_LOCAL_API_KEY:-}
+      AI_LOCAL_CONTEXT: ${AI_LOCAL_CONTEXT:-16384}
+      AI_LOCAL_TIMEOUT_SEC: ${AI_LOCAL_TIMEOUT_SEC:-180}
+      # Provedor externo: só com AI_PROVIDER=anthropic escrito.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-claude-opus-5-5}
       AI_EFFORT: ${AI_EFFORT:-low}
@@ -134,6 +140,28 @@ services:
     environment: { LLAMA_CACHE: /models, HF_HOME: /models }
     mem_limit: ${EMBEDDINGS_MEMORY:-2g}
     volumes: [models:/models]
+
+  # Modelo de conversa da plataforma (ADR-015). Opcional: só sobe com COMPOSE_PROFILES=llm (CPU) ou llm-gpu no .env.prod.
+  # Os dois atendem em http://llm:8080. Sem porta publicada: só a API fala com ele. Em outra máquina, ver docs/deploy.md.
+  llm: &llm
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:51eedc876589a6ac3f0d99b62aa37a538250801c3045e9fdf344cd3c3bdd63fe
+    profiles: ["llm"]
+    restart: unless-stopped
+    # --ctx-size é dividido por --parallel: 2 conversas de 16384 tokens (AI_LOCAL_CONTEXT). Mudou um, mude o outro.
+    command:
+      ["--hf-repo", "${LLM_MODEL:-maritaca-ai/S5-nano-GGUF:Q4_K_M}", "--no-mmproj", "--alias", "${AI_LOCAL_MODEL:-S5-nano}", "--jinja",
+       "--ctx-size", "${LLM_CTX:-32768}", "--parallel", "${LLM_PARALLEL:-2}", "--cache-ram", "2048", "--threads", "${LLM_THREADS:-6}"]
+    environment: { LLAMA_CACHE: /models, HF_HOME: /models }
+    mem_limit: ${LLM_MEMORY:-7g}
+    volumes: [models:/models]
+
+  # O mesmo modelo na placa NVIDIA (driver 570 ou mais novo). Camadas que não cabem na placa ficam na CPU.
+  llm-gpu:
+    <<: *llm
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:c6ad467a2ce52c369a72e9f81140c0ebfd725b176f1351dfdb247d8d96d79f47
+    profiles: ["llm-gpu"]
+    gpus: all
+    networks: { default: { aliases: [llm] } }
 
   # Opcional (perfil "pool"): concentra as conexões quando houver várias réplicas da API ou
   # workers. Modo transaction é compatível com withContext (set_config(..., true) vive na transação).

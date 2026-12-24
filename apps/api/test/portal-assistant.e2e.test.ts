@@ -128,7 +128,7 @@ describe("Assistente no portal do cliente", () => {
     await post(ana, "ai/assistant/messages", { message: "oi" }).expect(403);
     await request(http).get("/v1/portal/assistant/conversations").set(staff).expect(403);
     const st = await request(http).get("/v1/portal/assistant/status").set(ana).expect(200);
-    expect(st.body).toEqual({ enabled: true, moduleEnabled: true, provider: "mock" });
+    expect(st.body).toEqual({ enabled: true, moduleEnabled: true, provider: "mock", available: true });
     const { conversationId } = await say(ana, "meus chamados");
     await request(http).get(`/v1/portal/assistant/conversations/${conversationId}`).set(bruno).expect(404);
     await request(http).get(`/v1/portal/assistant/conversations/${conversationId}`).set(ana).expect(200);
