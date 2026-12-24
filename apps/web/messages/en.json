@@ -249,7 +249,8 @@
         "governance": "Governance",
         "system": "System",
         "itsm": "ITSM",
-        "ops": "Ops"
+        "ops": "Ops",
+        "flow": "AXION Flow"
       },
       "close": "Close menu",
       "catalog": "Catalog",
@@ -260,7 +261,10 @@
       "observability": "Observability",
       "aiCenter": "AI Center",
       "knowledge": "Knowledge",
-      "flows": "Flows"
+      "flows": "Flows",
+      "flowTasks": "Tasks",
+      "flowRuns": "Runs",
+      "flowWebhooks": "Webhooks"
     },
     "priority": {
       "critical": "Critical",
@@ -2460,16 +2464,9 @@
   },
   "flow": {
     "title": "Flows",
-    "lead": "Automate support: what happens on its own when a ticket opens, changes, gets a reply or nears its deadline.",
     "moduleOff": "The flows module is turned off for this organization. Ask the platform operator to turn it on.",
     "notFound": "Not found. It may have been removed.",
     "loadError": "Could not load. Check your connection and refresh the page.",
-    "tabs": {
-      "flows": "Flows",
-      "runs": "Runs",
-      "tasks": "Tasks",
-      "webhooks": "Webhooks"
-    },
     "status": {
       "draft": "Draft",
       "active": "Active",
@@ -2533,7 +2530,10 @@
       "version": "Version {n}",
       "current": "live",
       "restore": "Copy to draft",
-      "restored": "Version {n} copied to the draft. Publish to make it live."
+      "restored": "Version {n} copied to the draft. Publish to make it live.",
+      "edit": "Edit flow",
+      "drawing": "Diagram",
+      "drawingLabel": "Diagram of the flow {name}"
     },
     "runs": {
       "flow": "Flow",
@@ -2645,7 +2645,6 @@
       "rejected": "Proposal rejected."
     },
     "webhooks": {
-      "lead": "Systems your flows can call. Each delivery is signed with the endpoint's secret, so the other side can check it came from AXION.",
       "forbidden": "Only administrators and managers can set up webhooks.",
       "name": "Name",
       "namePlaceholder": "E.g. Finance ERP",
@@ -2738,6 +2737,322 @@
       "approval_pending": "The ticket is awaiting approval and cannot change now.",
       "encryption_unavailable": "The server has no encryption key (APP_ENCRYPTION_KEY).",
       "validation_failed": "Check the fields and try again."
+    },
+    "editor": {
+      "title": "Flow editor",
+      "forbidden": "Only administrators and managers can design flows.",
+      "drawError": "Could not open the diagram.",
+      "back": "Back to the flow",
+      "leaveConfirm": "Leave without saving your changes?",
+      "unsaved": "Unsaved changes",
+      "draftSaved": "Draft saved, not published yet",
+      "live": "Same as the live version",
+      "undo": "Undo",
+      "redo": "Redo",
+      "fit": "Fit to screen",
+      "more": "More options",
+      "import": "Import BPMN",
+      "export": "Download BPMN",
+      "importError": "This file does not open as BPMN with a diagram.",
+      "save": "Save",
+      "saved": "Draft saved.",
+      "publish": "Publish",
+      "published": "Version {n} published and active.",
+      "fixFirst": "Fix what is missing before publishing",
+      "conflict": "Someone else saved this flow while you were editing. Download your BPMN, reload the page and import it again.",
+      "canvas": "Drawing area",
+      "properties": "Properties",
+      "palette": "Flow items",
+      "paletteHint": "Drag onto the diagram, or click to place after the selected item.",
+      "append": "Next step",
+      "connect": "Connect to another item",
+      "remove": "Delete",
+      "approveOption": "Approve",
+      "rejectOption": "Reject",
+      "unnamed": "Unnamed",
+      "missing": "Missing before publishing",
+      "missingLead": "Click a problem to go to it.",
+      "ready": "Ready to publish",
+      "readyLead": "Select an item in the diagram to set it up.",
+      "choose": "Choose",
+      "gone": "Record removed",
+      "insert": "Insert ticket data",
+      "unit": "Unit",
+      "units": {
+        "M": "minutes",
+        "H": "hours",
+        "D": "days"
+      },
+      "name": "Name",
+      "pathName": "Path name",
+      "waitFor": "Wait for",
+      "anyHint": "None checked means any.",
+      "keep": "Don't change",
+      "yes": "Yes",
+      "no": "No",
+      "nobody": "Nobody",
+      "none": "None",
+      "groups": {
+        "events": "Start and end",
+        "people": "People",
+        "paths": "Decisions and paths",
+        "waits": "Waits",
+        "actions": "Automatic actions"
+      },
+      "items": {
+        "start": {
+          "name": "Start",
+          "hint": "What triggers the flow. Only one per diagram."
+        },
+        "end": {
+          "name": "End",
+          "hint": "Where a path ends."
+        },
+        "task": {
+          "name": "Task",
+          "hint": "A person does it and completes it, with an optional deadline."
+        },
+        "approval": {
+          "name": "Approval",
+          "hint": "A person chooses to approve or reject."
+        },
+        "update": {
+          "name": "Change ticket",
+          "hint": "Changes status, priority, team, category or tags."
+        },
+        "assign": {
+          "name": "Assign",
+          "hint": "Assigns the ticket to a person or to whoever has the lightest load."
+        },
+        "comment": {
+          "name": "Comment",
+          "hint": "Writes on the ticket, for the team or the customer."
+        },
+        "notify": {
+          "name": "Notify",
+          "hint": "Sends a notice to people on the team."
+        },
+        "ai": {
+          "name": "AI proposes",
+          "hint": "The AI suggests and a person approves before it applies."
+        },
+        "webhook": {
+          "name": "Call a system",
+          "hint": "Sends the ticket data to another system."
+        },
+        "xor": {
+          "name": "Decision",
+          "hint": "Follows a single path, based on a condition."
+        },
+        "and": {
+          "name": "In parallel",
+          "hint": "Opens several paths at once, or waits for all of them."
+        },
+        "timer": {
+          "name": "Wait for time",
+          "hint": "Pauses the flow for minutes, hours or days."
+        },
+        "event": {
+          "name": "Wait for event",
+          "hint": "Waits for the customer to reply or the ticket to change, with a time limit."
+        }
+      },
+      "kinds": {
+        "start": "Start",
+        "end": "End",
+        "person": "Task for a person",
+        "action": "Automatic action",
+        "xor": "Decision",
+        "and": "Parallel paths",
+        "timer": "Wait for time",
+        "event": "Wait for event",
+        "flow": "Path",
+        "other": "Unsupported item"
+      },
+      "kindHints": {
+        "start": "When the flow runs, and for which tickets.",
+        "end": "The path ends here.",
+        "person": "The flow waits for the person to finish.",
+        "action": "Runs on its own and moves on.",
+        "xor": "Follows the first path whose condition holds.",
+        "and": "With several exits it opens them all. With several entries it waits for them all.",
+        "timer": "The clock runs continuously, even outside business hours.",
+        "event": "Always on the same ticket.",
+        "flow": "Connects one step to the next.",
+        "other": "AXION cannot run this item. Replace it with one from the sidebar."
+      },
+      "start": {
+        "when": "Starts when",
+        "from": "Previous status",
+        "to": "New status",
+        "fields": "Fields that count",
+        "messageFrom": "Message from",
+        "visibility": "Message type",
+        "sla": "Which deadline",
+        "minutesBefore": "Minutes before the deadline",
+        "minutesHint": "From 5 to 10,080 (7 days).",
+        "filter": "Only for some tickets",
+        "filterHint": "With nothing checked, it applies to all.",
+        "condition": "Extra condition"
+      },
+      "from": {
+        "customer": "Customer",
+        "staff": "Team",
+        "any": "Anyone"
+      },
+      "visibility": {
+        "public": "Public, the customer sees it",
+        "internal": "Internal, team only",
+        "any": "Any"
+      },
+      "slaKind": {
+        "resolution": "Resolution",
+        "first_response": "First response",
+        "any": "Either"
+      },
+      "ticketFields": {
+        "status": "Status",
+        "priority": "Priority",
+        "type": "Type",
+        "assigneeId": "Assignee",
+        "teamId": "Team",
+        "categoryId": "Category",
+        "clientOrgId": "Company",
+        "vip": "VIP customer",
+        "breached": "Resolution SLA breached"
+      },
+      "tokens": {
+        "number": "Number",
+        "subject": "Subject",
+        "clientName": "Company",
+        "contactName": "Requester",
+        "assigneeName": "Assignee",
+        "teamName": "Team",
+        "categoryName": "Category",
+        "priority": "Priority (code)",
+        "status": "Status (code)"
+      },
+      "person": {
+        "who": "Who does it",
+        "ticketAssignee": "The ticket's assignee",
+        "anyRole": "Any {role}",
+        "instructions": "Instructions",
+        "outcomes": "Response options",
+        "outcomesHint": "They become buttons for the person and can decide the next path. With none, there is just \"Complete\".",
+        "option": "Option {n}",
+        "newOption": "Option {n}",
+        "addOption": "Add option",
+        "removeOption": "Remove {name}",
+        "due": "Task deadline",
+        "dueHint": "Leave blank for no deadline.",
+        "businessHours": "Count business hours only",
+        "onOverdue": "If overdue",
+        "overdueNotify": "Notify the person and managers",
+        "overdueEscalate": "Notify and hand over to managers"
+      },
+      "actions": {
+        "ticket_update": "Change the ticket",
+        "ticket_assign": "Assign the ticket",
+        "ticket_comment": "Comment on the ticket",
+        "notify": "Notify people",
+        "ai_propose": "Ask the AI for a proposal",
+        "webhook": "Call another system (webhook)"
+      },
+      "action": {
+        "what": "What to do",
+        "tags": "Add tags",
+        "tagsHint": "Separated by commas.",
+        "assignHow": "To whom",
+        "leastBusy": "Whoever has the fewest tickets on the team",
+        "person": "A specific person",
+        "who": "Person",
+        "noTeams": "Add a team in Settings to use this option.",
+        "commentTo": "Who sees it",
+        "body": "Message",
+        "to": "Who receives it",
+        "title": "Notice title",
+        "bodyOptional": "Detail (optional)",
+        "instruction": "What the AI should propose",
+        "instructionHint": "E.g. write the first reply and ask only for what is missing.",
+        "allow": "It may propose",
+        "aiApproval": "Nothing applies until a person approves on the ticket. Add a decision after this step to handle rejection.",
+        "endpoint": "Destination system",
+        "endpointHint": "Receives the ticket data and the results of previous steps.",
+        "noEndpoints": "Add an endpoint in Flows > Webhooks."
+      },
+      "recipients": {
+        "assignee": "The ticket's assignee",
+        "team": "The ticket's team",
+        "coordinators": "Coordinators",
+        "managers": "Managers"
+      },
+      "aiFields": {
+        "reply": "Reply to the customer",
+        "priority": "Priority",
+        "type": "Type",
+        "category": "Category"
+      },
+      "aiDecisions": {
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "no_change": "Nothing to change",
+        "expired": "Expired"
+      },
+      "events": {
+        "customer_replied": "Customer replied",
+        "ticket_resolved": "Ticket resolved or closed",
+        "ticket_status_changed": "Status changed",
+        "ticket_updated": "Another field changed"
+      },
+      "event": {
+        "what": "Wait until",
+        "timeout": "Give up after",
+        "timeoutHint": "After this time the flow moves on anyway. Leave blank to wait indefinitely."
+      },
+      "gateway": {
+        "needTwo": "Connect this decision to two or more steps to set the conditions.",
+        "hint": "One path must be the default: the flow takes it when no condition holds.",
+        "path": "{name} → {target}",
+        "default": "Default path",
+        "when": "Take this path when"
+      },
+      "condition": {
+        "expression": "Condition",
+        "expressionHint": "Advanced expression, edited as text.",
+        "join": "How to combine",
+        "all": "All must hold",
+        "any": "Any one is enough",
+        "field": "Field",
+        "operator": "Comparison",
+        "value": "Value",
+        "is": "is",
+        "isNot": "is not",
+        "add": "Add condition",
+        "remove": "Remove condition",
+        "answer": "Answer to \"{name}\"",
+        "aiDecision": "Proposal from \"{name}\"",
+        "wait": "Wait \"{name}\"",
+        "timedOut": "timed out",
+        "arrived": "happened"
+      }
+    },
+    "screens": {
+      "flows": {
+        "title": "Flows",
+        "lead": "Automate support: what happens on its own when a ticket opens, changes, gets a reply or nears its deadline."
+      },
+      "runs": {
+        "title": "Runs",
+        "lead": "What each flow did, which step it is on and where it stopped."
+      },
+      "tasks": {
+        "title": "Tasks",
+        "lead": "Flow steps waiting for you or your team."
+      },
+      "webhooks": {
+        "title": "Webhooks",
+        "lead": "Systems your flows can call. Each delivery is signed with the endpoint's secret, so the other side can check it came from AXION."
+      }
     }
   }
 }

@@ -47,7 +47,6 @@ function Endpoints({ readOnly }: { readOnly: boolean }) {
   }
   return (
     <>
-      <p className="mb-4 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
       {secret && (
         <section role="status" className="mb-6 rounded-ax border border-ax-accent/50 bg-ax-accent/10 p-4 text-sm">
           <p className="font-medium">{t("secretTitle", { name: secret.name })}</p><p className="mt-1 text-ax-muted">{t("secretLead")}</p>

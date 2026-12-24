@@ -249,7 +249,8 @@
         "governance": "Gobernanza",
         "system": "Sistema",
         "itsm": "ITSM",
-        "ops": "Ops"
+        "ops": "Ops",
+        "flow": "AXION Flow"
       },
       "close": "Cerrar menú",
       "catalog": "Catálogo",
@@ -260,7 +261,10 @@
       "observability": "Observabilidad",
       "aiCenter": "Central de IA",
       "knowledge": "Conocimiento",
-      "flows": "Flujos"
+      "flows": "Flujos",
+      "flowTasks": "Tareas",
+      "flowRuns": "Ejecuciones",
+      "flowWebhooks": "Webhooks"
     },
     "priority": {
       "critical": "Crítica",
@@ -2460,16 +2464,9 @@
   },
   "flow": {
     "title": "Flujos",
-    "lead": "Automatice la atención: lo que ocurre solo cuando un ticket se abre, cambia, recibe respuesta o se acerca al plazo.",
     "moduleOff": "El módulo de flujos está desactivado para esta organización. Pida al operador de la plataforma que lo active.",
     "notFound": "No encontrado. Es posible que se haya eliminado.",
     "loadError": "No se pudo cargar. Verifique la conexión y actualice la página.",
-    "tabs": {
-      "flows": "Flujos",
-      "runs": "Ejecuciones",
-      "tasks": "Tareas",
-      "webhooks": "Webhooks"
-    },
     "status": {
       "draft": "Borrador",
       "active": "Activo",
@@ -2533,7 +2530,10 @@
       "version": "Versión {n}",
       "current": "activa",
       "restore": "Copiar al borrador",
-      "restored": "Versión {n} copiada al borrador. Publíquela para que se aplique."
+      "restored": "Versión {n} copiada al borrador. Publíquela para que se aplique.",
+      "edit": "Editar flujo",
+      "drawing": "Diagrama",
+      "drawingLabel": "Diagrama del flujo {name}"
     },
     "runs": {
       "flow": "Flujo",
@@ -2645,7 +2645,6 @@
       "rejected": "Propuesta rechazada."
     },
     "webhooks": {
-      "lead": "Sistemas que los flujos pueden llamar. Cada envío va firmado con el secreto del destino, para que el otro lado verifique que viene de AXION.",
       "forbidden": "Solo administradores y gestores configuran webhooks.",
       "name": "Nombre",
       "namePlaceholder": "Ej.: ERP financiero",
@@ -2738,6 +2737,322 @@
       "approval_pending": "El ticket espera aprobación y no puede cambiar ahora.",
       "encryption_unavailable": "El servidor no tiene la clave de cifrado (APP_ENCRYPTION_KEY).",
       "validation_failed": "Revise los campos e intente de nuevo."
+    },
+    "editor": {
+      "title": "Editor del flujo",
+      "forbidden": "Solo administradores y gestores diseñan flujos.",
+      "drawError": "No se pudo abrir el diagrama.",
+      "back": "Volver al flujo",
+      "leaveConfirm": "¿Salir sin guardar los cambios?",
+      "unsaved": "Cambios sin guardar",
+      "draftSaved": "Borrador guardado, aún no publicado",
+      "live": "Igual a la versión activa",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "fit": "Ver todo",
+      "more": "Más opciones",
+      "import": "Importar BPMN",
+      "export": "Descargar BPMN",
+      "importError": "Este archivo no se abre como BPMN con diagrama.",
+      "save": "Guardar",
+      "saved": "Borrador guardado.",
+      "publish": "Publicar",
+      "published": "Versión {n} publicada y activa.",
+      "fixFirst": "Resuelva lo que falta antes de publicar",
+      "conflict": "Otra persona guardó este flujo mientras usted editaba. Descargue su BPMN, recargue la página e impórtelo de nuevo.",
+      "canvas": "Área del diagrama",
+      "properties": "Propiedades",
+      "palette": "Elementos del flujo",
+      "paletteHint": "Arrastre al diagrama o haga clic para colocar después del elemento seleccionado.",
+      "append": "Siguiente paso",
+      "connect": "Conectar con otro elemento",
+      "remove": "Eliminar",
+      "approveOption": "Aprobar",
+      "rejectOption": "Rechazar",
+      "unnamed": "Sin nombre",
+      "missing": "Falta para publicar",
+      "missingLead": "Haga clic en un problema para ir a él.",
+      "ready": "Listo para publicar",
+      "readyLead": "Seleccione un elemento del diagrama para configurarlo.",
+      "choose": "Elija",
+      "gone": "Registro eliminado",
+      "insert": "Insertar dato del ticket",
+      "unit": "Unidad",
+      "units": {
+        "M": "minutos",
+        "H": "horas",
+        "D": "días"
+      },
+      "name": "Nombre",
+      "pathName": "Nombre del camino",
+      "waitFor": "Esperar",
+      "anyHint": "Ninguno marcado vale para cualquiera.",
+      "keep": "No cambiar",
+      "yes": "Sí",
+      "no": "No",
+      "nobody": "Nadie",
+      "none": "Ninguna",
+      "groups": {
+        "events": "Inicio y fin",
+        "people": "Personas",
+        "paths": "Decisiones y caminos",
+        "waits": "Esperas",
+        "actions": "Acciones automáticas"
+      },
+      "items": {
+        "start": {
+          "name": "Inicio",
+          "hint": "Lo que dispara el flujo. Solo uno por diagrama."
+        },
+        "end": {
+          "name": "Fin",
+          "hint": "Donde termina un camino."
+        },
+        "task": {
+          "name": "Tarea",
+          "hint": "Una persona la hace y la completa, con plazo opcional."
+        },
+        "approval": {
+          "name": "Aprobación",
+          "hint": "Una persona elige entre aprobar y rechazar."
+        },
+        "update": {
+          "name": "Modificar ticket",
+          "hint": "Cambia estado, prioridad, equipo, categoría o etiquetas."
+        },
+        "assign": {
+          "name": "Asignar",
+          "hint": "Asigna el ticket a una persona o a quien tiene menos carga."
+        },
+        "comment": {
+          "name": "Comentar",
+          "hint": "Escribe en el ticket, para el equipo o para el cliente."
+        },
+        "notify": {
+          "name": "Avisar",
+          "hint": "Envía un aviso a personas del equipo."
+        },
+        "ai": {
+          "name": "IA propone",
+          "hint": "La IA sugiere y una persona aprueba antes de que se aplique."
+        },
+        "webhook": {
+          "name": "Llamar a un sistema",
+          "hint": "Envía los datos del ticket a otro sistema."
+        },
+        "xor": {
+          "name": "Decisión",
+          "hint": "Sigue un solo camino, según la condición."
+        },
+        "and": {
+          "name": "En paralelo",
+          "hint": "Abre varios caminos a la vez, o espera que lleguen todos."
+        },
+        "timer": {
+          "name": "Esperar tiempo",
+          "hint": "Detiene el flujo por minutos, horas o días."
+        },
+        "event": {
+          "name": "Esperar evento",
+          "hint": "Espera que el cliente responda o el ticket cambie, con límite de tiempo."
+        }
+      },
+      "kinds": {
+        "start": "Inicio",
+        "end": "Fin",
+        "person": "Tarea de una persona",
+        "action": "Acción automática",
+        "xor": "Decisión",
+        "and": "Caminos en paralelo",
+        "timer": "Esperar tiempo",
+        "event": "Esperar evento",
+        "flow": "Camino",
+        "other": "Elemento no compatible"
+      },
+      "kindHints": {
+        "start": "Cuándo y para qué tickets se ejecuta el flujo.",
+        "end": "El camino termina aquí.",
+        "person": "El flujo espera a que la persona termine.",
+        "action": "Se ejecuta sola y sigue adelante.",
+        "xor": "Sigue el primer camino cuya condición se cumpla.",
+        "and": "Con varias salidas, las abre todas. Con varias entradas, las espera todas.",
+        "timer": "El reloj corre sin parar, incluso fuera del horario laboral.",
+        "event": "Siempre del mismo ticket.",
+        "flow": "Conecta un paso con el siguiente.",
+        "other": "AXION no ejecuta este elemento. Reemplácelo por uno de la barra lateral."
+      },
+      "start": {
+        "when": "Empieza cuando",
+        "from": "Estado anterior",
+        "to": "Nuevo estado",
+        "fields": "Campos que cuentan",
+        "messageFrom": "Mensaje de",
+        "visibility": "Tipo de mensaje",
+        "sla": "Qué plazo",
+        "minutesBefore": "Minutos antes del plazo",
+        "minutesHint": "De 5 a 10.080 (7 días).",
+        "filter": "Solo para algunos tickets",
+        "filterHint": "Sin nada marcado, vale para todos.",
+        "condition": "Condición adicional"
+      },
+      "from": {
+        "customer": "Cliente",
+        "staff": "Equipo",
+        "any": "Cualquiera"
+      },
+      "visibility": {
+        "public": "Pública, el cliente la ve",
+        "internal": "Interna, solo el equipo",
+        "any": "Cualquiera"
+      },
+      "slaKind": {
+        "resolution": "Solución",
+        "first_response": "Primera respuesta",
+        "any": "Cualquiera"
+      },
+      "ticketFields": {
+        "status": "Estado",
+        "priority": "Prioridad",
+        "type": "Tipo",
+        "assigneeId": "Responsable",
+        "teamId": "Equipo",
+        "categoryId": "Categoría",
+        "clientOrgId": "Empresa",
+        "vip": "Cliente VIP",
+        "breached": "SLA de solución vencido"
+      },
+      "tokens": {
+        "number": "Número",
+        "subject": "Asunto",
+        "clientName": "Empresa",
+        "contactName": "Solicitante",
+        "assigneeName": "Responsable",
+        "teamName": "Equipo",
+        "categoryName": "Categoría",
+        "priority": "Prioridad (código)",
+        "status": "Estado (código)"
+      },
+      "person": {
+        "who": "Quién la hace",
+        "ticketAssignee": "Responsable del ticket",
+        "anyRole": "Cualquier {role}",
+        "instructions": "Instrucciones",
+        "outcomes": "Opciones de respuesta",
+        "outcomesHint": "Se vuelven botones para la persona y pueden decidir el camino siguiente. Sin opciones, solo está \"Completar\".",
+        "option": "Opción {n}",
+        "newOption": "Opción {n}",
+        "addOption": "Agregar opción",
+        "removeOption": "Quitar {name}",
+        "due": "Plazo de la tarea",
+        "dueHint": "En blanco, sin plazo.",
+        "businessHours": "Contar solo el horario de atención",
+        "onOverdue": "Si se atrasa",
+        "overdueNotify": "Avisar a la persona y a la gestión",
+        "overdueEscalate": "Avisar y pasar a la gestión"
+      },
+      "actions": {
+        "ticket_update": "Modificar el ticket",
+        "ticket_assign": "Asignar el ticket",
+        "ticket_comment": "Comentar en el ticket",
+        "notify": "Avisar a personas",
+        "ai_propose": "Pedir una propuesta a la IA",
+        "webhook": "Llamar a otro sistema (webhook)"
+      },
+      "action": {
+        "what": "Qué hacer",
+        "tags": "Agregar etiquetas",
+        "tagsHint": "Separadas por comas.",
+        "assignHow": "Para quién",
+        "leastBusy": "Quien tiene menos tickets en el equipo",
+        "person": "Una persona específica",
+        "who": "Persona",
+        "noTeams": "Registre un equipo en Configuración para usar esta opción.",
+        "commentTo": "Quién lo ve",
+        "body": "Mensaje",
+        "to": "Quién lo recibe",
+        "title": "Título del aviso",
+        "bodyOptional": "Detalle (opcional)",
+        "instruction": "Qué debe proponer la IA",
+        "instructionHint": "Ej.: escriba la primera respuesta y pida solo lo que falte.",
+        "allow": "Puede proponer",
+        "aiApproval": "Nada se aplica hasta que una persona apruebe en el ticket. Use una decisión después de esta etapa para tratar el rechazo.",
+        "endpoint": "Sistema de destino",
+        "endpointHint": "Recibe los datos del ticket y el resultado de las etapas anteriores.",
+        "noEndpoints": "Registre un destino en Flujos > Webhooks."
+      },
+      "recipients": {
+        "assignee": "Responsable del ticket",
+        "team": "Equipo del ticket",
+        "coordinators": "Coordinadores",
+        "managers": "Gestión"
+      },
+      "aiFields": {
+        "reply": "Respuesta al cliente",
+        "priority": "Prioridad",
+        "type": "Tipo",
+        "category": "Categoría"
+      },
+      "aiDecisions": {
+        "approved": "Aprobada",
+        "rejected": "Rechazada",
+        "no_change": "Nada que cambiar",
+        "expired": "Vencida"
+      },
+      "events": {
+        "customer_replied": "El cliente respondió",
+        "ticket_resolved": "Ticket resuelto o cerrado",
+        "ticket_status_changed": "Cambió el estado",
+        "ticket_updated": "Cambió otro campo"
+      },
+      "event": {
+        "what": "Esperar hasta",
+        "timeout": "Desistir después de",
+        "timeoutHint": "Pasado ese tiempo el flujo sigue igual. En blanco, espera sin límite."
+      },
+      "gateway": {
+        "needTwo": "Conecte esta decisión a dos o más pasos para definir las condiciones.",
+        "hint": "Uno de los caminos debe ser el predeterminado: por él sigue el flujo cuando ninguna condición se cumple.",
+        "path": "{name} → {target}",
+        "default": "Camino predeterminado",
+        "when": "Seguir por aquí cuando"
+      },
+      "condition": {
+        "expression": "Condición",
+        "expressionHint": "Expresión avanzada, editada como texto.",
+        "join": "Cómo combinar",
+        "all": "Todas deben cumplirse",
+        "any": "Basta con una",
+        "field": "Campo",
+        "operator": "Comparación",
+        "value": "Valor",
+        "is": "es",
+        "isNot": "no es",
+        "add": "Agregar condición",
+        "remove": "Quitar condición",
+        "answer": "Respuesta de \"{name}\"",
+        "aiDecision": "Propuesta de \"{name}\"",
+        "wait": "Espera \"{name}\"",
+        "timedOut": "venció el tiempo",
+        "arrived": "ocurrió"
+      }
+    },
+    "screens": {
+      "flows": {
+        "title": "Flujos",
+        "lead": "Automatice la atención: lo que ocurre solo cuando un ticket se abre, cambia, recibe respuesta o se acerca al plazo."
+      },
+      "runs": {
+        "title": "Ejecuciones",
+        "lead": "Qué hizo cada flujo, en qué paso está y dónde se detuvo."
+      },
+      "tasks": {
+        "title": "Tareas",
+        "lead": "Etapas de flujo que lo esperan a usted o a su equipo."
+      },
+      "webhooks": {
+        "title": "Webhooks",
+        "lead": "Sistemas que los flujos pueden llamar. Cada envío va firmado con el secreto del destino, para que el otro lado verifique que viene de AXION."
+      }
     }
   }
 }

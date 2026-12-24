@@ -3,37 +3,22 @@
 import { Workflow } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { useMe } from "@/components/desk/AppShell";
 import { Empty, Page } from "@/components/desk/ui";
 import { Pill } from "@/components/itsm/common";
 import { Skeleton } from "@/components/ui/primitives";
-import { Link, usePathname } from "@/i18n/navigation";
+import { usePathname } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
-import { canManageFlows, errorCode, isTrigger, splitError, took, type FlowStatus, type RunStatus } from "@/lib/flow";
+import { errorCode, isTrigger, splitError, took, type FlowIssue, type FlowStatus, type RunStatus } from "@/lib/flow";
 
-const TABS = [
-  { href: "/flows", key: "flows" }, { href: "/flows/runs", key: "runs" }, { href: "/flows/tasks", key: "tasks" }, { href: "/flows/webhooks", key: "webhooks", managers: true },
-] as const;
+const SCREENS = { "/flows/runs": "runs", "/flows/tasks": "tasks", "/flows/webhooks": "webhooks" } as const;
 
-/** Moldura das telas do Flow. Toda a equipe acompanha; desenhar e publicar é da gestão (a API também recusa). */
+/** Moldura das telas do Flow; a navegação do módulo fica no menu lateral. Desenhar e publicar é da gestão (a API também recusa). */
 export function Shell({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   const t = useTranslations("flow");
-  const me = useMe();
-  const pathname = usePathname();
+  const screen = SCREENS[usePathname() as keyof typeof SCREENS] ?? "flows";
   return (
-    <Page title={<span className="inline-flex items-center gap-2"><Workflow aria-hidden className="size-6 text-ax-accent" />{t("title")}</span>} actions={actions}>
-      <p className="-mt-3 mb-5 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
-      <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-ax-border text-sm" aria-label={t("title")}>
-        {TABS.filter((x) => !("managers" in x) || canManageFlows(me.role)).map((x) => {
-          const active = pathname === x.href;
-          return (
-            <Link key={x.href} href={x.href} aria-current={active ? "page" : undefined}
-              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 ${active ? "border-ax-accent font-medium text-ax-text" : "border-transparent text-ax-muted hover:text-ax-text"}`}>
-              {t(`tabs.${x.key}`)}
-            </Link>
-          );
-        })}
-      </nav>
+    <Page title={<span className="inline-flex items-center gap-2"><Workflow aria-hidden className="size-6 text-ax-accent" />{t(`screens.${screen}.title`)}</span>} actions={actions}>
+      <p className="-mt-3 mb-6 max-w-3xl text-sm text-ax-muted">{t(`screens.${screen}.lead`)}</p>
       {children}
     </Page>
   );
@@ -103,4 +88,9 @@ export function useTook() {
     const { unit, value } = took(from, to);
     return format.number(value, { style: "unit", unit, unitDisplay: "short" });
   };
+}
+
+export function IssueText({ i }: { i: FlowIssue }) {
+  const t = useTranslations("flow.issues");
+  return <>{t.has(i.code as "other") ? t(i.code as "other", { detail: i.detail ?? "" }) : t("other", { detail: i.detail ?? i.code })}</>;
 }

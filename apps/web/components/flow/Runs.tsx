@@ -10,6 +10,7 @@ import { Toasts, useToasts } from "@/components/desk/ticket/parts";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
 import { canManageFlows, RUN_STATUSES, type FlowRow, type Run, type RunJob, type RunRow, type Runs, type RunStatus, type RunStep } from "@/lib/flow";
+import { FlowDiagram, type Marks } from "./FlowDiagram";
 import { Pending, RunStatusPill, Shell, useActionError, useFailure, useResource, useTook, useTriggerLabel } from "./common";
 
 /** Todas as execuções da organização; os filtros moram no endereço. */
@@ -113,6 +114,10 @@ export function RunDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   if (!r) return <Page title={t("detailTitle")}><Pending error={error} /></Page>;
   const manage = canManageFlows(me.role) && !me.support;
+  const marks: Marks = {
+    ...Object.fromEntries(r.steps.filter((s) => s.nodeId && s.event !== "failed").map((s) => [s.nodeId!, "done" as const])),
+    ...Object.fromEntries(r.jobs.map((j) => [j.nodeId, j.status === "failed" ? "fail" as const : "wait" as const])),
+  };
   async function act(kind: "cancel" | "retry") {
     if (kind === "cancel" && !confirm(t("cancelConfirm"))) return;
     setBusy(true);
@@ -133,6 +138,7 @@ export function RunDetail({ id }: { id: string }) {
         <Fact label={t("version")}><Link className="hover:text-ax-accent" href={`/flows/${r.flowId}`}>{t("versionN", { n: r.version })}</Link></Fact>
         <Fact label={t("started")}>{format.dateTime(new Date(r.startedAt), { dateStyle: "short", timeStyle: "medium" })}{r.finishedAt && <span className="text-ax-muted"> · {t("took", { time: took(r.startedAt, r.finishedAt) })}</span>}</Fact>
       </dl>
+      <section className={`${card} mb-6 p-3`}><FlowDiagram xml={r.xml} marks={marks} label={r.flowName} /></section>
       {r.status === "failed" && <p role="alert" className="mb-6 rounded-ax border border-ax-danger/40 bg-ax-danger/10 px-4 py-3 text-sm">{failure(r.error)}</p>}
       {r.status === "running" && r.jobs.length > 0 && (
         <section className="mb-6"><h2 className="mb-3 font-semibold">{t("now")}</h2>
