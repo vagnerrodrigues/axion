@@ -27,7 +27,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | 7 | ITSM | catálogo de serviços com formulário e aprovação, requisições, problemas (erro conhecido, causa raiz, incidentes ligados), mudanças (risco, planos, janela com conflito, aprovação), releases | ✓ |
 | 8 | Projects | projetos, tarefas, marcos, cronograma, horas e orçamento ligados ao contrato | ○ |
 | 9 | Assets / CMDB | inventário, licenças, ciclo de vida, relacionamentos | ○ |
-| 10 | Flow Builder e Studio | editor BPMN visual ✓ (antecipado, ADR-020); processos com formulário por etapa e decisão por campo ✓ (ADR-022); raias e aprovações ○, painel de acompanhamento ○, início pelo portal ou link ○, subprocessos ○ | ▶ |
+| 10 | Flow Builder e Studio | editor BPMN visual ✓ (antecipado, ADR-020); processos com formulário por etapa e decisão por campo ✓ (ADR-022); raias, aprovações, caixa de tarefas e anexos ✓ (ADR-023), painel de acompanhamento ○, início pelo portal ou link ○, subprocessos ○ | ▶ |
 | 11 | Inteligência ampliada | Command Center, busca universal, Predict (risco de SLA), agentes configuráveis | ○ |
 | 12 | Connect + AXION.DATA | AXION.DATA: barramento de integração para qualquer ERP (conectores agnósticos, a especificar com o Vagner); WhatsApp, SSO/SAML, SCIM, marketplace. Integração direta SAP B1 fora (2026-12-19) | ○ |
 | 13 | Enterprise | Ops/AIOps, ESM, Security/Governance, billing e planos SaaS | ▶ Ops: Observabilidade com monitor da SEFAZ NF-e e página pública de status (2026-12-21) |

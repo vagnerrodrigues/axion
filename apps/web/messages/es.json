@@ -262,7 +262,7 @@
       "aiCenter": "Central de IA",
       "knowledge": "Conocimiento",
       "flows": "Automatizaciones",
-      "flowTasks": "Tareas",
+      "flowTasks": "Mis tareas",
       "flowRuns": "Seguimiento",
       "flowWebhooks": "Webhooks",
       "processes": "Procesos"
@@ -2629,7 +2629,8 @@
         "failed": "falló",
         "retried": "reintentada",
         "overdue": "pasó del plazo",
-        "cancelled": "cancelada"
+        "cancelled": "cancelada",
+        "reassigned": "reasignada"
       },
       "detail": {
         "escalated": "Escalada a la gestión",
@@ -2648,7 +2649,8 @@
           "no_change": "La IA no encontró nada que cambiar"
         },
         "outcome": "Respuesta: {value}",
-        "by": "por {name}"
+        "by": "por {name}",
+        "reassignedTo": "Pasó a {to}"
       },
       "process": "Proceso",
       "data": "Datos del caso",
@@ -2672,7 +2674,27 @@
       "completed": "Tarea completada.",
       "notYours": "Esta tarea es de otra persona.",
       "open": "Abrir tarea",
-      "view": "Ver tarea"
+      "view": "Ver tarea",
+      "doneByMe": "Completadas por mí",
+      "search": "Buscar por caso, etapa o persona",
+      "process": "Proceso",
+      "allProcesses": "Todos los procesos",
+      "overdue": "{n, plural, one {# atrasada} other {# atrasadas}}",
+      "emptyDone": "Nada completado todavía",
+      "emptyDoneBody": "Las tareas que responda quedan aquí.",
+      "noMatch": "Ninguna tarea con ese filtro.",
+      "seeCase": "Ver el caso",
+      "ownRequest": "Usted hizo este pedido, así que otra persona debe responder esta etapa.",
+      "reassign": "Reasignar",
+      "reassigned": "Tarea reasignada.",
+      "take": "Asumirla yo",
+      "reassignTo": "Pasar a...",
+      "reassignWhy": "Mensaje (opcional)",
+      "reassignSend": "Reasignar",
+      "people": "Personas",
+      "teams": "Equipos",
+      "roles": "Roles",
+      "taken": "La tarea ahora es suya."
     },
     "ticket": {
       "title": "Flujos",
@@ -2769,7 +2791,9 @@
       "ticket_required": "Esta etapa necesita un ticket. Ponga \"Abrir ticket\" antes o vincule el inicio a un ticket existente.",
       "wrong_trigger": "Un proceso empieza por un formulario y una automatización por un evento. Cambie el inicio.",
       "field_conflict": "El campo \"{detail}\" tiene otro tipo en otra etapa. Quite uno de ellos.",
-      "unknown_field": "Usa un campo que ya no existe en los formularios ({detail})."
+      "unknown_field": "Usa un campo que ya no existe en los formularios ({detail}).",
+      "lane_owner_required": "Este carril tiene una etapa sin responsable. Elija quién responde por él.",
+      "one_pool": "El archivo tiene más de un proceso. Deje solo uno por diagrama."
     },
     "failures": {
       "http": "El sistema de destino rechazó el envío (HTTP {detail}).",
@@ -2814,7 +2838,12 @@
       "validation_failed": "Revise los campos e intente de nuevo.",
       "webhook_only": "Este flujo solo empieza por el webhook.",
       "form_only": "Un proceso empieza por su formulario.",
-      "form_invalid": "Revise los campos del formulario."
+      "form_invalid": "Revise los campos del formulario.",
+      "comment_required": "Escriba un comentario explicando la decisión.",
+      "own_request": "Quien lo pidió no puede responder esta etapa.",
+      "invalid_assignee": "Esa persona o equipo no puede recibir la tarea ahora.",
+      "file_too_large": "El archivo supera los 15 MB.",
+      "empty_file": "El archivo está vacío."
     },
     "editor": {
       "title": "Editor del flujo",
@@ -2949,7 +2978,9 @@
         "timer": "Esperar tiempo",
         "event": "Esperar evento",
         "flow": "Camino",
-        "other": "Elemento no compatible"
+        "other": "Elemento no compatible",
+        "lane": "Carril",
+        "pool": "Proceso"
       },
       "kindHints": {
         "start": "Cuándo y para qué tickets se ejecuta el flujo.",
@@ -2962,7 +2993,9 @@
         "event": "Siempre del mismo ticket.",
         "flow": "Conecta un paso con el siguiente.",
         "other": "AXION no ejecuta este elemento. Reemplácelo por uno de la barra lateral.",
-        "processStart": "Quien inicia completa este formulario, y el caso empieza."
+        "processStart": "Quien inicia completa este formulario, y el caso empieza.",
+        "lane": "Quién responde por las etapas dibujadas aquí.",
+        "pool": "El marco que reúne los carriles. Arrastre el borde para agrandarlo."
       },
       "start": {
         "when": "Empieza cuando",
@@ -3039,7 +3072,15 @@
         "overdueNotify": "Avisar a la persona y a la gestión",
         "overdueEscalate": "Avisar y pasar a la gestión",
         "starter": "Quien inició el proceso",
-        "optionalForm": "No exige el formulario completo"
+        "optionalForm": "No exige el formulario completo",
+        "lane": "Responsable del carril: {name}",
+        "laneOwner": "Hoy: {owner}.",
+        "laneNoOwner": "El carril aún no tiene responsable. Haga clic en él para elegir.",
+        "team": "Equipo {name}",
+        "commentRequired": "Exige comentario",
+        "pathsHint": "Las respuestas aún no llevan a ningún lado. Cree la decisión con un camino para cada una.",
+        "createPaths": "Crear los caminos",
+        "notStarter": "Quien lo pidió no puede responder esta etapa"
       },
       "actions": {
         "ticket_update": "Modificar el ticket",
@@ -3147,6 +3188,20 @@
         "title": "Título del caso",
         "number": "Número del caso",
         "starter": "Quién lo inició"
+      },
+      "returnOption": "Devolver",
+      "fixStep": "Corregir",
+      "lane": {
+        "name": "Carril",
+        "group": "Responsables",
+        "add": "Carril",
+        "hint": "Agrega un carril: las etapas dentro son de un mismo responsable",
+        "above": "Carril arriba",
+        "below": "Carril abajo",
+        "owner": "Responsable del carril",
+        "ownerHint": "Recibe toda etapa del carril que no tenga un responsable propio.",
+        "ownTasks": "{n, plural, one {# etapa tiene} other {# etapas tienen}} responsable propio: {names}.",
+        "useForAll": "Usar el responsable del carril"
       }
     },
     "screens": {
@@ -3159,7 +3214,7 @@
         "lead": "Casos de los procesos y ejecuciones de las automatizaciones: dónde está cada uno, qué se hizo y qué falta."
       },
       "tasks": {
-        "title": "Tareas",
+        "title": "Mis tareas",
         "lead": "Etapas de procesos y automatizaciones que lo esperan a usted o a su equipo."
       },
       "webhooks": {
@@ -3231,7 +3286,8 @@
         "person": "Persona del equipo",
         "client": "Empresa",
         "table": "Tabla de ítems",
-        "info": "Texto de orientación"
+        "info": "Texto de orientación",
+        "file": "Archivos"
       },
       "newInfo": "Escriba aquí una orientación para quien completa.",
       "option": "Opción {n}",
@@ -3287,7 +3343,11 @@
         "max": "El máximo es {detail}.",
         "too_long": "Máximo de {detail} caracteres.",
         "unknown": "Este campo no forma parte del formulario."
-      }
+      },
+      "addFile": "Adjuntar archivo",
+      "uploading": "Enviando...",
+      "removeFile": "Quitar {name}",
+      "fileLimit": "Hasta 10 archivos de 15 MB."
     },
     "process": {
       "title": "Proceso",
@@ -3309,7 +3369,8 @@
       "taskClosed": "Esta tarea ya se completó o no está disponible para usted.",
       "with": "Con {name}",
       "due": "plazo {when}",
-      "seeCase": "Ver el avance del caso"
+      "seeCase": "Ver el avance del caso",
+      "notes": "Mensajes"
     }
   }
 }

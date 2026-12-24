@@ -1,13 +1,13 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Paperclip, Plus, Trash2 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { fieldCls, iconBtn, secondaryBtn } from "@/components/desk/ticket/parts";
 import { ApiError, type Client, type Person } from "@/lib/desk/api";
-import type { CaseData, FormError } from "@/lib/flow";
+import { flowApi, type CaseData, type CaseFile, type FormError } from "@/lib/flow";
 import type { FormColumn, FormField } from "@/lib/flow-editor";
-import { useResource } from "../common";
+import { useActionError, useResource } from "../common";
 
 type Set = (key: string, value: unknown) => void;
 type Row = Record<string, unknown>;
@@ -15,7 +15,7 @@ type Row = Record<string, unknown>;
 /** Valores do formulário e os erros que a API devolveu, por campo ("itens.0.valor"). */
 export function useForm(fields: FormField[], initial: CaseData) {
   const [value, setValue] = useState<CaseData>(() => Object.fromEntries(fields.filter((f) => f.type !== "info").map((f) => [f.key,
-    initial[f.key] ?? (f.type === "boolean" ? false : f.type === "multiselect" ? [] : f.type === "table" ? (f.required ? [{}] : []) : null)])));
+    initial[f.key] ?? (f.type === "boolean" ? false : f.type === "multiselect" || f.type === "file" ? [] : f.type === "table" ? (f.required ? [{}] : []) : null)])));
   const [errors, setErrors] = useState<Map<string, FormError>>(new Map());
   const set: Set = (key, v) => {
     setValue((s) => ({ ...s, [key]: v }));
@@ -54,10 +54,11 @@ export function FieldInput({ f, value, set, errors, currency, disabled }: { f: F
   if (f.type === "boolean") return (
     <div className="grid gap-1 text-sm"><label className="flex items-start gap-2.5"><input {...common} type="checkbox" className="mt-0.5 size-4 accent-ax-accent" checked={value === true} onChange={(e) => set(e.target.checked)} /><span>{f.label}{star}</span></label>{foot}</div>
   );
-  if (f.type === "multiselect" || f.type === "table") return (
+  if (f.type === "multiselect" || f.type === "table" || f.type === "file") return (
     <fieldset className="grid min-w-0 gap-1.5 text-sm" disabled={disabled} aria-describedby={describe}>
       <legend className="mb-1.5 font-medium">{f.label}{star}</legend>
-      {f.type === "table" ? <TableInput columns={f.columns ?? []} fieldKey={f.key} rows={(value as Row[] | null) ?? []} set={set} errors={errors} currency={currency} invalid={!!error} />
+      {f.type === "file" ? <FileInput files={(value as CaseFile[] | null) ?? []} set={set} label={f.label} invalid={!!error} disabled={disabled} />
+        : f.type === "table" ? <TableInput columns={f.columns ?? []} fieldKey={f.key} rows={(value as Row[] | null) ?? []} set={set} errors={errors} currency={currency} invalid={!!error} />
         : <div className="grid gap-1.5 sm:grid-cols-2">{f.options?.map((o, i) => <label key={o} className="flex items-center gap-2"><input type="checkbox" className="accent-ax-accent" aria-invalid={!!error && !i} checked={((value as string[] | null) ?? []).includes(o)}
           onChange={(e) => { const cur = (value as string[] | null) ?? []; set(e.target.checked ? [...cur, o] : cur.filter((x) => x !== o)); }} />{o}</label>)}</div>}
       {foot}
@@ -107,6 +108,42 @@ function PersonInput(p: Common & { value: unknown; set: (v: unknown) => void }) 
 function ClientInput(p: Common & { value: unknown; set: (v: unknown) => void }) {
   const { data } = useResource<Client[]>("clients");
   return <Ref {...p} options={data ?? []} />;
+}
+
+const MAX_FILES = 10;
+/** Cada arquivo sobe ao ser escolhido; o formulário leva só a referência. */
+function FileInput({ files, set, label, invalid, disabled }: { files: CaseFile[]; set: (v: unknown) => void; label: string; invalid: boolean; disabled?: boolean }) {
+  const t = useTranslations("flow.form");
+  const errorText = useActionError();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  async function add(list: FileList | null) {
+    if (!list?.length) return;
+    setBusy(true); setFailed(null);
+    const done: CaseFile[] = [];
+    for (const f of [...list].slice(0, MAX_FILES - files.length)) {
+      try { done.push(await flowApi.upload(f)); } catch (e) { setFailed(`${f.name}: ${errorText(e)}`); break; }
+    }
+    if (done.length) set([...files, ...done]);
+    setBusy(false);
+  }
+  return (
+    <div className="grid gap-2">
+      {files.length > 0 && <ul className="grid gap-1.5">{files.map((f) => <li key={f.id} className="flex items-center gap-2 rounded-ax-sm border border-ax-border bg-ax-bg px-3 py-1.5"><FileLink f={f} />
+        <button type="button" className={`${iconBtn} ml-auto`} aria-label={t("removeFile", { name: f.name })} title={t("removeFile", { name: f.name })} onClick={() => set(files.filter((x) => x.id !== f.id))}><Trash2 aria-hidden className="size-4" /></button></li>)}</ul>}
+      {files.length < MAX_FILES && <label data-invalid={invalid || undefined} className={`${secondaryBtn} relative cursor-pointer justify-self-start px-2.5 py-1.5 text-xs focus-within:outline focus-within:outline-2 focus-within:outline-ax-accent`}>
+        <Paperclip aria-hidden className="size-3.5" />{t(busy ? "uploading" : "addFile")}
+        <input type="file" multiple disabled={busy || disabled} aria-label={`${label}: ${t("addFile")}`} aria-invalid={invalid} className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => { const l = e.target.files; void add(l).then(() => { e.target.value = ""; }); }} /></label>}
+      <p role="status" className={failed ? "text-xs text-ax-danger" : "text-xs text-ax-muted"}>{failed ?? t("fileLimit")}</p>
+    </div>
+  );
+}
+
+function FileLink({ f }: { f: CaseFile }) {
+  const format = useFormatter();
+  const kb = f.size / 1024;
+  return <a href={flowApi.fileUrl(f.id)} className="flex min-w-0 items-center gap-2 hover:text-ax-accent"><Paperclip aria-hidden className="size-3.5 flex-none text-ax-muted" /><span className="truncate">{f.name}</span>
+    <span className="flex-none text-xs text-ax-muted">{format.number(kb < 1024 ? Math.max(1, Math.round(kb)) : kb / 1024, { style: "unit", unit: kb < 1024 ? "kilobyte" : "megabyte", maximumFractionDigits: 1 })}</span></a>;
 }
 
 /** Itens em linhas; no celular cada linha vira um cartão. */
@@ -169,7 +206,7 @@ export function DataView({ fields, data, currency }: { fields: FormField[]; data
     <dl className="grid gap-4 text-sm">
       {show.map((f) => (
         <div key={f.key} className="min-w-0"><dt className="text-xs text-ax-muted">{f.label}</dt>
-          <dd className="mt-0.5 whitespace-pre-wrap break-words">{f.type === "table" ? <RowsView f={f} rows={data[f.key] as Row[]} text={text} /> : text(f.type, data[f.key])}</dd></div>
+          <dd className="mt-0.5 whitespace-pre-wrap break-words">{f.type === "file" ? <ul className="grid gap-1">{(data[f.key] as CaseFile[]).map((x) => <li key={x.id}><FileLink f={x} /></li>)}</ul> : f.type === "table" ? <RowsView f={f} rows={data[f.key] as Row[]} text={text} /> : text(f.type, data[f.key])}</dd></div>
       ))}
     </dl>
   );

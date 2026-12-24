@@ -53,7 +53,7 @@ describe("processo com formulário, sem chamado", () => {
     const id = await publish(A, { template: "purchase_request" });
     expect((await get(tech.auth, "flows?kind=process")).map((f: { id: string }) => f.id)).toEqual([id]);
     expect(await get(tech.auth, "flows?kind=automation")).toEqual([]);
-    expect((await get(tech.auth, `flows/${id}/start`)).form.map((f: { key: string }) => f.key)).toEqual(["assunto", "itens", "para_quando", "justificativa"]);
+    expect((await get(tech.auth, `flows/${id}/start`)).form.map((f: { key: string }) => f.key)).toEqual(["assunto", "itens", "para_quando", "justificativa", "cotacoes"]);
 
     const bad = (await post(tech.auth, `flows/${id}/start`, { data: { assunto: "x", itens: [{ descricao: "y", valor: "caro" }], hacker: 1 } }).expect(422)).body;
     expect(bad.code).toBe("form_invalid");
@@ -65,14 +65,16 @@ describe("processo com formulário, sem chamado", () => {
     let t = await task(A, c.instanceId);
     expect(t).toMatchObject({ name: "Aprovação do gestor", hasForm: false, caseNumber: 1, caseTitle: "Notebook", ticketId: null });
     await post(tech.auth, `flows/tasks/${t.id}/complete`, { outcome: "approved" }).expect(403);
+    expect((await post(A.auth, `flows/tasks/${t.id}/complete`, { outcome: "fix" }).expect(422)).body.code).toBe("comment_required");
     await post(A.auth, `flows/tasks/${t.id}/complete`, { outcome: "fix", comment: "Falta um item" }).expect(200);
 
     // Volta para quem pediu, com o que já estava preenchido.
     t = await task(tech, c.instanceId);
     expect(t).toMatchObject({ name: "Corrigir o pedido", assigneeId: tech.id, hasForm: true });
     const open = await get(tech.auth, `flows/tasks/${t.id}`);
+    expect(open.notes).toMatchObject([{ task: "Aprovação do gestor", comment: "Falta um item", by: "Admin" }]);
     expect(open).toMatchObject({ data: { assunto: "Notebook" }, totals: { itens: { valor: 100 } } });
-    expect(open.form).toHaveLength(4);
+    expect(open.form).toHaveLength(5);
     await post(tech.auth, `flows/tasks/${t.id}/complete`, { data: {} }).expect(422);
     await post(tech.auth, `flows/tasks/${t.id}/complete`, { data: order(9000) }).expect(200);
 
@@ -145,5 +147,92 @@ describe("processo com formulário, sem chamado", () => {
     await post(A.auth, `flows/${id}/pause`).expect(200);
     expect((await post(A.auth, `flows/${id}/start`, { data: { assunto: "x" } }).expect(409)).body.code).toBe("flow_not_active");
     expect((await get(A.auth, "flows/templates?kind=process")).map((t: { key: string }) => t.key)).toEqual(["process_blank", "purchase_request"]);
+  });
+});
+
+describe("raias, repasse e arquivos", () => {
+  const lanes = (team: string, extra: object = {}) => buildBpmn({ id: "p", name: "P",
+    lanes: [{ id: "L1", name: "Pede", rows: 1, assignee: "starter" }, { id: "L2", name: "Financeiro", rows: 1, assignee: team }],
+    nodes: [{ id: "S", kind: "start", at: [0, 0], trigger: "form.submitted", config: { form: [{ key: "nota", label: "Nota", type: "file", required: true }] } },
+      { id: "T", kind: "task", at: [1, 1], name: "Conferir", config: { assignee: "lane", ...extra } }, { id: "E", kind: "end", at: [2, 1] }],
+    flows: [{ from: "S", to: "T" }, { from: "T", to: "E" }] });
+  const upload = (a: Auth, name = "nota fiscal.pdf", body = "conteúdo") => request(server).post(`/v1/flows/files?name=${encodeURIComponent(name)}`).set(a).set("Content-Type", "application/octet-stream").set("x-file-type", "application/pdf").send(Buffer.from(body));
+  const fetch = (a: Auth, id: string) => request(server).get(`/v1/flows/files/${id}`).set(a).buffer(true).parse((res, cb) => { const d: Buffer[] = []; res.on("data", (x: Buffer) => d.push(x)); res.on("end", () => cb(null, Buffer.concat(d))); });
+  async function team(o: Org, people: Person[]) {
+    const id = (await post(o.auth, "teams", { name: `Equipe ${randomUUID()}` }).expect(201)).body.id as string;
+    for (const p of people) await owner`INSERT INTO team_members (tenant_id, team_id, identity_id) VALUES (${o.tenantId}, ${id}, ${p.id})`;
+    return id;
+  }
+
+  it("tarefa cai para a equipe da raia; quem é dela assume, repassa, e o histórico registra", async () => {
+    const A = await signup("Raia A");
+    const [asker, ana, bia, fora] = [await member(A, "technician"), await member(A, "technician"), await member(A, "technician"), await member(A, "technician")];
+    const fin = await team(A, [ana, bia]);
+    const id = await publish(A, { name: "Conferência", kind: "process", xml: lanes(`team:${fin}`) });
+    const nota = (await upload(asker.auth).expect(201)).body;
+    const c = (await post(asker.auth, `flows/${id}/start`, { data: { nota: [nota.id] } }).expect(201)).body;
+    for (const p of [ana, bia]) {
+      expect(await get(p.auth, "flows/tasks")).toMatchObject([{ name: "Conferir", assigneeTeamId: fin, canComplete: true, canReassign: true }]);
+      expect((await get(p.auth, "notifications")).items).toMatchObject([{ kind: "flow.task" }]);
+    }
+    expect(await get(fora.auth, "flows/tasks?scope=all")).toEqual([]);
+    const t = (await get(ana.auth, "flows/tasks"))[0];
+    await post(fora.auth, `flows/tasks/${t.id}/reassign`, { to: "me" }).expect(404);
+    expect(await get(asker.auth, `flows/tasks/${t.id}`)).toMatchObject({ canComplete: false, canReassign: false }); // acompanha, mas não decide
+    await post(asker.auth, `flows/tasks/${t.id}/reassign`, { to: "me" }).expect(403);
+    await post(ana.auth, `flows/tasks/${t.id}/reassign`, { to: "me" }).expect(200);
+    expect(await get(bia.auth, "flows/tasks")).toEqual([]);
+    expect((await post(ana.auth, `flows/tasks/${t.id}/reassign`, { to: randomUUID() }).expect(400)).body.code).toBe("invalid_assignee");
+    await post(ana.auth, `flows/tasks/${t.id}/reassign`, { to: bia.id, comment: "Saio de férias" }).expect(200);
+    await post(ana.auth, `flows/tasks/${t.id}/complete`, {}).expect(403);
+    await request(server).get(`/v1/flows/instances/${c.instanceId}`).set(ana.auth).expect(200); // agiu no caso, continua acompanhando
+    expect((await get(bia.auth, "notifications")).items[0]).toMatchObject({ kind: "flow.task", body: "Saio de férias" });
+    await post(bia.auth, `flows/tasks/${t.id}/complete`, { comment: "ok" }).expect(200);
+    expect(await get(bia.auth, "flows/tasks?scope=done")).toMatchObject([{ id: t.id, canComplete: false, canReassign: false, caseTitle: "Conferência" }]);
+    expect(await get(ana.auth, "flows/tasks?scope=done")).toEqual([]);
+    const steps = (await get(A.auth, `flows/instances/${c.instanceId}`)).steps.filter((s: { event: string }) => s.event === "reassigned");
+    expect(steps.map((s: { detail: { to: string } }) => s.detail.to)).toEqual(["Pessoa technician", "Pessoa technician"]);
+    const audit = await owner`SELECT 1 FROM audit_events WHERE tenant_id = ${A.tenantId} AND action = 'flow.task_reassigned'`;
+    expect(audit).toHaveLength(2);
+  });
+
+  it("equipe vazia não deixa tarefa sem dono, e quem pediu não decide quando o desenho proíbe", async () => {
+    const A = await signup("Raia B");
+    const boss = await member(A, "manager");
+    const id = await publish(A, { name: "Vazia", kind: "process", xml: lanes(`team:${await team(A, [])}`, { notStarter: true }) });
+    const nota = (await upload(A.auth).expect(201)).body;
+    const c = (await post(A.auth, `flows/${id}/start`, { data: { nota: [nota] } }).expect(201)).body;
+    const t = await task(A, c.instanceId);
+    expect(t).toMatchObject({ assigneeRole: "coordinator", ownRequest: true, canComplete: false });
+    expect((await post(A.auth, `flows/tasks/${t.id}/complete`, {}).expect(403)).body.code).toBe("own_request");
+    expect((await post(A.auth, `flows/tasks/${t.id}/reassign`, { to: "me" }).expect(409)).body.code).toBe("own_request");
+    await post(boss.auth, `flows/tasks/${t.id}/complete`, {}).expect(200);
+    const solo = await publish(A, { name: "Solo", kind: "process", xml: lanes("starter", { notStarter: true }) });
+    const s = (await post(A.auth, `flows/${solo}/start`, { data: { nota: [(await upload(A.auth)).body.id] } }).expect(201)).body;
+    expect(await task(A, s.instanceId)).toMatchObject({ assigneeRole: "manager", assigneeId: null });
+  });
+
+  it("raia sem dono ou com equipe de outra organização não publica", async () => {
+    const A = await signup("Raia C"), B = await signup("Raia D");
+    const f = (await post(A.auth, "flows", { name: "x", kind: "process", xml: lanes(`team:${await team(B, [])}`) }).expect(201)).body;
+    expect((await post(A.auth, `flows/${f.id}/publish`, { rev: 1 }).expect(422)).body.issues).toEqual([{ code: "unknown_reference", nodeId: "L2", detail: "team" }]);
+  });
+
+  it("arquivo só abre para quem vê o caso e não entra em caso de outra pessoa", async () => {
+    const A = await signup("Arquivo A"), B = await signup("Arquivo B");
+    const [t1, t2] = [await member(A, "technician"), await member(A, "technician")];
+    const id = await publish(A, { name: "Arquivo", kind: "process", xml: lanes("manager") });
+    const file = (await upload(t1.auth).expect(201)).body;
+    expect(file).toMatchObject({ name: "nota fiscal.pdf", size: 9 });
+    for (const p of [t2, A, B]) await fetch(p.auth, file.id).expect(404); // ainda é rascunho de quem enviou
+    expect((await post(t2.auth, `flows/${id}/start`, { data: { nota: [file.id] } }).expect(422)).body.errors).toEqual([{ field: "nota", code: "invalid" }]);
+    await post(t1.auth, `flows/${id}/start`, { data: { nota: [file.id] } }).expect(201);
+    for (const p of [t2, B]) await fetch(p.auth, file.id).expect(404);
+    const r = await fetch(A.auth, file.id).expect(200);
+    expect((r.body as Buffer).toString()).toBe("conteúdo");
+    expect(r.headers["content-disposition"]).toBe("attachment; filename*=UTF-8''nota%20fiscal.pdf");
+    // O mesmo arquivo não serve para abrir um segundo caso.
+    await post(t1.auth, `flows/${id}/start`, { data: { nota: [file.id] } }).expect(422);
+    await request(server).post("/v1/flows/files?name=x").set(A.auth).send({ a: 1 }).expect(400);
   });
 });

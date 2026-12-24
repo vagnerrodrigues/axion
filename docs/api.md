@@ -167,9 +167,12 @@ retomar: admin e gestor.
 | GET | /v1/flows/instances?kind=&flowId=&ticketId=&status=&before= | Execuções e casos (`number`, `title`), mais recentes primeiro |
 | GET | /v1/flows/instances/:id | XML da versão, histórico de etapas, o que está em espera e os dados do caso (`data`, `totals`, `fields`) |
 | POST | /v1/flows/instances/:id/cancel · /retry | Cancelar expira a proposta da IA pendente. Retomar repete a etapa que falhou |
-| GET | /v1/flows/tasks?scope=mine\|all&ticketId= | Tarefas abertas, por prazo |
-| GET | /v1/flows/tasks/:id | A tarefa com `form` e os dados já preenchidos |
-| POST | /v1/flows/tasks/:id/complete | `{ outcome, comment, data }`. 422 `form_invalid`, 403 `not_your_task`, 400 `invalid_outcome`, 409 `already_done` |
+| GET | /v1/flows/tasks?scope=mine\|all\|done&ticketId= | Tarefas abertas, por prazo. `done`: as que eu concluí, com `answer` e `finishedAt` |
+| GET | /v1/flows/tasks/:id | A tarefa com `form`, os dados já preenchidos e `notes` (recados de quem decidiu ou repassou) |
+| POST | /v1/flows/tasks/:id/complete | `{ outcome, comment, data }`. 422 `form_invalid`, 403 `not_your_task`, 400 `invalid_outcome`, 409 `already_done`, 422 `comment_required`, 403 `own_request` |
+| POST | /v1/flows/tasks/:id/reassign | `{ to, comment? }`; `to`: `me`, `starter`, papel, `team:<id>` ou id da pessoa. 400 `invalid_assignee`, 403 `not_your_task` |
+| POST | /v1/flows/files?name= | Corpo binário de até 15 MB, tipo em `x-file-type` → `{ id, name, size }` para usar em campo `file` |
+| GET | /v1/flows/files/:id | Baixa o arquivo; só quem vê o caso ou quem enviou |
 | GET / POST | /v1/notifications · /v1/notifications/read | Avisos da própria pessoa / marca como lidos (`ids`, ou todos) |
 | GET / POST / PATCH / DELETE | /v1/webhook-endpoints | Destinos de saída. `events` escolhe o que recebem. O segredo aparece só ao criar ou com `rotateSecret` |
 | GET | /v1/webhook-endpoints/:id/deliveries?before=&limit= | Envios de eventos, mais recentes primeiro |

@@ -1,7 +1,7 @@
 "use client";
 
 import type Modeler from "bpmn-js/lib/Modeler";
-import { ClipboardList, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ClipboardList, GitBranch, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createContext, use, useState } from "react";
 import { iconBtn, secondaryBtn } from "@/components/desk/ticket/parts";
@@ -11,9 +11,9 @@ import { ACTIONS, AI_FIELDS, EVENTS, formOf, itemOf, outcomeKey, type FormField,
 import { IssueText, useResource } from "../common";
 import { FormDesigner, type StepForm } from "../form/FormDesigner";
 import { CaseTokens, Check, Checks, ConditionField, Duration, FromWebhook, Select, Text, type Option, type Source } from "./fields";
-import { configOf, setCondition, setConfig, setDefault, setDuration, setMessage, setProps, svc, type Bo, type El } from "./modeler";
+import { configOf, createPaths, laneOf, needsPaths, setCondition, setConfig, setDefault, setDuration, setMessage, setProps, svc, type Bo, type El, type Labels } from "./modeler";
 
-interface Outcome { key: string; label: string; optionalForm?: boolean }
+interface Outcome { key: string; label: string; optionalForm?: boolean; commentRequired?: boolean }
 const IsProcess = createContext(false);
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -35,7 +35,7 @@ export function useDirectory() {
 export type Directory = ReturnType<typeof useDirectory>;
 
 /** Formulário da etapa selecionada. Tudo grava direto no desenho e entra no desfazer. */
-export function Properties({ modeler: m, el, kind: flowKind, dir, issues, onFocus }: { modeler: Modeler; kind: FlowKind; el: El; dir: Directory; issues: FlowIssue[]; onFocus: (id: string) => void }) {
+export function Properties({ modeler: m, el, kind: flowKind, dir, labels, issues, onFocus }: { labels: Labels; modeler: Modeler; kind: FlowKind; el: El; dir: Directory; issues: FlowIssue[]; onFocus: (id: string) => void }) {
   const t = useTranslations("flow.editor");
   const bo = el.businessObject;
   const kind = kindOf(bo);
@@ -50,7 +50,8 @@ export function Properties({ modeler: m, el, kind: flowKind, dir, issues, onFocu
       {issues.length > 0 && <ul className="space-y-1 rounded-ax-sm border border-ax-warning/40 bg-ax-warning/10 px-3 py-2 text-sm">{issues.map((i, n) => <li key={n} className="flex gap-2"><TriangleAlert aria-hidden className="mt-0.5 size-4 flex-none text-ax-warning" /><span><IssueText i={i} /></span></li>)}</ul>}
       <Text label={t(kind === "flow" ? "pathName" : "name")} value={bo.name ?? ""} onCommit={(v) => setProps(m, el, { name: v || undefined })} />
       {kind === "start" && <StartForm m={m} el={el} dir={dir} />}
-      {kind === "person" && <PersonForm m={m} el={el} dir={dir} />}
+      {kind === "person" && <PersonForm m={m} el={el} dir={dir} labels={labels} />}
+      {kind === "lane" && <LaneForm m={m} el={el} dir={dir} />}
       {kind === "action" && <ActionForm m={m} el={el} dir={dir} />}
       {kind === "timer" && <Duration label={t("waitFor")} required value={bo.eventDefinitions?.[0]?.timeDuration?.body} onChange={(v) => v && setDuration(m, el, v)} />}
       {kind === "event" && <EventForm m={m} el={el} />}
@@ -88,10 +89,12 @@ function StepFormField({ m, el }: { m: Modeler; el: El }) {
   );
 }
 
-type Kind = "start" | "end" | "person" | "action" | "xor" | "and" | "timer" | "event" | "flow" | "other";
+type Kind = "start" | "end" | "person" | "action" | "xor" | "and" | "timer" | "event" | "flow" | "lane" | "pool" | "other";
 function kindOf(bo: Bo): Kind {
   switch (bo.$type) {
     case "bpmn:StartEvent": return "start";
+    case "bpmn:Lane": return "lane";
+    case "bpmn:Participant": return "pool";
     case "bpmn:EndEvent": return "end";
     case "bpmn:UserTask": return "person";
     case "bpmn:ServiceTask": return "action";
@@ -159,19 +162,45 @@ function StartForm({ m, el, dir }: FormProps) {
   );
 }
 
-function PersonForm({ m, el, dir }: FormProps) {
+/** Donos possíveis de uma raia ou etapa. */
+function useOwners(dir: Directory): Option[] {
+  const t = useTranslations("flow.editor");
+  const tr = useTranslations("app.roles");
+  return [...(use(IsProcess) ? [{ value: "starter", label: t("person.starter") }] : []), ...TASK_ROLES.map((r) => ({ value: r, label: t("person.anyRole", { role: tr(r) }) })),
+    ...dir.teams.map((x) => ({ value: `team:${x.value}`, label: t("person.team", { name: x.label }) })), ...dir.people];
+}
+
+function LaneForm({ m, el, dir }: FormProps) {
+  const t = useTranslations("flow.editor");
+  const owners = useOwners(dir);
+  const c = configOf(el);
+  const own = svc(m, "elementRegistry").filter((e) => e.type === "bpmn:UserTask" && laneOf(m, e.businessObject)?.id === el.id && configOf(e).assignee !== "lane");
+  return (
+    <>
+      <Select label={t("lane.owner")} hint={t("lane.ownerHint")} value={str(c.assignee)} empty={c.assignee ? undefined : t("choose")} options={owners} onChange={(v) => setConfig(m, el, { assignee: v })} />
+      {own.length > 0 && <div className="rounded-ax-sm bg-ax-bg px-3 py-2.5 text-sm text-ax-muted"><p>{t("lane.ownTasks", { n: own.length, names: own.map((e) => e.businessObject.name || t("unnamed")).join(", ") })}</p>
+        <button type="button" className={`${secondaryBtn} mt-2 px-2.5 py-1.5 text-xs`} onClick={() => own.forEach((e) => setConfig(m, e, { assignee: "lane" }))}>{t("lane.useForAll")}</button></div>}
+    </>
+  );
+}
+
+function PersonForm({ m, el, dir, labels }: FormProps & { labels: Labels }) {
   const t = useTranslations("flow.editor");
   const process = use(IsProcess);
   const hasForm = formOf(configOf(el)).length > 0;
-  const tr = useTranslations("app.roles");
+  const owners = useOwners(dir);
+  const lane = laneOf(m, el.businessObject);
+  const laneOwner = lane && owners.find((o) => o.value === configOf(lane).assignee)?.label;
   const c = configOf(el);
   const set = (p: Config) => setConfig(m, el, p);
   const outcomes = (Array.isArray(c.outcomes) ? c.outcomes : []) as Outcome[];
   const setOutcomes = (v: Outcome[]) => set({ outcomes: v });
+  const flag = (key: string, p: Partial<Outcome>) => setOutcomes(outcomes.map((x) => (x.key === key ? { ...x, ...p } : x)));
   return (
     <>
       <Select label={t("person.who")} value={str(c.assignee)} empty={c.assignee ? undefined : t("choose")} onChange={(v) => set({ assignee: v })}
-        options={[process ? { value: "starter", label: t("person.starter") } : { value: "ticket_assignee", label: t("person.ticketAssignee") }, ...TASK_ROLES.map((r) => ({ value: r, label: t("person.anyRole", { role: tr(r) }) })), ...dir.people]} />
+        hint={c.assignee === "lane" && lane ? (laneOwner ? t("person.laneOwner", { owner: laneOwner }) : t("person.laneNoOwner")) : undefined}
+        options={[...(lane || c.assignee === "lane" ? [{ value: "lane", label: t("person.lane", { name: lane?.businessObject.name || "—" }) }] : []), ...(process ? [] : [{ value: "ticket_assignee", label: t("person.ticketAssignee") }]), ...owners]} />
       <StepFormField m={m} el={el} />
       <Text label={t("person.instructions")} value={str(c.instructions)} multiline max={2000} tokens onCommit={(v) => set({ instructions: v })} />
       <fieldset className="text-sm">
@@ -181,10 +210,15 @@ function PersonForm({ m, el, dir }: FormProps) {
           <li key={o.key} className="flex flex-wrap items-end gap-1.5"><div className="flex-1"><Text label={t("person.option", { n: i + 1 })} value={o.label} max={60}
             onCommit={(v) => { const cur = (configOf(el).outcomes ?? []) as Outcome[]; setOutcomes(cur.map((x) => (x.key === o.key ? { ...x, label: v || x.label } : x))); }} /></div>
             <button type="button" className={iconBtn} aria-label={t("person.removeOption", { name: o.label })} title={t("person.removeOption", { name: o.label })} onClick={() => setOutcomes(outcomes.filter((x) => x.key !== o.key))}><Trash2 aria-hidden className="size-4" /></button>
-            {hasForm && <div className="w-full text-xs"><Check label={t("person.optionalForm")} checked={!!o.optionalForm} onChange={(v) => setOutcomes(outcomes.map((x) => (x.key === o.key ? { key: x.key, label: x.label, ...(v ? { optionalForm: true } : {}) } : x)))} /></div>}</li>
+            <div className="grid w-full gap-1 text-xs">
+              <Check label={t("person.commentRequired")} checked={!!o.commentRequired} onChange={(v) => flag(o.key, { commentRequired: v || undefined })} />
+              {hasForm && <Check label={t("person.optionalForm")} checked={!!o.optionalForm} onChange={(v) => flag(o.key, { optionalForm: v || undefined })} />}</div></li>
         ))}</ul>
         {outcomes.length < 6 && <button type="button" className={`${secondaryBtn} mt-2 px-2.5 py-1.5 text-xs`} onClick={() => { const label = t("person.newOption", { n: outcomes.length + 1 }); setOutcomes([...outcomes, { key: outcomeKey(label, outcomes.map((o) => o.key)), label }]); }}><Plus aria-hidden className="size-3.5" />{t("person.addOption")}</button>}
+        {needsPaths(el) && <div className="mt-3 rounded-ax-sm border border-ax-info/40 bg-ax-info/10 px-3 py-2.5"><p className="text-xs">{t("person.pathsHint")}</p>
+          <button type="button" className={`${secondaryBtn} mt-2 px-2.5 py-1.5 text-xs`} onClick={() => createPaths(m, el, labels)}><GitBranch aria-hidden className="size-3.5" />{t("person.createPaths")}</button></div>}
       </fieldset>
+      {process && <Check label={t("person.notStarter")} checked={!!c.notStarter} onChange={(v) => set({ notStarter: v || undefined })} />}
       <Duration label={t("person.due")} hint={t("person.dueHint")} value={str(c.dueIn) || undefined} onChange={(v) => set({ dueIn: v })} />
       {!!c.dueIn && <>
         <Check label={t("person.businessHours")} checked={c.businessHours !== false} onChange={(v) => set({ businessHours: v })} />
@@ -213,7 +247,7 @@ function ActionForm({ m, el, dir }: FormProps) {
   return (
     <>
       <Select label={t("action.what")} value={action} empty={action ? undefined : t("choose")} options={actions.map((k) => ({ value: k, label: t(`actions.${slug(k) as "notify"}`) }))}
-        onChange={(v) => setProps(m, el, { taskType: v, config: JSON.stringify(process && v === "notify" ? itemOf("notify" as ItemKey, true).config : FRESH[v as "notify"]) })} />
+        onChange={(v) => setProps(m, el, { taskType: v, config: JSON.stringify(process && v === "notify" ? itemOf("notify" satisfies ItemKey, true).config : FRESH[v as "notify"]) })} />
       {action === "ticket.create" && <>
         <Text label={t("action.subject")} value={str(c.subject)} max={300} tokens onCommit={(v) => set({ subject: v })} />
         <Text label={t("action.description")} value={str(c.description)} multiline max={5000} tokens onCommit={(v) => set({ description: v })} />

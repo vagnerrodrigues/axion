@@ -262,7 +262,7 @@
       "aiCenter": "AI Center",
       "knowledge": "Knowledge",
       "flows": "Automations",
-      "flowTasks": "Tasks",
+      "flowTasks": "My tasks",
       "flowRuns": "Tracking",
       "flowWebhooks": "Webhooks",
       "processes": "Processes"
@@ -2629,7 +2629,8 @@
         "failed": "failed",
         "retried": "retried",
         "overdue": "went overdue",
-        "cancelled": "cancelled"
+        "cancelled": "cancelled",
+        "reassigned": "reassigned"
       },
       "detail": {
         "escalated": "Escalated to managers",
@@ -2648,7 +2649,8 @@
           "no_change": "The AI found nothing to change"
         },
         "outcome": "Outcome: {value}",
-        "by": "by {name}"
+        "by": "by {name}",
+        "reassignedTo": "Handed over to {to}"
       },
       "process": "Process",
       "data": "Case data",
@@ -2672,7 +2674,27 @@
       "completed": "Task completed.",
       "notYours": "This task belongs to someone else.",
       "open": "Open task",
-      "view": "View task"
+      "view": "View task",
+      "doneByMe": "Completed by me",
+      "search": "Search by case, step or person",
+      "process": "Process",
+      "allProcesses": "All processes",
+      "overdue": "{n} overdue",
+      "emptyDone": "Nothing completed yet",
+      "emptyDoneBody": "Tasks you answer will show up here.",
+      "noMatch": "No tasks match this filter.",
+      "seeCase": "See the case",
+      "ownRequest": "You made this request, so someone else has to answer this step.",
+      "reassign": "Reassign",
+      "reassigned": "Task reassigned.",
+      "take": "Take it myself",
+      "reassignTo": "Hand over to...",
+      "reassignWhy": "Note (optional)",
+      "reassignSend": "Reassign",
+      "people": "People",
+      "teams": "Teams",
+      "roles": "Roles",
+      "taken": "The task is yours now."
     },
     "ticket": {
       "title": "Flows",
@@ -2769,7 +2791,9 @@
       "ticket_required": "This step needs a ticket. Put \"Open ticket\" before it, or link the start to an existing ticket.",
       "wrong_trigger": "A process starts from a form and an automation from an event. Change the start.",
       "field_conflict": "The field \"{detail}\" has another type in another step. Remove one of them.",
-      "unknown_field": "It uses a field that no longer exists in the forms ({detail})."
+      "unknown_field": "It uses a field that no longer exists in the forms ({detail}).",
+      "lane_owner_required": "This lane has a step with no owner. Choose who is responsible for it.",
+      "one_pool": "The file has more than one process. Keep one per diagram."
     },
     "failures": {
       "http": "The destination system refused the delivery (HTTP {detail}).",
@@ -2814,7 +2838,12 @@
       "validation_failed": "Check the fields and try again.",
       "webhook_only": "This flow only starts from its webhook.",
       "form_only": "A process starts from its form.",
-      "form_invalid": "Check the form fields."
+      "form_invalid": "Check the form fields.",
+      "comment_required": "Write a comment explaining the decision.",
+      "own_request": "The requester cannot answer this step.",
+      "invalid_assignee": "That person or team cannot take the task right now.",
+      "file_too_large": "The file is over 15 MB.",
+      "empty_file": "The file is empty."
     },
     "editor": {
       "title": "Flow editor",
@@ -2949,7 +2978,9 @@
         "timer": "Wait for time",
         "event": "Wait for event",
         "flow": "Path",
-        "other": "Unsupported item"
+        "other": "Unsupported item",
+        "lane": "Lane",
+        "pool": "Process"
       },
       "kindHints": {
         "start": "When the flow runs, and for which tickets.",
@@ -2962,7 +2993,9 @@
         "event": "Always on the same ticket.",
         "flow": "Connects one step to the next.",
         "other": "AXION cannot run this item. Replace it with one from the sidebar.",
-        "processStart": "Whoever starts it fills in this form, and the case begins."
+        "processStart": "Whoever starts it fills in this form, and the case begins.",
+        "lane": "Who is responsible for the steps drawn here.",
+        "pool": "The frame around the lanes. Drag its edge to make it bigger."
       },
       "start": {
         "when": "Starts when",
@@ -3039,7 +3072,15 @@
         "overdueNotify": "Notify the person and managers",
         "overdueEscalate": "Notify and hand over to managers",
         "starter": "Whoever started the process",
-        "optionalForm": "Does not require the full form"
+        "optionalForm": "Does not require the full form",
+        "lane": "Lane owner: {name}",
+        "laneOwner": "Currently: {owner}.",
+        "laneNoOwner": "The lane has no owner yet. Click it to choose one.",
+        "team": "Team {name}",
+        "commentRequired": "Requires a comment",
+        "pathsHint": "The answers lead nowhere yet. Create the decision with one path for each.",
+        "createPaths": "Create the paths",
+        "notStarter": "The requester cannot answer this step"
       },
       "actions": {
         "ticket_update": "Change the ticket",
@@ -3147,6 +3188,20 @@
         "title": "Case title",
         "number": "Case number",
         "starter": "Who started it"
+      },
+      "returnOption": "Return",
+      "fixStep": "Fix",
+      "lane": {
+        "name": "Lane",
+        "group": "Owners",
+        "add": "Lane",
+        "hint": "Adds a lane: the steps inside it share one owner",
+        "above": "Lane above",
+        "below": "Lane below",
+        "owner": "Lane owner",
+        "ownerHint": "Gets every step in the lane that has no owner of its own.",
+        "ownTasks": "{n, plural, one {# step has its} other {# steps have their}} own owner: {names}.",
+        "useForAll": "Use the lane owner"
       }
     },
     "screens": {
@@ -3159,7 +3214,7 @@
         "lead": "Process cases and automation runs: where each one is, what is done and what is left."
       },
       "tasks": {
-        "title": "Tasks",
+        "title": "My tasks",
         "lead": "Process and automation steps waiting for you or your team."
       },
       "webhooks": {
@@ -3231,7 +3286,8 @@
         "person": "Team member",
         "client": "Company",
         "table": "Item table",
-        "info": "Guidance text"
+        "info": "Guidance text",
+        "file": "Files"
       },
       "newInfo": "Write guidance for whoever fills this in.",
       "option": "Option {n}",
@@ -3287,7 +3343,11 @@
         "max": "The maximum is {detail}.",
         "too_long": "Up to {detail} characters.",
         "unknown": "This field is not part of the form."
-      }
+      },
+      "addFile": "Attach file",
+      "uploading": "Uploading...",
+      "removeFile": "Remove {name}",
+      "fileLimit": "Up to 10 files of 15 MB."
     },
     "process": {
       "title": "Process",
@@ -3309,7 +3369,8 @@
       "taskClosed": "This task is already done or not available to you.",
       "with": "With {name}",
       "due": "due {when}",
-      "seeCase": "See the case progress"
+      "seeCase": "See the case progress",
+      "notes": "Notes"
     }
   }
 }
