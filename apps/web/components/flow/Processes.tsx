@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/desk/api";
 import { canManageFlows, flowApi, type FlowRow, type StartForm, type TaskDetail } from "@/lib/flow";
+import { PublicLink } from "./AccessPanel";
 import { FlowDiagram, TrailLegend, type Marks } from "./FlowDiagram";
 import { FlowItem, TemplatePicker } from "./FlowList";
 import { Pending, Shell, useActionError, useResource } from "./common";
@@ -34,7 +35,7 @@ export function ProcessesPage() {
             <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{active.map((f) => (
               <li key={f.id} className={`${card} flex flex-col p-5 text-sm`}><h3 className="font-medium">{f.name}</h3>
                 <p className="mb-4 mt-1 line-clamp-3 flex-1 text-ax-muted">{f.description}</p>
-                <Link href={`/processes/${f.id}/start`} className={`${btn} inline-flex items-center gap-2 self-start`}><ClipboardPen aria-hidden className="size-4" />{t("start")}</Link></li>
+                <div className="flex flex-wrap gap-2"><Link href={`/processes/${f.id}/start`} className={`${btn} inline-flex items-center gap-2`}><ClipboardPen aria-hidden className="size-4" />{t("start")}</Link>{manage && <PublicLink flowId={f.id} linkKey={f.linkKey} />}</div></li>
             ))}</ul></section>
         )}
         {manage && <section><h2 className="mb-3 font-semibold">{t("manage")}</h2><ul className="grid gap-3">{data.map((f) => <FlowItem key={f.id} f={f} />)}</ul></section>}

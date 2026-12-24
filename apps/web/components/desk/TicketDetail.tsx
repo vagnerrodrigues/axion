@@ -19,6 +19,7 @@ import { Conversation } from "./ticket/Conversation";
 import { ItsmPanels } from "./ticket/ItsmPanels";
 import { AssigneePanel, DetailsPanel, ManagementPanel, QuickLinks, RelatedTickets, RelationPanel } from "./ticket/SidePanels";
 import { ActivityTab, FilesTab, HistoryTab } from "./ticket/Tabs";
+import { copyText } from "@/lib/copy";
 
 const MANAGERS = ["admin", "manager"];
 const POLL_MS = 20_000;
@@ -229,7 +230,7 @@ function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onR
   const tone = statusTone(ticket.status);
   const closed = ["resolved", "closed", "cancelled"].includes(ticket.status);
   const elapsed = (closed && ticket.resolvedAt ? Date.parse(ticket.resolvedAt) : now.getTime()) - Date.parse(ticket.createdAt);
-  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => notify("success", t("actions.copied")), () => notify("error", t("actions.copyError")));
+  const copy = (text: string) => copyText(text).then((ok) => (ok ? notify("success", t("actions.copied")) : notify("error", t("actions.copyError"))));
 
   const toArticle = async () => {
     notify("success", t("actions.articleWorking"));

@@ -61,6 +61,9 @@ const DISTRIBUTES: Role[] = [...MANAGERS, "coordinator"];
 const LIST = { id: flows.id, kind: flows.kind, name: flows.name, description: flows.description, status: flows.status, triggerType: flows.triggerType, triggerConfig: flows.triggerConfig,
   templateKey: flows.templateKey, formId: flows.formId, rev: flows.rev, createdAt: flows.createdAt, updatedAt: flows.updatedAt, version: flowVersions.version, publishedAt: flowVersions.publishedAt };
 
+/** Chave do link público ligado, só para a gestão, que é quem abre o processo para fora. */
+const linkOf = (ctx: TenantCtx) => ({ linkKey: MANAGERS.includes(ctx.role) ? sql<string | null>`(SELECT a.link_key FROM flow_access a WHERE a.tenant_id = flows.tenant_id AND a.flow_id = flows.id AND a.link)` : sql<string | null>`NULL` });
+
 @Injectable()
 export class FlowService extends ItsmBase {
   constructor(@InjectDb() db: Db, audit: AuditService, private readonly runtime: FlowRuntime, private readonly store: AttachmentStore) { super(db, audit); }
@@ -88,7 +91,7 @@ export class FlowService extends ItsmBase {
   list(ctx: TenantCtx, kind?: FlowKind) {
     return this.on(ctx, (tx) => {
       const count = (s: string) => sql<number>`(SELECT count(*)::int FROM flow_instances i WHERE i.tenant_id = flows.tenant_id AND i.flow_id = flows.id AND i.status = ${s})`;
-      return tx.select({ ...LIST, running: count("running"), failed: count("failed"), completed: count("completed"),
+      return tx.select({ ...LIST, ...linkOf(ctx), running: count("running"), failed: count("failed"), completed: count("completed"),
         lastRunAt: sql<string | null>`(SELECT max(i.started_at) FROM flow_instances i WHERE i.tenant_id = flows.tenant_id AND i.flow_id = flows.id)`,
       }).from(flows).leftJoin(flowVersions, eq(flowVersions.id, flows.activeVersionId)).where(and(ne(flows.status, "archived"), kind ? eq(flows.kind, kind) : undefined)).orderBy(asc(flows.name)).limit(500);
     });
@@ -96,7 +99,7 @@ export class FlowService extends ItsmBase {
 
   get(ctx: TenantCtx, id: string) {
     return this.on(ctx, async (tx) => {
-      const [f] = await tx.select({ ...LIST, draftXml: flows.draftXml, activeXml: flowVersions.xml }).from(flows).leftJoin(flowVersions, eq(flowVersions.id, flows.activeVersionId)).where(eq(flows.id, id)).limit(1);
+      const [f] = await tx.select({ ...LIST, ...linkOf(ctx), draftXml: flows.draftXml, activeXml: flowVersions.xml }).from(flows).leftJoin(flowVersions, eq(flowVersions.id, flows.activeVersionId)).where(eq(flows.id, id)).limit(1);
       if (!f) throw notFound("flow");
       const versions = await tx.select({ id: flowVersions.id, version: flowVersions.version, publishedAt: flowVersions.publishedAt, publishedBy: identities.name })
         .from(flowVersions).leftJoin(identities, eq(identities.id, flowVersions.publishedBy)).where(eq(flowVersions.flowId, id)).orderBy(desc(flowVersions.version)).limit(100);

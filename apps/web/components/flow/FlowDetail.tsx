@@ -10,7 +10,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
 import { canManageFlows, canSeeInsights, flowBase, type Flow, type FlowIssue } from "@/lib/flow";
 import { FlowDiagram } from "./FlowDiagram";
-import { AccessPanel } from "./AccessPanel";
+import { AccessPanel, PublicLink } from "./AccessPanel";
 import { HookPanel } from "./HookPanel";
 import { FlowStatusPill, Pending, useActionError, useResource, useTriggerLabel } from "./common";
 import { RunList } from "./Runs";
@@ -44,7 +44,7 @@ export function FlowDetail({ id }: { id: string }) {
   const canPublish = f.issues.length === 0 && (f.status === "draft" || f.hasUnpublishedChanges);
   return (
     <Page title={<span className="flex flex-wrap items-center gap-3">{f.name}<FlowStatusPill s={f.status} /></span>}
-      actions={<>{process && f.status === "active" && !me.support && <Link href={f.formId ? `/forms/${f.formId}/new` : `/processes/${id}/start`} className={`${btn} inline-flex items-center gap-2`}><ClipboardPen aria-hidden className="size-4" />{t("start")}</Link>}{process && f.status !== "draft" && canSeeInsights(me.role) && <Link href={`/flows/runs?view=panel&flowId=${id}`} className={`${ghostBtn} inline-flex items-center gap-2`}><ChartNoAxesColumn aria-hidden className="size-4" />{t("insights")}</Link>}{manage && <>
+      actions={<>{process && f.status === "active" && !me.support && <Link href={f.formId ? `/forms/${f.formId}/new` : `/processes/${id}/start`} className={`${btn} inline-flex items-center gap-2`}><ClipboardPen aria-hidden className="size-4" />{t("start")}</Link>}{process && f.status !== "draft" && canSeeInsights(me.role) && <Link href={`/flows/runs?view=panel&flowId=${id}`} className={`${ghostBtn} inline-flex items-center gap-2`}><ChartNoAxesColumn aria-hidden className="size-4" />{t("insights")}</Link>}{process && f.status === "active" && canManageFlows(me.role) && !me.support && <PublicLink flowId={id} linkKey={f.linkKey} />}{manage && <>
         <Link href={`${base}/${id}/edit`} className={`${ghostBtn} inline-flex items-center gap-2`}><PencilRuler aria-hidden className="size-4" />{t(process ? "editProcess" : "edit")}</Link>
         {f.status === "active" && <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} disabled={busy} onClick={() => act(() => api.post(`flows/${id}/pause`, {}), t("paused"))}><Pause aria-hidden className="size-4" />{t("pause")}</button>}
         {f.status === "paused" && <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} disabled={busy} onClick={() => act(() => api.post(`flows/${id}/resume`, {}), t("resumed"))}><Play aria-hidden className="size-4" />{t("resume")}</button>}
@@ -59,7 +59,7 @@ export function FlowDetail({ id }: { id: string }) {
       {f.usedBy.length > 0 && <p className="mb-6 text-sm text-ax-muted">{t("usedBy")} {f.usedBy.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link className="text-ax-accent hover:underline" href={`/processes/${x.id}`}>{x.name}</Link></span>)}</p>}
       {f.issues.length > 0 && <Issues issues={f.issues} xml={f.draftXml} />}
       {canManageFlows(me.role) && f.draftXml.includes('axion:trigger="webhook.received"') && <HookPanel flowId={id} active={f.status === "active" && f.triggerType === "webhook.received"} readOnly={!manage} busy={busy} act={act} />}
-      {process && f.version != null && f.status !== "archived" && canManageFlows(me.role) && <AccessPanel flowId={id} readOnly={!!me.support} />}
+      {process && f.version != null && f.status !== "archived" && canManageFlows(me.role) && <AccessPanel flowId={id} readOnly={!!me.support} onChange={reload} />}
       <section className={`${card} mb-6 p-3`}><FlowDiagram xml={f.draftXml} label={t("drawingLabel", { name: f.name })} /></section>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section><h2 className="mb-3 font-semibold">{t(process ? "cases" : "runs")}</h2><RunList query={`flowId=${id}&limit=20`} hideFlow /></section>
