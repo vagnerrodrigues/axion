@@ -1,7 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { evaluate } from "./expression.js";
 import { parseDuration } from "./duration.js";
-import type { FlowNode, NodeType, ProcessModel, SequenceFlow } from "./model.js";
+import type { FlowNode, Lane, NodeType, ProcessModel, SequenceFlow } from "./model.js";
 
 /** Problema do desenho: código para a tela traduzir, nó para ela destacar e o detalhe técnico. */
 export interface FlowIssue { code: string; nodeId?: string; detail?: string }
@@ -69,10 +69,20 @@ export function parseBpmn(xml: string, processId?: string): ProcessModel {
   if (!proc) throw new BpmnValidationError([{ code: "no_process" }]);
 
   const problems: FlowIssue[] = [];
+  // Uma piscina por fluxo. As de fora (cliente, fornecedor) podem aparecer no desenho desde que sejam só a moldura.
+  if (!processId && processes.slice(1).some((p) => p["startEvent"] || p["userTask"] || p["serviceTask"])) problems.push({ code: "one_pool" });
   // <message id="M1" name="customer.replied">: o evento aponta para o id, o motor espera pelo nome.
   const messages = new Map(asArray(definitions["message"] as XmlNode | XmlNode[]).map((m) => [String(m["@id"] ?? ""), m["@name"] as string | undefined]));
   const nodes: Record<string, FlowNode> = {};
   const flows: Record<string, SequenceFlow> = {};
+
+  const config = (raw: unknown, nodeId: string): Record<string, unknown> | undefined => {
+    try {
+      const c: unknown = JSON.parse(String(raw) || "{}");
+      if (c === null || typeof c !== "object" || Array.isArray(c)) throw new Error("config");
+      return c as Record<string, unknown>;
+    } catch { problems.push({ code: "invalid_config", nodeId }); return undefined; }
+  };
 
   for (const [rawKey, value] of Object.entries(proc)) {
     if (rawKey.startsWith("@") || rawKey === "#text") continue;
@@ -107,11 +117,7 @@ export function parseBpmn(xml: string, processId?: string): ProcessModel {
         type = kind;
       }
       if (el["@config"] !== undefined) {
-        try {
-          const c: unknown = JSON.parse(String(el["@config"]) || "{}");
-          if (c === null || typeof c !== "object" || Array.isArray(c)) throw new Error("config");
-          node.config = c as Record<string, unknown>;
-        } catch { problems.push({ code: "invalid_config", nodeId: id }); }
+        node.config = config(el["@config"], id);
       }
       if (type === "startEvent") node.taskType = el["@trigger"] as string | undefined;
       if (type === "serviceTask") node.taskType = (el["@taskType"] as string | undefined) ?? "noop";
@@ -121,6 +127,19 @@ export function parseBpmn(xml: string, processId?: string): ProcessModel {
       nodes[id] = { ...(node as FlowNode), type };
     }
   }
+
+  const lanes: Record<string, Lane> = {};
+  const readLanes = (set: unknown) => {
+    for (const el of asArray((set as XmlNode | undefined)?.["lane"] as XmlNode | XmlNode[])) {
+      const id = String(el["@id"] ?? "");
+      if (!id) continue;
+      lanes[id] = { id, name: el["@name"] as string | undefined };
+      if (el["@config"] !== undefined) lanes[id].config = config(el["@config"], id);
+      for (const ref of asArray(el["flowNodeRef"])) { const n = nodes[textOf(ref) ?? ""]; if (n) n.lane = id; }
+      readLanes(el["childLaneSet"]); // a raia de dentro vale mais
+    }
+  };
+  for (const set of asArray(proc["laneSet"])) readLanes(set);
 
   for (const el of asArray(proc["sequenceFlow"] as XmlNode | XmlNode[])) {
     const f: SequenceFlow = {
@@ -152,5 +171,5 @@ export function parseBpmn(xml: string, processId?: string): ProcessModel {
   }
   if (problems.length) throw new BpmnValidationError(problems);
 
-  return { id: String(proc["@id"]), name: proc["@name"] as string | undefined, nodes, flows, startId: starts[0]!.id };
+  return { id: String(proc["@id"]), name: proc["@name"] as string | undefined, nodes, flows, startId: starts[0]!.id, lanes };
 }

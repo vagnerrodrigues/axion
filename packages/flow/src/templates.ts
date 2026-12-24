@@ -1,6 +1,6 @@
 import type { FlowKind } from "./catalog.js";
 import type { FormField } from "./form.js";
-import { buildBpmn, type BuildFlow, type BuildNode } from "./build.js";
+import { buildBpmn, type BuildFlow, type BuildLane, type BuildNode } from "./build.js";
 
 export const FLOW_LOCALES = ["pt-BR", "en", "es"] as const;
 export type FlowLocale = (typeof FLOW_LOCALES)[number];
@@ -13,9 +13,10 @@ type Tr = (t: T3) => string;
 
 const END: T3 = ["Fim", "End", "Fin"];
 const YES: T3 = ["Sim", "Yes", "Sí"];
+const REQUESTER: T3 = ["Solicitante", "Requester", "Solicitante"];
 const NO: T3 = ["Não", "No", "No"];
 
-interface Template { kind?: FlowKind; name: T3; description: T3; build: (t: Tr) => { nodes: BuildNode[]; flows: BuildFlow[] } }
+interface Template { kind?: FlowKind; name: T3; description: T3; build: (t: Tr) => { nodes: BuildNode[]; flows: BuildFlow[]; lanes?: BuildLane[] } }
 
 const TEMPLATES: Record<TemplateKey, Template> = {
   blank: {
@@ -182,13 +183,17 @@ const TEMPLATES: Record<TemplateKey, Template> = {
       "A start form and one task. A starting point to design your own process.",
       "Un formulario de inicio y una tarea. Punto de partida para diseñar su proceso."],
     build: (t) => ({
+      lanes: [
+        { id: "LaneStarter", name: t(REQUESTER), rows: 1, assignee: "starter" },
+        { id: "LaneTeam", name: t(["Atendimento", "Fulfilment", "Atención"]), rows: 1, assignee: "coordinator" },
+      ],
       nodes: [
         { id: "Start", kind: "start", at: [0, 0], trigger: "form.submitted", name: t(["Solicitação", "Request", "Solicitud"]),
           config: { title: "{{data.assunto}}", form: [
             { key: "assunto", label: t(["Assunto", "Subject", "Asunto"]), type: "text", required: true },
             { key: "detalhes", label: t(["Detalhes", "Details", "Detalles"]), type: "textarea" }] } },
-        { id: "Do", kind: "task", at: [1, 0], name: t(["Atender a solicitação", "Handle the request", "Atender la solicitud"]), config: { assignee: "coordinator" } },
-        { id: "End", kind: "end", at: [2, 0], name: t(END) },
+        { id: "Do", kind: "task", at: [1, 1], name: t(["Atender a solicitação", "Handle the request", "Atender la solicitud"]), config: { assignee: "lane" } },
+        { id: "End", kind: "end", at: [2, 1], name: t(END) },
       ],
       flows: [{ from: "Start", to: "Do" }, { from: "Do", to: "End" }],
     }),
@@ -208,27 +213,35 @@ const TEMPLATES: Record<TemplateKey, Template> = {
           { key: "valor", label: t(["Valor total", "Total amount", "Importe total"]), type: "money", required: true }] },
         { key: "para_quando", label: t(["Para quando?", "Needed by", "¿Para cuándo?"]), type: "date" },
         { key: "justificativa", label: t(["Justificativa", "Reason", "Justificación"]), type: "textarea", required: true },
+        { key: "cotacoes", label: t(["Cotações", "Quotes", "Cotizaciones"]), type: "file" },
       ];
-      const decide = [{ key: "approved", label: t(["Aprovar", "Approve", "Aprobar"]) }, { key: "fix", label: t(["Devolver para correção", "Return for correction", "Devolver para corregir"]) }, { key: "rejected", label: t(["Reprovar", "Reject", "Rechazar"]) }];
+      const decide = [{ key: "approved", label: t(["Aprovar", "Approve", "Aprobar"]) }, { key: "fix", label: t(["Devolver para correção", "Return for correction", "Devolver para corregir"]), commentRequired: true }, { key: "rejected", label: t(["Reprovar", "Reject", "Rechazar"]), commentRequired: true }];
       return {
+        lanes: [
+          { id: "LaneStarter", name: t(REQUESTER), rows: 1, assignee: "starter" },
+          { id: "LaneManager", name: t(["Gestor", "Manager", "Gestor"]), rows: 2, assignee: "manager" },
+          { id: "LaneBoard", name: t(["Diretoria", "Directors", "Dirección"]), rows: 1, assignee: "admin" },
+          { id: "LaneBuyer", name: t(["Compras", "Purchasing", "Compras"]), rows: 1, assignee: "coordinator" },
+        ],
         nodes: [
           { id: "Start", kind: "start", at: [0, 0], trigger: "form.submitted", name: t(["Pedido de compra", "Purchase request", "Pedido de compra"]), config: { title: "{{data.assunto}}", form: ask } },
-          { id: "Manager", kind: "task", at: [1, 0], name: t(["Aprovação do gestor", "Manager approval", "Aprobación del gestor"]), config: { assignee: "manager", dueIn: "PT8H", outcomes: decide } },
-          { id: "Decision", kind: "xor", at: [2, 0], name: t(["Aprovado?", "Approved?", "¿Aprobado?"]) },
-          { id: "Fix", kind: "task", at: [1, 1], name: t(["Corrigir o pedido", "Fix the request", "Corregir el pedido"]), config: { assignee: "starter", form: ask } },
-          { id: "Limit", kind: "xor", at: [3, 0], name: t(["Acima de 5.000?", "Above 5,000?", "¿Más de 5.000?"]) },
-          { id: "Board", kind: "task", at: [4, 0], name: t(["Aprovação da diretoria", "Director approval", "Aprobación de dirección"]), config: { assignee: "admin", dueIn: "PT16H", outcomes: decide.filter((o) => o.key !== "fix") } },
-          { id: "BoardOk", kind: "xor", at: [5, 0], name: t(["Autorizado?", "Authorized?", "¿Autorizado?"]) },
-          { id: "Buy", kind: "task", at: [6, 0], name: t(["Fazer a compra", "Place the order", "Realizar la compra"]), config: { assignee: "coordinator", form: [
+          { id: "Manager", kind: "task", at: [1, 1], name: t(["Aprovação do gestor", "Manager approval", "Aprobación del gestor"]), config: { assignee: "lane", dueIn: "PT8H", outcomes: decide } },
+          { id: "Decision", kind: "xor", at: [2, 1], name: t(["Aprovado?", "Approved?", "¿Aprobado?"]) },
+          { id: "Fix", kind: "task", at: [2, 0], name: t(["Corrigir o pedido", "Fix the request", "Corregir el pedido"]), config: { assignee: "lane", form: ask } },
+          { id: "Limit", kind: "xor", at: [3, 1], name: t(["Acima de 5.000?", "Above 5,000?", "¿Más de 5.000?"]) },
+          { id: "Board", kind: "task", at: [3, 3], name: t(["Aprovação da diretoria", "Director approval", "Aprobación de dirección"]), config: { assignee: "lane", dueIn: "PT16H", outcomes: decide.filter((o) => o.key !== "fix") } },
+          { id: "BoardOk", kind: "xor", at: [4, 3], name: t(["Autorizado?", "Authorized?", "¿Autorizado?"]) },
+          { id: "Buy", kind: "task", at: [6, 4], name: t(["Fazer a compra", "Place the order", "Realizar la compra"]), config: { assignee: "lane", form: [
             { key: "fornecedor", label: t(["Fornecedor", "Supplier", "Proveedor"]), type: "text", required: true },
             { key: "numero_pedido", label: t(["Número do pedido", "Order number", "Número de pedido"]), type: "text", required: true },
-            { key: "previsao_entrega", label: t(["Previsão de entrega", "Expected delivery", "Entrega prevista"]), type: "date" }] } },
-          { id: "TellOk", kind: "action", at: [7, 0], action: "notify", name: t(["Avisar solicitante", "Notify requester", "Avisar al solicitante"]),
+            { key: "previsao_entrega", label: t(["Previsão de entrega", "Expected delivery", "Entrega prevista"]), type: "date" },
+            { key: "comprovante", label: t(["Pedido ou nota fiscal", "Order or invoice", "Pedido o factura"]), type: "file" }] } },
+          { id: "TellOk", kind: "action", at: [7, 4], action: "notify", name: t(["Avisar solicitante", "Notify requester", "Avisar al solicitante"]),
             config: { to: ["starter"], title: t(["Compra feita: {{data.assunto}}", "Purchase placed: {{data.assunto}}", "Compra realizada: {{data.assunto}}"]), body: "{{data.fornecedor}} · {{data.numero_pedido}}" } },
-          { id: "End", kind: "end", at: [8, 0], name: t(["Comprado", "Purchased", "Comprado"]) },
-          { id: "TellNo", kind: "action", at: [5, 1], action: "notify", name: t(["Avisar reprovação", "Notify rejection", "Avisar el rechazo"]),
+          { id: "End", kind: "end", at: [8, 4], name: t(["Comprado", "Purchased", "Comprado"]) },
+          { id: "TellNo", kind: "action", at: [4, 2], action: "notify", name: t(["Avisar reprovação", "Notify rejection", "Avisar el rechazo"]),
             config: { to: ["starter"], title: t(["Compra não aprovada: {{data.assunto}}", "Purchase not approved: {{data.assunto}}", "Compra no aprobada: {{data.assunto}}"]) } },
-          { id: "EndNo", kind: "end", at: [6, 1], name: t(["Não aprovado", "Not approved", "No aprobado"]) },
+          { id: "EndNo", kind: "end", at: [5, 2], name: t(["Não aprovado", "Not approved", "No aprobado"]) },
         ],
         flows: [
           { from: "Start", to: "Manager" }, { from: "Manager", to: "Decision" },
@@ -236,7 +249,7 @@ const TEMPLATES: Record<TemplateKey, Template> = {
           { from: "Decision", to: "Fix", name: t(["Corrigir", "Fix", "Corregir"]), when: 'steps.Manager.outcome == "fix"' },
           { from: "Decision", to: "TellNo", name: t(NO), default: true },
           { from: "Fix", to: "Manager" },
-          { from: "Limit", to: "Board", name: t(YES), when: "totals.itens.valor > 5000" }, { from: "Limit", to: "Buy", name: t(NO), default: true },
+          { from: "Limit", to: "Board", name: t(YES), when: "totals.itens.valor > 5000" }, { from: "Limit", to: "Buy", name: t(NO), default: true, side: true },
           { from: "Board", to: "BoardOk" }, { from: "BoardOk", to: "Buy", name: t(YES), when: 'steps.Board.outcome == "approved"' }, { from: "BoardOk", to: "TellNo", name: t(NO), default: true },
           { from: "Buy", to: "TellOk" }, { from: "TellOk", to: "End" }, { from: "TellNo", to: "EndNo" },
         ],

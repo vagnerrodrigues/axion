@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  aiApprovals, aiRuns, apiTokens, createDb, flowEvents, flowHooks, flowInstances, flowJobs, flows, flowSteps, flowVersions, identities, memberships, notifications, tenants, ticketMessages, tickets, webhookDeliveries, webhookEndpoints, withContext,
+  aiApprovals, aiRuns, apiTokens, createDb, flowEvents, flowFiles, flowHooks, flowInstances, flowJobs, flows, flowSteps, flowVersions, identities, memberships, notifications, teams, tenants, ticketMessages, tickets, webhookDeliveries, webhookEndpoints, withContext,
 } from "../src/index.js";
 import { APP_URL, OWNER_URL } from "./env.js";
 
@@ -35,6 +35,7 @@ async function seed(label: string, trigger = "ticket.status_changed", config: Re
     await tx.insert(webhookDeliveries).values({ tenantId, endpointId: endpoint!.id, event: "ping" });
     await tx.insert(apiTokens).values({ tenantId, identityId: me!.id, name: label, hint: "abcd", tokenHash: `tok-${tenantId}`, scopes: ["tickets:read"] });
     await tx.insert(flowHooks).values({ tenantId, flowId: flow!.id, tokenHash: `hook-${tenantId}`, hint: "abcd" });
+    await tx.insert(flowFiles).values({ tenantId, instanceId: inst!.id, fileName: "a.pdf", contentType: "application/pdf", sizeBytes: 1, storageKey: `${tenantId}/flow/a`, sha256: "0".repeat(64), uploadedBy: me!.id });
     await tx.insert(flowEvents).values({ tenantId, type: trigger, ticketId: ticket!.id });
     return { tenantId, identityId: me!.id, ticketId: ticket!.id, flowId: flow!.id, versionId: version!.id, instanceId: inst!.id, endpointId: endpoint!.id };
   });
@@ -49,7 +50,7 @@ let B: S;
 beforeAll(async () => { A = await seed("flow-a"); B = await seed("flow-b"); });
 
 describe("Flow: isolamento", () => {
-  for (const [name, table] of Object.entries({ apiTokens, flowHooks, webhookDeliveries, notifications, webhookEndpoints, flows, flowVersions, flowEvents, flowInstances, flowJobs, flowSteps })) {
+  for (const [name, table] of Object.entries({ apiTokens, flowFiles, flowHooks, webhookDeliveries, notifications, webhookEndpoints, flows, flowVersions, flowEvents, flowInstances, flowJobs, flowSteps })) {
     it(`${name}: cada organização só enxerga as próprias linhas; sem contexto, nada`, async () => {
       const rows = await as(A, (tx) => tx.select().from(table));
       expect(rows.length).toBeGreaterThan(0);
@@ -210,5 +211,23 @@ describe("casos de processo (migração 0024)", () => {
     expect([await add(A, "form.submitted"), await add(A, "form.submitted"), await add(B, "form.submitted"), await add(A, "manual")]).toEqual([1, 2, 1, null]);
     expect(await as(B, (tx) => tx.select({ id: flowInstances.id }).from(flowInstances).where(eq(flowInstances.tenantId, A.tenantId)))).toEqual([]);
     expect(await pgError(as(A, (tx) => tx.update(flows).set({ kind: "outro" as never }).where(eq(flows.id, A.flowId))))).toMatch(/flows_kind_check/);
+  });
+});
+
+describe("raias, equipes e arquivos (migração 0025)", () => {
+  it("tarefa e arquivo não apontam para outra organização", async () => {
+    const [team] = await as(B, (tx) => tx.insert(teams).values({ tenantId: B.tenantId, name: "Financeiro" }).returning());
+    expect(await pgError(as(A, (tx) => tx.insert(flowJobs).values({ tenantId: A.tenantId, instanceId: A.instanceId, tokenId: "equipe", nodeId: "T", kind: "task", status: "waiting", assigneeTeamId: team!.id })))).toMatch(/foreign key/);
+    const file = (s: S, instanceId: string | null, key = "x") => ({ tenantId: s.tenantId, instanceId, fileName: "x", contentType: "x/y", sizeBytes: 1, storageKey: key, sha256: "0".repeat(64), uploadedBy: s.identityId });
+    expect(await pgError(as(A, (tx) => tx.insert(flowFiles).values(file(A, B.instanceId))))).toMatch(/foreign key/);
+    expect(await pgError(as(A, (tx) => tx.insert(flowFiles).values(file(B, null))))).toMatch(/row-level security/);
+    expect(await pgError(as(A, (tx) => tx.update(flowFiles).set({ storageKey: "outra" })))).toMatch(/permission denied/);
+  });
+
+  it("limpeza leva só o que foi enviado há mais de um dia e não entrou em caso nenhum", async () => {
+    const add = (key: string, instanceId: string | null) => as(A, (tx) => tx.insert(flowFiles).values({ tenantId: A.tenantId, instanceId, fileName: key, contentType: "x/y", sizeBytes: 1, storageKey: key, sha256: "0".repeat(64) }));
+    await add("velho", null); await add("novo", null); await add("usado", A.instanceId);
+    await owner`UPDATE flow_files SET created_at = now() - interval '2 days' WHERE storage_key IN ('velho', 'usado')`;
+    expect(await withContext(db, {}, (tx) => tx.execute(sql`SELECT * FROM flow_files_purge(10)`))).toEqual([{ storage_key: "velho" }]);
   });
 });

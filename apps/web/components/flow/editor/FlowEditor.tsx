@@ -6,7 +6,7 @@ import "bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css";
 import "../flow-canvas.css";
 import type Modeler from "bpmn-js/lib/Modeler";
 import {
-  ArrowLeft, Bell, Circle, CircleDot, Clock3, Download, Ellipsis, GitFork, Maximize, MessageSquare, PenLine, Radio, Redo2, Rocket, Save, Sparkles, Split, TicketPlus, ThumbsUp, TriangleAlert, Undo2, Upload,
+  ArrowLeft, Bell, Circle, CircleDot, Clock3, Download, Ellipsis, GitFork, Rows3, Maximize, MessageSquare, PenLine, Radio, Redo2, Rocket, Save, Sparkles, Split, TicketPlus, ThumbsUp, TriangleAlert, Undo2, Upload,
   UserRound, UserRoundPlus, Webhook, type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -19,7 +19,7 @@ import { api, ApiError } from "@/lib/desk/api";
 import { canManageFlows, flowBase, type Flow, type FlowIssue } from "@/lib/flow";
 import { ITEM_KEYS, PALETTE, PROCESS_PALETTE, type ItemKey } from "@/lib/flow-editor";
 import { FlowStatusPill, IssueText, Pending, useActionError, useResource } from "../common";
-import { addItem, createModeler, fit, makeShape, svc, type El, type Labels } from "./modeler";
+import { addItem, addLane, createModeler, fit, makeShape, svc, type El, type Labels } from "./modeler";
 import { Properties, useDirectory } from "./Properties";
 
 const ICONS: Record<ItemKey, { icon: LucideIcon; tone: string }> = {
@@ -54,7 +54,7 @@ function Editor({ flow }: { flow: Flow }) {
   const [issues, setIssues] = useState<FlowIssue[]>(flow.issues);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const labels = useMemo<Labels>(() => ({ ...(Object.fromEntries(ITEM_KEYS.map((k) => [k, ti(`${k}.name`)])) as Record<ItemKey, string>), yes: t("approveOption"), no: t("rejectOption"), append: t("append"), connect: t("connect"), remove: t("remove") }), [t, ti]);
+  const labels = useMemo<Labels>(() => ({ ...(Object.fromEntries(ITEM_KEYS.map((k) => [k, ti(`${k}.name`)])) as Record<ItemKey, string>), yes: t("approveOption"), no: t("rejectOption"), giveBack: t("returnOption"), fix: t("fixStep"), lane: t("lane.name"), above: t("lane.above"), below: t("lane.below"), append: t("append"), connect: t("connect"), remove: t("remove") }), [t, ti]);
   const dirty = change !== saved.at;
 
   useEffect(() => {
@@ -184,14 +184,14 @@ function Editor({ flow }: { flow: Flow }) {
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <Palette groups={flow.kind === "process" ? PROCESS_PALETTE : PALETTE} disabled={!modeler} onDrag={(e, k) => svc(modeler!, "create").start(e, makeShape(modeler!, k, labels))} onAdd={(k) => addItem(modeler!, k, labels)} />
+        <Palette groups={flow.kind === "process" ? PROCESS_PALETTE : PALETTE} disabled={!modeler} onDrag={(e, k) => svc(modeler!, "create").start(e, makeShape(modeler!, k, labels))} onAdd={(k) => addItem(modeler!, k, labels)} onLane={flow.kind === "process" ? () => addLane(modeler!, labels, flow.name) : undefined} />
         <div className="relative min-h-0 min-w-0 flex-1">
           <div ref={box} className="ax-canvas absolute inset-0" aria-label={t("canvas")} />
           {failed && <div className="absolute inset-0 grid place-items-center p-6"><Empty>{t("drawError")}</Empty></div>}
         </div>
         <aside aria-label={t("properties")} className="max-h-[45%] flex-none overflow-y-auto border-t border-ax-border bg-ax-surface/60 p-4 lg:max-h-none lg:w-[340px] lg:border-l lg:border-t-0">
           {modeler && selected
-            ? <Properties key={selected.id} modeler={modeler} kind={flow.kind} el={selected} dir={dir} issues={issues.filter((i) => i.nodeId === selected.id)} onFocus={focusNode} />
+            ? <Properties key={selected.id} modeler={modeler} kind={flow.kind} el={selected} dir={dir} labels={labels} issues={issues.filter((i) => i.nodeId === selected.id)} onFocus={focusNode} />
             : <Overview issues={issues} nameOf={nameOf} onFocus={focusNode} />}
         </aside>
       </div>
@@ -201,7 +201,7 @@ function Editor({ flow }: { flow: Flow }) {
 }
 
 /** Itens para arrastar até o desenho. Clicar (ou Enter) também adiciona, para quem não usa o mouse. */
-function Palette({ groups, disabled, onDrag, onAdd }: { groups: typeof PALETTE; disabled: boolean; onDrag: (e: Event, k: ItemKey) => void; onAdd: (k: ItemKey) => void }) {
+function Palette({ groups, disabled, onDrag, onAdd, onLane }: { groups: typeof PALETTE; disabled: boolean; onDrag: (e: Event, k: ItemKey) => void; onAdd: (k: ItemKey) => void; onLane?: () => void }) {
   const t = useTranslations("flow.editor");
   const box = useRef<HTMLElement>(null);
   const latest = useRef(onDrag);
@@ -219,6 +219,13 @@ function Palette({ groups, disabled, onDrag, onAdd }: { groups: typeof PALETTE; 
   return (
     <aside ref={box} aria-label={t("palette")} className="flex flex-none gap-4 overflow-x-auto border-b border-ax-border bg-ax-surface/60 p-3 [scrollbar-width:thin] lg:w-56 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:border-b-0 lg:border-r">
       <p className="hidden text-xs text-ax-muted lg:block">{t("paletteHint")}</p>
+      {onLane && (
+        <section className="flex-none">
+          <h2 className="mb-1.5 text-xs font-medium text-ax-muted">{t("lane.group")}</h2>
+          <button type="button" disabled={disabled} title={t("lane.hint")} onClick={onLane} className="flex w-full items-center gap-2.5 whitespace-nowrap rounded-ax-sm border border-ax-border bg-ax-bg px-2.5 py-2 text-left text-sm transition-colors hover:border-ax-accent/60 disabled:opacity-50">
+            <Rows3 aria-hidden className="size-4 flex-none text-ax-info" />{t("lane.add")}</button>
+        </section>
+      )}
       {groups.map((g) => (
         <section key={g.key} className="flex-none">
           <h2 className="mb-1.5 text-xs font-medium text-ax-muted">{t(`groups.${g.key}`)}</h2>

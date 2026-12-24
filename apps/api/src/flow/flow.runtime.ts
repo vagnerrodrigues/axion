@@ -1,7 +1,7 @@
 import { HttpException, Injectable, Logger } from "@nestjs/common";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
-  BpmnValidationError, checkFlow, completeToken, FlowEngineError, messagesFor, parseBpmn, parseDuration, render, startInstance, triggerMatches,
+  BpmnValidationError, checkFlow, completeToken, FlowEngineError, messagesFor, ownerOf, parseBpmn, parseDuration, render, startInstance, TASK_ROLES, teamOf, triggerMatches,
   type ActionConfig, type ActionType, type Effect, type InstanceState, type ProcessModel, type StepResult, type TaskConfig, type Variables,
 } from "@axion/flow";
 import {
@@ -27,6 +27,9 @@ const MAX_ATTEMPTS = 5;
 /** Fluxo que dispara fluxo: a partir daqui a cadeia para (dois fluxos que se respondem não rodam para sempre). */
 const MAX_DEPTH = 5;
 const NEEDS_TICKET = ["ticket.update", "ticket.assign", "ticket.comment", "ai.propose"];
+/** Dono de uma tarefa: um só dos três. */
+export interface Owner { assigneeId: string | null; assigneeRole: Role | null; assigneeTeamId: string | null }
+const owner = (o: Partial<Owner>): Owner => ({ assigneeId: null, assigneeRole: null, assigneeTeamId: null, ...o });
 const LEADS: Role[] = ["admin", "manager"];
 
 /** Falha de negócio: tentar de novo não resolve. */
@@ -161,25 +164,36 @@ export class FlowRuntime {
     else {
       const c = node.config as unknown as TaskConfig;
       const ticket = vars.ticket as { assigneeId: string | null; number: number } | undefined; // fluxo de webhook pode ainda não ter chamado
-      let assigneeId: string | null = null;
-      let assigneeRole: Role | null = null;
-      if (["admin", "manager", "coordinator", "technician"].includes(c.assignee)) assigneeRole = c.assignee as Role;
-      else {
-        assigneeId = c.assignee === "ticket_assignee" ? ticket?.assigneeId ?? null : c.assignee === "starter" ? inst.startedBy : c.assignee;
-        const [m] = assigneeId ? await tx.select({ off: memberships.deactivatedAt }).from(memberships).where(and(eq(memberships.tenantId, inst.tenantId), eq(memberships.identityId, assigneeId))).limit(1) : [];
-        // Chamado sem responsável, ou pessoa que saiu: a tarefa vai para a coordenação em vez de ficar sem dono.
-        if (!m || m.off) { assigneeId = null; assigneeRole = "coordinator"; }
-      }
+      const spec = ownerOf(model, node)!;
+      // Chamado sem responsável, pessoa que saiu ou equipe vazia: a tarefa vai para a coordenação em vez de ficar sem dono.
+      let to = (await this.resolveOwner(tx, inst.tenantId, spec === "ticket_assignee" ? ticket?.assigneeId : spec === "starter" ? inst.startedBy : spec)) ?? owner({ assigneeRole: "coordinator" });
+      if (c.notStarter && to.assigneeId && to.assigneeId === inst.startedBy) to = owner({ assigneeRole: "manager" });
       const dueAt = c.dueIn ? await this.stepDue(tx, inst.ticketId, parseDuration(c.dueIn), c.businessHours) : null;
-      const [job] = await tx.insert(flowJobs).values({ ...base, kind: "task", status: "waiting", assigneeId, assigneeRole, dueAt,
+      const [job] = await tx.insert(flowJobs).values({ ...base, kind: "task", status: "waiting", ...to, dueAt,
         instructions: c.instructions ? render(c.instructions, vars) : null, outcomes: c.outcomes?.length ? c.outcomes : null }).returning({ id: flowJobs.id });
-      await this.tellOwner(tx, inst.tenantId, { assigneeId, assigneeRole }, { kind: "flow.task", title: node.name ?? flow.name, body: inst.title, link: this.taskLink(inst, job!.id),
+      await this.tellOwner(tx, inst.tenantId, to, { kind: "flow.task", title: node.name ?? flow.name, body: inst.title, link: this.taskLink(inst, job!.id),
         data: { caseNumber: inst.number ?? undefined, flowName: flow.name, ticketNumber: ticket?.number, jobId: job!.id, dueAt } });
     }
   }
 
+  /** Papel, "team:<id>" ou pessoa. null = não há ninguém ativo para receber. */
+  async resolveOwner(tx: Tx, tenantId: string, spec: string | null | undefined): Promise<Owner | null> {
+    if (!spec) return null;
+    if ((TASK_ROLES as readonly string[]).includes(spec)) return owner({ assigneeRole: spec as Role });
+    const team = teamOf(spec);
+    if (team) return (await this.teamPeople(tx, team)).length ? owner({ assigneeTeamId: team }) : null;
+    const [m] = await tx.select({ id: memberships.identityId }).from(memberships)
+      .where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, spec), isNull(memberships.deactivatedAt), ne(memberships.role, "requester"))).limit(1);
+    return m ? owner({ assigneeId: m.id }) : null;
+  }
+
+  private async teamPeople(tx: Tx, teamId: string) {
+    return (await tx.select({ id: teamMembers.identityId }).from(teamMembers).innerJoin(memberships, and(eq(memberships.tenantId, teamMembers.tenantId), eq(memberships.identityId, teamMembers.identityId)))
+      .where(and(eq(teamMembers.teamId, teamId), isNull(memberships.deactivatedAt), ne(memberships.role, "requester")))).map((m) => m.id);
+  }
+
   /** Caso de processo abre a tarefa com o formulário; automação de chamado abre o chamado. */
-  private taskLink(inst: Instance, jobId: string) { return inst.ticketId && !inst.number ? `/tickets/${inst.ticketId}` : `/flows/tasks/${jobId}`; }
+  taskLink(inst: Instance, jobId: string) { return inst.ticketId && !inst.number ? `/tickets/${inst.ticketId}` : `/flows/tasks/${jobId}`; }
 
   /** SLA da etapa. Em horário de atendimento, usa o calendário da política do chamado ou, sem chamado, o da política padrão. */
   private async stepDue(tx: Tx, ticketId: string | null, ms: number, business: boolean) {
@@ -189,9 +203,9 @@ export class FlowRuntime {
     catch { return new Date(now.getTime() + ms); } // calendário sem nenhum horário cadastrado
   }
 
-  private async tellOwner(tx: Tx, tenantId: string, o: { assigneeId: string | null; assigneeRole: Role | null }, n: Parameters<NotificationsService["send"]>[3], alsoLeads = false) {
+  async tellOwner(tx: Tx, tenantId: string, o: Pick<Owner, "assigneeId" | "assigneeRole"> & { assigneeTeamId?: string | null }, n: Parameters<NotificationsService["send"]>[3], alsoLeads = false) {
     const roles: Role[] = [...(o.assigneeRole ? [o.assigneeRole] : []), ...(alsoLeads ? LEADS : [])];
-    const sent = await this.notices.send(tx, tenantId, { identityIds: [o.assigneeId], roles }, n);
+    const sent = await this.notices.send(tx, tenantId, { identityIds: [o.assigneeId, ...(o.assigneeTeamId ? await this.teamPeople(tx, o.assigneeTeamId) : [])], roles }, n);
     if (!sent) await this.notices.send(tx, tenantId, { roles: LEADS }, n); // papel sem ninguém: a gestão fica sabendo
   }
 
@@ -379,7 +393,7 @@ export class FlowRuntime {
       if (!l) return;
       const { inst, job, flow } = l;
       const escalate = (await this.model(tx, inst.versionId)).nodes[job.nodeId]?.config?.onOverdue === "escalate";
-      if (escalate) await tx.update(flowJobs).set({ assigneeRole: "manager", assigneeId: null }).where(eq(flowJobs.id, jobId));
+      if (escalate) await tx.update(flowJobs).set(owner({ assigneeRole: "manager" })).where(eq(flowJobs.id, jobId));
       await tx.insert(flowSteps).values({ tenantId, instanceId: inst.id, nodeId: job.nodeId, nodeName: job.nodeName, nodeType: "userTask", event: "overdue", detail: { dueAt: job.dueAt, escalated: escalate } });
       await this.audit.record(tx, { tenantId, actorType: "system", action: "flow.task_overdue", targetType: "ticket", targetId: inst.ticketId ?? undefined,
         metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, nodeId: job.nodeId, task: job.nodeName, escalated: escalate } });

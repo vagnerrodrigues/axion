@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Ban, CircleCheck, CircleDot, CircleX, Clock3, RotateCcw, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Ban, CircleCheck, CircleDot, CircleX, Clock3, UserRoundPlus, RotateCcw, type LucideIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -183,7 +183,7 @@ function JobItem({ j, ticketId, process }: { j: RunJob; ticketId: string | null;
 
 const STEP: Record<RunStep["event"], { icon: LucideIcon; tone: string }> = {
   entered: { icon: CircleDot, tone: "text-ax-info" }, completed: { icon: CircleCheck, tone: "text-ax-success" }, failed: { icon: CircleX, tone: "text-ax-danger" },
-  retried: { icon: RotateCcw, tone: "text-ax-warning" }, overdue: { icon: Clock3, tone: "text-ax-warning" }, cancelled: { icon: Ban, tone: "text-ax-muted" },
+  retried: { icon: RotateCcw, tone: "text-ax-warning" }, reassigned: { icon: UserRoundPlus, tone: "text-ax-info" }, overdue: { icon: Clock3, tone: "text-ax-warning" }, cancelled: { icon: Ban, tone: "text-ax-muted" },
 };
 const NODES = ["startEvent", "endEvent", "serviceTask", "userTask", "exclusiveGateway", "parallelGateway", "timerEvent", "messageEvent"] as const;
 
@@ -211,11 +211,13 @@ function StepItem({ s, last }: { s: RunStep; last: boolean }) {
 /** O resultado da etapa em uma frase. O que não tem frase própria fica de fora: o dado bruto segue na API. */
 function StepDetail({ s }: { s: RunStep }) {
   const t = useTranslations("flow.runs.detail");
+  const tr = useTranslations("app.roles");
   const failure = useFailure();
   const d = s.detail ?? {};
   const str = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : "");
   const lines: string[] = [];
   if (s.event === "failed") lines.push(failure(str("error")));
+  if (s.event === "reassigned") lines.push(t("reassignedTo", { to: str("to") || (str("toRole") ? tr(str("toRole") as "admin") : "—") }));
   if (s.event === "overdue") lines.push(t(d.escalated ? "escalated" : "warned"));
   if (s.event === "completed") {
     if (d.timedOut === true) lines.push(t("timedOut"));

@@ -2,15 +2,17 @@
 
 import { ArrowLeft, ClipboardPen, Plus, Workflow } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMe } from "@/components/desk/AppShell";
 import { btn, card, ghostBtn, input, Page } from "@/components/desk/ui";
 import { Toasts, useToasts } from "@/components/desk/ticket/parts";
 import { EmptyState } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
+import { ApiError } from "@/lib/desk/api";
 import { canManageFlows, flowApi, type FlowRow, type StartForm, type TaskDetail } from "@/lib/flow";
 import { FlowItem, TemplatePicker } from "./FlowList";
 import { Pending, Shell, useActionError, useResource } from "./common";
+import { Reassign } from "./Reassign";
 import { DataView, FormFields, useForm } from "./form/FormFields";
 
 /** Processos da organização: a equipe inicia; a gestão também desenha. */
@@ -76,12 +78,12 @@ function StartBody({ p }: { p: StartForm }) {
 
 export function TaskPage({ id }: { id: string }) {
   const t = useTranslations("flow.process");
-  const { data, error } = useResource<TaskDetail>(`flows/tasks/${id}`);
+  const { data, error, reload } = useResource<TaskDetail>(`flows/tasks/${id}`);
   if (!data) return <Page title={t("task")}>{error?.endsWith("not_found") ? <><Back href="/flows/tasks">{t("backTasks")}</Back><p className="text-sm text-ax-muted">{t("taskClosed")}</p></> : <Pending error={error} />}</Page>;
-  return <TaskBody x={data} />;
+  return <TaskBody x={data} reload={reload} />;
 }
 
-function TaskBody({ x }: { x: TaskDetail }) {
+function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown> }) {
   const t = useTranslations("flow.process");
   const tt = useTranslations("flow.tasks");
   const tr = useTranslations("app.roles");
@@ -98,7 +100,9 @@ function TaskBody({ x }: { x: TaskDetail }) {
   // O que está no formulário para corrigir não se repete na coluna de leitura.
   const editing = new Set(x.form.map((f) => f.key));
   const rest = x.fields.filter((f) => !can || !editing.has(f.key));
-  async function finish(outcome: string) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  async function finish(outcome: string, needsComment = false) {
+    if (needsComment && !comment.trim()) { push("error", errorText(new ApiError(422, "comment_required", null))); box.current?.focus(); return; }
     setBusy(true);
     try { await flowApi.complete(x.id, outcome, comment, x.form.length ? form.value : undefined); router.push("/flows/tasks"); }
     catch (e) { push("error", form.fail(e) ? t("checkFields") : errorText(e)); setBusy(false); }
@@ -109,14 +113,17 @@ function TaskBody({ x }: { x: TaskDetail }) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className={`${card} p-5 sm:p-6`}>
           {x.instructions && <p className="mb-5 whitespace-pre-wrap text-sm">{x.instructions}</p>}
+          {x.notes.length > 0 && <section aria-label={t("notes")} className="mb-5 grid gap-2">{x.notes.map((n) => (
+            <div key={n.id} className="rounded-ax-sm border-l-2 border-ax-info bg-ax-bg px-3 py-2 text-sm"><p className="text-xs text-ax-muted">{[n.by, n.task, n.answer, when(n.at)].filter(Boolean).join(" · ")}</p><p className="mt-1 whitespace-pre-wrap">{n.comment}</p></div>))}</section>}
           {can ? (
             <form noValidate onSubmit={(e) => e.preventDefault()} className="grid gap-5">
               {x.form.length > 0 && <FormFields fields={x.form} value={form.value} set={form.set} errors={form.errors} currency={x.currency} />}
-              <label className="grid gap-1.5 text-sm"><span className="font-medium">{tt("comment")}</span><textarea className={`${input} min-h-20`} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} /></label>
-              <div className="flex flex-wrap gap-2">{(x.outcomes ?? [{ key: "done", label: tt("done") }]).map((o, i) => <button key={o.key} type="button" className={i ? ghostBtn : btn} disabled={busy} onClick={() => finish(o.key)}>{o.label}</button>)}</div>
+              <label className="grid gap-1.5 text-sm"><span className="font-medium">{tt("comment")}</span><textarea ref={box} className={`${input} min-h-20`} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} /></label>
+              <div className="flex flex-wrap gap-2">{(x.outcomes ?? [{ key: "done", label: tt("done") }]).map((o, i) => <button key={o.key} type="button" className={i ? ghostBtn : btn} disabled={busy} onClick={() => finish(o.key, "commentRequired" in o && !!o.commentRequired)}>{o.label}</button>)}</div>
             </form>
-          ) : <p className="text-sm text-ax-muted">{tt("notYours")}</p>}
+          ) : <p className="text-sm text-ax-muted">{tt(x.ownRequest ? "ownRequest" : "notYours")}</p>}
         </section>
+        <div className="grid gap-4">
         <aside className={`${card} p-5`}>
           <h2 className="font-semibold">{x.caseNumber != null ? `#${x.caseNumber} ${x.caseTitle}` : x.flowName}</h2>
           <p className="mt-1 text-xs text-ax-muted">{[x.flowName, x.startedBy, when(x.startedAt)].filter(Boolean).join(" · ")}</p>
@@ -125,6 +132,8 @@ function TaskBody({ x }: { x: TaskDetail }) {
           {rest.length > 0 && <div className="mt-4 border-t border-ax-border pt-4"><DataView fields={rest} data={x.data} currency={x.currency} /></div>}
           <Link href={`/flows/runs/${x.instanceId}`} className="mt-4 inline-block text-sm text-ax-accent hover:underline">{t("seeCase")}</Link>
         </aside>
+        {x.canReassign && !me.support && <Reassign x={x} onDone={async (left) => { push("success", tt(left ? "reassigned" : "taken")); if (left) router.push("/flows/tasks"); else await reload(); }} onError={(e) => push("error", errorText(e))} />}
+        </div>
       </div>
       <Toasts toasts={toasts} />
     </Page>

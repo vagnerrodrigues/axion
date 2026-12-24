@@ -34,9 +34,9 @@ export const TRIGGERS = {
   "ticket.message_added": z.strictObject({ ...base, from: z.enum(["customer", "staff", "any"]).default("customer"), visibility: z.enum(["public", "internal", "any"]).default("public") }),
   "sla.warning": z.strictObject({ ...base, kind: SLA_KIND.default("resolution"), minutesBefore: z.number().int().min(5).max(10_080) }),
   "sla.breached": z.strictObject({ ...base, kind: z.enum(["resolution", "first_response", "any"]).default("any") }),
-  /** Outro sistema chamou o endereço do fluxo. O corpo fica em event.body; `ticketNumber` liga a um chamado existente. */
   /** Uma pessoa preencheu o formulário de início de um processo. `title` dá nome ao caso. */
   "form.submitted": z.strictObject({ form: formSchema.optional(), title: z.string().trim().max(200).optional() }),
+  /** Outro sistema chamou o endereço do fluxo. O corpo fica em event.body; `ticketNumber` liga a um chamado existente. */
   "webhook.received": z.strictObject({ condition, ticketNumber: z.string().trim().max(200).optional() }),
 } as const;
 export type TriggerType = keyof typeof TRIGGERS;
@@ -75,16 +75,26 @@ export type ActionType = keyof typeof ACTIONS;
 export type ActionConfig<K extends ActionType> = z.output<(typeof ACTIONS)[K]>;
 
 export const TASK_ROLES = ["admin", "manager", "coordinator", "technician"] as const;
+/** Dono de uma etapa ou raia: papel, quem iniciou, uma equipe ("team:<uuid>") ou uma pessoa (uuid). */
+const teamRef = z.string().regex(/^team:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+export const ownerSchema = z.union([z.enum(TASK_ROLES), z.literal("starter"), teamRef, z.uuid()]);
+export const teamOf = (owner: string) => (owner.startsWith("team:") ? owner.slice(5) : null);
+const laneSchema = z.strictObject({ assignee: ownerSchema.optional() });
+
 export const taskSchema = z.strictObject({
-  /** Papel, "ticket_assignee" (responsável pelo chamado), "starter" (quem iniciou) ou uuid da pessoa. */
-  assignee: z.union([z.enum(TASK_ROLES), z.literal("ticket_assignee"), z.literal("starter"), z.uuid()]),
+  /** Dono, "ticket_assignee" (responsável pelo chamado) ou "lane" (o dono da raia onde a etapa está). */
+  assignee: z.union([ownerSchema, z.literal("ticket_assignee"), z.literal("lane")]),
   instructions: z.string().trim().max(2000).optional(),
   /** Opções de decisão. A escolhida fica em steps.<nó>.outcome. Vazio = só concluir ("done"). */
   outcomes: z.array(z.strictObject({ key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), label: text(60),
     /** Recusar ou devolver não exige o formulário completo. */
-    optionalForm: z.boolean().optional() })).max(6).optional(),
+    optionalForm: z.boolean().optional(),
+    /** Reprovar ou devolver sem dizer por quê não ajuda ninguém. */
+    commentRequired: z.boolean().optional() })).max(6).optional(),
   /** Campos que a pessoa preenche para concluir. */
   form: formSchema.optional(),
+  /** Quem iniciou o caso não pode decidir esta etapa (separação de funções). */
+  notStarter: z.boolean().optional(),
   /** SLA da etapa, em ISO 8601 (PT4H). */
   dueIn: z.string().optional(),
   /** Conta o SLA da etapa só no horário de atendimento da política do chamado. */
@@ -93,6 +103,12 @@ export const taskSchema = z.strictObject({
   onOverdue: z.enum(["notify", "escalate"]).default("notify"),
 });
 export type TaskConfig = z.output<typeof taskSchema>;
+
+/** Quem responde pela etapa, já trocando "lane" pelo dono da raia. */
+export function ownerOf(model: ProcessModel, node: FlowNode): string | undefined {
+  const a = node.config?.assignee as string | undefined;
+  return a === "lane" ? (model.lanes[node.lane ?? ""]?.config?.assignee as string | undefined) : a;
+}
 
 /** Mensagens que um evento intermediário pode esperar, sempre do chamado da execução. */
 export const MESSAGES = ["customer.replied", "ticket.resolved", "ticket.status_changed", "ticket.updated"] as const;
@@ -134,6 +150,10 @@ export function checkFlow(model: ProcessModel, kind?: FlowKind): { issues: FlowI
     return false;
   };
   let trigger: { type: TriggerType; config: Record<string, unknown> } | null = null;
+  for (const l of Object.values(model.lanes)) {
+    const r = laneSchema.safeParse(l.config ?? {});
+    if (!r.success) issues.push({ code: "invalid_config", nodeId: l.id, detail: "assignee" });
+  }
   for (const n of Object.values(model.nodes)) {
     if (n.type === "startEvent") {
       if (!n.taskType) issues.push({ code: "trigger_required", nodeId: n.id });
@@ -147,7 +167,9 @@ export function checkFlow(model: ProcessModel, kind?: FlowKind): { issues: FlowI
       if (!n.taskType || !Object.hasOwn(ACTIONS, n.taskType)) issues.push({ code: "action_required", nodeId: n.id, detail: n.taskType });
       else check(n, ACTIONS[n.taskType as ActionType]);
     } else if (n.type === "userTask") {
-      if (check(n, taskSchema) && n.config!.dueIn) {
+      const ok = check(n, taskSchema);
+      if (ok && !ownerOf(model, n)) issues.push({ code: "lane_owner_required", nodeId: n.lane ?? n.id, detail: n.name });
+      if (ok && n.config!.dueIn) {
         try { if (parseDuration(n.config!.dueIn as string) < 60_000) throw new Error(); } catch { issues.push({ code: "invalid_duration", nodeId: n.id, detail: String(n.config!.dueIn) }); }
       }
     } else if (n.type === "messageEvent" && !(MESSAGES as readonly string[]).includes(n.messageName!)) {
@@ -180,13 +202,19 @@ function withoutTicket(model: ProcessModel): FlowIssue[] {
 export function flowReferences(model: ProcessModel) {
   const out: { nodeId: string; kind: "team" | "category" | "client" | "member" | "endpoint"; id: string }[] = [];
   const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+  const owner = (nodeId: string, v: unknown) => {
+    if (typeof v !== "string") return;
+    const team = teamOf(v);
+    if (team) out.push({ nodeId, kind: "team", id: team }); else if (uuid(v)) out.push({ nodeId, kind: "member", id: v });
+  };
+  for (const l of Object.values(model.lanes)) owner(l.id, l.config?.assignee);
   for (const n of Object.values(model.nodes)) {
     const c = n.config ?? {};
     const f = (c.filter ?? {}) as Record<string, unknown>;
     const add = (kind: (typeof out)[number]["kind"], v: unknown) => { for (const x of Array.isArray(v) ? v : [v]) if (uuid(x)) out.push({ nodeId: n.id, kind, id: x }); };
     add("team", c.teamId); add("team", f.teamId); add("category", c.categoryId); add("category", f.categoryId); add("client", f.clientOrgId); add("client", c.clientOrgId);
     add("member", c.assigneeId); add("endpoint", c.endpointId);
-    if (n.type === "userTask") add("member", c.assignee);
+    if (n.type === "userTask") owner(n.id, c.assignee);
     if (n.taskType === "notify") add("member", c.to);
   }
   return out;

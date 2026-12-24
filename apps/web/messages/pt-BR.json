@@ -262,7 +262,7 @@
       "aiCenter": "Central da IA",
       "knowledge": "Conhecimento",
       "flows": "Automações",
-      "flowTasks": "Tarefas",
+      "flowTasks": "Minhas tarefas",
       "flowRuns": "Acompanhamento",
       "flowWebhooks": "Webhooks",
       "processes": "Processos"
@@ -2629,7 +2629,8 @@
         "failed": "falhou",
         "retried": "nova tentativa",
         "overdue": "passou do prazo",
-        "cancelled": "cancelada"
+        "cancelled": "cancelada",
+        "reassigned": "repassada"
       },
       "detail": {
         "escalated": "Passada para a gestão",
@@ -2648,7 +2649,8 @@
           "no_change": "A IA não viu o que mudar"
         },
         "outcome": "Resposta: {value}",
-        "by": "por {name}"
+        "by": "por {name}",
+        "reassignedTo": "Passou para {to}"
       },
       "process": "Processo",
       "data": "Dados do caso",
@@ -2672,7 +2674,27 @@
       "completed": "Tarefa concluída.",
       "notYours": "Esta tarefa é de outra pessoa.",
       "open": "Abrir tarefa",
-      "view": "Ver tarefa"
+      "view": "Ver tarefa",
+      "doneByMe": "Concluídas por mim",
+      "search": "Buscar por caso, etapa ou pessoa",
+      "process": "Processo",
+      "allProcesses": "Todos os processos",
+      "overdue": "{n, plural, one {# atrasada} other {# atrasadas}}",
+      "emptyDone": "Nada concluído ainda",
+      "emptyDoneBody": "As tarefas que você responder ficam aqui.",
+      "noMatch": "Nenhuma tarefa com esse filtro.",
+      "seeCase": "Ver o caso",
+      "ownRequest": "Foi você quem pediu, então outra pessoa precisa responder esta etapa.",
+      "reassign": "Repassar",
+      "reassigned": "Tarefa repassada.",
+      "take": "Assumir para mim",
+      "reassignTo": "Passar para...",
+      "reassignWhy": "Recado (opcional)",
+      "reassignSend": "Repassar",
+      "people": "Pessoas",
+      "teams": "Equipes",
+      "roles": "Papéis",
+      "taken": "A tarefa agora é sua."
     },
     "ticket": {
       "title": "Fluxos",
@@ -2769,7 +2791,9 @@
       "ticket_required": "Esta etapa precisa de um chamado. Coloque \"Abrir chamado\" antes dela ou ligue o início a um chamado existente.",
       "wrong_trigger": "Processo começa por formulário, e automação por um evento. Troque o início.",
       "field_conflict": "O campo \"{detail}\" tem outro tipo em outra etapa. Remova um deles.",
-      "unknown_field": "Usa um campo que não existe mais nos formulários ({detail})."
+      "unknown_field": "Usa um campo que não existe mais nos formulários ({detail}).",
+      "lane_owner_required": "Esta raia tem etapa sem responsável. Escolha quem responde por ela.",
+      "one_pool": "O arquivo tem mais de um processo. Deixe só um por desenho."
     },
     "failures": {
       "http": "O sistema de destino recusou o envio (HTTP {detail}).",
@@ -2814,7 +2838,12 @@
       "validation_failed": "Confira os campos e tente de novo.",
       "webhook_only": "Este fluxo só começa pelo webhook.",
       "form_only": "Processo começa pelo formulário.",
-      "form_invalid": "Confira os campos do formulário."
+      "form_invalid": "Confira os campos do formulário.",
+      "comment_required": "Escreva um comentário explicando a decisão.",
+      "own_request": "Quem pediu não pode responder esta etapa.",
+      "invalid_assignee": "Essa pessoa ou equipe não pode receber a tarefa agora.",
+      "file_too_large": "O arquivo passa de 15 MB.",
+      "empty_file": "O arquivo está vazio."
     },
     "editor": {
       "title": "Editor do fluxo",
@@ -2949,7 +2978,9 @@
         "timer": "Esperar tempo",
         "event": "Esperar evento",
         "flow": "Caminho",
-        "other": "Item não suportado"
+        "other": "Item não suportado",
+        "lane": "Raia",
+        "pool": "Processo"
       },
       "kindHints": {
         "start": "Quando e para quais chamados o fluxo roda.",
@@ -2962,7 +2993,9 @@
         "event": "Sempre do mesmo chamado.",
         "flow": "Liga um passo ao próximo.",
         "other": "O AXION não executa este item. Troque por um da barra lateral.",
-        "processStart": "Quem inicia preenche este formulário, e o caso começa."
+        "processStart": "Quem inicia preenche este formulário, e o caso começa.",
+        "lane": "Quem responde pelas etapas desenhadas aqui.",
+        "pool": "A moldura que reúne as raias. Arraste a borda para aumentar."
       },
       "start": {
         "when": "Começa quando",
@@ -3039,7 +3072,15 @@
         "overdueNotify": "Avisar a pessoa e a gestão",
         "overdueEscalate": "Avisar e passar para a gestão",
         "starter": "Quem iniciou o processo",
-        "optionalForm": "Não exige o formulário completo"
+        "optionalForm": "Não exige o formulário completo",
+        "lane": "Responsável da raia: {name}",
+        "laneOwner": "Hoje: {owner}.",
+        "laneNoOwner": "A raia ainda não tem responsável. Clique nela para escolher.",
+        "team": "Equipe {name}",
+        "commentRequired": "Exige comentário",
+        "pathsHint": "Cada resposta ainda não leva a lugar nenhum. Crie a decisão com um caminho para cada uma.",
+        "createPaths": "Criar os caminhos",
+        "notStarter": "Quem pediu não pode responder esta etapa"
       },
       "actions": {
         "ticket_update": "Alterar o chamado",
@@ -3147,6 +3188,20 @@
         "title": "Título do caso",
         "number": "Número do caso",
         "starter": "Quem iniciou"
+      },
+      "returnOption": "Devolver",
+      "fixStep": "Corrigir",
+      "lane": {
+        "name": "Raia",
+        "group": "Responsáveis",
+        "add": "Raia",
+        "hint": "Acrescenta uma raia: as etapas dentro dela são de um mesmo responsável",
+        "above": "Raia acima",
+        "below": "Raia abaixo",
+        "owner": "Responsável pela raia",
+        "ownerHint": "Recebe toda etapa da raia que não tiver um responsável próprio.",
+        "ownTasks": "{n, plural, one {# etapa tem} other {# etapas têm}} responsável próprio: {names}.",
+        "useForAll": "Usar o responsável da raia"
       }
     },
     "screens": {
@@ -3159,7 +3214,7 @@
         "lead": "Casos dos processos e execuções das automações: onde cada um está, o que já foi feito e o que falta."
       },
       "tasks": {
-        "title": "Tarefas",
+        "title": "Minhas tarefas",
         "lead": "Etapas de processos e automações que esperam você ou a sua equipe."
       },
       "webhooks": {
@@ -3231,7 +3286,8 @@
         "person": "Pessoa da equipe",
         "client": "Empresa",
         "table": "Tabela de itens",
-        "info": "Texto de orientação"
+        "info": "Texto de orientação",
+        "file": "Arquivos"
       },
       "newInfo": "Escreva aqui uma orientação para quem preenche.",
       "option": "Opção {n}",
@@ -3287,7 +3343,11 @@
         "max": "O máximo é {detail}.",
         "too_long": "Máximo de {detail} caracteres.",
         "unknown": "Este campo não faz parte do formulário."
-      }
+      },
+      "addFile": "Anexar arquivo",
+      "uploading": "Enviando...",
+      "removeFile": "Remover {name}",
+      "fileLimit": "Até 10 arquivos de 15 MB."
     },
     "process": {
       "title": "Processo",
@@ -3309,7 +3369,8 @@
       "taskClosed": "Esta tarefa já foi concluída ou não está disponível para você.",
       "with": "Com {name}",
       "due": "prazo {when}",
-      "seeCase": "Ver o andamento do caso"
+      "seeCase": "Ver o andamento do caso",
+      "notes": "Recados"
     }
   }
 }

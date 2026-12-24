@@ -19,6 +19,8 @@ export interface FlowNode {
   config?: Record<string, unknown>;
   /** userTask: papel ou fila responsável. Vem de axion:assignee. */
   assignee?: string;
+  /** Raia em que a etapa foi desenhada. */
+  lane?: string;
   /** timerEvent: duração ISO 8601 (ex.: PT4H). */
   timerDuration?: string;
   /** messageEvent: nome da mensagem esperada. */
@@ -39,12 +41,16 @@ export interface SequenceFlow {
   condition?: string;
 }
 
+/** Raia: quem responde pelas etapas desenhadas nela (axion:config da raia). */
+export interface Lane { id: string; name?: string; config?: Record<string, unknown> }
+
 export interface ProcessModel {
   id: string;
   name?: string;
   nodes: Record<string, FlowNode>;
   flows: Record<string, SequenceFlow>;
   startId: string;
+  lanes: Record<string, Lane>;
 }
 
 export type Variables = Record<string, unknown>;

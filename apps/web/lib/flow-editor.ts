@@ -5,6 +5,7 @@
 export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached", "form.submitted", "webhook.received"] as const;
 export const ACTIONS = ["ticket.create", "ticket.update", "ticket.assign", "ticket.comment", "notify", "ai.propose", "webhook"] as const;
 export const RECIPIENTS = ["starter", "assignee", "team", "coordinators", "managers"] as const;
+/** Quem pode responder por uma raia ou etapa vira texto no desenho: papel, "starter", "team:<id>" ou id da pessoa. */
 export const TASK_ROLES = ["admin", "manager", "coordinator", "technician"] as const;
 export const EVENTS = ["customer.replied", "ticket.resolved", "ticket.status_changed", "ticket.updated"] as const;
 export const TICKET_TYPES = ["incident", "service_request", "problem", "change", "question"] as const;
@@ -144,7 +145,7 @@ export function outcomeKey(label: string, taken: string[], fallback = "opcao"): 
 }
 
 // ---------- Formulários ----------
-export const FIELD_TYPES = ["text", "textarea", "number", "money", "date", "select", "multiselect", "boolean", "person", "client", "table", "info"] as const;
+export const FIELD_TYPES = ["text", "textarea", "number", "money", "date", "select", "multiselect", "boolean", "person", "client", "file", "table", "info"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 export const FIELD_FORMATS = ["email", "url", "phone", "cpf", "cnpj"] as const;
 export const COLUMN_TYPES = ["text", "number", "money", "date", "select"] as const;

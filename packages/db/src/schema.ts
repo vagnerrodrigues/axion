@@ -899,8 +899,9 @@ export const flowJobs = pgTable("flow_jobs", {
   messageName: text("message_name"),
   assigneeRole: memberRole("assignee_role"),
   assigneeId: uuid("assignee_id"),
+  assigneeTeamId: uuid("assignee_team_id"),
   instructions: text("instructions"),
-  outcomes: jsonb("outcomes").$type<{ key: string; label: string; optionalForm?: boolean }[]>(),
+  outcomes: jsonb("outcomes").$type<{ key: string; label: string; optionalForm?: boolean; commentRequired?: boolean }[]>(),
   dueAt: tsNull("due_at"),
   overdueAt: tsNull("overdue_at"),
   approvalId: uuid("approval_id"),
@@ -911,6 +912,20 @@ export const flowJobs = pgTable("flow_jobs", {
   finishedAt: tsNull("finished_at"),
 });
 
+/** Arquivo de formulário; `instanceId` nulo = enviado e ainda não usado. */
+export const flowFiles = pgTable("flow_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  instanceId: uuid("instance_id"),
+  fileName: text("file_name").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+  storageKey: text("storage_key").notNull(),
+  sha256: char("sha256", { length: 64 }).notNull(),
+  uploadedBy: uuid("uploaded_by"),
+  createdAt: ts("created_at"),
+});
+
 export const flowSteps = pgTable("flow_steps", {
   id: uuid("id").primaryKey().default(sql`uuid_v7()`),
   seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
@@ -919,7 +934,7 @@ export const flowSteps = pgTable("flow_steps", {
   nodeId: text("node_id"),
   nodeName: text("node_name"),
   nodeType: text("node_type"),
-  event: text("event").$type<"entered" | "completed" | "failed" | "retried" | "overdue" | "cancelled">().notNull(),
+  event: text("event").$type<"entered" | "completed" | "failed" | "retried" | "overdue" | "cancelled" | "reassigned">().notNull(),
   detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
   actorId: uuid("actor_id"),
   createdAt: tsNull("created_at").notNull().default(sql`clock_timestamp()`),

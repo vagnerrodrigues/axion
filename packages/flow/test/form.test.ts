@@ -68,7 +68,7 @@ describe("processo com formulário", () => {
   it("solicitação de compra: devolve, corrige e o total define a alçada", () => {
     const m = parseBpmn(templateXml("purchase_request", "pt-BR"));
     checkFlow(m, "process");
-    expect(processFields(m).map((x) => x.key)).toEqual(["assunto", "itens", "para_quando", "justificativa", "fornecedor", "numero_pedido", "previsao_entrega"]);
+    expect(processFields(m).map((x) => x.key)).toEqual(["assunto", "itens", "para_quando", "justificativa", "cotacoes", "fornecedor", "numero_pedido", "previsao_entrega", "comprovante"]);
     const form = formOf(m.nodes.Start);
     const fill = (valor: number) => validateForm(form, { assunto: "Notebook", justificativa: "novo", itens: [{ descricao: "n", quantidade: 1, valor }] }).data;
     const answer = (r: ReturnType<typeof startInstance>, node: string, outcome: string, extra = {}) =>

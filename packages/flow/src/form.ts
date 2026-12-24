@@ -6,11 +6,12 @@ import type { ProcessModel, Variables } from "./model.js";
  * Formulários do processo: ficam na configuração da etapa (início ou tarefa), então são versionados junto com o
  * desenho. O valor de cada campo vive em `data.<chave>`; a mesma chave em outra etapa é o mesmo dado, para corrigir.
  */
-export const FIELD_TYPES = ["text", "textarea", "number", "money", "date", "select", "multiselect", "boolean", "person", "client", "table", "info"] as const;
+export const FIELD_TYPES = ["text", "textarea", "number", "money", "date", "select", "multiselect", "boolean", "person", "client", "file", "table", "info"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 export const FIELD_FORMATS = ["email", "url", "phone", "cpf", "cnpj"] as const;
 export const COLUMN_TYPES = ["text", "number", "money", "date", "select"] as const;
 export const MAX_ROWS = 100;
+export const MAX_FILES = 10;
 
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/).refine((k) => k !== "constructor" && k !== "prototype");
 const label = z.string().trim().min(1).max(160);
@@ -34,6 +35,7 @@ export const fieldSchema = z.discriminatedUnion("type", [
   z.strictObject({ ...base, type: z.literal("boolean") }),
   z.strictObject({ ...base, type: z.literal("person") }),
   z.strictObject({ ...base, type: z.literal("client") }),
+  z.strictObject({ ...base, type: z.literal("file") }),
   z.strictObject({ ...base, type: z.literal("table"), columns: z.array(columnSchema).min(1).max(8).refine((c) => new Set(c.map((x) => x.key)).size === c.length, { message: "duplicate_key" }) }),
   /** Texto de orientação no meio do formulário: não guarda valor. */
   z.strictObject({ key, label: z.string().trim().min(1).max(1000), type: z.literal("info") }),
@@ -91,7 +93,7 @@ function scalar(f: { type: string; format?: string; options?: string[]; min?: nu
 
 /**
  * Confere o que veio contra o formulário. Campo que não existe no formulário é recusado, para a pessoa não achar que
- * gravou. Pessoa e empresa saem como id: quem chama confere se existem e troca por { id, name }.
+ * gravou. Pessoa, empresa e arquivo saem como id: quem chama confere se existem e troca pelo registro com o nome.
  */
 export function validateForm(form: FormField[], input: Record<string, unknown>, opts: { required?: boolean } = {}): { data: Record<string, Value>; errors: FieldError[] } {
   const needed = opts.required ?? true;
@@ -110,6 +112,12 @@ export function validateForm(form: FormField[], input: Record<string, unknown>, 
     } else if (f.type === "multiselect") {
       if (v !== undefined && v !== null && !(Array.isArray(v) && v.every((x) => typeof x === "string" && f.options.includes(x)))) { errors.push({ field: f.key, code: "invalid" }); continue; }
       value = f.options.filter((o) => (v as string[] | null | undefined)?.includes(o));
+      if (needed && f.required && !value.length) errors.push({ field: f.key, code: "required" });
+    } else if (f.type === "file") {
+      const refs = Array.isArray(v) ? v.map((x) => (x && typeof x === "object" ? (x as { id?: unknown }).id : x)) : v ?? [];
+      if (!Array.isArray(refs) || !refs.every((x) => z.uuid().safeParse(x).success)) { errors.push({ field: f.key, code: "invalid" }); continue; }
+      value = [...new Set(refs as string[])];
+      if (value.length > MAX_FILES) { errors.push({ field: f.key, code: "max", detail: MAX_FILES }); continue; }
       if (needed && f.required && !value.length) errors.push({ field: f.key, code: "required" });
     } else if (f.type === "table") {
       if (v !== undefined && v !== null && !Array.isArray(v)) { errors.push({ field: f.key, code: "invalid" }); continue; }

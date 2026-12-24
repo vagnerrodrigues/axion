@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  AlignLeft, ArrowDown, ArrowUp, Building2, Calendar, CircleDollarSign, Copy, GripVertical, Hash, Info, ListChecks, Plus, SquareCheck, SquareChevronDown, Table2, Trash2, Type, UserRound, X, type LucideIcon,
+  AlignLeft, ArrowDown, ArrowUp, Building2, Calendar, CircleDollarSign, Copy, GripVertical, Hash, Info, ListChecks, Paperclip, Plus, SquareCheck, SquareChevronDown, Table2, Trash2, Type, UserRound, X, type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type DragEvent } from "react";
@@ -11,7 +11,7 @@ import { Check, Field, Select } from "../editor/fields";
 import { FieldInput } from "./FormFields";
 
 const ICON: Record<FieldType, LucideIcon> = {
-  text: Type, textarea: AlignLeft, number: Hash, money: CircleDollarSign, date: Calendar, select: SquareChevronDown, multiselect: ListChecks, boolean: SquareCheck, person: UserRound, client: Building2, table: Table2, info: Info,
+  text: Type, textarea: AlignLeft, number: Hash, money: CircleDollarSign, date: Calendar, select: SquareChevronDown, multiselect: ListChecks, boolean: SquareCheck, person: UserRound, client: Building2, file: Paperclip, table: Table2, info: Info,
 };
 /** Campos de outra etapa que este formulário pode mostrar para corrigir. */
 export interface StepForm { id: string; name: string; fields: FormField[] }

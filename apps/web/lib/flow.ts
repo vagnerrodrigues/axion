@@ -33,7 +33,7 @@ export interface RunRow {
   waitingOn: { name: string | null; kind: WaitKind; nodeId: string }[] | null;
 }
 export interface RunStep {
-  id: string; nodeId: string | null; nodeName: string | null; nodeType: string | null; event: "entered" | "completed" | "failed" | "retried" | "overdue" | "cancelled";
+  id: string; nodeId: string | null; nodeName: string | null; nodeType: string | null; event: "entered" | "completed" | "failed" | "retried" | "overdue" | "cancelled" | "reassigned";
   detail: Record<string, unknown> | null; actorName: string | null; createdAt: string;
 }
 export interface RunJob {
@@ -49,11 +49,15 @@ export interface Run extends Omit<RunRow, "waitingOn">, Collected { xml: string;
 export interface Runs { items: RunRow[]; nextBefore: string | null }
 
 export interface FlowTask {
-  id: string; kind: FlowKind; caseNumber: number | null; caseTitle: string | null; hasForm: boolean; instanceId: string; flowId: string; flowName: string; name: string | null; instructions: string | null; outcomes: { key: string; label: string }[] | null;
-  assigneeName: string | null; assigneeRole: Role | null; dueAt: string | null; overdueAt: string | null; createdAt: string;
-  ticketId: string | null; ticketNumber: number | null; ticketSubject: string | null; canComplete: boolean;
+  id: string; kind: FlowKind; caseNumber: number | null; caseTitle: string | null; hasForm: boolean; instanceId: string; flowId: string; flowName: string; name: string | null; instructions: string | null; outcomes: { key: string; label: string; commentRequired?: boolean }[] | null;
+  assigneeId: string | null; assigneeTeamId: string | null; assigneeName: string | null; assigneeRole: Role | null; dueAt: string | null; overdueAt: string | null; createdAt: string;
+  ticketId: string | null; ticketNumber: number | null; ticketSubject: string | null; canComplete: boolean; canReassign: boolean;
+  /** O desenho não deixa quem pediu decidir esta etapa. */
+  ownRequest: boolean; answer: string | null; finishedAt: string | null;
 }
-export interface TaskDetail extends FlowTask, Collected { form: FormField[]; startedAt: string; startedBy: string | null }
+/** Arquivo de um campo, já enviado. */
+export interface CaseFile { id: string; name: string; size: number }
+export interface TaskDetail extends FlowTask, Collected { form: FormField[]; startedAt: string; startedBy: string | null; notes: { id: string; task: string | null; answer: string | null; comment: string; by: string | null; at: string }[] }
 
 /** Proposta de uma etapa de IA, esperando (ou já com) a decisão de uma pessoa. */
 export interface FlowProposal {
@@ -83,6 +87,9 @@ export const errorCode = (e: unknown) => (e instanceof ApiError ? e.code : "erro
 
 export const flowApi = {
   complete: (id: string, outcome: string | undefined, comment: string, data?: CaseData) => api.post(`flows/tasks/${id}/complete`, { outcome, comment: comment.trim() || undefined, data }),
+  reassign: (id: string, to: string, comment?: string) => api.post(`flows/tasks/${id}/reassign`, { to, comment: comment?.trim() || undefined }),
+  upload: (file: File) => api.upload<CaseFile>(`flows/files?name=${encodeURIComponent(file.name)}`, file),
+  fileUrl: (id: string) => api.url(`flows/files/${id}`),
   start: (id: string, data: CaseData) => api.post<{ instanceId: string; number: number; title: string }>(`flows/${id}/start`, { data }),
   run: (id: string, ticketId: string) => api.post<{ instanceId: string }>(`flows/${id}/run`, { ticketId }),
 };

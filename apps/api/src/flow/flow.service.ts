@@ -1,18 +1,20 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnprocessableEntityException } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
-  BpmnValidationError, checkFlow, FLOW_KINDS, FLOW_LOCALES, flowReferences, formOf, listTemplates, mergeForm, parseBpmn, processFields, render, TEMPLATE_KEYS, templateXml, validateForm,
-  type FieldError, type FlowIssue, type FlowKind, type FlowLocale, type FormField, type InstanceState, type Variables,
+  BpmnValidationError, checkFlow, FLOW_KINDS, FLOW_LOCALES, flowReferences, formOf, ownerSchema, listTemplates, mergeForm, parseBpmn, processFields, render, TEMPLATE_KEYS, templateXml, validateForm,
+  type FieldError, type FlowIssue, type FlowKind, type FlowLocale, type FormField, type InstanceState, type TaskConfig, type Variables,
 } from "@axion/flow";
 import {
-  aiApprovals, clientOrgs, flowInstances, flowJobs, flows, flowSteps, flowVersions, identities, memberships, serviceCategories, teams, tenants, tickets, webhookEndpoints, type Db, type Tx,
+  aiApprovals, clientOrgs, flowFiles, flowInstances, flowJobs, flows, flowSteps, flowVersions, identities, memberships, serviceCategories, teams, tenants, tickets, webhookEndpoints, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { notFound } from "../common/errors.js";
-import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
+import { MANAGERS, type Role, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
+import { AttachmentStore } from "../desk/attachment-store.js";
 import { ItsmBase } from "../itsm/itsm.base.js";
 import { requireModule } from "../platform/modules.js";
 import { FlowRuntime } from "./flow.runtime.js";
@@ -38,20 +40,25 @@ export const instancesSchema = z.object({
   kind: z.enum(FLOW_KINDS).optional(), flowId: z.uuid().optional(), ticketId: z.uuid().optional(), status: z.enum(["running", "completed", "failed", "cancelled"]).optional(),
   before: z.uuid().optional(), limit: z.coerce.number().int().min(1).max(100).default(50),
 });
-export const tasksSchema = z.object({ scope: z.enum(["mine", "all"]).default("mine"), instanceId: z.uuid().optional(), ticketId: z.uuid().optional() });
+export const tasksSchema = z.object({ scope: z.enum(["mine", "all", "done"]).default("mine"), instanceId: z.uuid().optional(), ticketId: z.uuid().optional() });
 export const completeSchema = z.object({ outcome: z.string().max(40).optional(), comment: z.string().trim().max(2000).optional(), data: formData.default({}) });
+/** `to`: papel, "team:<id>", id da pessoa ou "me" para assumir. */
+export const reassignSchema = z.object({ to: z.union([ownerSchema, z.literal("me")]), comment: z.string().trim().max(2000).optional() });
+export type ReassignTask = z.infer<typeof reassignSchema>;
 export type CreateFlow = z.infer<typeof createFlowSchema>;
 export type UpdateFlow = z.infer<typeof updateFlowSchema>;
 export type InstancesFilter = z.infer<typeof instancesSchema>;
 export type TasksFilter = z.infer<typeof tasksSchema>;
 export type CompleteTask = z.infer<typeof completeSchema>;
 
+/** Gestão e coordenação distribuem tarefas; as demais pessoas só passam adiante as suas. */
+const DISTRIBUTES: Role[] = [...MANAGERS, "coordinator"];
 const LIST = { id: flows.id, kind: flows.kind, name: flows.name, description: flows.description, status: flows.status, triggerType: flows.triggerType, triggerConfig: flows.triggerConfig,
   templateKey: flows.templateKey, rev: flows.rev, createdAt: flows.createdAt, updatedAt: flows.updatedAt, version: flowVersions.version, publishedAt: flowVersions.publishedAt };
 
 @Injectable()
 export class FlowService extends ItsmBase {
-  constructor(@InjectDb() db: Db, audit: AuditService, private readonly runtime: FlowRuntime) { super(db, audit); }
+  constructor(@InjectDb() db: Db, audit: AuditService, private readonly runtime: FlowRuntime, private readonly store: AttachmentStore) { super(db, audit); }
 
   /** Tudo do Flow exige o módulo ligado para a organização. */
   private on<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
@@ -66,8 +73,11 @@ export class FlowService extends ItsmBase {
    */
   private visible(ctx: TenantCtx): SQL | undefined {
     if (ctx.role !== "technician") return undefined;
-    return or(eq(flows.kind, "automation"), eq(flowInstances.startedBy, ctx.identityId), sql`EXISTS (SELECT 1 FROM flow_jobs p WHERE p.tenant_id = ${flowInstances.tenantId} AND p.instance_id = ${flowInstances.id}
-      AND p.kind = 'task' AND (p.assignee_id = ${ctx.identityId} OR p.completed_by = ${ctx.identityId} OR (p.assignee_id IS NULL AND p.assignee_role = ${ctx.role})))`);
+    return or(eq(flows.kind, "automation"), eq(flowInstances.startedBy, ctx.identityId),
+      sql`EXISTS (SELECT 1 FROM flow_steps s WHERE s.tenant_id = ${flowInstances.tenantId} AND s.instance_id = ${flowInstances.id} AND s.actor_id = ${ctx.identityId})`, // agiu no caso, como quem repassou
+      sql`EXISTS (SELECT 1 FROM flow_jobs p WHERE p.tenant_id = ${flowInstances.tenantId} AND p.instance_id = ${flowInstances.id}
+      AND p.kind = 'task' AND (p.assignee_id = ${ctx.identityId} OR p.completed_by = ${ctx.identityId} OR (p.assignee_id IS NULL AND p.assignee_role = ${ctx.role})
+        OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.tenant_id = p.tenant_id AND tm.team_id = p.assignee_team_id AND tm.identity_id = ${ctx.identityId})))`);
   }
 
   list(ctx: TenantCtx, kind?: FlowKind) {
@@ -222,19 +232,20 @@ export class FlowService extends ItsmBase {
     return this.on(ctx, async (tx) => {
       const { f, start } = await this.startable(tx, id);
       const form = formOf(start);
-      const data = await this.readForm(tx, form, input);
+      const { data, files } = await this.readForm(tx, ctx, form, input);
       const [me] = await tx.select({ id: identities.id, name: identities.name }).from(identities).where(eq(identities.id, ctx.identityId)).limit(1);
       const vars: Variables = { event: { type: "form.submitted" }, starter: me, ...mergeForm({}, form, data) };
       const title = render(String(start.config?.title ?? ""), vars).trim().slice(0, 300) || f.name;
       const instanceId = (await this.runtime.start(tx, ctx.tenantId, f, f.activeVersionId!, { title, triggerType: "form.submitted", startedBy: ctx.identityId, ip: ctx.ip, vars }))!;
+      await this.keepFiles(tx, files, instanceId);
       const [i] = await tx.select({ number: flowInstances.number }).from(flowInstances).where(eq(flowInstances.id, instanceId)).limit(1);
       return { instanceId, number: i!.number, title };
     });
   }
 
-  /** Confere o preenchimento e troca pessoa e empresa por { id, name }: o caso guarda o nome da época. */
-  private async readForm(tx: Tx, form: FormField[], input: Record<string, unknown>, required = true) {
-    const { data, errors } = validateForm(form, input, { required });
+  /** Confere o preenchimento e troca pessoa, empresa e arquivo pelo registro com nome: o caso guarda o nome da época. */
+  private async readForm(tx: Tx, ctx: TenantCtx, form: FormField[], input: Record<string, unknown>, o: { required?: boolean; instanceId?: string } = {}) {
+    const { data, errors } = validateForm(form, input, { required: o.required });
     const pick = (type: "person" | "client") => form.filter((x) => x.type === type && data[x.key]);
     const names = new Map<string, string>();
     const people = pick("person").map((x) => data[x.key] as string);
@@ -248,8 +259,45 @@ export class FlowService extends ItsmBase {
       const ref = data[x.key] as string;
       if (names.has(ref)) out[x.key] = { id: ref, name: names.get(ref) }; else missing.push({ field: x.key, code: "invalid" });
     }
+    // Só entra arquivo que esta pessoa acabou de enviar ou que já é deste caso.
+    const wanted = form.filter((x) => x.type === "file").map((x) => [x.key, (data[x.key] ?? []) as string[]] as const);
+    const files = wanted.flatMap(([, ids]) => ids);
+    const known = new Map((files.length ? await tx.select({ id: flowFiles.id, name: flowFiles.fileName, size: flowFiles.sizeBytes }).from(flowFiles)
+      .where(and(inArray(flowFiles.id, files), or(and(isNull(flowFiles.instanceId), eq(flowFiles.uploadedBy, ctx.identityId)), o.instanceId ? eq(flowFiles.instanceId, o.instanceId) : undefined))) : []).map((x) => [x.id, x]));
+    for (const [key, ids] of wanted) if (ids.every((x) => known.has(x))) out[key] = ids.map((x) => known.get(x)); else missing.push({ field: key, code: "invalid" });
     if (errors.length || missing.length) throw new UnprocessableEntityException({ code: "form_invalid", errors: [...errors, ...missing].slice(0, 100) });
-    return out;
+    return { data: out, files };
+  }
+
+  private async keepFiles(tx: Tx, ids: string[], instanceId: string) {
+    if (ids.length) await tx.update(flowFiles).set({ instanceId }).where(and(inArray(flowFiles.id, ids), isNull(flowFiles.instanceId)));
+  }
+
+  // ---------- Arquivos ----------
+  /** Sobe antes de enviar o formulário. Quem não usa em um dia perde o arquivo (flow_files_purge). */
+  async upload(ctx: TenantCtx, name: string, contentType: string, body: Buffer) {
+    if (!body.length) throw new BadRequestException({ code: "empty_file" });
+    const id = randomUUID();
+    const storageKey = `${ctx.tenantId}/flow/${id}`;
+    try {
+      return await this.on(ctx, async (tx) => {
+        const sha256 = await this.store.put(storageKey, body);
+        const [row] = await tx.insert(flowFiles).values({ id, tenantId: ctx.tenantId, fileName: name, contentType, sizeBytes: body.length, storageKey, sha256, uploadedBy: ctx.identityId })
+          .returning({ id: flowFiles.id, name: flowFiles.fileName, size: flowFiles.sizeBytes });
+        await this.log(tx, ctx, "flow.file_uploaded", "flow_file", id, { name, size: body.length });
+        return row!;
+      });
+    } catch (e) { await this.store.remove(storageKey); throw e; }
+  }
+
+  /** Quem vê o caso baixa os arquivos dele; o que ainda não entrou em nenhum, só quem enviou. */
+  download(ctx: TenantCtx, id: string) {
+    return this.on(ctx, async (tx) => {
+      const [f] = await tx.select({ name: flowFiles.fileName, key: flowFiles.storageKey }).from(flowFiles).leftJoin(flowInstances, eq(flowInstances.id, flowFiles.instanceId)).leftJoin(flows, eq(flows.id, flowInstances.flowId))
+        .where(and(eq(flowFiles.id, id), or(and(isNull(flowFiles.instanceId), eq(flowFiles.uploadedBy, ctx.identityId)), and(sql`${flowFiles.instanceId} IS NOT NULL`, this.visible(ctx))))).limit(1);
+      if (!f) throw notFound("flow_file");
+      return { fileName: f.name, data: await this.store.get(f.key) };
+    });
   }
 
   // ---------- Execuções ----------
@@ -285,8 +333,8 @@ export class FlowService extends ItsmBase {
       const steps = await tx.select({ id: flowSteps.id, nodeId: flowSteps.nodeId, nodeName: flowSteps.nodeName, nodeType: flowSteps.nodeType, event: flowSteps.event, detail: flowSteps.detail, actorName: identities.name, createdAt: flowSteps.createdAt })
         .from(flowSteps).leftJoin(identities, eq(identities.id, flowSteps.actorId)).where(eq(flowSteps.instanceId, id)).orderBy(asc(flowSteps.seq)).limit(2000);
       const jobs = await tx.select({ id: flowJobs.id, nodeId: flowJobs.nodeId, nodeName: flowJobs.nodeName, kind: flowJobs.kind, taskType: flowJobs.taskType, status: flowJobs.status, attempts: flowJobs.attempts,
-        runAfter: flowJobs.runAfter, dueAt: flowJobs.dueAt, overdueAt: flowJobs.overdueAt, assigneeRole: flowJobs.assigneeRole, assigneeName: identities.name, messageName: flowJobs.messageName, approvalId: flowJobs.approvalId, error: flowJobs.error })
-        .from(flowJobs).leftJoin(identities, eq(identities.id, flowJobs.assigneeId)).where(and(eq(flowJobs.instanceId, id), inArray(flowJobs.status, ["queued", "running", "waiting", "failed"]))).orderBy(asc(flowJobs.id));
+        runAfter: flowJobs.runAfter, dueAt: flowJobs.dueAt, overdueAt: flowJobs.overdueAt, assigneeRole: flowJobs.assigneeRole, assigneeName: sql<string | null>`coalesce(${identities.name}, ${teams.name})`, messageName: flowJobs.messageName, approvalId: flowJobs.approvalId, error: flowJobs.error })
+        .from(flowJobs).leftJoin(identities, eq(identities.id, flowJobs.assigneeId)).leftJoin(teams, eq(teams.id, flowJobs.assigneeTeamId)).where(and(eq(flowJobs.instanceId, id), inArray(flowJobs.status, ["queued", "running", "waiting", "failed"]))).orderBy(asc(flowJobs.id));
       const { state, versionId, ...rest } = i;
       const vars = (state as InstanceState).variables;
       return { ...rest, steps, jobs, event: vars.event ?? null, ...(await this.collected(tx, ctx, versionId, vars)) };
@@ -343,7 +391,10 @@ export class FlowService extends ItsmBase {
   private mine(ctx: TenantCtx) {
     // Gestão também responde pelas tarefas de coordenação: em equipe pequena o papel pode não ter ninguém.
     const roles = MANAGERS.includes(ctx.role) ? (["admin", "manager", "coordinator"] as const) : [ctx.role];
-    return or(eq(flowJobs.assigneeId, ctx.identityId), and(isNull(flowJobs.assigneeId), inArray(flowJobs.assigneeRole, [...roles])))!;
+    return or(eq(flowJobs.assigneeId, ctx.identityId), and(isNull(flowJobs.assigneeId), inArray(flowJobs.assigneeRole, [...roles])),
+      sql`EXISTS (SELECT 1 FROM team_members tm WHERE tm.tenant_id = ${flowJobs.tenantId} AND tm.team_id = ${flowJobs.assigneeTeamId} AND tm.identity_id = ${ctx.identityId})`,
+      // Pessoa ou equipe apagada do cadastro: alguém precisa ver.
+      MANAGERS.includes(ctx.role) ? and(isNull(flowJobs.assigneeId), isNull(flowJobs.assigneeRole), isNull(flowJobs.assigneeTeamId)) : undefined)!;
   }
 
   tasks(ctx: TenantCtx, f: TasksFilter) { return this.on(ctx, (tx) => this.taskRows(tx, ctx, f)); }
@@ -356,26 +407,62 @@ export class FlowService extends ItsmBase {
       const [i] = await tx.select({ versionId: flowInstances.versionId, state: flowInstances.state, startedAt: flowInstances.startedAt, startedBy: identities.name }).from(flowInstances)
         .leftJoin(identities, eq(identities.id, flowInstances.startedBy)).where(eq(flowInstances.id, t.instanceId)).limit(1);
       const node = (await this.runtime.model(tx, i!.versionId)).nodes[t.nodeId]!;
-      return { ...t, form: formOf(node), startedAt: i!.startedAt, startedBy: i!.startedBy, ...(await this.collected(tx, ctx, i!.versionId, (i!.state as InstanceState).variables)) };
+      // Recados de quem decidiu ou repassou: quem recebe a devolução precisa ler o motivo aqui.
+      const notes = await tx.select({ id: flowSteps.id, task: flowSteps.nodeName, answer: sql<string | null>`${flowSteps.detail}->>'label'`, comment: sql<string>`${flowSteps.detail}->>'comment'`, by: identities.name, at: flowSteps.createdAt }).from(flowSteps)
+        .leftJoin(identities, eq(identities.id, flowSteps.actorId))
+        .where(and(eq(flowSteps.instanceId, t.instanceId), eq(flowSteps.nodeType, "userTask"), sql`${flowSteps.detail}->>'comment' <> ''`)).orderBy(desc(flowSteps.createdAt)).limit(5);
+      return { ...t, notes, form: formOf(node), startedAt: i!.startedAt, startedBy: i!.startedBy, ...(await this.collected(tx, ctx, i!.versionId, (i!.state as InstanceState).variables)) };
     });
   }
 
   private async taskRows(tx: Tx, ctx: TenantCtx, f: TasksFilter & { id?: string }) {
     const w = f.id ? eq(flowJobs.id, f.id) : f.instanceId ? eq(flowJobs.instanceId, f.instanceId) : undefined;
     const mine = this.mine(ctx);
-    const manager = MANAGERS.includes(ctx.role);
+    const done = f.scope === "done";
     const rows = await tx.select({ id: flowJobs.id, nodeId: flowJobs.nodeId, instanceId: flowJobs.instanceId, kind: flows.kind, caseNumber: flowInstances.number, caseTitle: flowInstances.title,
       versionId: flowInstances.versionId, flowId: flowInstances.flowId, flowName: flows.name, name: flowJobs.nodeName, instructions: flowJobs.instructions, outcomes: flowJobs.outcomes,
-      assigneeId: flowJobs.assigneeId, assigneeName: identities.name, assigneeRole: flowJobs.assigneeRole, dueAt: flowJobs.dueAt, overdueAt: flowJobs.overdueAt, createdAt: flowJobs.createdAt,
-      ticketId: flowJobs.ticketId, ticketNumber: tickets.number, ticketSubject: tickets.subject, canComplete: manager ? sql<boolean>`true` : sql<boolean>`${mine}` })
+      assigneeId: flowJobs.assigneeId, assigneeTeamId: flowJobs.assigneeTeamId, assigneeName: sql<string | null>`coalesce(${identities.name}, ${teams.name})`, assigneeRole: flowJobs.assigneeRole,
+      mine: sql<boolean>`${mine}`, startedById: flowInstances.startedBy, output: flowJobs.output, finishedAt: flowJobs.finishedAt, dueAt: flowJobs.dueAt, overdueAt: flowJobs.overdueAt, createdAt: flowJobs.createdAt,
+      ticketId: flowJobs.ticketId, ticketNumber: tickets.number, ticketSubject: tickets.subject })
       .from(flowJobs).innerJoin(flowInstances, eq(flowInstances.id, flowJobs.instanceId)).innerJoin(flows, eq(flows.id, flowInstances.flowId))
-      .leftJoin(tickets, eq(tickets.id, flowJobs.ticketId)).leftJoin(identities, eq(identities.id, flowJobs.assigneeId))
-      .where(and(eq(flowJobs.kind, "task"), eq(flowJobs.status, "waiting"), eq(flowInstances.status, "running"), this.visible(ctx), w, f.ticketId ? eq(flowJobs.ticketId, f.ticketId) : undefined, f.scope === "mine" ? mine : undefined))
-      .orderBy(sql`${flowJobs.dueAt} ASC NULLS LAST`, asc(flowJobs.createdAt)).limit(200);
+      .leftJoin(tickets, eq(tickets.id, flowJobs.ticketId)).leftJoin(identities, eq(identities.id, flowJobs.assigneeId)).leftJoin(teams, eq(teams.id, flowJobs.assigneeTeamId))
+      .where(and(eq(flowJobs.kind, "task"), ...(done ? [eq(flowJobs.status, "done"), eq(flowJobs.completedBy, ctx.identityId)] : [eq(flowJobs.status, "waiting"), eq(flowInstances.status, "running")]), this.visible(ctx), w, f.ticketId ? eq(flowJobs.ticketId, f.ticketId) : undefined, f.scope === "mine" ? mine : undefined))
+      .orderBy(...(done ? [desc(flowJobs.finishedAt)] : [sql`${flowJobs.dueAt} ASC NULLS LAST`, asc(flowJobs.createdAt)])).limit(done ? 100 : 200);
     const out = [];
     // A lista só diz se há formulário; os campos vêm ao abrir a tarefa.
-    for (const { versionId, ...r } of rows) out.push({ ...r, hasForm: formOf((await this.runtime.model(tx, versionId)).nodes[r.nodeId]).length > 0 });
+    for (const { versionId, mine: isMine, startedById, output, ...r } of rows) {
+      const node = (await this.runtime.model(tx, versionId)).nodes[r.nodeId];
+      const c = node?.config as TaskConfig | undefined;
+      const own = !!c?.notStarter && startedById === ctx.identityId;
+      out.push({ ...r, hasForm: formOf(node).length > 0, answer: (output?.label as string | undefined) ?? null, ownRequest: own, canComplete: !done && !own && (isMine || MANAGERS.includes(ctx.role)),
+        canReassign: !done && (isMine || DISTRIBUTES.includes(ctx.role)) });
+    }
     return out;
+  }
+
+  /** Passa a tarefa para outra pessoa, equipe ou papel, ou assume ("me"). O prazo continua o mesmo. */
+  reassign(ctx: TenantCtx, id: string, input: ReassignTask) {
+    return this.on(ctx, async (tx) => {
+      const [t] = await this.taskRows(tx, ctx, { scope: "all", id });
+      if (!t) throw notFound("flow_task");
+      if (!t.canReassign) throw new ForbiddenException({ code: "not_your_task" });
+      const l = await this.runtime.lock(tx, id, ["waiting"]);
+      if (!l) throw new ConflictException({ code: "already_done" });
+      const spec = input.to === "me" ? ctx.identityId : input.to === "starter" ? l.inst.startedBy : input.to;
+      const to = await this.runtime.resolveOwner(tx, ctx.tenantId, spec);
+      if (!to) throw new BadRequestException({ code: "invalid_assignee" });
+      const config = (await this.runtime.model(tx, l.inst.versionId)).nodes[l.job.nodeId]!.config as unknown as TaskConfig;
+      if (config.notStarter && to.assigneeId && to.assigneeId === l.inst.startedBy) throw new ConflictException({ code: "own_request" });
+      await tx.update(flowJobs).set(to).where(eq(flowJobs.id, id));
+      const [name] = to.assigneeId ? await tx.select({ n: identities.name }).from(identities).where(eq(identities.id, to.assigneeId)).limit(1)
+        : to.assigneeTeamId ? await tx.select({ n: teams.name }).from(teams).where(eq(teams.id, to.assigneeTeamId)).limit(1) : [];
+      const detail = { from: t.assigneeName, fromRole: t.assigneeRole, to: name?.n ?? null, toRole: to.assigneeRole, comment: input.comment ?? null };
+      await tx.insert(flowSteps).values({ tenantId: ctx.tenantId, instanceId: l.inst.id, nodeId: l.job.nodeId, nodeName: l.job.nodeName, nodeType: "userTask", event: "reassigned", detail, actorId: ctx.identityId });
+      await this.log(tx, ctx, "flow.task_reassigned", l.inst.ticketId ? "ticket" : "flow", l.inst.ticketId ?? l.flow.id, { flowId: l.flow.id, flowName: l.flow.name, instanceId: l.inst.id, task: l.job.nodeName, ...detail });
+      if (to.assigneeId !== ctx.identityId) await this.runtime.tellOwner(tx, ctx.tenantId, to, { kind: "flow.task", title: l.job.nodeName ?? l.flow.name, body: input.comment || l.inst.title, link: this.runtime.taskLink(l.inst, id),
+        data: { caseNumber: l.inst.number ?? undefined, flowName: l.flow.name, ticketNumber: t.ticketNumber ?? undefined, jobId: id, dueAt: l.job.dueAt } });
+      return { id, ...to };
+    });
   }
 
   completeTask(ctx: TenantCtx, id: string, input: CompleteTask) {
@@ -386,13 +473,18 @@ export class FlowService extends ItsmBase {
       if (!l) throw new ConflictException({ code: "already_done" });
       const [allowed] = MANAGERS.includes(ctx.role) ? [{}] : await tx.select({ id: flowJobs.id }).from(flowJobs).where(and(eq(flowJobs.id, id), this.mine(ctx))).limit(1);
       if (!allowed) throw new ForbiddenException({ code: "not_your_task" });
+      const node = (await this.runtime.model(tx, l.inst.versionId)).nodes[l.job.nodeId]!;
+      if ((node.config as unknown as TaskConfig).notStarter && l.inst.startedBy === ctx.identityId) throw new ForbiddenException({ code: "own_request" });
       const keys = l.job.outcomes?.map((o) => o.key);
       const outcome = input.outcome ?? (keys ? undefined : "done");
       if (!outcome || (keys ? !keys.includes(outcome) : outcome !== "done")) throw new BadRequestException({ code: "invalid_outcome", outcomes: keys ?? ["done"] });
-      const form = formOf((await this.runtime.model(tx, l.inst.versionId)).nodes[l.job.nodeId]);
+      const form = formOf(node);
       if (!form.length && Object.keys(input.data).length) throw new UnprocessableEntityException({ code: "form_invalid", errors: Object.keys(input.data).map((field) => ({ field, code: "unknown" })) });
       const option = l.job.outcomes?.find((o) => o.key === outcome);
-      const raw = form.length ? await this.readForm(tx, form, input.data, !option?.optionalForm) : null;
+      if (option?.commentRequired && !input.comment) throw new UnprocessableEntityException({ code: "comment_required" });
+      const filled = form.length ? await this.readForm(tx, ctx, form, input.data, { required: !option?.optionalForm, instanceId: l.inst.id }) : null;
+      if (filled) await this.keepFiles(tx, filled.files, l.inst.id);
+      const raw = filled?.data;
       await this.runtime.complete(tx, l.inst, l.flow, l.job, { outcome, ...(option ? { label: option.label } : {}), comment: input.comment ?? null, by: ctx.identityId }, ctx.identityId,
         raw ? { raw, data: mergeForm((l.inst.state as InstanceState).variables, form, raw) } : undefined);
       await this.log(tx, ctx, "flow.task_completed", l.inst.ticketId ? "ticket" : "flow", l.inst.ticketId ?? l.flow.id,
