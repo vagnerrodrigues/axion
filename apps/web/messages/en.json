@@ -266,7 +266,8 @@
       "flowRuns": "Tracking",
       "flowWebhooks": "Webhooks",
       "processes": "Processes",
-      "forms": "Forms"
+      "forms": "Forms",
+      "statusTime": "Time by status"
     },
     "priority": {
       "critical": "Critical",
@@ -1006,7 +1007,17 @@
           "ticket_approval_rejected": "rejected the request"
         }
       },
-      "ticketClosed": "The ticket is already closed. Reopen it to reply to the customer."
+      "ticketClosed": "The ticket is already closed. Reopen it to reply to the customer.",
+      "statusTime": {
+        "title": "Time in each status",
+        "elapsed": "{time} elapsed",
+        "current": "now",
+        "entries": "{n, plural, one {# time} other {# times}}",
+        "estimated": "approximate time",
+        "legend": "Highlighted: time within business hours.",
+        "legendPlain": "Elapsed time: no business hours are set up.",
+        "error": "Could not load the times."
+      }
     }
   },
   "settings": {
@@ -3832,6 +3843,37 @@
     "trail": {
       "done": "Where the request has been",
       "now": "Where it is now"
+    }
+  },
+  "reports": {
+    "statusTime": {
+      "title": "Time by status",
+      "lead": "How long tickets stayed in each status within the period. Resolved, closed and cancelled tickets are not counted.",
+      "from": "From",
+      "to": "To",
+      "team": "Queue",
+      "assignee": "Assignee",
+      "client": "Company",
+      "all": "All",
+      "allTeams": "All",
+      "noTeam": "No queue",
+      "noAssignee": "Unassigned",
+      "unit": "Time",
+      "business": "Business hours",
+      "elapsed": "Elapsed",
+      "measure": "Show",
+      "avg": "Average per ticket",
+      "total": "Total",
+      "status": "Status",
+      "tickets": "Tickets",
+      "byTeam": "By queue",
+      "byAssignee": "By assignee",
+      "empty": "No tickets in progress in this period.",
+      "error": "Could not load the report.",
+      "invalid": "Invalid period: use up to one year, with the end date after the start date.",
+      "forbidden": "This report is for managers and coordinators.",
+      "ticketsCount": "{n, plural, one {# ticket in the period} other {# tickets in the period}}",
+      "ownerNote": "Time counts for whoever held the ticket at that moment. Before this version, it counts for the current queue and assignee."
     }
   }
 }

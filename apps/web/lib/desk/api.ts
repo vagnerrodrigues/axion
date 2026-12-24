@@ -175,6 +175,16 @@ export interface TenantInfo { id: string; name: string; defaultLocale: string; t
 export const TRIAGE_MODES = ["auto_category", "suggest", "off"] as const;
 export type TriageMode = (typeof TRIAGE_MODES)[number];
 
+/** Tempo em cada status (minutos). business = só o horário de atendimento da política de SLA. */
+export interface TicketStatusTime {
+  hasCalendar: boolean;
+  statuses: { status: Status; minutes: number; businessMinutes: number; entries: number; current: boolean; estimated: boolean }[];
+}
+export interface StatusSum { tickets: number; minutes: number; businessMinutes: number; avgMinutes: number | null; avgBusinessMinutes: number | null }
+export type RunningStatus = "new" | "open" | "pending_customer" | "pending_vendor" | "on_hold";
+export interface StatusTimeGroup { id: string | null; name: string | null; tickets: number; statuses: Record<RunningStatus, StatusSum> }
+export interface StatusTimeReport { tickets: number; statuses: (StatusSum & { status: RunningStatus })[]; byTeam: StatusTimeGroup[]; byAssignee: StatusTimeGroup[] }
+
 export interface HistoryEvent {
   id: string; action: string; actorType: string; actorName: string | null; createdAt: string;
   metadata: Record<string, unknown> | null;

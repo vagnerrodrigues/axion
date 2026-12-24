@@ -266,7 +266,8 @@
       "flowRuns": "Seguimiento",
       "flowWebhooks": "Webhooks",
       "processes": "Procesos",
-      "forms": "Formularios"
+      "forms": "Formularios",
+      "statusTime": "Tiempo por estado"
     },
     "priority": {
       "critical": "Crítica",
@@ -1006,7 +1007,17 @@
           "ticket_approval_rejected": "rechazó la solicitud"
         }
       },
-      "ticketClosed": "El ticket ya fue cerrado. Reábralo para responder al cliente."
+      "ticketClosed": "El ticket ya fue cerrado. Reábralo para responder al cliente.",
+      "statusTime": {
+        "title": "Tiempo en cada estado",
+        "elapsed": "{time} corridas",
+        "current": "ahora",
+        "entries": "{n, plural, one {# vez} other {# veces}}",
+        "estimated": "hora aproximada",
+        "legend": "Destacado: el tiempo en horario de atención.",
+        "legendPlain": "Tiempo corrido: no hay horario de atención registrado.",
+        "error": "No se pudieron cargar los tiempos."
+      }
     }
   },
   "settings": {
@@ -3832,6 +3843,37 @@
     "trail": {
       "done": "Por dónde pasó la solicitud",
       "now": "Dónde está ahora"
+    }
+  },
+  "reports": {
+    "statusTime": {
+      "title": "Tiempo por estado",
+      "lead": "Cuánto tiempo estuvieron los tickets en cada estado dentro del período. Los resueltos, cerrados y cancelados no cuentan.",
+      "from": "Desde",
+      "to": "Hasta",
+      "team": "Cola",
+      "assignee": "Responsable",
+      "client": "Empresa",
+      "all": "Todos",
+      "allTeams": "Todas",
+      "noTeam": "Sin cola",
+      "noAssignee": "Sin responsable",
+      "unit": "Tiempo",
+      "business": "Horario de atención",
+      "elapsed": "Corrido",
+      "measure": "Mostrar",
+      "avg": "Promedio por ticket",
+      "total": "Total",
+      "status": "Estado",
+      "tickets": "Tickets",
+      "byTeam": "Por cola",
+      "byAssignee": "Por responsable",
+      "empty": "Ningún ticket en curso en este período.",
+      "error": "No se pudo cargar el informe.",
+      "invalid": "Período inválido: use hasta un año, con la fecha final después de la inicial.",
+      "forbidden": "Este informe es de la gestión y la coordinación.",
+      "ticketsCount": "{n, plural, one {# ticket en el período} other {# tickets en el período}}",
+      "ownerNote": "El tiempo cuenta para quien tenía el ticket en ese momento. Antes de esta versión, cuenta para la cola y el responsable actuales."
     }
   }
 }

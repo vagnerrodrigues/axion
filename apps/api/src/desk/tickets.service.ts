@@ -58,7 +58,7 @@ export class TicketsService {
     return { policyId, target: target ?? null, calendar: await this.loadCalendar(tx, policy?.calendarId) };
   }
 
-  private async loadCalendar(tx: Tx, calendarId: string | null | undefined): Promise<Calendar | null> {
+  async loadCalendar(tx: Tx, calendarId: string | null | undefined): Promise<Calendar | null> {
     if (!calendarId) return null;
     const [cal] = await tx.select().from(businessCalendars).where(eq(businessCalendars.id, calendarId)).limit(1);
     const hol = await tx.select({ day: calendarHolidays.day }).from(calendarHolidays).where(eq(calendarHolidays.calendarId, calendarId));

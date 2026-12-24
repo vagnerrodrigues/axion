@@ -19,7 +19,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | — | Central da IA | visão geral, habilidades e atividade da IA para a gestão (`/ai`) | ✓ |
 | 4 | IA com fontes | RAG nos artigos ✓ (modelo local, ADR-013); chamados resolvidos como fonte, resposta com fontes, resumo, custo por tenant, conjunto de avaliação ○ | ▶ |
 | 5 | Automação | Flow persistido ✓ (gatilhos do Desk, ações, IA com aprovação, webhook de saída, SLA por etapa, ADR-014), telas ✓, editor visual ✓ (ADR-020); tokens de API, webhook de entrada, eventos de saída e OpenAPI ✓ (ADR-021) | ✓ |
-| 6 | Insights e governança | relatório mensal por cliente, margem, tempos de atendimento, tela de auditoria | ○ |
+| 6 | Insights e governança | tempo em cada status, no chamado e em relatório ✓ (ADR-031); relatório mensal por cliente, margem, tela de auditoria ○ | ▶ |
 
 ## Depois do MVP (fases 2 a 5 do Blueprint)
 | # | Bloco | Itens | Status |

@@ -18,6 +18,7 @@ import { Composer, type ComposerHandle } from "./ticket/Composer";
 import { Conversation } from "./ticket/Conversation";
 import { ItsmPanels } from "./ticket/ItsmPanels";
 import { AssigneePanel, DetailsPanel, ManagementPanel, QuickLinks, RelatedTickets, RelationPanel } from "./ticket/SidePanels";
+import { StatusTimePanel } from "./ticket/StatusTime";
 import { ActivityTab, FilesTab, HistoryTab } from "./ticket/Tabs";
 import { copyText } from "@/lib/copy";
 
@@ -119,6 +120,7 @@ export function TicketDetail({ id }: { id: string }) {
     <>
       <DetailsPanel ticket={ticket} />
       <ManagementPanel ticket={ticket} readOnly={readOnly} onPatch={patch} />
+      <StatusTimePanel ticketId={id} refreshKey={ticket.version} />
       <TicketFlows ticketId={id} onChanged={load} notify={push} />
       <AiPanel ticketId={id} readOnly={readOnly} current={{ priority: ticket.priority, type: ticket.type }} onApplied={load}
         onUseDraft={(text) => { setTab("chat"); setDrawer(false); composer.current?.applyDraft(text); push("success", t("draftApplied")); }} />

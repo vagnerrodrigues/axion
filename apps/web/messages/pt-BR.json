@@ -266,7 +266,8 @@
       "flowRuns": "Acompanhamento",
       "flowWebhooks": "Webhooks",
       "processes": "Processos",
-      "forms": "Formulários"
+      "forms": "Formulários",
+      "statusTime": "Tempo por status"
     },
     "priority": {
       "critical": "Crítica",
@@ -1006,7 +1007,17 @@
           "ticket_approval_rejected": "recusou a requisição"
         }
       },
-      "ticketClosed": "O chamado já foi fechado. Reabra para responder ao cliente."
+      "ticketClosed": "O chamado já foi fechado. Reabra para responder ao cliente.",
+      "statusTime": {
+        "title": "Tempo em cada status",
+        "elapsed": "{time} corridas",
+        "current": "agora",
+        "entries": "{n, plural, one {# vez} other {# vezes}}",
+        "estimated": "horário aproximado",
+        "legend": "Em destaque, o tempo em horário de atendimento.",
+        "legendPlain": "Tempo corrido: não há horário de atendimento cadastrado.",
+        "error": "Não foi possível carregar os tempos."
+      }
     }
   },
   "settings": {
@@ -3832,6 +3843,37 @@
     "trail": {
       "done": "Por onde o pedido já passou",
       "now": "Onde ele está agora"
+    }
+  },
+  "reports": {
+    "statusTime": {
+      "title": "Tempo por status",
+      "lead": "Quanto tempo os chamados ficaram em cada status dentro do período. Resolvidos, fechados e cancelados não entram na conta.",
+      "from": "De",
+      "to": "Até",
+      "team": "Fila",
+      "assignee": "Responsável",
+      "client": "Empresa",
+      "all": "Todos",
+      "allTeams": "Todas",
+      "noTeam": "Sem fila",
+      "noAssignee": "Sem responsável",
+      "unit": "Tempo",
+      "business": "Horário de atendimento",
+      "elapsed": "Corrido",
+      "measure": "Mostrar",
+      "avg": "Média por chamado",
+      "total": "Total",
+      "status": "Status",
+      "tickets": "Chamados",
+      "byTeam": "Por fila",
+      "byAssignee": "Por responsável",
+      "empty": "Nenhum chamado em andamento neste período.",
+      "error": "Não foi possível carregar o relatório.",
+      "invalid": "Período inválido: use até um ano, com a data final depois da inicial.",
+      "forbidden": "Este relatório é da gestão e da coordenação.",
+      "ticketsCount": "{n, plural, one {# chamado no período} other {# chamados no período}}",
+      "ownerNote": "O tempo conta para quem estava com o chamado naquele momento. Antes desta versão, conta para a fila e o responsável atuais."
     }
   }
 }

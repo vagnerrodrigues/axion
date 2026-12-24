@@ -350,6 +350,20 @@ export const ticketReads = pgTable("ticket_reads", {
   lastReadAt: ts("last_read_at"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.ticketId, t.identityId] })]);
 
+/** Trechos de tempo por status. Só o gatilho do banco escreve (0040). */
+export const ticketStatusSpans = pgTable("ticket_status_spans", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  ticketId: uuid("ticket_id").notNull(),
+  status: ticketStatus("status").notNull(),
+  teamId: uuid("team_id"),
+  assigneeId: uuid("assignee_id"),
+  enteredAt: ts("entered_at"),
+  leftAt: tsNull("left_at"),
+  isEntry: boolean("is_entry").notNull(),
+  estimated: boolean("estimated").notNull(),
+});
+
 export const kbArticles = pgTable("kb_articles", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
