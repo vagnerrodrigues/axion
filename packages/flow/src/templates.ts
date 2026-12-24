@@ -4,7 +4,7 @@ import { buildBpmn, type BuildFlow, type BuildLane, type BuildNode } from "./bui
 
 export const FLOW_LOCALES = ["pt-BR", "en", "es"] as const;
 export type FlowLocale = (typeof FLOW_LOCALES)[number];
-export const TEMPLATE_KEYS = ["blank", "sla_escalation", "critical_alert", "ai_first_reply", "customer_silence", "resolution_check", "monitoring_alert", "process_blank", "purchase_request", "client_onboarding", "proposal_approval", "sap_b1_golive"] as const;
+export const TEMPLATE_KEYS = ["blank", "sla_escalation", "critical_alert", "ai_first_reply", "customer_silence", "auto_close", "resolution_check", "monitoring_alert", "process_blank", "purchase_request", "client_onboarding", "proposal_approval", "sap_b1_golive"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 /** Textos em três idiomas, na ordem de FLOW_LOCALES. O fluxo nasce no idioma de quem cria e vira dado da organização. */
@@ -129,6 +129,27 @@ const TEMPLATES: Record<TemplateKey, Template> = {
         { from: "Silent2", to: "Decide", name: t(YES), when: 'steps.Wait2.timedOut == true && ticket.status == "pending_customer"' }, { from: "Silent2", to: "EndReply2", name: t(NO), default: true },
         { from: "Decide", to: "Choice" },
         { from: "Choice", to: "Close", name: t(YES), when: 'steps.Decide.outcome == "close"' }, { from: "Choice", to: "EndKeep", name: t(NO), default: true },
+        { from: "Close", to: "End" },
+      ],
+    }),
+  },
+  auto_close: {
+    name: ["Fechamento automático", "Automatic closing", "Cierre automático"],
+    description: ["Chamado resolvido há 3 dias sem ser reaberto: fecha sozinho. O prazo, os clientes, as filas e as prioridades são configuráveis.",
+      "Ticket resolved for 3 days without being reopened: closes by itself. The wait, clients, queues and priorities can be configured.",
+      "Ticket resuelto hace 3 días sin reabrirse: se cierra solo. El plazo, los clientes, las colas y las prioridades son configurables."],
+    build: (t) => ({
+      nodes: [
+        { id: "Start", kind: "start", at: [0, 0], trigger: "ticket.status_changed", config: { to: ["resolved"] }, name: t(["Resolvido", "Resolved", "Resuelto"]) },
+        { id: "Wait", kind: "message", at: [1, 0], message: "ticket.status_changed", timeout: "P3D", name: t(["Mudou de status ou 3 dias", "Status changed or 3 days", "Cambió de estado o 3 días"]) },
+        { id: "Still", kind: "xor", at: [2, 0], name: t(["Segue resolvido?", "Still resolved?", "¿Sigue resuelto?"]) },
+        { id: "Close", kind: "action", at: [3, 0], action: "ticket.update", config: { status: "closed" }, name: t(["Fechar chamado", "Close ticket", "Cerrar ticket"]) },
+        { id: "End", kind: "end", at: [4, 0], name: t(["Fechado", "Closed", "Cerrado"]) },
+        { id: "EndChanged", kind: "end", at: [3, 1], name: t(["Mudou antes do prazo", "Changed before the deadline", "Cambió antes del plazo"]) },
+      ],
+      flows: [
+        { from: "Start", to: "Wait" }, { from: "Wait", to: "Still" },
+        { from: "Still", to: "Close", name: t(YES), when: 'steps.Wait.timedOut == true && ticket.status == "resolved"' }, { from: "Still", to: "EndChanged", name: t(NO), default: true },
         { from: "Close", to: "End" },
       ],
     }),
