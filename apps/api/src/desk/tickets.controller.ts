@@ -1,11 +1,11 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res, StreamableFile,
+  Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { ApiScope } from "../auth/api-scope.js";
 import { Ctx, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
-import { MAX_ATTACHMENT_BYTES } from "./attachment-store.js";
+import { readUpload, sendDownload, sendImage } from "./attachment-http.js";
 import {
   createMessageSchema, createTicketSchema, createTimeEntrySchema, listTicketsSchema, updateTicketSchema, updateTimeEntrySchema, uploadNameSchema,
   type CreateMessage, type CreateTicket, type CreateTimeEntry, type ListTickets, type UpdateTicket, type UpdateTimeEntry,
@@ -37,23 +37,17 @@ export class TicketsController {
   @Post(":id/attachments")
   upload(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Query(new ZodPipe(uploadNameSchema)) q: { name: string },
     @Headers("x-file-type") fileType: string | undefined, @Req() req: Request) {
-    const body = req.body as unknown;
-    if (!Buffer.isBuffer(body)) throw new BadRequestException({ code: "expected_octet_stream" });
-    if (body.length > MAX_ATTACHMENT_BYTES) throw new BadRequestException({ code: "file_too_large" });
-    const type = fileType && /^[\w.+-]+\/[\w.+-]+$/.test(fileType) ? fileType : "application/octet-stream";
-    return this.svc.upload(c, id, q.name, type, body);
+    const f = readUpload(req, fileType);
+    return this.svc.upload(c, id, q.name, f.contentType, f.data);
   }
 
   @Get(":id/attachments/:attachmentId")
   async download(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Param("attachmentId", uuid) aid: string, @Res({ passthrough: true }) res: Response) {
-    const f = await this.svc.download(c, id, aid);
-    // Sempre como download: nada enviado por terceiros é renderizado na origem da aplicação.
-    res.set({
-      "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.fileName)}`,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, no-store",
-    });
-    return new StreamableFile(f.data);
+    return sendDownload(res, await this.svc.download(c, id, aid));
+  }
+  /** Miniatura e visualização: só imagem, conferida pelos bytes. */
+  @Get(":id/attachments/:attachmentId/preview")
+  async preview(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Param("attachmentId", uuid) aid: string, @Res({ passthrough: true }) res: Response) {
+    return sendImage(res, await this.svc.download(c, id, aid));
   }
 }

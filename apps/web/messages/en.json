@@ -900,7 +900,8 @@
         "editHint": "The message stays as is; the change is recorded in the history.",
         "noPermission": "Only the author or a manager can change it.",
         "activity": "<b>{name}</b> logged time without a message",
-        "customer": "Customer"
+        "customer": "Customer",
+        "openImage": "Open {name}"
       },
       "details": {
         "title": "Ticket details",
@@ -2058,7 +2059,18 @@
       "assistant": "AXION assistant",
       "today": "Today",
       "yesterday": "Yesterday",
-      "shortcut": "Ctrl + Enter to send"
+      "shortcut": "Ctrl + Enter to send",
+      "attach": "Attach file",
+      "dropHint": "Drop to attach",
+      "removeFile": "Remove {name}",
+      "tooLarge": "larger than 15 MB",
+      "tooMany": "Up to {n} attachments per message.",
+      "uploadError": "failed",
+      "dailyLimit": "today's file limit reached",
+      "failedKept": "Message sent, but the marked files were not. Try attaching them again.",
+      "pasteHint": "Paste a screenshot with Ctrl + V",
+      "showRequest": "Show details",
+      "hideRequest": "Collapse"
     },
     "catalog": {
       "title": "Services",

@@ -22,6 +22,10 @@ Papéis: `admin`, `manager`, `coordinator`, `technician` (equipe). Valores finan
 | POST | /v1/tickets/:id/messages | equipe | Mensagem pública ou interna; a primeira pública marca a primeira resposta. `attachmentIds` liga anexos já enviados; `timeEntry` ({minutes, billable, workDate}) aponta as horas no mesmo envio, com o texto como descrição (tudo ou nada); o apontamento fica ligado à mensagem (`messageId`) |
 | POST | /v1/tickets/:id/attachments?name= | equipe | Envia um anexo (corpo `application/octet-stream`, até 15 MB, tipo em `x-file-type`) |
 | GET | /v1/tickets/:id/attachments/:attachmentId | equipe | Baixa o anexo (sempre como download) |
+| GET | /v1/tickets/:id/attachments/:attachmentId/preview | equipe | A imagem para miniatura e visualização (PNG, JPEG, GIF ou WebP conferido pelos bytes). 415 `not_an_image` para o resto, SVG incluso |
+| POST | /v1/portal/tickets/:id/messages | solicitante | `{ body?, attachmentIds? }`: texto, anexos ou os dois |
+| POST | /v1/portal/tickets/:id/attachments?name= | solicitante | Como o da equipe, só em chamado da própria pessoa. 409 `ticket_closed`; 429 `daily_limit` acima de 200 MB por pessoa em 24 h |
+| GET | /v1/portal/tickets/:id/attachments/:attachmentId · /preview | solicitante | Baixa / mostra. Só anexo de mensagem pública: o de nota interna responde 404 |
 | POST | /v1/tickets/:id/time-entries | equipe | Aponta horas no chamado (debita o contrato) |
 | GET | /v1/tickets/:id/history | equipe | Trilha de auditoria do chamado (até 200 eventos, mais recente primeiro, com nome de quem fez) |
 | PATCH | /v1/tickets/:id/time-entries/:entryId | quem apontou ou gestor | Corrige tempo, data, descrição ou faturável (custo e valor/hora gravados não mudam) |
