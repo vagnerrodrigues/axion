@@ -2115,7 +2115,8 @@
       "reopen": "Reabrir chamado",
       "reopenReason": "O que ainda não foi resolvido?",
       "reopenExpired": "O prazo para reabrir terminou. Abra um chamado novo.",
-      "newTicket": "Abrir um chamado novo"
+      "newTicket": "Abrir um chamado novo",
+      "older": "{n, plural, one {# mensagem anterior} other {# mensagens anteriores}}"
     },
     "catalog": {
       "title": "Serviços",

@@ -2115,7 +2115,8 @@
       "reopen": "Reabrir ticket",
       "reopenReason": "¿Qué falta resolver?",
       "reopenExpired": "El plazo para reabrir terminó. Abra un ticket nuevo.",
-      "newTicket": "Abrir un ticket nuevo"
+      "newTicket": "Abrir un ticket nuevo",
+      "older": "{n, plural, one {# mensaje anterior} other {# mensajes anteriores}}"
     },
     "catalog": {
       "title": "Servicios",
