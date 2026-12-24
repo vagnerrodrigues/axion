@@ -977,7 +977,15 @@
           "ai_ticket_triage": "suggested a triage",
           "ai_approval_approved": "approved the AI suggestion",
           "ai_approval_rejected": "discarded the AI suggestion",
-          "ticket_approval_requested": "requested approval"
+          "ticket_approval_requested": "requested approval",
+          "ticket_sla_breached": "recorded an SLA breach",
+          "flow_started": "started a flow",
+          "flow_failed": "stopped a flow on error",
+          "flow_cancelled": "cancelled a flow",
+          "flow_retried": "resumed a flow",
+          "flow_task_completed": "completed a flow task",
+          "flow_task_overdue": "recorded an overdue flow task",
+          "ai_flow_proposal": "proposed an action for a flow"
         }
       }
     }
@@ -1293,7 +1301,7 @@
         },
         "flow": {
           "name": "AXION Flow",
-          "desc": "Process orchestration (BPMN)."
+          "desc": "Process automation: Desk triggers, tasks, AI with approval and webhooks."
         },
         "projects": {
           "name": "Projects",
@@ -2353,6 +2361,10 @@
       "article_draft": {
         "name": "Draft an article",
         "desc": "Turns a resolved ticket into a draft. It only goes live when a person publishes it."
+      },
+      "flow_proposal": {
+        "name": "Flow step",
+        "desc": "Proposes a reply and ticket changes inside a flow. It only takes effect after a person approves."
       }
     }
   },

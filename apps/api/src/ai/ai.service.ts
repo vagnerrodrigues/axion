@@ -9,6 +9,7 @@ import { TicketsService } from "../desk/tickets.service.js";
 import { PortalService } from "../portal/portal.js";
 import { tenantLimits } from "../platform/modules.js";
 import { AiGateway } from "./ai.gateway.js";
+import type { ProposalField } from "./flow-proposal.js";
 import type { Triage } from "./triage.js";
 import { createTicketPayload, portalCreatePayload, portalReplyPayload, updateTicketPayload } from "./assistant/assistant.types.js";
 
@@ -25,6 +26,15 @@ interface TriagePayload {
 /** Confiança mínima na categoria para gravar sem aprovação (decisão do produto, ADR-012). */
 export const AUTO_CATEGORY_MIN = 0.85;
 const CLOSED = ["resolved", "closed", "cancelled"];
+/** Proposta de uma etapa de IA de um fluxo (payload de ai_approvals). */
+export const FLOW_ACTION = "flow.apply";
+export interface FlowProposalPayload {
+  reply: string | null;
+  changes: { priority?: string; type?: string; categoryId?: string };
+  base: { priority: string; type: string; categoryId: string | null };
+  summary: string; rationale: string; confidence: number;
+  flowId: string; flowName: string; instanceId: string;
+}
 
 
 @Injectable()
@@ -95,6 +105,82 @@ export class AiService {
     return { outcome: "done", reason: run.status === "refused" ? "refused" : undefined };
   }
 
+  /** Categorias que a IA pode escolher, pelo nome. */
+  private async categoryOptions(tx: Tx) {
+    const active = await tx.select({ id: serviceCategories.id, name: serviceCategories.name, parentId: serviceCategories.parentId }).from(serviceCategories)
+      .where(eq(serviceCategories.status, "active")).orderBy(asc(serviceCategories.sortOrder), asc(serviceCategories.name)).limit(100);
+    // Mesmo nome em grupos diferentes ("Fiscal > Notas" e "Vendas > Notas"): vai com o grupo na frente para não trocar uma pela outra.
+    return active.map((c) => {
+      const parent = active.filter((x) => x.name === c.name).length > 1 && active.find((x) => x.id === c.parentId);
+      return { id: c.id, name: parent ? `${parent.name} > ${c.name}` : c.name };
+    });
+  }
+
+  /**
+   * Etapa de IA de um fluxo (ADR-014): propõe resposta e mudanças no chamado e sempre espera uma pessoa.
+   * `link` roda na mesma transação da aprovação, para o fluxo ficar esperando exatamente por ela.
+   */
+  async proposeForFlow(tenantId: string, ticketId: string, step: { instruction: string; allow: ProposalField[]; flowId: string; flowName: string; instanceId: string; nodeId: string },
+    link: (tx: Tx, r: { approvalId: string | null; runId: string; summary: string }) => Promise<void>) {
+    if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
+    const ctx = this.systemCtx(tenantId);
+    const input = await this.tx(ctx, async (tx) => {
+      await this.assertAllowed(tx, ctx);
+      const [t] = await tx.select({ subject: tickets.subject, description: tickets.description, priority: tickets.priority, type: tickets.type, categoryId: tickets.categoryId, clientName: clientOrgs.name })
+        .from(tickets).leftJoin(clientOrgs, eq(clientOrgs.id, tickets.clientOrgId)).where(eq(tickets.id, ticketId)).limit(1);
+      if (!t) throw notFound("ticket");
+      const msgs = await tx.select({ body: ticketMessages.body, authorType: ticketMessages.authorType }).from(ticketMessages)
+        .where(and(eq(ticketMessages.ticketId, ticketId), eq(ticketMessages.visibility, "public"))).orderBy(desc(ticketMessages.createdAt)).limit(10);
+      const cats = step.allow.includes("category") ? await this.categoryOptions(tx) : [];
+      return { cats, base: { priority: t.priority, type: t.type, categoryId: t.categoryId }, proposal: {
+        instruction: step.instruction, allow: step.allow, subject: t.subject, description: t.description?.slice(0, MAX_MSG) ?? null, clientName: t.clientName,
+        priority: t.priority, type: t.type, messages: msgs.reverse().map((m) => m.body.slice(0, MAX_MSG)), categories: cats.map((c) => c.name) } };
+    });
+    const r = await this.gateway.propose(input.proposal);
+    return this.tx(ctx, async (tx) => {
+      const [run] = await tx.insert(aiRuns).values({
+        tenantId, kind: "flow_proposal", targetType: "ticket", targetId: ticketId, provider: r.provider, model: r.model, promptVersion: r.promptVersion,
+        status: r.status, output: r.output, error: r.error, inputTokens: r.inputTokens, outputTokens: r.outputTokens, latencyMs: r.latencyMs, requestedBy: null,
+      }).returning({ id: aiRuns.id });
+      await this.audit.record(tx, { tenantId, actorType: "agent", action: "ai.flow_proposal", targetType: "ticket", targetId: ticketId,
+        metadata: { runId: run!.id, status: r.status, model: r.model, flowId: step.flowId, instanceId: step.instanceId, nodeId: step.nodeId } });
+      if (r.status !== "succeeded" || !r.output) return { status: r.status, error: r.error };
+      const o = r.output;
+      const ok = (f: ProposalField) => step.allow.includes(f);
+      const categoryId = ok("category") ? input.cats.find((c) => c.name === o.category)?.id ?? null : null;
+      const changes: FlowProposalPayload["changes"] = {
+        ...(ok("priority") && o.priority && o.priority !== input.base.priority ? { priority: o.priority } : {}),
+        ...(ok("type") && o.type && o.type !== input.base.type ? { type: o.type } : {}),
+        ...(categoryId && categoryId !== input.base.categoryId ? { categoryId } : {}),
+      };
+      const reply = ok("reply") ? o.reply?.trim() || null : null;
+      let approvalId: string | null = null;
+      if (reply || Object.keys(changes).length) {
+        const payload: FlowProposalPayload = { reply, changes, base: input.base, summary: o.summary, rationale: o.rationale, confidence: o.confidence,
+          flowId: step.flowId, flowName: step.flowName, instanceId: step.instanceId };
+        const [ap] = await tx.insert(aiApprovals).values({ tenantId, runId: run!.id, action: FLOW_ACTION, targetType: "ticket", targetId: ticketId, payload }).returning({ id: aiApprovals.id });
+        approvalId = ap!.id;
+      }
+      await link(tx, { approvalId, runId: run!.id, summary: o.summary });
+      return { status: r.status, error: null };
+    });
+  }
+
+  /** Aplica a proposta aprovada de um fluxo. A pessoa que aprova é a autora da resposta e da mudança. */
+  private async applyFlowProposal(tx: Tx, ctx: TenantCtx, ap: typeof aiApprovals.$inferSelect, editedReply?: string) {
+    const p = ap.payload as unknown as FlowProposalPayload;
+    const meta = { via: "ai_approval", approvalId: ap.id, flowId: p.flowId, instanceId: p.instanceId };
+    const [cur] = await tx.select({ version: tickets.version, priority: tickets.priority, type: tickets.type, categoryId: tickets.categoryId })
+      .from(tickets).where(eq(tickets.id, ap.targetId)).limit(1).for("update");
+    if (!cur) throw notFound("ticket");
+    // Campo que alguém mudou depois da proposta fica como a pessoa deixou.
+    const changes = Object.fromEntries(Object.entries(p.changes).filter(([k, v]) => cur[k as keyof typeof p.base] === p.base[k as keyof typeof p.base] && cur[k as keyof typeof p.base] !== v));
+    if (Object.keys(changes).length) await this.tickets.updateInTx(tx, ctx, ap.targetId, { version: cur.version, ...changes } as never, meta);
+    const body = p.reply ? editedReply?.trim() || p.reply : null;
+    const msg = body ? await this.tickets.addMessageInTx(tx, ctx, ap.targetId, { body, visibility: "public" }, meta) : null;
+    return { messageId: msg?.id ?? null, edited: !!body && body !== p.reply, changes: Object.keys(changes) };
+  }
+
   /** Roda a triagem. auto = na abertura, sem pessoa pedindo. A chamada ao modelo fica fora da transação para não segurar conexão. */
   async triageTicket(ctx: TenantCtx, ticketId: string, auto = false) {
     if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
@@ -107,13 +193,7 @@ export class AiService {
       const msgs = await tx.select({ body: ticketMessages.body }).from(ticketMessages)
         .where(and(eq(ticketMessages.ticketId, ticketId), eq(ticketMessages.visibility, "public")))
         .orderBy(asc(ticketMessages.createdAt)).limit(5);
-      const active = await tx.select({ id: serviceCategories.id, name: serviceCategories.name, parentId: serviceCategories.parentId }).from(serviceCategories)
-        .where(eq(serviceCategories.status, "active")).orderBy(asc(serviceCategories.sortOrder), asc(serviceCategories.name)).limit(100);
-      // Mesmo nome em grupos diferentes ("Fiscal > Notas" e "Vendas > Notas"): vai com o grupo na frente para não trocar uma pela outra.
-      const cats = active.map((c) => {
-        const parent = active.filter((x) => x.name === c.name).length > 1 && active.find((x) => x.id === c.parentId);
-        return { id: c.id, name: parent ? `${parent.name} > ${c.name}` : c.name };
-      });
+      const cats = await this.categoryOptions(tx);
       const [client] = t.clientOrgId
         ? await tx.select({ name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)).limit(1)
         : [];
@@ -148,7 +228,7 @@ export class AiService {
       await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).for("update");
       // Sugestão nova substitui a pendente anterior do mesmo chamado.
       await tx.update(aiApprovals).set({ status: "expired", decidedAt: new Date() })
-        .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId), eq(aiApprovals.status, "pending")));
+        .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId), eq(aiApprovals.action, "ticket.apply_triage"), eq(aiApprovals.status, "pending")));
       const catId = input.cats.find((c) => c.name === r.output!.category)?.id ?? null;
       const payload: TriagePayload = { priority: r.output.priority, type: r.output.type, categoryId: catId, base: input.base };
       if (auto) {
@@ -189,20 +269,23 @@ export class AiService {
   forTicket(ctx: TenantCtx, ticketId: string) {
     return this.tx(ctx, async (tx) => {
       const runs = await tx.select().from(aiRuns)
-        .where(and(eq(aiRuns.targetType, "ticket"), eq(aiRuns.targetId, ticketId))).orderBy(desc(aiRuns.createdAt)).limit(5);
+        .where(and(eq(aiRuns.targetType, "ticket"), eq(aiRuns.targetId, ticketId), eq(aiRuns.kind, "ticket_triage"))).orderBy(desc(aiRuns.createdAt)).limit(5);
       const approvals = await tx.select().from(aiApprovals)
-        .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId))).orderBy(desc(aiApprovals.createdAt)).limit(10);
+        .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId), eq(aiApprovals.action, "ticket.apply_triage"))).orderBy(desc(aiApprovals.createdAt)).limit(10);
+      // Propostas das etapas de IA dos fluxos, à parte da triagem.
+      const flowProposals = await tx.select().from(aiApprovals)
+        .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId), eq(aiApprovals.action, FLOW_ACTION))).orderBy(desc(aiApprovals.createdAt)).limit(10);
       const lim = await tenantLimits(tx, ctx.tenantId);
       const [job] = await tx.select({ status: aiJobs.status, reason: aiJobs.reason }).from(aiJobs).where(eq(aiJobs.ticketId, ticketId)).limit(1);
       const [t] = await tx.select({ aiTriage: tickets.aiTriage, categoryId: tickets.categoryId }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
       // A categoria atual ainda é a que a IA gravou (se alguém trocou, deixa de ser).
       const autoCategory = !!t?.aiTriage?.autoCategory && t.categoryId === t.aiTriage.suggested.categoryId;
-      return { job: job ?? null, autoCategory, ...this.status(), enabled: this.gateway.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, runs, approvals };
+      return { job: job ?? null, autoCategory, ...this.status(), enabled: this.gateway.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, runs, approvals, flowProposals };
     });
   }
 
   /** Decisão humana. Aprovar aplica a mudança no chamado na mesma transação, com auditoria. */
-  decide(ctx: TenantCtx, approvalId: string, approve: boolean, reason?: string) {
+  decide(ctx: TenantCtx, approvalId: string, approve: boolean, reason?: string, editedReply?: string) {
     return this.tx(ctx, async (tx) => {
       const [ap] = await tx.select().from(aiApprovals).where(eq(aiApprovals.id, approvalId)).limit(1).for("update");
       if (!ap) throw notFound("approval");
@@ -236,7 +319,8 @@ export class AiService {
             confidence, applied: true, autoCategory: !p.categoryId && cur.aiTriage?.autoCategory ? true : undefined, at: now.toISOString() },
         }).where(eq(tickets.id, ap.targetId));
       }
-      const result = approve && ap.targetType === "conversation" ? await this.applyProposal(tx, ctx, ap) : null;
+      const result = !approve ? null : ap.targetType === "conversation" ? await this.applyProposal(tx, ctx, ap)
+        : ap.action === FLOW_ACTION ? await this.applyFlowProposal(tx, ctx, ap, editedReply) : null;
       const [row] = await tx.update(aiApprovals).set({
         result, status: approve ? "approved" : "rejected", decidedBy: ctx.identityId, decidedAt: now, reason: reason ?? null,
       }).where(eq(aiApprovals.id, approvalId)).returning();

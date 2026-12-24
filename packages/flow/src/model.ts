@@ -13,14 +13,18 @@ export interface FlowNode {
   id: string;
   type: NodeType;
   name?: string;
-  /** serviceTask: tipo de execução (ex.: "ai-agent", "http", "notify"). Vem de axion:taskType. */
+  /** serviceTask: ação (axion:taskType). startEvent: gatilho (axion:trigger). */
   taskType?: string;
+  /** Configuração do nó (JSON em axion:config): gatilho no início, ação na tarefa de serviço, tarefa de pessoa. */
+  config?: Record<string, unknown>;
   /** userTask: papel ou fila responsável. Vem de axion:assignee. */
   assignee?: string;
   /** timerEvent: duração ISO 8601 (ex.: PT4H). */
   timerDuration?: string;
   /** messageEvent: nome da mensagem esperada. */
   messageName?: string;
+  /** messageEvent: quanto esperar antes de seguir sem a mensagem (ISO 8601). Vem de axion:timeout. */
+  timeout?: string;
   /** exclusiveGateway: fluxo usado quando nenhuma condição bate. */
   defaultFlow?: string;
   incoming: string[];
@@ -68,5 +72,5 @@ export type Effect =
   | { kind: "userTask"; tokenId: string; nodeId: string; name?: string; assignee?: string }
   | { kind: "serviceTask"; tokenId: string; nodeId: string; name?: string; taskType: string }
   | { kind: "timer"; tokenId: string; nodeId: string; dueAt: string }
-  | { kind: "awaitMessage"; tokenId: string; nodeId: string; messageName: string }
+  | { kind: "awaitMessage"; tokenId: string; nodeId: string; messageName: string; timeoutAt?: string }
   | { kind: "completed" };

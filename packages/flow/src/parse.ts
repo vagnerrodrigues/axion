@@ -3,9 +3,15 @@ import { evaluate } from "./expression.js";
 import { parseDuration } from "./duration.js";
 import type { FlowNode, NodeType, ProcessModel, SequenceFlow } from "./model.js";
 
+/** Problema do desenho: código para a tela traduzir, nó para ela destacar e o detalhe técnico. */
+export interface FlowIssue { code: string; nodeId?: string; detail?: string }
+
 export class BpmnValidationError extends Error {
-  constructor(public readonly problems: string[]) {
+  readonly problems: string[];
+  constructor(public readonly issues: FlowIssue[]) {
+    const problems = issues.map((i) => [i.nodeId, i.code, i.detail].filter(Boolean).join(": "));
     super(`BPMN inválido:\n- ${problems.join("\n- ")}`);
+    this.problems = problems;
   }
 }
 
@@ -18,12 +24,20 @@ const SUPPORTED: Record<string, NodeType | "intermediateCatchEvent"> = {
   parallelGateway: "parallelGateway",
   intermediateCatchEvent: "intermediateCatchEvent",
 };
-const IGNORED = new Set(["sequenceFlow", "documentation", "extensionElements", "laneSet", "incoming", "outgoing"]);
+const IGNORED = new Set(["sequenceFlow", "documentation", "extensionElements", "laneSet", "incoming", "outgoing", "textAnnotation", "association", "group"]);
 
 const stripNs = (name: string) => name.replace(/^[^:]+:/, "");
 const asArray = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 
 type XmlNode = Record<string, unknown>;
+
+const NAMED: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
+/** Só as entidades predefinidas do XML e as numéricas. Entidade declarada em DOCTYPE é recusada antes. */
+const decode = (s: string) => s.replace(/&(?:#(\d{1,7})|#x([0-9a-fA-F]{1,6})|(lt|gt|amp|quot|apos));/g, (all, dec?: string, hex?: string, name?: string) => {
+  if (name) return NAMED[name]!;
+  const cp = dec ? Number(dec) : parseInt(hex!, 16);
+  return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : all;
+});
 
 function textOf(v: unknown): string | undefined {
   if (v === undefined || v === null) return undefined;
@@ -34,21 +48,29 @@ function textOf(v: unknown): string | undefined {
 
 /** Converte XML BPMN 2.0 em modelo executável e valida o subconjunto suportado. */
 export function parseBpmn(xml: string, processId?: string): ProcessModel {
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new BpmnValidationError([{ code: "invalid_xml", detail: "DOCTYPE" }]);
   const parser = new XMLParser({
     ignoreAttributes: false,
     attributeNamePrefix: "@",
     removeNSPrefix: true,
     processEntities: false,
     allowBooleanAttributes: true,
+    parseTagValue: false,
+    parseAttributeValue: false,
+    attributeValueProcessor: (_name, v) => decode(v),
+    tagValueProcessor: (_name, v) => decode(v),
   });
-  const doc = parser.parse(xml) as XmlNode;
+  let doc: XmlNode;
+  try { doc = parser.parse(xml, true) as XmlNode; } catch (e) { throw new BpmnValidationError([{ code: "invalid_xml", detail: (e as Error).message }]); }
   const definitions = doc["definitions"] as XmlNode | undefined;
-  if (!definitions) throw new BpmnValidationError(["elemento <definitions> não encontrado"]);
+  if (!definitions) throw new BpmnValidationError([{ code: "no_definitions" }]);
   const processes = asArray(definitions["process"] as XmlNode | XmlNode[]);
   const proc = processId ? processes.find((p) => p["@id"] === processId) : processes[0];
-  if (!proc) throw new BpmnValidationError(["nenhum <process> encontrado"]);
+  if (!proc) throw new BpmnValidationError([{ code: "no_process" }]);
 
-  const problems: string[] = [];
+  const problems: FlowIssue[] = [];
+  // <message id="M1" name="customer.replied">: o evento aponta para o id, o motor espera pelo nome.
+  const messages = new Map(asArray(definitions["message"] as XmlNode | XmlNode[]).map((m) => [String(m["@id"] ?? ""), m["@name"] as string | undefined]));
   const nodes: Record<string, FlowNode> = {};
   const flows: Record<string, SequenceFlow> = {};
 
@@ -57,10 +79,10 @@ export function parseBpmn(xml: string, processId?: string): ProcessModel {
     const key = stripNs(rawKey);
     if (IGNORED.has(key)) continue;
     const kind = SUPPORTED[key];
-    if (!kind) { problems.push(`elemento não suportado: <${key}>`); continue; }
+    if (!kind) { problems.push(...asArray(value as XmlNode | XmlNode[]).map((el) => ({ code: "unsupported_element", nodeId: (el as XmlNode | null)?.["@id"] as string | undefined, detail: `<${key}>` }))); continue; }
     for (const el of asArray(value as XmlNode | XmlNode[])) {
       const id = String(el["@id"] ?? "");
-      if (!id) { problems.push(`<${key}> sem id`); continue; }
+      if (!id) { problems.push({ code: "missing_id", detail: `<${key}>` }); continue; }
       let type: NodeType;
       const node: Partial<FlowNode> = { id, name: el["@name"] as string | undefined, incoming: [], outgoing: [] };
       if (kind === "intermediateCatchEvent") {
@@ -69,23 +91,33 @@ export function parseBpmn(xml: string, processId?: string): ProcessModel {
         if (timer) {
           type = "timerEvent";
           node.timerDuration = textOf(timer["timeDuration"]);
-          if (!node.timerDuration) problems.push(`${id}: timer sem timeDuration`);
-          else { try { parseDuration(node.timerDuration); } catch { problems.push(`${id}: duração inválida ${node.timerDuration}`); } }
+          if (!node.timerDuration) problems.push({ code: "timer_without_duration", nodeId: id });
+          else { try { parseDuration(node.timerDuration); } catch { problems.push({ code: "invalid_duration", nodeId: id, detail: node.timerDuration }); } }
         } else if (message) {
           type = "messageEvent";
-          node.messageName = (message["@messageRef"] as string | undefined) ?? (el["@name"] as string | undefined);
-          if (!node.messageName) problems.push(`${id}: mensagem sem messageRef`);
+          node.messageName = messages.get(String(message["@messageRef"] ?? "")) ?? (message["@messageRef"] as string | undefined) ?? (el["@name"] as string | undefined);
+          if (!node.messageName) problems.push({ code: "message_without_name", nodeId: id });
+          node.timeout = (el["@timeout"] as string | undefined) || undefined;
+          if (node.timeout) { try { parseDuration(node.timeout); } catch { problems.push({ code: "invalid_duration", nodeId: id, detail: node.timeout }); } }
         } else {
-          problems.push(`${id}: evento intermediário só suporta timer ou mensagem`);
+          problems.push({ code: "unsupported_event", nodeId: id });
           continue;
         }
       } else {
         type = kind;
       }
+      if (el["@config"] !== undefined) {
+        try {
+          const c: unknown = JSON.parse(String(el["@config"]) || "{}");
+          if (c === null || typeof c !== "object" || Array.isArray(c)) throw new Error("config");
+          node.config = c as Record<string, unknown>;
+        } catch { problems.push({ code: "invalid_config", nodeId: id }); }
+      }
+      if (type === "startEvent") node.taskType = el["@trigger"] as string | undefined;
       if (type === "serviceTask") node.taskType = (el["@taskType"] as string | undefined) ?? "noop";
       if (type === "userTask") node.assignee = el["@assignee"] as string | undefined;
       if (type === "exclusiveGateway") node.defaultFlow = el["@default"] as string | undefined;
-      if (nodes[id]) problems.push(`id duplicado: ${id}`);
+      if (nodes[id]) problems.push({ code: "duplicate_id", nodeId: id });
       nodes[id] = { ...(node as FlowNode), type };
     }
   }
@@ -97,20 +129,26 @@ export function parseBpmn(xml: string, processId?: string): ProcessModel {
       target: String(el["@targetRef"] ?? ""),
       condition: textOf(el["conditionExpression"]),
     };
-    if (!f.id || !nodes[f.source] || !nodes[f.target]) { problems.push(`fluxo inválido: ${f.id || "(sem id)"}`); continue; }
-    if (f.condition) { try { evaluate(f.condition, {}); } catch (e) { problems.push(`${f.id}: condição inválida (${(e as Error).message})`); } }
+    if (!f.id || !nodes[f.source] || !nodes[f.target]) { problems.push({ code: "invalid_flow", nodeId: f.id || undefined }); continue; }
+    if (f.condition) { try { evaluate(f.condition, {}); } catch (e) { problems.push({ code: "invalid_condition", nodeId: f.id, detail: (e as Error).message }); } }
     flows[f.id] = f;
     nodes[f.source]!.outgoing.push(f.id);
     nodes[f.target]!.incoming.push(f.id);
   }
 
   const starts = Object.values(nodes).filter((n) => n.type === "startEvent");
-  if (starts.length !== 1) problems.push(`o processo precisa de exatamente 1 startEvent (tem ${starts.length})`);
-  if (!Object.values(nodes).some((n) => n.type === "endEvent")) problems.push("o processo precisa de ao menos 1 endEvent");
+  if (starts.length !== 1) problems.push({ code: "one_start_required", detail: String(starts.length) });
+  if (!Object.values(nodes).some((n) => n.type === "endEvent")) problems.push({ code: "end_required" });
   for (const n of Object.values(nodes)) {
-    if (n.type !== "endEvent" && n.outgoing.length === 0) problems.push(`${n.id}: nó sem saída`);
-    if (n.type !== "startEvent" && n.incoming.length === 0) problems.push(`${n.id}: nó inalcançável (sem entrada)`);
-    if (n.type === "exclusiveGateway" && n.defaultFlow && !n.outgoing.includes(n.defaultFlow)) problems.push(`${n.id}: default aponta para fluxo que não sai dele`);
+    if (n.type !== "endEvent" && n.outgoing.length === 0) problems.push({ code: "no_outgoing", nodeId: n.id });
+    if (n.type !== "startEvent" && n.incoming.length === 0) problems.push({ code: "no_incoming", nodeId: n.id });
+    if (n.type === "exclusiveGateway" && n.defaultFlow && !n.outgoing.includes(n.defaultFlow)) problems.push({ code: "invalid_default", nodeId: n.id });
+  }
+  // Gateway exclusivo com mais de uma saída precisa de saída padrão: sem ela, a execução quebra quando nada bate.
+  for (const n of Object.values(nodes)) {
+    if (n.type !== "exclusiveGateway" || n.outgoing.length < 2) continue;
+    if (!n.defaultFlow) problems.push({ code: "default_required", nodeId: n.id });
+    for (const fid of n.outgoing) if (fid !== n.defaultFlow && !flows[fid]!.condition) problems.push({ code: "condition_required", nodeId: fid });
   }
   if (problems.length) throw new BpmnValidationError(problems);
 

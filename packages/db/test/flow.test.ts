@@ -1,0 +1,166 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  aiApprovals, aiRuns, createDb, flowEvents, flowInstances, flowJobs, flows, flowSteps, flowVersions, identities, memberships, notifications, tenants, ticketMessages, tickets, webhookEndpoints, withContext,
+} from "../src/index.js";
+import { APP_URL, OWNER_URL } from "./env.js";
+
+const { db, close } = createDb(APP_URL, { max: 3 });
+const owner = postgres(OWNER_URL, { max: 1, onnotice: () => {} });
+afterAll(async () => { await owner`DELETE FROM flow_events`; await owner`DELETE FROM flow_jobs`; await close(); await owner.end(); });
+
+async function pgError(p: Promise<unknown>) {
+  try { await p; } catch (e) { const err = e as { cause?: { message?: string }; message?: string }; return err.cause?.message ?? err.message ?? ""; }
+  return "";
+}
+
+/** Organização com um fluxo ativo (gatilho informado), uma execução e um trabalho de cada tabela. */
+async function seed(label: string, trigger = "ticket.status_changed", config: Record<string, unknown> = {}) {
+  const tenantId = randomUUID();
+  const [me] = await db.insert(identities).values({ email: `${label}-${tenantId}@test.axion`, name: label }).returning();
+  return withContext(db, { tenantId, identityId: me!.id }, async (tx) => {
+    await tx.insert(tenants).values({ id: tenantId, name: label, slug: `flow-${tenantId}` });
+    await tx.insert(memberships).values({ tenantId, identityId: me!.id, role: "admin" });
+    const [ticket] = await tx.insert(tickets).values({ tenantId, subject: label, createdByType: "system" }).returning();
+    const [flow] = await tx.insert(flows).values({ tenantId, name: label, draftXml: "<x/>" }).returning();
+    const [version] = await tx.insert(flowVersions).values({ tenantId, flowId: flow!.id, version: 1, xml: "<x/>", triggerType: trigger, triggerConfig: config }).returning();
+    await tx.update(flows).set({ status: "active", activeVersionId: version!.id, triggerType: trigger, triggerConfig: config }).where(eq(flows.id, flow!.id));
+    const [inst] = await tx.insert(flowInstances).values({ tenantId, flowId: flow!.id, versionId: version!.id, ticketId: ticket!.id, triggerType: trigger, state: {} }).returning();
+    await tx.insert(flowJobs).values({ tenantId, instanceId: inst!.id, ticketId: ticket!.id, tokenId: "t1", nodeId: "A", kind: "action", status: "queued", runAfter: new Date() });
+    await tx.insert(flowSteps).values({ tenantId, instanceId: inst!.id, nodeId: "A", event: "entered" });
+    await tx.insert(notifications).values({ tenantId, identityId: me!.id, kind: "flow.notify", title: "oi", link: "/tickets/1" });
+    await tx.insert(webhookEndpoints).values({ tenantId, name: "ERP", url: "https://erp.test", secretSealed: "v1.x" });
+    await tx.insert(flowEvents).values({ tenantId, type: trigger, ticketId: ticket!.id });
+    return { tenantId, identityId: me!.id, ticketId: ticket!.id, flowId: flow!.id, versionId: version!.id, instanceId: inst!.id };
+  });
+}
+type S = Awaited<ReturnType<typeof seed>>;
+const as = <T>(s: S, fn: Parameters<typeof withContext<T>>[2]) => withContext(db, { tenantId: s.tenantId }, fn);
+const claim = (fn: string) => withContext(db, {}, (tx) => tx.execute(sql`SELECT * FROM ${sql.identifier(fn)}(50)`)) as unknown as Promise<{ id: string; tenant_id: string; attempts: number }[]>;
+const events = (s: S) => owner`SELECT type, payload, depth, origin_flow_id FROM flow_events WHERE tenant_id = ${s.tenantId} ORDER BY id`;
+
+let A: S;
+let B: S;
+beforeAll(async () => { A = await seed("flow-a"); B = await seed("flow-b"); });
+
+describe("Flow: isolamento", () => {
+  for (const [name, table] of Object.entries({ notifications, webhookEndpoints, flows, flowVersions, flowEvents, flowInstances, flowJobs, flowSteps })) {
+    it(`${name}: cada organização só enxerga as próprias linhas; sem contexto, nada`, async () => {
+      const rows = await as(A, (tx) => tx.select().from(table));
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((r) => r.tenantId === A.tenantId)).toBe(true);
+      expect(await withContext(db, {}, (tx) => tx.select().from(table))).toEqual([]);
+    });
+  }
+
+  it("não aponta para fluxo, versão, chamado nem pessoa de outra organização", async () => {
+    const ins = (v: Partial<typeof flowInstances.$inferInsert>) => pgError(as(A, (tx) => tx.insert(flowInstances)
+      .values({ tenantId: A.tenantId, flowId: A.flowId, versionId: A.versionId, triggerType: "manual", state: {}, ...v })));
+    expect(await ins({ flowId: B.flowId })).toMatch(/foreign key/);
+    expect(await ins({ versionId: B.versionId })).toMatch(/foreign key/);
+    expect(await ins({ ticketId: B.ticketId })).toMatch(/foreign key/);
+    expect(await pgError(as(A, (tx) => tx.insert(notifications).values({ tenantId: A.tenantId, identityId: B.identityId, kind: "x", title: "x" })))).toMatch(/foreign key/);
+    expect(await pgError(as(A, (tx) => tx.insert(flows).values({ tenantId: B.tenantId, name: "x", draftXml: "x" })))).toMatch(/row-level security/);
+  });
+
+  it("versão publicada e histórico não mudam; aviso só muda a leitura; link só interno", async () => {
+    expect(await pgError(as(A, (tx) => tx.update(flowVersions).set({ xml: "y" })))).toMatch(/permission denied/);
+    expect(await pgError(as(A, (tx) => tx.delete(flowSteps)))).toMatch(/permission denied/);
+    expect(await pgError(as(A, (tx) => tx.update(notifications).set({ title: "y" })))).toMatch(/permission denied/);
+    for (const link of ["https://mau.test", "//mau.test", "/\\mau.test"])
+      expect(await pgError(as(A, (tx) => tx.insert(notifications).values({ tenantId: A.tenantId, identityId: A.identityId, kind: "x", title: "x", link })))).toMatch(/check constraint/);
+  });
+
+  it("uma execução em andamento por fluxo e chamado; depois de terminar, pode outra", async () => {
+    const again = () => pgError(as(A, (tx) => tx.insert(flowInstances).values({ tenantId: A.tenantId, flowId: A.flowId, versionId: A.versionId, ticketId: A.ticketId, triggerType: "manual", state: {} })));
+    expect(await again()).toMatch(/one_running/);
+    await owner`UPDATE flow_instances SET status = 'failed' WHERE id = ${A.instanceId}`;
+    expect(await again()).toBe("");
+  });
+});
+
+describe("Flow: eventos do Desk", () => {
+  beforeEach(async () => { await owner`DELETE FROM flow_events`; });
+
+  it("mudança de status vira evento só para quem tem fluxo nesse gatilho", async () => {
+    const C = await seed("flow-c", "ticket.message_added");
+    await owner`DELETE FROM flow_events`;
+    for (const s of [B, C]) await as(s, (tx) => tx.update(tickets).set({ status: "open", priority: "high" }).where(eq(tickets.id, s.ticketId)));
+    expect((await events(B)).map((e) => [e.type, e.payload])).toEqual([["ticket.status_changed", { from: "new", to: "open" }]]);
+    expect(await events(C)).toEqual([]);
+    await as(C, (tx) => tx.insert(ticketMessages).values({ tenantId: C.tenantId, ticketId: C.ticketId, authorType: "contact", body: "oi" }));
+    expect((await events(C))[0]).toMatchObject({ type: "ticket.message_added", payload: { from: "customer", visibility: "public" } });
+  });
+
+  it("mudança feita por um fluxo leva a origem e a profundidade", async () => {
+    await as(B, async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.flow_id', ${B.flowId}, true), set_config('app.flow_depth', '2', true)`);
+      await tx.update(tickets).set({ status: "on_hold" }).where(eq(tickets.id, B.ticketId));
+    });
+    expect((await events(B))[0]).toMatchObject({ depth: 2, origin_flow_id: B.flowId });
+  });
+
+  it("varredura marca estouro sem mudar a versão, audita, avisa antes do prazo uma vez só e ignora pausado", async () => {
+    const W = await seed("flow-w", "sla.warning", { kind: "resolution", minutesBefore: 60 });
+    const X = await seed("flow-x", "sla.breached", { kind: "any" });
+    await owner`DELETE FROM flow_events`;
+    await owner`UPDATE tickets SET resolution_due_at = now() + interval '30 minutes' WHERE id = ${W.ticketId}`;
+    await owner`UPDATE tickets SET resolution_due_at = now() - interval '1 minute' WHERE id = ${X.ticketId}`;
+    const [antes] = await owner`SELECT version FROM tickets WHERE id = ${X.ticketId}`;
+    const sweep = () => withContext(db, {}, (tx) => tx.execute(sql`SELECT flow_sla_sweep()`));
+    await sweep(); await sweep();
+    const [depois] = await owner`SELECT version, resolution_breached FROM tickets WHERE id = ${X.ticketId}`;
+    expect(depois).toEqual({ version: antes!.version, resolution_breached: true });
+    expect((await owner`SELECT actor_type, metadata->>'kind' AS kind FROM audit_events WHERE tenant_id = ${X.tenantId} AND action = 'ticket.sla_breached'`).map((r) => ({ ...r }))).toEqual([{ actor_type: "system", kind: "resolution" }]);
+    expect((await events(X)).map((e) => e.type)).toEqual(["sla.breached"]);
+    expect((await events(W)).map((e) => e.type)).toEqual(["sla.warning"]);
+    const P = await seed("flow-p", "sla.warning", { kind: "resolution", minutesBefore: 60 });
+    await owner`DELETE FROM flow_events`;
+    await owner`UPDATE tickets SET resolution_due_at = now() + interval '5 minutes', status = 'pending_customer' WHERE id = ${P.ticketId}`;
+    await sweep();
+    expect(await events(P)).toEqual([]);
+  });
+
+  it("decisão da IA devolve o andamento ao fluxo", async () => {
+    await as(B, async (tx) => {
+      const [run] = await tx.insert(aiRuns).values({ tenantId: B.tenantId, kind: "flow_proposal", targetType: "ticket", targetId: B.ticketId, provider: "mock", model: "m", promptVersion: "1", status: "succeeded" }).returning();
+      const [ap] = await tx.insert(aiApprovals).values({ tenantId: B.tenantId, runId: run!.id, action: "flow.apply", targetType: "ticket", targetId: B.ticketId, payload: {} }).returning();
+      const [job] = await tx.insert(flowJobs).values({ tenantId: B.tenantId, instanceId: B.instanceId, ticketId: B.ticketId, tokenId: "t9", nodeId: "AI", kind: "approval", status: "waiting", approvalId: ap!.id }).returning();
+      await tx.update(aiApprovals).set({ status: "rejected", decidedAt: new Date(), decidedBy: B.identityId, reason: "não" }).where(eq(aiApprovals.id, ap!.id));
+      const [after] = await tx.select().from(flowJobs).where(eq(flowJobs.id, job!.id));
+      expect(after).toMatchObject({ status: "queued", output: { decision: "rejected", by: B.identityId, reason: "não" } });
+    });
+  });
+});
+
+describe("Flow: fila", () => {
+  it("duas réplicas não pegam o mesmo; execução parada e organização suspensa não andam; reserva vencida volta", async () => {
+    await owner`DELETE FROM flow_jobs`;
+    const C = await seed("fila-c");
+    const D = await seed("fila-d");
+    const E = await seed("fila-e");
+    await owner`UPDATE flow_instances SET status = 'failed' WHERE id = ${D.instanceId}`;
+    await owner`UPDATE tenants SET status = 'suspended', suspended_at = now() WHERE id = ${E.tenantId}`;
+    const [x, y] = await Promise.all([claim("flow_jobs_claim"), claim("flow_jobs_claim")]);
+    expect([...x, ...y].map((j) => j.tenant_id)).toEqual([C.tenantId]);
+    expect(await claim("flow_jobs_claim")).toHaveLength(0);
+    await owner`UPDATE flow_jobs SET run_after = now() - interval '1 second' WHERE tenant_id = ${C.tenantId}`;
+    expect((await claim("flow_jobs_claim"))[0]).toMatchObject({ tenant_id: C.tenantId, attempts: 2 });
+  });
+
+  it("tarefa atrasada sai uma vez só", async () => {
+    await as(B, (tx) => tx.insert(flowJobs).values({ tenantId: B.tenantId, instanceId: B.instanceId, tokenId: "late", nodeId: "T", kind: "task", status: "waiting", dueAt: new Date(Date.now() - 1000) }));
+    expect((await claim("flow_tasks_overdue")).map((r) => r.tenant_id)).toEqual([B.tenantId]);
+    expect(await claim("flow_tasks_overdue")).toHaveLength(0);
+  });
+
+  it("expurgo da organização leva tudo do Flow junto", async () => {
+    const P = await seed("purge");
+    await owner`DELETE FROM tenants WHERE id = ${P.tenantId}`.catch(async () => { // auditoria é append-only fora do expurgo
+      await owner.begin(async (t) => { await t`SELECT set_config('axion.purging_tenant', ${P.tenantId}, true)`; await t`DELETE FROM tenants WHERE id = ${P.tenantId}`; });
+    });
+    expect((await owner`SELECT count(*)::int AS n FROM flow_instances WHERE tenant_id = ${P.tenantId}`)[0]!.n).toBe(0);
+  });
+});

@@ -977,7 +977,15 @@
           "ai_ticket_triage": "sugirió una clasificación",
           "ai_approval_approved": "aprobó la sugerencia de la IA",
           "ai_approval_rejected": "descartó la sugerencia de la IA",
-          "ticket_approval_requested": "solicitó aprobación"
+          "ticket_approval_requested": "solicitó aprobación",
+          "ticket_sla_breached": "registró un incumplimiento de SLA",
+          "flow_started": "inició un flujo",
+          "flow_failed": "detuvo un flujo por error",
+          "flow_cancelled": "canceló un flujo",
+          "flow_retried": "reanudó un flujo",
+          "flow_task_completed": "completó una tarea del flujo",
+          "flow_task_overdue": "registró un atraso en una tarea del flujo",
+          "ai_flow_proposal": "propuso una acción para un flujo"
         }
       }
     }
@@ -1293,7 +1301,7 @@
         },
         "flow": {
           "name": "AXION Flow",
-          "desc": "Orquestación de procesos (BPMN)."
+          "desc": "Automatización de procesos: disparadores del Desk, tareas, IA con aprobación y webhooks."
         },
         "projects": {
           "name": "Proyectos",
@@ -2353,6 +2361,10 @@
       "article_draft": {
         "name": "Redactar artículo",
         "desc": "Convierte un ticket resuelto en borrador. Solo se publica cuando lo hace una persona."
+      },
+      "flow_proposal": {
+        "name": "Etapa de flujo",
+        "desc": "Propone respuesta y cambios en el ticket dentro de un flujo. Solo vale después de que una persona lo aprueba."
       }
     }
   },

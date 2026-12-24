@@ -5,6 +5,7 @@ import type { Effect, FlowNode, InstanceState, ProcessModel, Token, Variables } 
 export class FlowEngineError extends Error {}
 
 const MAX_STEPS = 10_000; // trava contra laços infinitos sem ponto de espera
+const MAX_TOKENS = 1_000; // trava contra laços que passam por ações (cada volta cria um token novo)
 
 export interface StepResult {
   state: InstanceState;
@@ -23,6 +24,7 @@ const clone = <T>(v: T): T => structuredClone(v);
 
 function newTokenId(state: InstanceState): string {
   state.seq += 1;
+  if (state.seq > MAX_TOKENS) throw new FlowEngineError("limite de etapas excedido: laço sem fim?");
   return `t${state.seq}`;
 }
 
@@ -77,7 +79,10 @@ function wait(ctx: Ctx, node: FlowNode): void {
   else if (node.type === "timerEvent") {
     const dueAt = new Date(ctx.now.getTime() + parseDuration(node.timerDuration!)).toISOString();
     ctx.effects.push({ kind: "timer", ...base, dueAt });
-  } else if (node.type === "messageEvent") ctx.effects.push({ kind: "awaitMessage", ...base, messageName: node.messageName! });
+  } else if (node.type === "messageEvent") {
+    const timeoutAt = node.timeout ? new Date(ctx.now.getTime() + parseDuration(node.timeout)).toISOString() : undefined;
+    ctx.effects.push({ kind: "awaitMessage", ...base, messageName: node.messageName!, ...(timeoutAt ? { timeoutAt } : {}) });
+  }
 }
 
 function finish(ctx: Ctx): StepResult {

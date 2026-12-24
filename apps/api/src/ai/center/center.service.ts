@@ -8,7 +8,7 @@ import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
 import { AssistantTools } from "../assistant/tools.js";
 import type { RunsFilter } from "./center.controller.js";
-import { ARTICLE_SKILL, SKILL_ACTIONS, SKILLS, TRIAGE_SKILL } from "./skills.js";
+import { ARTICLE_SKILL, FLOW_SKILL, SKILL_ACTIONS, SKILLS, TRIAGE_SKILL } from "./skills.js";
 
 const PAGE = 30;
 type Row = Record<string, unknown>;
@@ -102,6 +102,8 @@ export class AiCenterService {
           UNION ALL
           SELECT ${ARTICLE_SKILL}::text WHERE r.kind = 'article_draft'
           UNION ALL
+          SELECT ${FLOW_SKILL}::text WHERE r.kind = 'flow_proposal'
+          UNION ALL
           SELECT jsonb_array_elements_text(r.output->'tools') WHERE r.kind = 'assistant_chat' AND jsonb_typeof(r.output->'tools') = 'array'
         ) u WHERE ${base} GROUP BY u.skill`)) as unknown as Row[];
       const decided = (await tx.execute(sql`
@@ -136,13 +138,14 @@ export class AiCenterService {
     else if (f.status) w.push(sql`r.status = ${f.status}`);
     if (f.skill === TRIAGE_SKILL) w.push(sql`r.kind = 'ticket_triage'`);
     else if (f.skill === ARTICLE_SKILL) w.push(sql`r.kind = 'article_draft'`);
+    else if (f.skill === FLOW_SKILL) w.push(sql`r.kind = 'flow_proposal'`);
     else if (f.skill) w.push(sql`r.kind = 'assistant_chat' AND r.output->'tools' @> ${JSON.stringify([f.skill])}::jsonb`);
     return this.tx(ctx, async (tx) => {
       const rows = (await tx.execute(sql`
         SELECT r.id, r.kind, r.status, r.error, r.provider, r.model, r.prompt_version, r.input_tokens, r.output_tokens, r.latency_ms, r.created_at,
           i.name AS requested_by, t.id AS ticket_id, t.number AS ticket_number, t.subject AS ticket_subject,
           CASE WHEN r.kind IN ('assistant_chat', 'portal_chat') THEN r.output->'tools' END AS tools,
-          CASE WHEN r.kind = 'ticket_triage' THEN r.output->'confidence' END AS confidence,
+          CASE WHEN r.kind IN ('ticket_triage', 'flow_proposal') THEN r.output->'confidence' END AS confidence,
           (SELECT jsonb_agg(jsonb_build_object('action', a.action, 'status', a.status, 'decidedBy', di.name, 'decidedAt', a.decided_at) ORDER BY a.id)
              FROM ai_approvals a LEFT JOIN identities di ON di.id = a.decided_by
              WHERE a.tenant_id = r.tenant_id AND a.run_id = r.id) AS approvals,

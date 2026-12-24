@@ -35,7 +35,7 @@ function tokenize(src: string): Tok[] {
 
 const FORBIDDEN = new Set(["__proto__", "prototype", "constructor"]);
 
-function lookup(vars: Variables, path: string): unknown {
+export function lookup(vars: Variables, path: string): unknown {
   let cur: unknown = vars;
   for (const part of path.split(".")) {
     if (FORBIDDEN.has(part)) throw new Error("caminho proibido na expressão");
@@ -43,6 +43,14 @@ function lookup(vars: Variables, path: string): unknown {
     cur = (cur as Record<string, unknown>)[part];
   }
   return cur;
+}
+
+/** Texto com {{caminho}} trocado pelo valor das variáveis. Caminho que não existe vira vazio. */
+export function render(template: string, vars: Variables): string {
+  return template.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*\}\}/g, (_, path: string) => {
+    const v = lookup(vars, path);
+    return v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+  });
 }
 
 export function evaluate(expression: string, vars: Variables): boolean {

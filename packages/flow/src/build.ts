@@ -1,0 +1,76 @@
+import { ACTIONS, type ActionType, type TriggerType } from "./catalog.js";
+
+/** Monta um BPMN 2.0 com diagrama (posições), a partir de uma descrição curta. Usado pelos modelos prontos. */
+export interface BuildNode {
+  id: string;
+  kind: "start" | "end" | "task" | "action" | "xor" | "and" | "timer" | "message";
+  name?: string;
+  /** Coluna e linha na grade do diagrama. */
+  at: [col: number, row: number];
+  trigger?: TriggerType;
+  action?: ActionType;
+  config?: Record<string, unknown>;
+  duration?: string;
+  message?: string;
+  timeout?: string;
+}
+export interface BuildFlow { from: string; to: string; name?: string; when?: string; default?: boolean }
+
+const TAG = { start: "startEvent", end: "endEvent", task: "userTask", action: "serviceTask", xor: "exclusiveGateway", and: "parallelGateway", timer: "intermediateCatchEvent", message: "intermediateCatchEvent" } as const;
+const SIZE = { start: [36, 36], end: [36, 36], timer: [36, 36], message: [36, 36], xor: [50, 50], and: [50, 50], task: [130, 80], action: [130, 80] } as const;
+const COL = 190, ROW = 140, X0 = 160, Y0 = 120;
+
+export const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const attr = (k: string, v?: string) => (v === undefined || v === "" ? "" : ` ${k}="${escapeXml(v)}"`);
+
+export function buildBpmn(p: { id: string; name: string; nodes: BuildNode[]; flows: BuildFlow[] }): string {
+  const fid = (i: number) => `Flow_${i + 1}`;
+  const byId = new Map(p.nodes.map((n) => [n.id, n]));
+  const msgs = [...new Set(p.nodes.filter((n) => n.message).map((n) => n.message!))];
+  const center = (n: BuildNode) => [X0 + n.at[0] * COL, Y0 + n.at[1] * ROW] as const;
+
+  const nodes = p.nodes.map((n) => {
+    if (n.action && !ACTIONS[n.action]) throw new Error(`ação desconhecida: ${n.action}`);
+    const def = p.flows.findIndex((f) => f.from === n.id && f.default);
+    const attrs = attr("id", n.id) + attr("name", n.name) + attr("axion:trigger", n.trigger) + attr("axion:taskType", n.action)
+      + attr("axion:timeout", n.timeout) + (n.config ? attr("axion:config", JSON.stringify(n.config)) : "") + (def >= 0 ? attr("default", fid(def)) : "");
+    const links = [
+      ...p.flows.flatMap((f, i) => (f.to === n.id ? [`<bpmn:incoming>${fid(i)}</bpmn:incoming>`] : [])),
+      ...p.flows.flatMap((f, i) => (f.from === n.id ? [`<bpmn:outgoing>${fid(i)}</bpmn:outgoing>`] : [])),
+    ].join("");
+    const event = n.kind === "timer" ? `<bpmn:timerEventDefinition id="${n.id}_def"><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${n.duration}</bpmn:timeDuration></bpmn:timerEventDefinition>`
+      : n.kind === "message" ? `<bpmn:messageEventDefinition id="${n.id}_def" messageRef="Message_${msgs.indexOf(n.message!) + 1}" />` : "";
+    return `    <bpmn:${TAG[n.kind]}${attrs}>${links}${event}</bpmn:${TAG[n.kind]}>`;
+  });
+  const flows = p.flows.map((f, i) => `    <bpmn:sequenceFlow id="${fid(i)}"${attr("name", f.name)} sourceRef="${f.from}" targetRef="${f.to}">${
+    f.when ? `<bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${escapeXml(`\${${f.when}}`)}</bpmn:conditionExpression>` : ""}</bpmn:sequenceFlow>`);
+  const shapes = p.nodes.map((n) => {
+    const [cx, cy] = center(n);
+    const [w, h] = SIZE[n.kind];
+    const label = !["task", "action"].includes(n.kind) && n.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${cx - 55}" y="${cy + h / 2 + 6}" width="110" height="28" /></bpmndi:BPMNLabel>` : "";
+    return `      <bpmndi:BPMNShape id="${n.id}_di" bpmnElement="${n.id}"${n.kind === "xor" ? ' isMarkerVisible="true"' : ""}><dc:Bounds x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" />${label}</bpmndi:BPMNShape>`;
+  });
+  const edges = p.flows.map((f, i) => {
+    const a = byId.get(f.from)!, b = byId.get(f.to)!;
+    const [ax, ay] = center(a), [bx, by] = center(b);
+    const [aw, ah] = SIZE[a.kind], [bw, bh] = SIZE[b.kind];
+    const pts = ay === by ? [[ax + aw / 2, ay], [bx - bw / 2, by]]
+      // Mudança de linha: gateway desce/sobe antes; tarefa anda e entra por cima/baixo do destino.
+      : a.kind === "xor" || a.kind === "and" ? [[ax, ay + (by > ay ? ah / 2 : -ah / 2)], [ax, by], [bx - bw / 2, by]]
+      : [[ax + aw / 2, ay], [bx, ay], [bx, by + (ay > by ? bh / 2 : -bh / 2)]];
+    const label = f.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${pts[0]![0]! + 8}" y="${ay === by ? ay - 22 : (ay + by) / 2 - 10}" width="90" height="14" /></bpmndi:BPMNLabel>` : "";
+    return `      <bpmndi:BPMNEdge id="${fid(i)}_di" bpmnElement="${fid(i)}">${pts.map(([x, y]) => `<di:waypoint x="${x}" y="${y}" />`).join("")}${label}</bpmndi:BPMNEdge>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:axion="https://axion.dev/bpmn" id="Definitions_1" targetNamespace="https://axion.dev/flows">
+${msgs.map((m, i) => `  <bpmn:message id="Message_${i + 1}" name="${escapeXml(m)}" />\n`).join("")}  <bpmn:process id="${p.id}"${attr("name", p.name)} isExecutable="true">
+${[...nodes, ...flows].join("\n")}
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="${p.id}">
+${[...shapes, ...edges].join("\n")}
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
+`;
+}

@@ -8,6 +8,7 @@ governada para prestadores de serviço de TI. Visão e decisões: ver `docs/`.
 - `apps/web` — Next.js 16 (App Router) + next-intl. Rotas sempre em `app/[locale]/...`.
 - `apps/api` — NestJS 12 (ESM), rotas em `/v1`.
 - `packages/db` — Drizzle + migrações SQL em `packages/db/migrations` + testes de isolamento.
+- `packages/flow` — motor BPMN do AXION Flow, catálogo de gatilhos e ações, modelos prontos (ADR-009 e 014).
 - `packages/ui` — tokens do design system (`@axion/ui/tokens.css`).
 - `packages/config` — tsconfig base.
 

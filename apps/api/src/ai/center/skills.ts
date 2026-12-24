@@ -8,6 +8,7 @@ const TRIAGE = "2026-12-19", ASSISTANT = "2026-12-21";
 /** Triagem não é ferramenta do assistente: é uma execução própria (`ai_runs.kind`). */
 export const TRIAGE_SKILL = "ticket_triage";
 export const ARTICLE_SKILL = "article_draft";
+export const FLOW_SKILL = "flow_proposal";
 
 /**
  * Habilidades da IA mostradas na Central. As do assistente têm o mesmo nome da ferramenta em
@@ -17,6 +18,7 @@ export const ARTICLE_SKILL = "article_draft";
 export const SKILLS: readonly Skill[] = [
   { key: TRIAGE_SKILL, area: "tickets", autonomy: "proposes", since: TRIAGE, source: "ticket" },
   { key: ARTICLE_SKILL, area: "tickets", autonomy: "proposes", since: ASSISTANT, source: "ticket" },
+  { key: FLOW_SKILL, area: "tickets", autonomy: "proposes", since: "2026-12-24", source: "ticket" },
   { key: "search_knowledge", area: "tickets", autonomy: "reads", since: ASSISTANT, source: "assistant" },
   { key: "propose_ticket", area: "tickets", autonomy: "proposes", since: ASSISTANT, source: "assistant" },
   { key: "propose_ticket_update", area: "tickets", autonomy: "proposes", since: ASSISTANT, source: "assistant" },
@@ -41,6 +43,7 @@ export const SKILL_KEYS = SKILLS.map((s) => s.key) as [string, ...string[]];
 /** Ação gravada em `ai_approvals` por cada habilidade que propõe. */
 export const SKILL_ACTIONS: Record<string, string> = {
   [TRIAGE_SKILL]: "ticket.apply_triage",
+  [FLOW_SKILL]: "flow.apply",
   propose_ticket: "assistant.create_ticket",
   propose_ticket_update: "assistant.update_ticket",
 };

@@ -147,3 +147,32 @@ migração 0008) e MFA ligado (403 `mfa_setup_required`; `PLATFORM_REQUIRE_MFA=f
 | GET | /v1/ops/sefaz?ufs=SP,SC | equipe | Disponibilidade da NF-e por autorizador: estado atual por serviço, disponibilidade da Autorização (24 h / 7 dias), linha do tempo de 24 h em janelas de 30 min, ocorrências de 7 dias. `?ufs=` vazio = todos; sem o parâmetro usa as UFs da página de status |
 | GET / PUT | /v1/ops/status-page | equipe / admin, gestor | Página pública da organização `{ slug, enabled, title, ufs }`. 409 `duplicate` se o endereço já é de outra organização. Auditado (`ops.status_page_saved`) |
 | GET | /v1/public/status/:slug | público | Mesmo painel, filtrado pelas UFs da página. Só páginas ligadas de organizações ativas; sem mensagem de erro da coleta. 60 req/min por IP |
+
+## AXION Flow (migração 0022, ADR-014)
+
+Exige o módulo `flow` da organização (403 `module_disabled`). Leitura e tarefas: equipe. Desenhar, publicar, cancelar e
+retomar: admin e gestor.
+
+| Método | Rota | O quê |
+|---|---|---|
+| GET | /v1/flows/templates?locale= | Modelos prontos com o XML no idioma pedido |
+| GET / POST | /v1/flows | Lista com contagem de execuções / cria de `template` ou `xml` |
+| GET / PATCH / DELETE | /v1/flows/:id | Detalhe com versões e problemas / salva rascunho (`rev` obrigatório, 409 `version_conflict`) / arquiva |
+| POST | /v1/flows/validate | `{ xml }` → `{ issues: [{ code, nodeId, detail }] }` |
+| POST | /v1/flows/:id/publish | `{ rev }`. Congela a versão e liga. 422 `flow_invalid` com `issues` |
+| POST | /v1/flows/:id/pause · /resume · /versions/:n/restore | Pausar não interrompe o que já está rodando. Restaurar copia a versão para o rascunho |
+| POST | /v1/flows/:id/run | `{ ticketId }`. Gatilho manual: equipe; os outros: gestão. 409 `already_running` |
+| GET | /v1/flows/instances?flowId=&ticketId=&status=&before= | Execuções, mais recentes primeiro |
+| GET | /v1/flows/instances/:id | XML da versão, histórico de etapas e o que está em espera |
+| POST | /v1/flows/instances/:id/cancel · /retry | Cancelar expira a proposta da IA pendente. Retomar repete a etapa que falhou |
+| GET | /v1/flows/tasks?scope=mine\|all&ticketId= | Tarefas abertas, por prazo |
+| POST | /v1/flows/tasks/:id/complete | `{ outcome, comment }`. 403 `not_your_task`, 400 `invalid_outcome`, 409 `already_done` |
+| GET / POST | /v1/notifications · /v1/notifications/read | Avisos da própria pessoa / marca como lidos (`ids`, ou todos) |
+| GET / POST / PATCH / DELETE | /v1/webhook-endpoints | Destinos de saída. O segredo aparece só ao criar ou com `rotateSecret` |
+
+Proposta de IA de um fluxo é decidida em `POST /v1/ai/approvals/:id/approve` (`reply` opcional com o texto revisado) ou `/reject`.
+
+### Webhook de saída
+`POST` JSON com `X-Axion-Delivery` (igual nas novas tentativas) e `X-Axion-Signature: t=<epoch>,v1=<hex>`, onde `v1` é o
+HMAC-SHA256 de `<epoch>.<corpo>` com o segredo do destino. Responda 2xx em até 10 s. 408, 429 e 5xx são tentados de novo.
+A resposta JSON fica em `steps.<nó>.data` para as condições do fluxo.
