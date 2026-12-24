@@ -18,7 +18,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | — | Assistente em linguagem natural | conversa com a IA em qualquer tela, com consulta aos dados e propostas de chamado com confirmação (antecipado do bloco 11) | ✓ |
 | — | Central da IA | visão geral, habilidades e atividade da IA para a gestão (`/ai`) | ✓ |
 | 4 | IA com fontes | RAG nos artigos ✓ (modelo local, ADR-013); chamados resolvidos como fonte, resposta com fontes, resumo, custo por tenant, conjunto de avaliação ○ | ▶ |
-| 5 | Automação | Flow persistido ✓ (gatilhos do Desk, ações, IA com aprovação, webhook de saída, SLA por etapa, ADR-014); telas, tokens de API, webhook de entrada, OpenAPI ○ | ▶ |
+| 5 | Automação | Flow persistido ✓ (gatilhos do Desk, ações, IA com aprovação, webhook de saída, SLA por etapa, ADR-014), telas ✓; tokens de API, webhook de entrada, OpenAPI ○ | ▶ |
 | 6 | Insights e governança | relatório mensal por cliente, margem, tempos de atendimento, tela de auditoria | ○ |
 
 ## Depois do MVP (fases 2 a 5 do Blueprint)

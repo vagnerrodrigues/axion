@@ -126,7 +126,7 @@ describe("gatilhos e ações do Desk", () => {
     const inbox = await get(coord.auth, "notifications");
     expect(inbox.unread).toBe(2);
     expect(inbox.items.map((i: { kind: string }) => i.kind).sort()).toEqual(["flow.notify", "flow.task"]);
-    expect(inbox.items.find((i: { kind: string }) => i.kind === "flow.notify")).toMatchObject({ title: `Chamado crítico #${t.number}`, body: ": Servidor caiu", link: `/tickets/${t.id}` });
+    expect(inbox.items.find((i: { kind: string }) => i.kind === "flow.notify")).toMatchObject({ title: `Chamado crítico #${t.number}`, body: "Servidor caiu", link: `/tickets/${t.id}` });
 
     const [task] = await get(coord.auth, "flows/tasks");
     expect(task).toMatchObject({ name: "Assumir o atendimento", assigneeRole: "coordinator", ticketNumber: t.number, canComplete: true });
@@ -287,7 +287,10 @@ describe("IA com aprovação humana", () => {
     const d = await get(A.auth, `tickets/${t.id}`);
     expect(d).toMatchObject({ priority: "critical", messages: [{ body: "Texto revisado", authorType: "user", authorName: "Admin" }] });
     expect(d.firstRespondedAt).not.toBeNull();
-    expect((await runs(A, `ticketId=${t.id}`))[0]!.status).toBe("completed");
+    const [run] = await runs(A, `ticketId=${t.id}`);
+    expect(run!.status).toBe("completed");
+    const { steps } = await get(A.auth, `flows/instances/${run!.id}`);
+    expect(steps.find((x: { detail: { decision?: string } | null }) => x.detail?.decision)).toMatchObject({ detail: { decision: "approved" }, actorName: "Admin" });
   });
 
   it("rejeitar segue pelo caminho manual; cancelar a execução expira a proposta", async () => {

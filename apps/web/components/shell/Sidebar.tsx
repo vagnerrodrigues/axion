@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BookOpen, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, type LucideIcon,
+  Activity, BookOpen, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, Workflow, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -10,9 +10,10 @@ import { routing } from "@/i18n/routing";
 import type { Me } from "@/lib/auth/adapter";
 import { Avatar } from "@/components/ui/primitives";
 import { AxionLogo } from "./AxionLogo";
+import { NoticesButton, type NoticesState } from "./Notices";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
-  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge";
+  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "flows";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
 export interface NavGroup { key: "start" | "manage" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
@@ -30,6 +31,7 @@ export function navFor(me: Me): NavGroup[] {
         { href: "/tickets", key: "tickets", icon: Headset },
         { href: "/clients", key: "clients", icon: Building2 },
         { href: "/contacts", key: "contacts", icon: Users },
+        { href: "/flows", key: "flows", icon: Workflow },
         ...(managers ? [{ href: "/business", key: "business" as const, icon: ChartPie }] : []),
       ],
     },
@@ -56,8 +58,8 @@ export function navFor(me: Me): NavGroup[] {
 
 export const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
-export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen }:
-  { me: Me; onSignOut: () => void; onNavigate?: () => void; onAssistant?: () => void; assistantOpen?: boolean }) {
+export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen, notices }:
+  { me: Me; notices?: NoticesState; onSignOut: () => void; onNavigate?: () => void; onAssistant?: () => void; assistantOpen?: boolean }) {
   const tas = useTranslations("assistant");
   const t = useTranslations("desk.nav");
   const ta = useTranslations("app");
@@ -68,9 +70,12 @@ export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen 
   return (
     <div className="flex h-full flex-col">
       <div className="px-6 pb-6 pt-7">
-        <Link href={me.tenant ? "/" : "/platform"} onClick={onNavigate} className="inline-flex rounded-ax-sm" aria-label="AXION">
-          <AxionLogo />
-        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <Link href={me.tenant ? "/" : "/platform"} onClick={onNavigate} className="inline-flex rounded-ax-sm" aria-label="AXION">
+            <AxionLogo />
+          </Link>
+          {notices && <NoticesButton state={notices} side="left" readOnly={!!me.support} onNavigate={onNavigate} />}
+        </div>
         {me.tenant && <p className="mt-2 truncate text-xs text-ax-subtle" title={me.tenant.name}>{me.tenant.name}</p>}
       </div>
 

@@ -11,6 +11,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { DATA_CHANGED } from "@/lib/assistant/api";
 import { api, ApiError, PRIORITIES, type Contact, type Person, type Priority, type Team, type TicketDetail as T, type Usage } from "@/lib/desk/api";
 import { AiPanel } from "./AiPanel";
+import { TicketFlows } from "@/components/flow/TicketFlows";
 import { useMe } from "./AppShell";
 import { formatLeft, Menu, PRIORITY_DOT, PRIORITY_PILL, secondaryBtn, statusTone, Toasts, useToasts } from "./ticket/parts";
 import { Composer, type ComposerHandle } from "./ticket/Composer";
@@ -115,6 +116,7 @@ export function TicketDetail({ id }: { id: string }) {
     <>
       <DetailsPanel ticket={ticket} />
       <ManagementPanel ticket={ticket} readOnly={readOnly} onPatch={patch} />
+      <TicketFlows ticketId={id} onChanged={load} notify={push} />
       <AiPanel ticketId={id} readOnly={readOnly} current={{ priority: ticket.priority, type: ticket.type }} onApplied={load}
         onUseDraft={(text) => { setTab("chat"); setDrawer(false); composer.current?.applyDraft(text); push("success", t("draftApplied")); }} />
       <ItsmPanels ticket={ticket} onDone={load} />

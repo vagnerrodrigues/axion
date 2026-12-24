@@ -6,6 +6,7 @@ import { Menu, Sparkles, X } from "lucide-react";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { AxionMark } from "@/components/auth/AxionMark";
 import { AxionLogo } from "@/components/shell/AxionLogo";
+import { NoticesButton, useNotices } from "@/components/shell/Notices";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { ROUTES, type AiStatus } from "@/lib/assistant/api";
@@ -41,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // No portal, o cliente só vê o botão quando a IA está ligada para a organização; em "Abrir chamado" a conversa já é a tela.
   const isPortal = !!me?.tenant && me.role === "requester";
   const [portalAi, setPortalAi] = useState<boolean | null>(null);
+  const notices = useNotices(!!me?.tenant && !isPortal);
   const hasAssistant = isPortal ? portalAi === true && pathname !== "/portal/new" : !!me?.tenant && !me.support;
 
   useEffect(() => {
@@ -127,8 +129,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">
-        <aside className="sticky top-0 hidden h-dvh w-[var(--ax-sidebar-w)] shrink-0 border-r border-ax-border bg-ax-sidebar md:block">
-          <Sidebar me={me} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant} />
+        <aside className="sticky top-0 z-30 hidden h-dvh w-[var(--ax-sidebar-w)] shrink-0 border-r border-ax-border bg-ax-sidebar md:block">
+          <Sidebar me={me} notices={master ? undefined : notices} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant} />
         </aside>
         {drawer && (
           <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label={t("menu")}>
@@ -146,9 +148,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               {drawer ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
             <AxionLogo size={22} />
+            {!master && <div className="ml-auto"><NoticesButton state={notices} side="right" readOnly={!!me.support} /></div>}
             {hasAssistant && (
               <button type="button" onClick={() => setAssistant(true)} aria-expanded={assistant}
-                className="ml-auto inline-flex h-9 items-center gap-2 rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-3 text-sm font-medium text-ax-text">
+                className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-2.5 text-xs font-medium text-ax-text">
                 <Sparkles aria-hidden className="size-4 text-ax-accent" />{tas("open")}
               </button>
             )}
