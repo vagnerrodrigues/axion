@@ -164,7 +164,9 @@ retomar: admin e gestor.
 | POST | /v1/flows/:id/run | `{ ticketId }`. Gatilho manual: equipe; os outros: gestão. 409 `already_running`, 409 `form_only` em processo |
 | GET | /v1/flows/:id/start | Formulário de início do processo publicado: `{ name, description, form, currency }` |
 | POST | /v1/flows/:id/start | `{ data }` → `{ instanceId, number, title }`. 422 `form_invalid`, 409 `flow_not_active` |
-| GET | /v1/flows/instances?kind=&flowId=&ticketId=&status=&before= | Execuções e casos (`number`, `title`), mais recentes primeiro |
+| GET | /v1/flows/instances?kind=&flowId=&ticketId=&status=&q=&late=true&before= | Execuções e casos (`number`, `title`), mais recentes primeiro. `waitingOn` traz etapa, `owner` ou `role`, `since` e `dueAt`; `q` busca número, título ou quem iniciou |
+| GET | /v1/flows/insights?days=30 | Resumo por processo: abertos, atrasados, concluídos, tempo médio (segundos) e a etapa que mais segura. Gestão e coordenação |
+| GET | /v1/flows/:id/insights?days=30 | Um processo: `steps` com média, p90, espera atual e parte do tempo; `owners` com quem está cada tarefa; o desenho em `xml` |
 | GET | /v1/flows/instances/:id | XML da versão, histórico de etapas, o que está em espera e os dados do caso (`data`, `totals`, `fields`) |
 | POST | /v1/flows/instances/:id/cancel · /retry | Cancelar expira a proposta da IA pendente. Retomar repete a etapa que falhou |
 | GET | /v1/flows/tasks?scope=mine\|all\|done&ticketId= | Tarefas abertas, por prazo. `done`: as que eu concluí, com `answer` e `finishedAt` |

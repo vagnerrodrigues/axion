@@ -2572,7 +2572,8 @@
       "editProcess": "Editar proceso",
       "backProcesses": "Todos los procesos",
       "startedByPerson": "El equipo lo inicia con el formulario. Versión {n} publicada.",
-      "cases": "Casos recientes"
+      "cases": "Casos recientes",
+      "insights": "Tiempos y cuellos de botella"
     },
     "runs": {
       "flow": "Automatización",
@@ -2659,7 +2660,17 @@
       "kinds": {
         "process": "Procesos",
         "automation": "Automatizaciones"
-      }
+      },
+      "viewLabel": "Vista",
+      "views": {
+        "cases": "Casos",
+        "panel": "Panel"
+      },
+      "search": "Buscar por número, título o persona",
+      "onlyLate": "Solo atrasados",
+      "since": "empezó {when}",
+      "lateFor": "Venció {when}",
+      "dueIn": "Vence {when}"
     },
     "tasks": {
       "scope": "Qué tareas",
@@ -3371,6 +3382,47 @@
       "due": "plazo {when}",
       "seeCase": "Ver el avance del caso",
       "notes": "Mensajes"
+    },
+    "insights": {
+      "lead": "Cuánto tarda cada proceso y qué etapa retiene más los casos.",
+      "all": "Todos los procesos",
+      "period": "Período",
+      "days": "{n} días",
+      "none": "Publique un proceso para ver sus tiempos aquí.",
+      "noData": "Aún sin casos en este período.",
+      "holds": "{step} retiene el {pct} del tiempo",
+      "open": "En curso",
+      "late": "Atrasados",
+      "completed": "Completados",
+      "avg": "Tiempo medio",
+      "info": "Qué es esto",
+      "openInfo": "Casos que aún no terminaron, ahora.",
+      "lateInfo": "Casos con alguna tarea fuera de plazo, ahora.",
+      "avgInfo": "Del inicio al fin de los casos completados en el período, en tiempo corrido.",
+      "onTime": "Tareas a tiempo",
+      "onTimeInfo": "Tareas respondidas en el período antes del plazo de la etapa. Una etapa sin plazo cuenta como a tiempo.",
+      "noDone": "Ninguna tarea respondida en el período.",
+      "startedIn": "{n, plural, one {# iniciado} other {# iniciados}} en el período",
+      "completedIn": "{n, plural, one {# completado} other {# completados}} en el período",
+      "answered": "{n, plural, one {# respondida} other {# respondidas}} en el período",
+      "slower": "{pct} más lento que antes",
+      "faster": "{pct} más rápido que antes",
+      "bottleneck": "{step} es el cuello de botella: consume el {pct} del tiempo del proceso{n, plural, =0 {} one { y tiene # caso esperando ahora} other { y tiene # casos esperando ahora}}.",
+      "legend": "En la esquina de la etapa, los casos esperando ahora, en rojo si alguno se atrasó. Debajo, el tiempo medio de respuesta.",
+      "steps": "Tiempo por etapa",
+      "step": "Etapa",
+      "share": "Parte del tiempo",
+      "p90": "9 de cada 10 hasta",
+      "p90Info": "Nueve de cada diez respuestas llegaron en este tiempo.",
+      "answers": "Respondidas",
+      "hot": "cuello de botella",
+      "owners": "Quién lo tiene ahora",
+      "noOwners": "Ninguna tarea esperando ahora.",
+      "team": "Equipo {name}",
+      "anyone": "Cualquier {role}",
+      "oldest": "la más antigua empezó {when}",
+      "tasksN": "{n, plural, one {# tarea} other {# tareas}}",
+      "lateN": "{n, plural, one {# atrasada} other {# atrasadas}}"
     }
   }
 }

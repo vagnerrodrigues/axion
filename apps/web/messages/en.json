@@ -2572,7 +2572,8 @@
       "editProcess": "Edit process",
       "backProcesses": "All processes",
       "startedByPerson": "Your team starts it from the form. Version {n} is live.",
-      "cases": "Recent cases"
+      "cases": "Recent cases",
+      "insights": "Times and bottlenecks"
     },
     "runs": {
       "flow": "Automation",
@@ -2659,7 +2660,17 @@
       "kinds": {
         "process": "Processes",
         "automation": "Automations"
-      }
+      },
+      "viewLabel": "View",
+      "views": {
+        "cases": "Cases",
+        "panel": "Dashboard"
+      },
+      "search": "Search by number, title or person",
+      "onlyLate": "Overdue only",
+      "since": "started {when}",
+      "lateFor": "Was due {when}",
+      "dueIn": "Due {when}"
     },
     "tasks": {
       "scope": "Which tasks",
@@ -3371,6 +3382,47 @@
       "due": "due {when}",
       "seeCase": "See the case progress",
       "notes": "Notes"
+    },
+    "insights": {
+      "lead": "How long each process takes and which step holds cases the most.",
+      "all": "All processes",
+      "period": "Period",
+      "days": "{n} days",
+      "none": "Publish a process to see its times here.",
+      "noData": "No cases in this period yet.",
+      "holds": "{step} holds {pct} of the time",
+      "open": "In progress",
+      "late": "Overdue",
+      "completed": "Completed",
+      "avg": "Average time",
+      "info": "What is this",
+      "openInfo": "Cases not finished yet, right now.",
+      "lateInfo": "Cases with a task past its due date, right now.",
+      "avgInfo": "From start to end of cases completed in the period, in calendar time.",
+      "onTime": "Tasks on time",
+      "onTimeInfo": "Tasks answered in the period before the step's due date. Steps with no due date count as on time.",
+      "noDone": "No tasks answered in the period.",
+      "startedIn": "{n} started in the period",
+      "completedIn": "{n} completed in the period",
+      "answered": "{n} answered in the period",
+      "slower": "{pct} slower than before",
+      "faster": "{pct} faster than before",
+      "bottleneck": "{step} is the bottleneck: it takes {pct} of the process time{n, plural, =0 {} one { and has # case waiting now} other { and has # cases waiting now}}.",
+      "legend": "On the step's corner, cases waiting now, in red if any is overdue. Below it, the average time to answer.",
+      "steps": "Time per step",
+      "step": "Step",
+      "share": "Share of time",
+      "p90": "9 in 10 within",
+      "p90Info": "Nine in ten answers came within this time.",
+      "answers": "Answered",
+      "hot": "bottleneck",
+      "owners": "Who has it now",
+      "noOwners": "No tasks waiting right now.",
+      "team": "Team {name}",
+      "anyone": "Any {role}",
+      "oldest": "the oldest started {when}",
+      "tasksN": "{n, plural, one {# task} other {# tasks}}",
+      "lateN": "{n} overdue"
     }
   }
 }

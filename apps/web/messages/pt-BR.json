@@ -2572,7 +2572,8 @@
       "editProcess": "Editar processo",
       "backProcesses": "Todos os processos",
       "startedByPerson": "A equipe inicia pelo formulário. Versão {n} no ar.",
-      "cases": "Casos recentes"
+      "cases": "Casos recentes",
+      "insights": "Tempos e gargalos"
     },
     "runs": {
       "flow": "Automação",
@@ -2659,7 +2660,17 @@
       "kinds": {
         "process": "Processos",
         "automation": "Automações"
-      }
+      },
+      "viewLabel": "Visão",
+      "views": {
+        "cases": "Casos",
+        "panel": "Painel"
+      },
+      "search": "Buscar por número, título ou pessoa",
+      "onlyLate": "Só atrasados",
+      "since": "começou {when}",
+      "lateFor": "Venceu {when}",
+      "dueIn": "Vence {when}"
     },
     "tasks": {
       "scope": "Quais tarefas",
@@ -3371,6 +3382,47 @@
       "due": "prazo {when}",
       "seeCase": "Ver o andamento do caso",
       "notes": "Recados"
+    },
+    "insights": {
+      "lead": "Quanto tempo cada processo leva e qual etapa mais segura os casos.",
+      "all": "Todos os processos",
+      "period": "Período",
+      "days": "{n} dias",
+      "none": "Publique um processo para ver os tempos dele aqui.",
+      "noData": "Ainda sem casos neste período.",
+      "holds": "{step} segura {pct} do tempo",
+      "open": "Em andamento",
+      "late": "Atrasados",
+      "completed": "Concluídos",
+      "avg": "Tempo médio",
+      "info": "O que é isto",
+      "openInfo": "Casos que ainda não terminaram, agora.",
+      "lateInfo": "Casos com alguma tarefa além do prazo, agora.",
+      "avgInfo": "Do início ao fim dos casos concluídos no período, em tempo corrido.",
+      "onTime": "Tarefas no prazo",
+      "onTimeInfo": "Tarefas respondidas no período antes do prazo da etapa. Etapa sem prazo conta como no prazo.",
+      "noDone": "Nenhuma tarefa respondida no período.",
+      "startedIn": "{n, plural, one {# iniciado} other {# iniciados}} no período",
+      "completedIn": "{n, plural, one {# concluído} other {# concluídos}} no período",
+      "answered": "{n, plural, one {# respondida} other {# respondidas}} no período",
+      "slower": "{pct} mais lento que antes",
+      "faster": "{pct} mais rápido que antes",
+      "bottleneck": "{step} é o gargalo: consome {pct} do tempo do processo{n, plural, =0 {} one { e tem # caso esperando agora} other { e tem # casos esperando agora}}.",
+      "legend": "No canto da etapa, os casos esperando agora, em vermelho se algum atrasou. Embaixo, o tempo médio para responder.",
+      "steps": "Tempo por etapa",
+      "step": "Etapa",
+      "share": "Parte do tempo",
+      "p90": "9 em cada 10 até",
+      "p90Info": "Nove em cada dez respostas saíram até este tempo.",
+      "answers": "Respondidas",
+      "hot": "gargalo",
+      "owners": "Com quem está agora",
+      "noOwners": "Nenhuma tarefa esperando agora.",
+      "team": "Equipe {name}",
+      "anyone": "Qualquer {role}",
+      "oldest": "a mais antiga começou {when}",
+      "tasksN": "{n, plural, one {# tarefa} other {# tarefas}}",
+      "lateN": "{n, plural, one {# atrasada} other {# atrasadas}}"
     }
   }
 }

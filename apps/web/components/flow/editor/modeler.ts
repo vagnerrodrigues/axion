@@ -23,6 +23,7 @@ interface Services {
   selection: { get(): El[]; select(e: El | El[] | null): void };
   canvas: { zoom(l: number | "fit-viewport", c?: "auto"): number; viewbox(): { x: number; y: number; width: number; height: number }; getRootElement(): unknown; addMarker(id: string, c: string): void; removeMarker(id: string, c: string): void; scrollToElement(e: El, pad?: number): void };
   commandStack: { registerHandler(name: string, h: unknown): void; execute(name: string, ctx: unknown): void; undo(): void; redo(): void; canUndo(): boolean; canRedo(): boolean };
+  overlays: { add(id: string, o: { position: { top?: number; bottom?: number; left?: number; right?: number }; html: HTMLElement; scale?: { min: number } }): void };
   eventBus: { on(e: string | string[], fn: (ev: { element?: El }) => void): void };
 }
 export const svc = <K extends keyof Services>(m: Modeler, k: K) => m.get(k) as Services[K];
