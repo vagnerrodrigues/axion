@@ -3885,6 +3885,7 @@
       "invalid": "Período inválido: use até um ano, com a data final depois da inicial.",
       "forbidden": "Este relatório é da gestão e da coordenação.",
       "ticketsCount": "{n, plural, one {# chamado no período} other {# chamados no período}}",
+      "ticketsN": "{n, plural, one {# chamado} other {# chamados}}",
       "ownerNote": "O tempo conta para quem estava com o chamado naquele momento. Antes desta versão, conta para a fila e o responsável atuais."
     }
   }

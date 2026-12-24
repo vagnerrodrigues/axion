@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useNow, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/desk/AppShell";
 import { Segmented, statusTone } from "@/components/desk/ticket/parts";
@@ -28,7 +28,6 @@ export function StatusTimeReportView() {
 function Report() {
   const t = useTranslations("reports.statusTime");
   const ts = useTranslations("desk.status");
-  const format = useFormatter();
   const now = useNow();
   const [f, setF] = useState(() => ({ from: isoDay(new Date(now.getTime() - 29 * 86_400_000)), to: isoDay(now), teamId: "", assigneeId: "", clientId: "" }));
   const [unit, setUnit] = useState<Unit>("business");
@@ -86,7 +85,7 @@ function Report() {
                   <span aria-hidden className="col-span-2 row-start-2 h-2.5 rounded-full bg-ax-surface-3 sm:col-span-1 sm:row-start-auto">
                     <span className="block h-full rounded-full bg-ax-accent" style={{ width: `${((pick(s, unit, measure) ?? 0) / max) * 100}%` }} /></span>
                   <b className="text-right font-semibold tabular-nums">{show(pick(s, unit, measure))}</b>
-                  <span className="hidden text-right text-xs tabular-nums text-ax-muted sm:block">{format.number(s.tickets)} {t("tickets").toLowerCase()}</span>
+                  <span className="hidden text-right text-xs tabular-nums text-ax-muted sm:block">{t("ticketsN", { n: s.tickets })}</span>
                 </li>
               ))}
             </ul>

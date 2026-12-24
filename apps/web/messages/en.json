@@ -3885,6 +3885,7 @@
       "invalid": "Invalid period: use up to one year, with the end date after the start date.",
       "forbidden": "This report is for managers and coordinators.",
       "ticketsCount": "{n, plural, one {# ticket in the period} other {# tickets in the period}}",
+      "ticketsN": "{n, plural, one {# ticket} other {# tickets}}",
       "ownerNote": "Time counts for whoever held the ticket at that moment. Before this version, it counts for the current queue and assignee."
     }
   }

@@ -10,11 +10,11 @@ import { SlaDue } from "../ui";
 import { PRIORITY_DOT, Spinner, statusTone } from "./parts";
 
 const selectCls =
-  "w-full appearance-none rounded-ax-sm border border-transparent bg-transparent py-1.5 pl-6 pr-7 text-sm font-medium text-ax-text transition-colors hover:border-ax-border hover:bg-ax-bg focus:border-ax-accent/60 focus:bg-ax-bg focus:outline-none disabled:opacity-60";
+  "w-full appearance-none rounded-ax-sm border border-transparent bg-transparent py-1.5 pl-6 pr-6 text-[13px] font-medium text-ax-text transition-colors hover:border-ax-border hover:bg-ax-bg focus:border-ax-accent/60 focus:bg-ax-bg focus:outline-none disabled:opacity-60";
 
 function Field({ label, children, busy }: { label: string; children: ReactNode; busy?: boolean }) {
   return (
-    <div className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-2">
+    <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2">
       <dt className="flex items-center gap-1.5 text-xs text-ax-muted">{label}{busy && <Spinner className="size-3" />}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>
