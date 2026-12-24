@@ -1,8 +1,8 @@
 "use client";
 
-import { Paperclip, Send, X } from "lucide-react";
+import { ArrowDown, Paperclip, Send, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { formatBytes, iconBtn, Spinner } from "@/components/desk/ticket/parts";
 import { MAX_FILES, useUploads } from "@/components/desk/ticket/useUploads";
 import { btn, card } from "@/components/desk/ui";
@@ -10,7 +10,11 @@ import { api, ApiError } from "@/lib/desk/api";
 import { pastedFiles } from "@/lib/desk/paste";
 
 /** Caixa de mensagem do cliente, presa ao rodapé da tela. Aceita arquivo escolhido, solto ou colado (Ctrl+V). */
-export function TicketComposer({ ticketId, resolved, onSent }: { ticketId: string; resolved: boolean; onSent: () => Promise<void> }) {
+export function TicketComposer({ ticketId, resolved, onSent, box, older }: {
+  ticketId: string; resolved: boolean; onSent: () => Promise<void>; box: RefObject<HTMLDivElement | null>;
+  /** Mensagens anteriores que ainda estão abaixo da caixa. */
+  older: number;
+}) {
   const t = useTranslations("portal");
   const path = `portal/tickets/${ticketId}`;
   const [draft, setDraft] = useState("");
@@ -56,7 +60,14 @@ export function TicketComposer({ ticketId, resolved, onSent }: { ticketId: strin
   }
 
   return (
-    <div className="sticky bottom-0 z-20 -mx-1 mt-auto bg-gradient-to-t from-ax-bg from-85% to-transparent px-1 pb-4 pt-6">
+    // Fundo liso e espaço fixo em cima (pt-10) para o aviso: ele aparecer não muda a altura da caixa.
+    <div ref={box} className="sticky bottom-0 z-20 -mx-1 mt-auto bg-ax-bg px-1 pb-4 pt-10">
+      {older > 0 && (
+        <button type="button" onClick={() => scrollBy({ top: Math.max(160, (box.current?.getBoundingClientRect().top ?? 0) * 0.7), behavior: "smooth" })}
+          className="ax-enter absolute inset-x-0 top-1.5 mx-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-ax-border bg-ax-surface-2 px-3 py-1 text-xs font-medium text-ax-muted hover:text-ax-text">
+          <ArrowDown aria-hidden className="size-3.5" />{t("ticket.older", { n: older })}
+        </button>
+      )}
       <form onSubmit={send} aria-label={t("ticket.reply")} className={`${card} p-2 focus-within:border-ax-accent/60 ${dragging ? "border-ax-accent ring-2 ring-ax-accent/30" : ""}`}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }}
         onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}

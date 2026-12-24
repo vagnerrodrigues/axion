@@ -19,6 +19,7 @@ import { formatBytes, iconBtn } from "@/components/desk/ticket/parts";
 import { MAX_BYTES, MAX_FILES } from "@/components/desk/ticket/useUploads";
 import { pastedFiles } from "@/lib/desk/paste";
 import { TicketComposer } from "./TicketComposer";
+import { useCovered } from "./useCovered";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { DATA_CHANGED } from "@/lib/assistant/api";
 import type { Me } from "@/lib/auth/adapter";
@@ -249,6 +250,15 @@ export function PortalTicketView({ id }: { id: string }) {
   /** Pedido aberto ou recolhido; null segue o padrão: recolhe quando a conversa começa. */
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const talk = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const newest = tk?.messages.at(-1)?.id ?? "";
+  const older = useCovered(list, box, `${newest} ${tk?.status}`);
+  // Tela baixa: se a mais recente não cabe acima da caixa, a tela já abre (ou desce) na conversa.
+  useEffect(() => {
+    const li = list.current?.querySelector("li:not([role=separator])"), top = talk.current?.getBoundingClientRect().top ?? 0;
+    if (li && box.current && top > HEADER && li.getBoundingClientRect().bottom > box.current.getBoundingClientRect().top) talk.current?.scrollIntoView({ block: "start" });
+  }, [newest]);
   const load = useCallback(() => api.get<PortalTicket>(`portal/tickets/${id}`).then(setTk, () => setMissing(true)), [id]);
   useEffect(() => {
     let a = true;
@@ -318,7 +328,7 @@ export function PortalTicketView({ id }: { id: string }) {
       {messages.length === 0 ? (
         <p className="rounded-ax-lg border border-dashed border-ax-border px-4 py-6 text-center text-sm text-ax-muted">{t("ticket.noReplies")}</p>
       ) : (
-        <ol className="flex flex-col gap-4" aria-live="polite">
+        <ol ref={list} aria-live="polite" className="flex flex-col gap-4 *:transition-opacity *:duration-150 *:data-covered:not-focus-within:opacity-0">
           {messages.map((m, i) => {
             const sep = i === 0 || new Date(messages[i - 1]!.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
             return (
@@ -360,7 +370,7 @@ export function PortalTicketView({ id }: { id: string }) {
       )}
 
       {canReply
-        ? <TicketComposer ticketId={id} resolved={tk.status === "resolved"} onSent={sent} />
+        ? <TicketComposer ticketId={id} resolved={tk.status === "resolved"} onSent={sent} box={box} older={older} />
         : <ClosedNotice id={id} ticket={tk} onReopened={sent} />}
     </div>
   );

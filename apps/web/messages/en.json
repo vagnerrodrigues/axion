@@ -2115,7 +2115,8 @@
       "reopen": "Reopen ticket",
       "reopenReason": "What is still not solved?",
       "reopenExpired": "The time to reopen has passed. Open a new ticket.",
-      "newTicket": "Open a new ticket"
+      "newTicket": "Open a new ticket",
+      "older": "{n, plural, one {# earlier message} other {# earlier messages}}"
     },
     "catalog": {
       "title": "Services",
