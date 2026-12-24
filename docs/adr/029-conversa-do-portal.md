@@ -8,6 +8,7 @@ Com a conversa crescendo, o cliente rolava a página até o fim para ler a últi
 ## Decisão
 1. **A mensagem mais recente fica no alto**, logo abaixo do título da conversa, e **a caixa de texto fica presa ao rodapé da tela**. Foi o
    pedido do Vagner; a alternativa era a ordem de mensageiro, com a mais nova embaixo. A estação da equipe continua nessa ordem.
+   Ao abrir o chamado, o cursor já está na caixa. No celular ela só fica à vista: com o foco, o teclado cobriria a conversa.
 2. **O pedido original recolhe** quando a conversa começa, com "Ver detalhes" para abrir. Aberto, ele empurraria a última mensagem para fora
    da tela.
 3. **Anexo por botão, arrastando ou com Ctrl+V.** Usa o armazenamento e a tabela que a equipe já usava. A mensagem pode ser só o anexo.
