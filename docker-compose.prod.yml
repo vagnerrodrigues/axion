@@ -100,6 +100,9 @@ services:
       AI_DAILY_RUNS_PER_TENANT: ${AI_DAILY_RUNS_PER_TENANT:-500}
       # Fila da triagem automática na abertura (ADR-012). off desliga.
       AI_WORKER: ${AI_WORKER:-on}
+      # AXION Flow (ADR-014). ALLOW_PRIVATE=on deixa o webhook alcançar a rede interna (ex.: ERP na LAN).
+      FLOW_WORKER: ${FLOW_WORKER:-on}
+      WEBHOOK_ALLOW_PRIVATE: ${WEBHOOK_ALLOW_PRIVATE:-off}
       AI_PORTAL_DAILY_RUNS_PER_PERSON: ${AI_PORTAL_DAILY_RUNS_PER_PERSON:-40}
       # Busca semântica na base de conhecimento (ADR-013). EMBEDDINGS_URL=off no .env.prod desliga.
       EMBEDDINGS_URL: ${EMBEDDINGS_URL:-http://embeddings:8080}

@@ -44,6 +44,7 @@ COPY --from=api-deps /repo ./
 COPY --from=build /repo/packages/db/dist packages/db/dist
 COPY --from=build /repo/packages/db/src packages/db/src
 COPY --from=build /repo/packages/db/migrations packages/db/migrations
+COPY --from=build /repo/packages/flow/dist packages/flow/dist
 COPY --from=build /repo/apps/api/dist apps/api/dist
 COPY deploy/api-entrypoint.sh /usr/local/bin/axion-api
 # sed: tolera checkout com CRLF (Windows)

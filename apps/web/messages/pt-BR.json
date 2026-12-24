@@ -977,7 +977,15 @@
           "ai_ticket_triage": "sugeriu uma triagem",
           "ai_approval_approved": "aprovou a sugestão da IA",
           "ai_approval_rejected": "descartou a sugestão da IA",
-          "ticket_approval_requested": "pediu aprovação"
+          "ticket_approval_requested": "pediu aprovação",
+          "ticket_sla_breached": "registrou estouro de SLA",
+          "flow_started": "iniciou um fluxo",
+          "flow_failed": "parou um fluxo por erro",
+          "flow_cancelled": "cancelou um fluxo",
+          "flow_retried": "retomou um fluxo",
+          "flow_task_completed": "concluiu uma tarefa do fluxo",
+          "flow_task_overdue": "registrou atraso numa tarefa do fluxo",
+          "ai_flow_proposal": "propôs uma ação para um fluxo"
         }
       }
     }
@@ -1293,7 +1301,7 @@
         },
         "flow": {
           "name": "AXION Flow",
-          "desc": "Orquestração de processos (BPMN)."
+          "desc": "Automação de processos: gatilhos do Desk, tarefas, IA com aprovação e webhooks."
         },
         "projects": {
           "name": "Projetos",
@@ -2353,6 +2361,10 @@
       "article_draft": {
         "name": "Rascunhar artigo",
         "desc": "Transforma um chamado resolvido em rascunho. Só vai ao ar quando uma pessoa publica."
+      },
+      "flow_proposal": {
+        "name": "Etapa de fluxo",
+        "desc": "Propõe resposta e mudanças no chamado dentro de um fluxo. Só vale depois que uma pessoa aprova."
       }
     }
   },

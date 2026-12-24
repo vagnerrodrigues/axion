@@ -20,6 +20,9 @@ const PAUSED = ["pending_customer", "pending_vendor", "on_hold"] as const;
 const isPaused = (s: string) => (PAUSED as readonly string[]).includes(s);
 const isClosed = (s: string) => (CLOSED as readonly string[]).includes(s);
 
+/** Quem fez a mudança, para a auditoria: pessoa, agente de IA ou sistema (fluxo). */
+type Actor = "user" | "agent" | "system";
+
 @Injectable()
 export class TicketsService {
   constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly files: AttachmentStore) {}
@@ -28,7 +31,7 @@ export class TicketsService {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
   }
 
-  private log(tx: Tx, ctx: TenantCtx, action: string, targetId: string, metadata?: Record<string, unknown>, actor: "user" | "agent" = "user") {
+  private log(tx: Tx, ctx: TenantCtx, action: string, targetId: string, metadata?: Record<string, unknown>, actor: Actor = "user") {
     return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: actor, actorId: actor === "user" ? ctx.identityId : null, action, targetType: "ticket", targetId, metadata, ip: ctx.ip });
   }
 
@@ -48,13 +51,21 @@ export class TicketsService {
     const [policy] = await tx.select().from(slaPolicies).where(eq(slaPolicies.id, policyId)).limit(1);
     const [target] = await tx.select().from(slaTargets)
       .where(and(eq(slaTargets.slaPolicyId, policyId), eq(slaTargets.priority, priority as "medium"))).limit(1);
-    let calendar: Calendar | null = null;
-    if (policy?.calendarId) {
-      const [cal] = await tx.select().from(businessCalendars).where(eq(businessCalendars.id, policy.calendarId)).limit(1);
-      const hol = await tx.select({ day: calendarHolidays.day }).from(calendarHolidays).where(eq(calendarHolidays.calendarId, policy.calendarId));
-      if (cal) calendar = { timezone: cal.timezone, hours: cal.hours as WeekHours, holidays: hol.map((h) => String(h.day)) };
-    }
-    return { policyId, target: target ?? null, calendar };
+    return { policyId, target: target ?? null, calendar: await this.loadCalendar(tx, policy?.calendarId) };
+  }
+
+  private async loadCalendar(tx: Tx, calendarId: string | null | undefined): Promise<Calendar | null> {
+    if (!calendarId) return null;
+    const [cal] = await tx.select().from(businessCalendars).where(eq(businessCalendars.id, calendarId)).limit(1);
+    const hol = await tx.select({ day: calendarHolidays.day }).from(calendarHolidays).where(eq(calendarHolidays.calendarId, calendarId));
+    return cal ? { timezone: cal.timezone, hours: cal.hours as WeekHours, holidays: hol.map((h) => String(h.day)) } : null;
+  }
+
+  /** Horário de atendimento da política de SLA do chamado (null = 24x7). */
+  async calendarOf(tx: Tx, ticketId: string): Promise<Calendar | null> {
+    const [t] = await tx.select({ calendarId: slaPolicies.calendarId }).from(tickets)
+      .innerJoin(slaPolicies, eq(slaPolicies.id, tickets.slaPolicyId)).where(eq(tickets.id, ticketId)).limit(1);
+    return this.loadCalendar(tx, t?.calendarId);
   }
 
   /** Empresa da pessoa solicitante (Empresas > Pessoas). */
@@ -218,7 +229,7 @@ export class TicketsService {
   }
 
   /** Mesma regra de update, dentro de uma transação já aberta (ex.: aprovar sugestão da IA). */
-  async updateInTx(tx: Tx, ctx: TenantCtx, id: string, input: UpdateTicket, meta?: Record<string, unknown>, actor: "user" | "agent" = "user") {
+  async updateInTx(tx: Tx, ctx: TenantCtx, id: string, input: UpdateTicket, meta?: Record<string, unknown>, actor: Actor = "user") {
     {
       const [cur] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
       if (!cur) throw notFound("ticket");
@@ -267,7 +278,11 @@ export class TicketsService {
   }
 
   addMessage(ctx: TenantCtx, ticketId: string, input: CreateMessage) {
-    return this.tx(ctx, async (tx) => {
+    return this.tx(ctx, (tx) => this.addMessageInTx(tx, ctx, ticketId, input));
+  }
+
+  async addMessageInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateMessage, meta?: Record<string, unknown>) {
+    {
       const [t] = await tx.select({ id: tickets.id, firstRespondedAt: tickets.firstRespondedAt, status: tickets.status, version: tickets.version })
         .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
       if (!t) throw notFound("ticket");
@@ -287,13 +302,13 @@ export class TicketsService {
           .returning({ id: ticketAttachments.id });
         if (linked.length !== ids.length) throw new BadRequestException({ code: "invalid_reference", field: "attachmentIds" });
       }
-      await this.log(tx, ctx, "ticket.message_added", ticketId, { messageId: msg!.id, visibility: input.visibility, attachments: ids.length || undefined });
+      await this.log(tx, ctx, "ticket.message_added", ticketId, { ...meta, messageId: msg!.id, visibility: input.visibility, attachments: ids.length || undefined });
       // Mesmo envio: o texto vira a descrição do apontamento (tudo ou nada).
       const timeEntry = input.timeEntry
         ? await this.addTimeInTx(tx, ctx, ticketId, { ...input.timeEntry, description: input.body.slice(0, 2000) }, msg!.id)
         : null;
       return { ...msg!, timeEntry };
-    });
+    }
   }
 
   addTime(ctx: TenantCtx, ticketId: string, input: CreateTimeEntry) {
@@ -401,19 +416,6 @@ export class TicketsService {
         .where(and(eq(ticketAttachments.id, attachmentId), eq(ticketAttachments.ticketId, ticketId))).limit(1);
       if (!a) throw notFound("attachment");
       return { fileName: a.fileName, contentType: a.contentType, data: await this.files.get(a.storageKey) };
-    });
-  }
-
-  /** Marca estouros de SLA vencidos. Chamado por job periódico (e pelo Flow no futuro). */
-  markBreaches(ctx: TenantCtx, now = new Date()) {
-    return this.tx(ctx, async (tx) => {
-      const fr = await tx.update(tickets).set({ firstResponseBreached: true })
-        .where(and(isNull(tickets.firstRespondedAt), lt(tickets.firstResponseDueAt, now), eq(tickets.firstResponseBreached, false), inArray(tickets.status, ["new", "open"])))
-        .returning({ id: tickets.id });
-      const rs = await tx.update(tickets).set({ resolutionBreached: true })
-        .where(and(lt(tickets.resolutionDueAt, now), eq(tickets.resolutionBreached, false), inArray(tickets.status, ["new", "open"])))
-        .returning({ id: tickets.id });
-      return { firstResponse: fr.length, resolution: rs.length };
     });
   }
 }

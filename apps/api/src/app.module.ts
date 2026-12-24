@@ -14,6 +14,7 @@ import { ItsmModule } from "./itsm/itsm.module.js";
 import { PortalModule } from "./portal/portal.js";
 import { KbModule } from "./kb/kb.js";
 import { OpsModule } from "./ops/ops.js";
+import { FlowModule } from "./flow/flow.module.js";
 import { HealthController } from "./health/health.controller.js";
 
 @Module({
@@ -25,6 +26,7 @@ import { HealthController } from "./health/health.controller.js";
     BusinessModule,
     DeskModule,
     AiModule,
+    FlowModule,
     InsightsModule,
     ItsmModule,
     PortalModule,

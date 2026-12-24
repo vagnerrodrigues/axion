@@ -26,5 +26,6 @@ import { AiCenterService } from "./center/center.service.js";
   imports: [AuthModule, DeskModule, BusinessModule, InsightsModule, ItsmModule, TeamModule, OpsModule, PortalModule, KbModule],
   controllers: [AiController, AssistantController, PortalAssistantController, AiCenterController, ArticleDraftController],
   providers: [AiGateway, AiService, AiWorker, AssistantService, AssistantTools, PortalTools, AssistantQueries, AiCenterService, ArticleDraftService, TenantGuard],
+  exports: [AiService],
 })
 export class AiModule {}

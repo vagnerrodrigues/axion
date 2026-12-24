@@ -4,7 +4,7 @@ import { tenants, type Tx } from "@axion/db";
 
 /** Módulos que o operador liga/desliga por organização, com o padrão de quando a chave não existe. */
 export const MODULES = {
-  ai: true, portal: true, kb: true, flow: false, projects: false, assets: false, itsm: false,
+  ai: true, portal: true, kb: true, flow: true, projects: false, assets: false, itsm: false,
 } as const;
 export type ModuleKey = keyof typeof MODULES;
 export const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];

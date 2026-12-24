@@ -1,0 +1,155 @@
+import { z } from "zod";
+import { parseDuration } from "./duration.js";
+import { evaluate } from "./expression.js";
+import type { FlowIssue } from "./parse.js";
+import type { FlowNode, ProcessModel } from "./model.js";
+
+/**
+ * O que um fluxo do AXION pode usar: gatilhos, ações, tarefa de pessoa e mensagens. Fonte única para a
+ * API (valida ao publicar e executa) e para o editor (monta os formulários).
+ */
+const PRIORITY = z.enum(["critical", "high", "medium", "low"]);
+const TYPE = z.enum(["incident", "service_request", "problem", "change", "question"]);
+const STATUS = z.enum(["new", "open", "pending_customer", "pending_vendor", "on_hold", "resolved", "closed", "cancelled"]);
+const SLA_KIND = z.enum(["resolution", "first_response"]);
+const ids = z.array(z.uuid()).max(50);
+
+/** Filtro comum aos gatilhos de chamado: lista vazia ou ausente = qualquer um. */
+const filter = z.strictObject({
+  priority: z.array(PRIORITY).optional(),
+  type: z.array(TYPE).optional(),
+  categoryId: ids.optional(),
+  teamId: ids.optional(),
+  clientOrgId: ids.optional(),
+}).optional();
+const condition = z.string().trim().max(1000).optional();
+const base = { filter, condition };
+
+export const TRIGGERS = {
+  manual: z.strictObject({}),
+  "ticket.created": z.strictObject(base),
+  "ticket.status_changed": z.strictObject({ ...base, from: z.array(STATUS).optional(), to: z.array(STATUS).optional() }),
+  "ticket.updated": z.strictObject({ ...base, fields: z.array(z.enum(["priority", "type", "assigneeId", "teamId", "categoryId"])).optional() }),
+  "ticket.message_added": z.strictObject({ ...base, from: z.enum(["customer", "staff", "any"]).default("customer"), visibility: z.enum(["public", "internal", "any"]).default("public") }),
+  "sla.warning": z.strictObject({ ...base, kind: SLA_KIND.default("resolution"), minutesBefore: z.number().int().min(5).max(10_080) }),
+  "sla.breached": z.strictObject({ ...base, kind: z.enum(["resolution", "first_response", "any"]).default("any") }),
+} as const;
+export type TriggerType = keyof typeof TRIGGERS;
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+/** Quem recebe o aviso. Pessoa específica vai como uuid. */
+export const RECIPIENTS = ["assignee", "team", "coordinators", "managers"] as const;
+
+export const ACTIONS = {
+  "ticket.update": z.strictObject({
+    status: STATUS.optional(), priority: PRIORITY.optional(), type: TYPE.optional(),
+    categoryId: z.uuid().optional(), teamId: z.uuid().optional(), addTags: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+  }).refine((v) => Object.values(v).some((x) => (Array.isArray(x) ? x.length : x !== undefined)), { message: "empty" }),
+  "ticket.assign": z.discriminatedUnion("mode", [
+    z.strictObject({ mode: z.literal("person"), assigneeId: z.uuid() }),
+    /** Quem da equipe tem menos chamados em andamento. */
+    z.strictObject({ mode: z.literal("least_busy"), teamId: z.uuid() }),
+  ]),
+  "ticket.comment": z.strictObject({ visibility: z.enum(["public", "internal"]).default("internal"), body: text(5000) }),
+  notify: z.strictObject({ to: z.array(z.union([z.enum(RECIPIENTS), z.uuid()])).min(1).max(20), title: text(160), body: z.string().trim().max(1000).optional() }),
+  /** A IA propõe e uma pessoa decide, sempre. `allow` limita o que ela pode propor. */
+  "ai.propose": z.strictObject({ instruction: text(2000), allow: z.array(z.enum(["reply", "priority", "type", "category"])).min(1).max(4) }),
+  webhook: z.strictObject({ endpointId: z.uuid() }),
+} as const;
+export type ActionType = keyof typeof ACTIONS;
+export type ActionConfig<K extends ActionType> = z.output<(typeof ACTIONS)[K]>;
+
+export const TASK_ROLES = ["admin", "manager", "coordinator", "technician"] as const;
+export const taskSchema = z.strictObject({
+  /** Papel, "ticket_assignee" (responsável pelo chamado) ou uuid da pessoa. */
+  assignee: z.union([z.enum(TASK_ROLES), z.literal("ticket_assignee"), z.uuid()]),
+  instructions: z.string().trim().max(2000).optional(),
+  /** Opções de decisão. A escolhida fica em steps.<nó>.outcome. Vazio = só concluir ("done"). */
+  outcomes: z.array(z.strictObject({ key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), label: text(60) })).max(6).optional(),
+  /** SLA da etapa, em ISO 8601 (PT4H). */
+  dueIn: z.string().optional(),
+  /** Conta o SLA da etapa só no horário de atendimento da política do chamado. */
+  businessHours: z.boolean().default(true),
+  /** Ao estourar: avisar quem é responsável e a gestão, ou também passar a tarefa para a gestão. */
+  onOverdue: z.enum(["notify", "escalate"]).default("notify"),
+});
+export type TaskConfig = z.output<typeof taskSchema>;
+
+/** Mensagens que um evento intermediário pode esperar, sempre do chamado da execução. */
+export const MESSAGES = ["customer.replied", "ticket.resolved", "ticket.status_changed", "ticket.updated"] as const;
+export type MessageName = (typeof MESSAGES)[number];
+
+/** Mensagens que um evento do Desk entrega a quem está esperando. */
+export function messagesFor(event: string, payload: Record<string, unknown>): MessageName[] {
+  if (event === "ticket.message_added") return payload.from === "customer" ? ["customer.replied"] : [];
+  if (event === "ticket.status_changed") return payload.to === "resolved" || payload.to === "closed" ? ["ticket.resolved", "ticket.status_changed"] : ["ticket.status_changed"];
+  return event === "ticket.updated" ? ["ticket.updated"] : [];
+}
+
+const has = (list: unknown, v: unknown) => !Array.isArray(list) || list.length === 0 || list.includes(v);
+
+/** O evento interessa a este gatilho? `vars` traz ticket e event. */
+export function triggerMatches(type: string, config: Record<string, unknown>, vars: { ticket: Record<string, unknown>; event: Record<string, unknown> }): boolean {
+  const { ticket, event } = vars;
+  const f = (config.filter ?? {}) as Record<string, unknown>;
+  for (const k of ["priority", "type", "categoryId", "teamId", "clientOrgId"]) if (!has(f[k], ticket[k])) return false;
+  if (type === "ticket.status_changed" && !(has(config.from, event.from) && has(config.to, event.to))) return false;
+  if (type === "ticket.updated" && Array.isArray(config.fields) && config.fields.length
+    && !config.fields.some((k) => Object.hasOwn((event.changes ?? {}) as object, k as string))) return false;
+  if (type === "ticket.message_added") {
+    // Mensagem do próprio sistema (fluxo, IA) nunca dispara.
+    if (event.from === "system" || (config.from !== "any" && config.from !== event.from)) return false;
+    if (config.visibility !== "any" && config.visibility !== event.visibility) return false;
+  }
+  if (type.startsWith("sla.") && config.kind !== "any" && config.kind !== event.kind) return false;
+  return !config.condition || evaluate(String(config.condition), vars);
+}
+
+/** Confere gatilho e configuração de cada nó. Devolve o modelo com os padrões preenchidos ou a lista de problemas. */
+export function checkFlow(model: ProcessModel): { issues: FlowIssue[]; trigger: { type: TriggerType; config: Record<string, unknown> } | null } {
+  const issues: FlowIssue[] = [];
+  const check = (n: FlowNode, schema: z.ZodType) => {
+    const r = schema.safeParse(n.config ?? {});
+    if (r.success) { n.config = r.data as Record<string, unknown>; return true; }
+    for (const i of r.error.issues.slice(0, 5)) issues.push({ code: "invalid_config", nodeId: n.id, detail: i.path.join(".") || i.message });
+    return false;
+  };
+  let trigger: { type: TriggerType; config: Record<string, unknown> } | null = null;
+  for (const n of Object.values(model.nodes)) {
+    if (n.type === "startEvent") {
+      if (!n.taskType) issues.push({ code: "trigger_required", nodeId: n.id });
+      else if (!Object.hasOwn(TRIGGERS, n.taskType)) issues.push({ code: "unknown_trigger", nodeId: n.id, detail: n.taskType });
+      else if (check(n, TRIGGERS[n.taskType as TriggerType])) {
+        const cond = n.config!.condition as string | undefined;
+        try { if (cond) evaluate(cond, {}); trigger = { type: n.taskType as TriggerType, config: n.config! }; }
+        catch (e) { issues.push({ code: "invalid_condition", nodeId: n.id, detail: (e as Error).message }); }
+      }
+    } else if (n.type === "serviceTask") {
+      if (!n.taskType || !Object.hasOwn(ACTIONS, n.taskType)) issues.push({ code: "action_required", nodeId: n.id, detail: n.taskType });
+      else check(n, ACTIONS[n.taskType as ActionType]);
+    } else if (n.type === "userTask") {
+      if (check(n, taskSchema) && n.config!.dueIn) {
+        try { if (parseDuration(n.config!.dueIn as string) < 60_000) throw new Error(); } catch { issues.push({ code: "invalid_duration", nodeId: n.id, detail: String(n.config!.dueIn) }); }
+      }
+    } else if (n.type === "messageEvent" && !(MESSAGES as readonly string[]).includes(n.messageName!)) {
+      issues.push({ code: "unknown_message", nodeId: n.id, detail: n.messageName });
+    }
+  }
+  return { issues, trigger };
+}
+
+/** Referências a cadastros da organização, para a API conferir se existem antes de publicar. */
+export function flowReferences(model: ProcessModel) {
+  const out: { nodeId: string; kind: "team" | "category" | "client" | "member" | "endpoint"; id: string }[] = [];
+  const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+  for (const n of Object.values(model.nodes)) {
+    const c = n.config ?? {};
+    const f = (c.filter ?? {}) as Record<string, unknown>;
+    const add = (kind: (typeof out)[number]["kind"], v: unknown) => { for (const x of Array.isArray(v) ? v : [v]) if (uuid(x)) out.push({ nodeId: n.id, kind, id: x }); };
+    add("team", c.teamId); add("team", f.teamId); add("category", c.categoryId); add("category", f.categoryId); add("client", f.clientOrgId);
+    add("member", c.assigneeId); add("endpoint", c.endpointId);
+    if (n.type === "userTask") add("member", c.assignee);
+    if (n.taskType === "notify") add("member", c.to);
+  }
+  return out;
+}

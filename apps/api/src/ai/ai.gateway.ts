@@ -4,6 +4,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import type { ChatRequest } from "./assistant/assistant.types.js";
 import { mockChat } from "./assistant/mock.js";
 import { ARTICLE_PROMPT_VERSION, ARTICLE_SYSTEM, articleDraftSchema, articleUserContent, mockArticle, type ArticleDraft, type ArticleSource } from "./article.prompt.js";
+import { FLOW_PROMPT_VERSION, FLOW_SYSTEM, flowProposalSchema, flowUserContent, mockFlowProposal, type FlowProposal, type FlowProposalInput } from "./flow-proposal.js";
 import { mockTriage, TRIAGE_PROMPT_VERSION, TRIAGE_SYSTEM, triageSchema, triageUserContent, type Triage, type TriageInput } from "./triage.js";
 
 export type AiProvider = "anthropic" | "mock" | "off";
@@ -118,6 +119,34 @@ export class AiGateway {
     } catch (e) {
       const msg = e instanceof Anthropic.APIError ? `api_${e.status ?? "error"}` : e instanceof Error ? e.name : "error";
       this.log.warn(`rascunho de artigo falhou: ${msg}`);
+      return done({ status: "failed", output: null, error: msg });
+    }
+  }
+
+  /** Proposta de uma etapa de fluxo: resposta e mudanças no chamado, para uma pessoa aprovar. */
+  async propose(input: FlowProposalInput): Promise<GatewayResult<FlowProposal>> {
+    const base = { provider: this.provider, model: this.provider === "mock" ? "mock-flow" : this.model, promptVersion: FLOW_PROMPT_VERSION };
+    const started = Date.now();
+    const usage = { inputTokens: 0, outputTokens: 0 };
+    const done = (x: Pick<GatewayResult<FlowProposal>, "status" | "output" | "error"> & { model?: string }) => ({ ...base, ...usage, ...x, latencyMs: Date.now() - started });
+    if (this.provider === "mock") return done({ status: "succeeded", output: mockFlowProposal(input), error: null });
+    try {
+      const res = await this.anthropic().beta.messages.parse({
+        model: this.model,
+        max_tokens: 4000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        system: [{ type: "text", text: FLOW_SYSTEM, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: flowUserContent(input) }],
+        output_config: { effort: this.effort, format: betaZodOutputFormat(flowProposalSchema) },
+      });
+      usage.inputTokens = res.usage.input_tokens; usage.outputTokens = res.usage.output_tokens;
+      if (res.stop_reason === "refusal") return done({ status: "refused", output: null, error: res.stop_details?.category ?? "refusal" });
+      if (!res.parsed_output) return done({ status: "failed", output: null, error: `unparsed:${res.stop_reason}` });
+      return done({ model: res.model, status: "succeeded", output: { ...res.parsed_output, confidence: clamp01(res.parsed_output.confidence) }, error: null });
+    } catch (e) {
+      const msg = e instanceof Anthropic.APIError ? `api_${e.status ?? "error"}` : e instanceof Error ? e.name : "error";
+      this.log.warn(`etapa de fluxo falhou: ${msg}`);
       return done({ status: "failed", output: null, error: msg });
     }
   }

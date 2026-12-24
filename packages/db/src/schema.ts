@@ -740,3 +740,139 @@ export const opsStatusPages = pgTable("ops_status_pages", {
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });
+
+// ---- AXION Flow (0022) ----
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  body: text("body"),
+  link: text("link"),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  readAt: tsNull("read_at"),
+  createdAt: ts("created_at"),
+});
+
+export const webhookEndpoints = pgTable("webhook_endpoints", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  secretSealed: text("secret_sealed").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export type FlowStatus = "draft" | "active" | "paused" | "archived";
+export const flows = pgTable("flows", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  status: text("status").$type<FlowStatus>().notNull().default("draft"),
+  draftXml: text("draft_xml").notNull(),
+  triggerType: text("trigger_type"),
+  triggerConfig: jsonb("trigger_config").$type<Record<string, unknown>>().notNull().default({}),
+  activeVersionId: uuid("active_version_id"),
+  templateKey: text("template_key"),
+  rev: integer("rev").notNull().default(1),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const flowVersions = pgTable("flow_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  flowId: uuid("flow_id").notNull(),
+  version: integer("version").notNull(),
+  xml: text("xml").notNull(),
+  triggerType: text("trigger_type").notNull(),
+  triggerConfig: jsonb("trigger_config").$type<Record<string, unknown>>().notNull().default({}),
+  publishedBy: uuid("published_by"),
+  publishedAt: ts("published_at"),
+});
+
+export const flowEvents = pgTable("flow_events", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  type: text("type").notNull(),
+  ticketId: uuid("ticket_id").notNull(),
+  flowId: uuid("flow_id"),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+  originFlowId: uuid("origin_flow_id"),
+  depth: smallint("depth").notNull().default(0),
+  dedupeKey: text("dedupe_key"),
+  attempts: smallint("attempts").notNull().default(0),
+  runAfter: ts("run_after"),
+  processedAt: tsNull("processed_at"),
+  error: text("error"),
+  createdAt: ts("created_at"),
+});
+
+export type FlowInstanceStatus = "running" | "completed" | "failed" | "cancelled";
+export const flowInstances = pgTable("flow_instances", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  flowId: uuid("flow_id").notNull(),
+  versionId: uuid("version_id").notNull(),
+  ticketId: uuid("ticket_id"),
+  eventId: uuid("event_id"),
+  triggerType: text("trigger_type").notNull(),
+  startedBy: uuid("started_by"),
+  status: text("status").$type<FlowInstanceStatus>().notNull().default("running"),
+  /** InstanceState do motor (@axion/flow). */
+  state: jsonb("state").$type<unknown>().notNull(),
+  depth: smallint("depth").notNull().default(0),
+  error: text("error"),
+  startedAt: ts("started_at"),
+  finishedAt: tsNull("finished_at"),
+});
+
+export type FlowJobKind = "action" | "timer" | "task" | "message" | "approval";
+export const flowJobs = pgTable("flow_jobs", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  instanceId: uuid("instance_id").notNull(),
+  ticketId: uuid("ticket_id"),
+  tokenId: text("token_id").notNull(),
+  nodeId: text("node_id").notNull(),
+  nodeName: text("node_name"),
+  kind: text("kind").$type<FlowJobKind>().notNull(),
+  taskType: text("task_type"),
+  status: text("status").$type<"queued" | "running" | "waiting" | "done" | "failed" | "cancelled">().notNull(),
+  runAfter: tsNull("run_after"),
+  attempts: smallint("attempts").notNull().default(0),
+  messageName: text("message_name"),
+  assigneeRole: memberRole("assignee_role"),
+  assigneeId: uuid("assignee_id"),
+  instructions: text("instructions"),
+  outcomes: jsonb("outcomes").$type<{ key: string; label: string }[]>(),
+  dueAt: tsNull("due_at"),
+  overdueAt: tsNull("overdue_at"),
+  approvalId: uuid("approval_id"),
+  output: jsonb("output").$type<Record<string, unknown>>(),
+  error: text("error"),
+  completedBy: uuid("completed_by"),
+  createdAt: ts("created_at"),
+  finishedAt: tsNull("finished_at"),
+});
+
+export const flowSteps = pgTable("flow_steps", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+  tenantId: uuid("tenant_id").notNull(),
+  instanceId: uuid("instance_id").notNull(),
+  nodeId: text("node_id"),
+  nodeName: text("node_name"),
+  nodeType: text("node_type"),
+  event: text("event").$type<"entered" | "completed" | "failed" | "retried" | "overdue" | "cancelled">().notNull(),
+  detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+  actorId: uuid("actor_id"),
+  createdAt: tsNull("created_at").notNull().default(sql`clock_timestamp()`),
+});

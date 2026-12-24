@@ -37,7 +37,7 @@ describe("Central de administração: organização", () => {
     await request(http).patch(`/v1/platform/tenants/${c.tenantId}`).set(c.auth).send({ plan: "enterprise" }).expect(403);
 
     const d = await request(http).get(`/v1/platform/tenants/${c.tenantId}`).set(op.auth).expect(200);
-    expect(d.body).toMatchObject({ name: "Cliente Delta", plan: "trial", status: "active", modules: { ai: true, flow: false }, usage: { members: 1 } });
+    expect(d.body).toMatchObject({ name: "Cliente Delta", plan: "trial", status: "active", modules: { ai: true, flow: true, projects: false }, usage: { members: 1 } });
     expect(new Date(d.body.trialEndsAt).getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
     await request(http).get(`/v1/platform/tenants/${randomUUID()}`).set(op.auth).expect(404);
 
@@ -45,13 +45,13 @@ describe("Central de administração: organização", () => {
     await request(http).patch(`/v1/platform/tenants/${c.tenantId}`).set(op.auth).send({ plan: "gold" }).expect(400);
     await request(http).patch(`/v1/platform/tenants/${c.tenantId}`).set(op.auth).send({ modules: { xyz: true } }).expect(400);
     const u = await request(http).patch(`/v1/platform/tenants/${c.tenantId}`).set(op.auth)
-      .send({ plan: "pro", trialEndsAt: null, maxUsers: 50, aiDailyRuns: 500, modules: { flow: true }, notes: "cliente piloto" }).expect(200);
-    expect(u.body).toMatchObject({ plan: "pro", trialEndsAt: null, maxUsers: 50, modules: { flow: true, ai: true }, notes: "cliente piloto" });
+      .send({ plan: "pro", trialEndsAt: null, maxUsers: 50, aiDailyRuns: 500, modules: { flow: false }, notes: "cliente piloto" }).expect(200);
+    expect(u.body).toMatchObject({ plan: "pro", trialEndsAt: null, maxUsers: 50, modules: { flow: false, ai: true }, notes: "cliente piloto" });
 
     const list = await request(http).get("/v1/platform/tenants").set(op.auth).expect(200);
     expect(list.body.find((t: { id: string }) => t.id === c.tenantId)).toMatchObject({ plan: "pro", maxUsers: 50 });
     const me = await request(http).get("/v1/auth/me").set(c.auth).expect(200);
-    expect(me.body.tenant).toMatchObject({ plan: "pro", modules: { flow: true } });
+    expect(me.body.tenant).toMatchObject({ plan: "pro", modules: { flow: false } });
 
     const audit = await request(http).get(`/v1/platform/tenants/${c.tenantId}/audit?limit=20`).set(op.auth).expect(200);
     const ev = audit.body.find((a: { action: string }) => a.action === "platform.tenant_updated");

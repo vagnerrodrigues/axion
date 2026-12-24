@@ -1,0 +1,373 @@
+import { HttpException, Injectable, Logger } from "@nestjs/common";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  BpmnValidationError, checkFlow, completeToken, FlowEngineError, messagesFor, parseBpmn, parseDuration, render, startInstance, triggerMatches,
+  type ActionConfig, type ActionType, type Effect, type InstanceState, type ProcessModel, type StepResult, type TaskConfig, type Variables,
+} from "@axion/flow";
+import {
+  aiApprovals, clientContacts, clientOrgs, flowEvents, flowInstances, flowJobs, flowSteps, flows, flowVersions, identities, memberships, serviceCategories, teamMembers, teams,
+  ticketMessages, tickets, withContext, type Db, type Tx,
+} from "@axion/db";
+import { AiService } from "../ai/ai.service.js";
+import { AuditService } from "../audit/audit.service.js";
+import type { Role, TenantCtx } from "../common/tenant.guard.js";
+import { InjectDb } from "../db/db.module.js";
+import { addBusinessMinutes } from "../desk/sla.js";
+import { TicketsService } from "../desk/tickets.service.js";
+import { tenantLimits } from "../platform/modules.js";
+import { NotificationsService } from "./notifications.js";
+import { OutboundError } from "./safe-fetch.js";
+import { WebhookService } from "./webhooks.js";
+
+type Instance = typeof flowInstances.$inferSelect;
+type Job = typeof flowJobs.$inferSelect;
+type Flow = Pick<typeof flows.$inferSelect, "id" | "name">;
+
+const MAX_ATTEMPTS = 5;
+/** Fluxo que dispara fluxo: a partir daqui a cadeia para (dois fluxos que se respondem não rodam para sempre). */
+const MAX_DEPTH = 5;
+const LEADS: Role[] = ["admin", "manager"];
+
+/** Falha de negócio: tentar de novo não resolve. */
+class ActionError extends Error { constructor(readonly code: string) { super(code); } }
+
+function describe(e: unknown): { code: string; retryable: boolean } {
+  if (e instanceof ActionError) return { code: e.code, retryable: false };
+  if (e instanceof OutboundError) return { code: e.code, retryable: e.retryable };
+  if (e instanceof FlowEngineError) return { code: `engine: ${e.message}`, retryable: false };
+  if (e instanceof BpmnValidationError) return { code: "invalid_flow", retryable: false };
+  if (e instanceof HttpException) return { code: (e.getResponse() as { code?: string }).code ?? e.message, retryable: e.getStatus() >= 500 && e.getStatus() !== 503 };
+  return { code: e instanceof Error ? e.name : "error", retryable: true };
+}
+
+/** Faz as execuções andarem: inicia pelos eventos, executa ações, cumpre timers e aplica o resultado do motor. */
+@Injectable()
+export class FlowRuntime {
+  private readonly logger = new Logger("Flow");
+  /** Versão publicada não muda, então o modelo lido do XML pode ficar em memória. */
+  private readonly models = new Map<string, ProcessModel>();
+
+  constructor(
+    @InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly tickets: TicketsService, private readonly ai: AiService,
+    private readonly notices: NotificationsService, private readonly hooks: WebhookService,
+  ) {}
+
+  private sys<T>(tenantId: string, fn: (tx: Tx) => Promise<T>) { return withContext(this.db, { tenantId }, fn); }
+  private systemCtx(tenantId: string): TenantCtx { return { tenantId, identityId: "", role: "technician", ip: null }; }
+
+  async model(tx: Tx, versionId: string): Promise<ProcessModel> {
+    const hit = this.models.get(versionId);
+    if (hit) return hit;
+    const [v] = await tx.select({ xml: flowVersions.xml }).from(flowVersions).where(eq(flowVersions.id, versionId)).limit(1);
+    if (!v) throw new ActionError("version_missing");
+    const model = parseBpmn(v.xml);
+    checkFlow(model); // preenche os padrões da configuração
+    if (this.models.size >= 200) this.models.delete(this.models.keys().next().value!);
+    this.models.set(versionId, model);
+    return model;
+  }
+
+  // ---------- Dados do chamado para condições e textos ----------
+  async ticketVars(tx: Tx, ticketId: string): Promise<Record<string, unknown>> {
+    const [t] = await tx.select({
+      id: tickets.id, number: tickets.number, subject: tickets.subject, status: tickets.status, priority: tickets.priority, type: tickets.type, channel: tickets.channel,
+      assigneeId: tickets.assigneeId, assigneeName: identities.name, teamId: tickets.teamId, teamName: teams.name, categoryId: tickets.categoryId, categoryName: serviceCategories.name,
+      clientOrgId: tickets.clientOrgId, clientName: clientOrgs.name, contactName: clientContacts.name, contactVip: clientContacts.isVip, tags: tickets.tags,
+      firstRespondedAt: tickets.firstRespondedAt, resolutionDueAt: tickets.resolutionDueAt, resolutionBreached: tickets.resolutionBreached,
+      firstResponseBreached: tickets.firstResponseBreached, createdAt: tickets.createdAt,
+    }).from(tickets).leftJoin(identities, eq(identities.id, tickets.assigneeId)).leftJoin(teams, eq(teams.id, tickets.teamId))
+      .leftJoin(serviceCategories, eq(serviceCategories.id, tickets.categoryId)).leftJoin(clientOrgs, eq(clientOrgs.id, tickets.clientOrgId))
+      .leftJoin(clientContacts, eq(clientContacts.id, tickets.contactId)).where(eq(tickets.id, ticketId)).limit(1);
+    if (!t) throw new ActionError("ticket_missing");
+    return JSON.parse(JSON.stringify(t)) as Record<string, unknown>; // datas em ISO: comparáveis nas condições
+  }
+
+  // ---------- Eventos ----------
+  /** Um evento do Desk: acorda quem espera por ele e inicia os fluxos que combinam. */
+  async processEvent(tenantId: string, eventId: string, attempts: number) {
+    try {
+      await this.sys(tenantId, async (tx) => {
+        const [ev] = await tx.select().from(flowEvents).where(eq(flowEvents.id, eventId)).limit(1).for("update");
+        if (!ev || ev.processedAt) return;
+        const errors: string[] = [];
+        if (!(await tenantLimits(tx, tenantId)).modules.flow) errors.push("module_disabled");
+        else {
+          const names = messagesFor(ev.type, ev.payload);
+          if (names.length) await tx.update(flowJobs).set({ status: "queued", runAfter: new Date(), attempts: 0, output: { timedOut: false, message: ev.type, ...ev.payload } })
+            .where(and(eq(flowJobs.ticketId, ev.ticketId), eq(flowJobs.kind, "message"), eq(flowJobs.status, "waiting"), inArray(flowJobs.messageName, names)));
+
+          const found = await tx.select({ id: flows.id, name: flows.name, versionId: flows.activeVersionId, config: flows.triggerConfig }).from(flows)
+            .where(and(eq(flows.status, "active"), eq(flows.triggerType, ev.type), ev.flowId ? eq(flows.id, ev.flowId) : undefined));
+          if (found.length && ev.depth >= MAX_DEPTH) errors.push("chain_limit");
+          else if (found.length) {
+            const ticket = await this.ticketVars(tx, ev.ticketId);
+            const event = { type: ev.type, ...ev.payload };
+            for (const f of found) {
+              if (f.id === ev.originFlowId) continue; // o próprio fluxo não se redispara com o que ele mudou
+              // Cada fluxo no seu ponto de retorno: um desenho com defeito não impede os outros.
+              await tx.transaction(async (sp) => {
+                if (!triggerMatches(ev.type, f.config, { ticket, event })) return;
+                await this.start(sp, tenantId, f, f.versionId!, { ticketId: ev.ticketId, triggerType: ev.type, eventId: ev.id, depth: ev.depth, vars: { ticket, event } });
+              }).catch((e) => { errors.push(`${f.id}: ${describe(e).code}`); this.logger.warn(`fluxo ${f.id} não iniciou: ${(e as Error).message}`); });
+            }
+          }
+        }
+        await tx.update(flowEvents).set({ processedAt: new Date(), error: errors.join("; ").slice(0, 500) || null }).where(eq(flowEvents.id, eventId));
+      });
+    } catch (e) {
+      this.logger.warn(`evento ${eventId}: ${(e as Error).message}`);
+      await this.sys(tenantId, (tx) => tx.update(flowEvents).set({ error: describe(e).code.slice(0, 500),
+        ...(attempts >= MAX_ATTEMPTS ? { processedAt: new Date() } : { runAfter: new Date(Date.now() + 30_000 * attempts) }) }).where(eq(flowEvents.id, eventId)));
+    }
+  }
+
+  /** Inicia uma execução. Devolve null quando já há uma em andamento para o mesmo chamado. */
+  async start(tx: Tx, tenantId: string, flow: Flow, versionId: string,
+    o: { ticketId: string; triggerType: string; eventId?: string; depth?: number; startedBy?: string; vars: Variables; ip?: string | null }): Promise<string | null> {
+    const model = await this.model(tx, versionId);
+    const r = startInstance(model, { ...o.vars, steps: {} });
+    const [inst] = await tx.insert(flowInstances).values({
+      tenantId, flowId: flow.id, versionId, ticketId: o.ticketId, eventId: o.eventId, triggerType: o.triggerType, startedBy: o.startedBy, depth: o.depth ?? 0, state: r.state,
+    }).onConflictDoNothing().returning();
+    if (!inst) return null;
+    await this.audit.record(tx, { tenantId, actorType: o.startedBy ? "user" : "system", actorId: o.startedBy, action: "flow.started", targetType: "ticket", targetId: o.ticketId,
+      metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, trigger: o.triggerType }, ip: o.ip });
+    await this.apply(tx, inst, flow, model, r);
+    return inst.id;
+  }
+
+  // ---------- Resultado do motor -> banco ----------
+  private async apply(tx: Tx, inst: Instance, flow: Flow, model: ProcessModel, r: StepResult) {
+    const { tenantId } = inst;
+    if (r.state.history.length) await tx.insert(flowSteps).values(r.state.history.map((h) => {
+      const n = model.nodes[h.nodeId]!;
+      return { tenantId, instanceId: inst.id, nodeId: n.id, nodeName: n.name ?? null, nodeType: n.type, event: "entered" as const };
+    }));
+    // O histórico mora em flow_steps; no estado só o que o motor precisa para continuar.
+    const state: InstanceState = { ...r.state, history: [] };
+    const done = r.state.status === "completed";
+    await tx.update(flowInstances).set({ state, ...(done ? { status: "completed" as const, finishedAt: new Date() } : {}) }).where(eq(flowInstances.id, inst.id));
+    for (const e of r.effects) if (e.kind !== "completed") await this.createJob(tx, inst, flow, model, e, state.variables);
+  }
+
+  private async createJob(tx: Tx, inst: Instance, flow: Flow, model: ProcessModel, e: Exclude<Effect, { kind: "completed" }>, vars: Variables) {
+    const node = model.nodes[e.nodeId]!;
+    const base = { tenantId: inst.tenantId, instanceId: inst.id, ticketId: inst.ticketId, tokenId: e.tokenId, nodeId: e.nodeId, nodeName: node.name ?? null };
+    if (e.kind === "serviceTask") await tx.insert(flowJobs).values({ ...base, kind: "action", taskType: e.taskType, status: "queued", runAfter: new Date() });
+    else if (e.kind === "timer") await tx.insert(flowJobs).values({ ...base, kind: "timer", status: "queued", runAfter: new Date(e.dueAt) });
+    else if (e.kind === "awaitMessage") await tx.insert(flowJobs).values({ ...base, kind: "message", status: "waiting", messageName: e.messageName, runAfter: e.timeoutAt ? new Date(e.timeoutAt) : null });
+    else {
+      const c = node.config as unknown as TaskConfig;
+      const ticket = vars.ticket as { assigneeId: string | null; number: number };
+      let assigneeId: string | null = null;
+      let assigneeRole: Role | null = null;
+      if (["admin", "manager", "coordinator", "technician"].includes(c.assignee)) assigneeRole = c.assignee as Role;
+      else {
+        assigneeId = c.assignee === "ticket_assignee" ? ticket.assigneeId : c.assignee;
+        const [m] = assigneeId ? await tx.select({ off: memberships.deactivatedAt }).from(memberships).where(and(eq(memberships.tenantId, inst.tenantId), eq(memberships.identityId, assigneeId))).limit(1) : [];
+        // Chamado sem responsável, ou pessoa que saiu: a tarefa vai para a coordenação em vez de ficar sem dono.
+        if (!m || m.off) { assigneeId = null; assigneeRole = "coordinator"; }
+      }
+      const dueAt = c.dueIn ? await this.stepDue(tx, inst.ticketId, parseDuration(c.dueIn), c.businessHours) : null;
+      const [job] = await tx.insert(flowJobs).values({ ...base, kind: "task", status: "waiting", assigneeId, assigneeRole, dueAt,
+        instructions: c.instructions ? render(c.instructions, vars) : null, outcomes: c.outcomes?.length ? c.outcomes : null }).returning({ id: flowJobs.id });
+      await this.tellOwner(tx, inst.tenantId, { assigneeId, assigneeRole }, { kind: "flow.task", title: node.name ?? flow.name, link: inst.ticketId ? `/tickets/${inst.ticketId}` : null,
+        data: { flowName: flow.name, ticketNumber: ticket.number, jobId: job!.id, dueAt } });
+    }
+  }
+
+  /** SLA da etapa. Em horário de atendimento, usa o calendário da política do chamado. */
+  private async stepDue(tx: Tx, ticketId: string | null, ms: number, business: boolean) {
+    const now = new Date();
+    if (!business || !ticketId) return new Date(now.getTime() + ms);
+    try { return addBusinessMinutes(now, Math.round(ms / 60_000), await this.tickets.calendarOf(tx, ticketId)); }
+    catch { return new Date(now.getTime() + ms); } // calendário sem nenhum horário cadastrado
+  }
+
+  private async tellOwner(tx: Tx, tenantId: string, o: { assigneeId: string | null; assigneeRole: Role | null }, n: Parameters<NotificationsService["send"]>[3], alsoLeads = false) {
+    const roles: Role[] = [...(o.assigneeRole ? [o.assigneeRole] : []), ...(alsoLeads ? LEADS : [])];
+    const sent = await this.notices.send(tx, tenantId, { identityIds: [o.assigneeId], roles }, n);
+    if (!sent) await this.notices.send(tx, tenantId, { roles: LEADS }, n); // papel sem ninguém: a gestão fica sabendo
+  }
+
+  /** Conclui um ponto de espera e avança. Chamar com a execução já travada (lock) nesta transação. */
+  async complete(tx: Tx, inst: Instance, flow: Flow, job: Job, output: Record<string, unknown>, by?: string) {
+    const model = await this.model(tx, inst.versionId);
+    const state = inst.state as InstanceState;
+    const steps = { ...(state.variables.steps as Record<string, unknown> | undefined), [job.nodeId]: output };
+    const vars: Variables = { steps, ...(inst.ticketId ? { ticket: await this.ticketVars(tx, inst.ticketId) } : {}) };
+    const r = completeToken(model, state, job.tokenId, vars);
+    await tx.update(flowJobs).set({ status: "done", output, error: null, runAfter: null, finishedAt: new Date(), completedBy: by ?? null }).where(eq(flowJobs.id, job.id));
+    await tx.insert(flowSteps).values({ tenantId: inst.tenantId, instanceId: inst.id, nodeId: job.nodeId, nodeName: job.nodeName, nodeType: model.nodes[job.nodeId]!.type, event: "completed", detail: output, actorId: by ?? null });
+    await this.apply(tx, inst, flow, model, r);
+  }
+
+  /** Trava a execução e o trabalho. null = não há mais o que fazer (cancelada, concluída por outro). */
+  async lock(tx: Tx, jobId: string, statuses: Job["status"][]) {
+    const [ref] = await tx.select({ instanceId: flowJobs.instanceId }).from(flowJobs).where(eq(flowJobs.id, jobId)).limit(1);
+    if (!ref) return null;
+    const [inst] = await tx.select().from(flowInstances).where(eq(flowInstances.id, ref.instanceId)).limit(1).for("update");
+    const [job] = await tx.select().from(flowJobs).where(eq(flowJobs.id, jobId)).limit(1).for("update");
+    if (!inst || !job || inst.status !== "running" || !statuses.includes(job.status)) return null;
+    const [flow] = await tx.select({ id: flows.id, name: flows.name }).from(flows).where(eq(flows.id, inst.flowId)).limit(1);
+    return { inst, job, flow: flow! };
+  }
+
+  // ---------- Fila ----------
+  async processJob(tenantId: string, jobId: string, attempts: number) {
+    try {
+      if (attempts > MAX_ATTEMPTS) throw new ActionError("max_attempts"); // a reserva venceu na última tentativa
+      const external = await this.sys(tenantId, async (tx) => {
+        const l = await this.lock(tx, jobId, ["running"]);
+        if (!l) return null;
+        if (!(await tenantLimits(tx, tenantId)).modules.flow) { // módulo desligado: a execução fica parada, não falha
+          await tx.update(flowJobs).set({ status: "queued", attempts: 0, runAfter: new Date(Date.now() + 15 * 60_000) }).where(eq(flowJobs.id, jobId));
+          return null;
+        }
+        const { inst, job, flow } = l;
+        if (job.kind === "timer") { await this.complete(tx, inst, flow, job, {}); return null; }
+        if (job.kind === "message") { await this.complete(tx, inst, flow, job, job.output ?? { timedOut: true }); return null; }
+        if (job.kind === "approval") { await this.complete(tx, inst, flow, job, job.output ?? { decision: "expired" }); return null; }
+        const node = (await this.model(tx, inst.versionId)).nodes[job.nodeId]!;
+        const vars = { ...(inst.state as InstanceState).variables, ticket: await this.ticketVars(tx, inst.ticketId!) };
+        // Chamada para fora do banco não segura transação nem trava.
+        if (job.taskType === "webhook") return { type: "webhook" as const, l, vars, target: await this.hooks.target(tx, (node.config as ActionConfig<"webhook">).endpointId) };
+        if (job.taskType === "ai.propose") return { type: "ai" as const, l, vars, config: node.config as ActionConfig<"ai.propose"> };
+        // Quem mudar daqui em diante é este fluxo: a origem vai junto com os eventos que nascerem.
+        await tx.execute(sql`SELECT set_config('app.flow_id', ${flow.id}, true), set_config('app.flow_depth', ${String(inst.depth + 1)}, true)`);
+        const output = await this.act(tx, inst, flow, job, node.config ?? {}, vars);
+        await tx.execute(sql`SELECT set_config('app.flow_id', '', true), set_config('app.flow_depth', '', true)`);
+        await this.complete(tx, inst, flow, job, output);
+        return null;
+      });
+      if (!external) return;
+      if (external.type === "webhook") {
+        const { l, vars, target } = external;
+        const res = await this.hooks.deliver(target, l.job.id, {
+          id: l.job.id, type: "flow.action", sentAt: new Date().toISOString(), flow: l.flow, instanceId: l.inst.id, step: { id: l.job.nodeId, name: l.job.nodeName }, ticket: vars.ticket, steps: (vars as Variables).steps ?? {} });
+        await this.finish(tenantId, jobId, { endpoint: target.name, ...res });
+      } else await this.askAi(tenantId, external.l, external.config, external.vars);
+    } catch (e) {
+      await this.fail(tenantId, jobId, attempts, describe(e));
+    }
+  }
+
+  private finish(tenantId: string, jobId: string, output: Record<string, unknown>) {
+    return this.sys(tenantId, async (tx) => {
+      const l = await this.lock(tx, jobId, ["running"]);
+      if (l) await this.complete(tx, l.inst, l.flow, l.job, output);
+    });
+  }
+
+  private async askAi(tenantId: string, l: { inst: Instance; job: Job; flow: Flow }, c: ActionConfig<"ai.propose">, vars: Variables) {
+    const { inst, job, flow } = l;
+    const r = await this.ai.proposeForFlow(tenantId, inst.ticketId!, {
+      instruction: render(c.instruction, vars), allow: c.allow, flowId: flow.id, flowName: flow.name, instanceId: inst.id, nodeId: job.nodeId,
+    }, async (tx, p) => {
+      const now = await this.lock(tx, job.id, ["running"]);
+      if (!now) { // cancelada enquanto a IA pensava: a proposta não fica pendurada para ninguém decidir
+        if (p.approvalId) await tx.update(aiApprovals).set({ status: "expired", decidedAt: new Date() }).where(eq(aiApprovals.id, p.approvalId));
+        return;
+      }
+      if (!p.approvalId) return this.complete(tx, now.inst, now.flow, now.job, { decision: "no_change", runId: p.runId });
+      await tx.update(flowJobs).set({ kind: "approval", status: "waiting", runAfter: null, approvalId: p.approvalId }).where(eq(flowJobs.id, job.id));
+      const t = vars.ticket as { assigneeId: string | null; number: number };
+      await this.tellOwner(tx, tenantId, { assigneeId: t.assigneeId, assigneeRole: t.assigneeId ? null : "coordinator" }, {
+        kind: "flow.approval", title: job.nodeName ?? flow.name, body: p.summary, link: `/tickets/${inst.ticketId}`, data: { flowName: flow.name, ticketNumber: t.number, approvalId: p.approvalId } });
+    });
+    if (r.status === "refused") throw new ActionError("ai_refused");
+    if (r.status !== "succeeded") throw new OutboundError(`ai_${r.error ?? "failed"}`, true);
+  }
+
+  private async fail(tenantId: string, jobId: string, attempts: number, err: { code: string; retryable: boolean }) {
+    this.logger.warn(`etapa ${jobId} (${attempts}): ${err.code}`);
+    await this.sys(tenantId, async (tx) => {
+      const l = await this.lock(tx, jobId, ["running"]);
+      if (!l) return;
+      const error = err.code.slice(0, 500);
+      if (err.retryable && attempts < MAX_ATTEMPTS) {
+        await tx.update(flowJobs).set({ status: "queued", error, runAfter: new Date(Date.now() + 30_000 * 4 ** (attempts - 1)) }).where(eq(flowJobs.id, jobId));
+        return;
+      }
+      const { inst, job, flow } = l;
+      await tx.update(flowJobs).set({ status: "failed", error, runAfter: null }).where(eq(flowJobs.id, jobId));
+      await tx.update(flowInstances).set({ status: "failed", error }).where(eq(flowInstances.id, inst.id));
+      await tx.insert(flowSteps).values({ tenantId, instanceId: inst.id, nodeId: job.nodeId, nodeName: job.nodeName, nodeType: "serviceTask", event: "failed", detail: { error, attempts } });
+      await this.audit.record(tx, { tenantId, actorType: "system", action: "flow.failed", targetType: "ticket", targetId: inst.ticketId ?? undefined, metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, nodeId: job.nodeId, error } });
+      await this.notices.send(tx, tenantId, { roles: LEADS }, { kind: "flow.failed", title: flow.name, body: job.nodeName, link: `/flows/runs/${inst.id}`, data: { error } });
+    });
+  }
+
+  // ---------- Ações dentro do AXION: na mesma transação do avanço, então valem uma vez só ----------
+  private async act(tx: Tx, inst: Instance, flow: Flow, job: Job, config: Record<string, unknown>, vars: Variables): Promise<Record<string, unknown>> {
+    const { tenantId } = inst;
+    const ticketId = inst.ticketId!;
+    const ctx = this.systemCtx(tenantId);
+    const meta = { via: "flow", flowId: flow.id, flowName: flow.name, instanceId: inst.id, nodeId: job.nodeId };
+    const update = async (changes: Record<string, unknown>) => {
+      const [cur] = await tx.select().from(tickets).where(eq(tickets.id, ticketId)).limit(1).for("update");
+      if (!cur) throw new ActionError("ticket_missing");
+      const diff = Object.fromEntries(Object.entries(changes).filter(([k, v]) => JSON.stringify((cur as Record<string, unknown>)[k]) !== JSON.stringify(v)));
+      if (Object.keys(diff).length) await this.tickets.updateInTx(tx, ctx, ticketId, { version: cur.version, ...diff } as never, meta, "system");
+      return { changed: Object.keys(diff) };
+    };
+    switch (job.taskType as ActionType) {
+      case "ticket.update": {
+        const { addTags, ...fields } = config as ActionConfig<"ticket.update">;
+        const tags = addTags?.length ? { tags: [...new Set([...(vars.ticket as { tags: string[] }).tags, ...addTags])].slice(0, 20) } : {};
+        return update({ ...fields, ...tags });
+      }
+      case "ticket.assign": {
+        const c = config as ActionConfig<"ticket.assign">;
+        if (c.mode === "person") {
+          const [m] = await tx.select({ off: memberships.deactivatedAt }).from(memberships).where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, c.assigneeId))).limit(1);
+          if (!m || m.off) throw new ActionError("assignee_inactive");
+          return { ...(await update({ assigneeId: c.assigneeId })), assigneeId: c.assigneeId };
+        }
+        const [pick] = await tx.select({ id: teamMembers.identityId }).from(teamMembers)
+          .innerJoin(memberships, and(eq(memberships.tenantId, teamMembers.tenantId), eq(memberships.identityId, teamMembers.identityId)))
+          .where(and(eq(teamMembers.teamId, c.teamId), sql`${memberships.deactivatedAt} IS NULL`))
+          .orderBy(sql`(SELECT count(*) FROM tickets k WHERE k.tenant_id = ${tenantId} AND k.assignee_id = ${teamMembers.identityId} AND k.status NOT IN ('resolved', 'closed', 'cancelled'))`,
+            sql`(SELECT max(k.created_at) FROM tickets k WHERE k.tenant_id = ${tenantId} AND k.assignee_id = ${teamMembers.identityId}) NULLS FIRST`).limit(1);
+        if (!pick) throw new ActionError("team_empty");
+        return { ...(await update({ teamId: c.teamId, assigneeId: pick.id })), assigneeId: pick.id };
+      }
+      case "ticket.comment": {
+        const c = config as ActionConfig<"ticket.comment">;
+        const [msg] = await tx.insert(ticketMessages).values({ tenantId, ticketId, visibility: c.visibility, authorType: "system", body: render(c.body, vars) }).returning({ id: ticketMessages.id });
+        await this.audit.record(tx, { tenantId, actorType: "system", action: "ticket.message_added", targetType: "ticket", targetId: ticketId, metadata: { ...meta, messageId: msg!.id, visibility: c.visibility } });
+        return { messageId: msg!.id };
+      }
+      case "notify": {
+        const c = config as ActionConfig<"notify">;
+        const t = vars.ticket as { assigneeId: string | null; teamId: string | null };
+        const team = c.to.includes("team") && t.teamId ? (await tx.select({ id: teamMembers.identityId }).from(teamMembers).where(eq(teamMembers.teamId, t.teamId))).map((m) => m.id) : [];
+        const notice = { kind: "flow.notify", title: render(c.title, vars) || flow.name, body: c.body ? render(c.body, vars) : null, link: `/tickets/${ticketId}`, data: { flowName: flow.name } };
+        const recipients = await this.notices.send(tx, tenantId, {
+          identityIds: [...c.to.filter((x) => x.length === 36), ...(c.to.includes("assignee") ? [t.assigneeId] : []), ...team],
+          roles: [...(c.to.includes("coordinators") ? ["coordinator" as const] : []), ...(c.to.includes("managers") ? LEADS : [])],
+        }, notice);
+        // Chamado sem responsável, equipe vazia: o aviso não some, vai para a gestão.
+        return { recipients: recipients || await this.notices.send(tx, tenantId, { roles: LEADS }, notice) };
+      }
+      default: throw new ActionError("unknown_action");
+    }
+  }
+
+  /** Tarefa de pessoa que passou do SLA da etapa: avisa e, se o desenho pedir, passa para a gestão. */
+  async overdue(tenantId: string, jobId: string) {
+    await this.sys(tenantId, async (tx) => {
+      const l = await this.lock(tx, jobId, ["waiting"]);
+      if (!l) return;
+      const { inst, job, flow } = l;
+      const escalate = (await this.model(tx, inst.versionId)).nodes[job.nodeId]?.config?.onOverdue === "escalate";
+      if (escalate) await tx.update(flowJobs).set({ assigneeRole: "manager", assigneeId: null }).where(eq(flowJobs.id, jobId));
+      await tx.insert(flowSteps).values({ tenantId, instanceId: inst.id, nodeId: job.nodeId, nodeName: job.nodeName, nodeType: "userTask", event: "overdue", detail: { dueAt: job.dueAt, escalated: escalate } });
+      await this.audit.record(tx, { tenantId, actorType: "system", action: "flow.task_overdue", targetType: "ticket", targetId: inst.ticketId ?? undefined,
+        metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, nodeId: job.nodeId, task: job.nodeName, escalated: escalate } });
+      const [t] = inst.ticketId ? await tx.select({ number: tickets.number }).from(tickets).where(eq(tickets.id, inst.ticketId)).limit(1) : [];
+      await this.tellOwner(tx, tenantId, job, { kind: "flow.task_overdue", title: job.nodeName ?? flow.name, link: inst.ticketId ? `/tickets/${inst.ticketId}` : null,
+        data: { flowName: flow.name, ticketNumber: t?.number, jobId, escalated: escalate } }, true);
+    });
+  }
+}
