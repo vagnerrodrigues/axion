@@ -2,7 +2,7 @@
 
 import { Paperclip, Send, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { formatBytes, iconBtn, Spinner } from "@/components/desk/ticket/parts";
 import { MAX_FILES, useUploads } from "@/components/desk/ticket/useUploads";
 import { btn, card } from "@/components/desk/ui";
@@ -28,6 +28,12 @@ export function TicketComposer({ ticketId, resolved, onSent }: { ticketId: strin
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, Math.round(window.innerHeight * 0.3))}px`;
   }, [draft]);
+
+  // Abre com o cursor na caixa. No toque não: o teclado cobriria a conversa que a pessoa veio ler (a caixa já está à vista).
+  useEffect(() => {
+    if (!matchMedia("(hover: hover) and (pointer: fine)").matches || document.activeElement?.matches("input, textarea, select")) return;
+    area.current?.focus({ preventScroll: true });
+  }, []);
 
   const add = (files: File[]) => { if (files.length) { setError(null); up.add(files); } };
   const ready = !busy && !up.uploading && (!!draft.trim() || up.ids.length > 0);
