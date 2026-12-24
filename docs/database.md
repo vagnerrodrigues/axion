@@ -47,6 +47,7 @@ erDiagram
 | Assistente | `ai_conversations`, `ai_messages` | Conversa privada: a RLS exige tenant **e** identidade (ADR-011) |
 | Fila de IA | `ai_jobs` | Um trabalho por chamado, criado na transação da abertura. Reserva só por `ai_jobs_claim` (ADR-012) |
 | Flow | `flows`, `flow_versions`, `flow_events`, `flow_instances`, `flow_jobs`, `flow_steps` | Automação (ADR-014). `flow_events` é a caixa de saída preenchida por gatilho em `tickets` e `ticket_messages`; `flow_jobs` é a fila e o ponto de espera; versão e histórico são imutáveis |
+| Formulários | `forms`, `form_versions`, `form_records`, `form_record_events` | Biblioteca e cadastros (ADR-025). Versão e histórico são imutáveis; valor único por índice entre os registros ativos; `flows.form_id` liga o processo de aprovação que o formulário mantém |
 | Avisos e integração | `notifications`, `webhook_endpoints` | Sino de cada pessoa; destinos de webhook com segredo cifrado |
 | Auditoria | `audit_events` (+ partições) | Append-only, pessoas, agentes de IA, contatos e sistema |
 

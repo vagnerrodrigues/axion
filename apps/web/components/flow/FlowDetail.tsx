@@ -26,7 +26,7 @@ export function FlowDetail({ id }: { id: string }) {
   if (!f) return <Page title={t("title")}><Pending error={error} /></Page>;
   const base = flowBase(f.kind);
   const process = f.kind === "process";
-  const manage = canManageFlows(me.role) && !me.support && f.status !== "archived";
+  const manage = canManageFlows(me.role) && !me.support && f.status !== "archived" && !f.formId; // o formulário mantém o processo dele
 
   /** Toda ação relê o fluxo: outra pessoa pode ter mexido, e a API confere a revisão. */
   async function act(fn: () => Promise<unknown>, ok: string) {
@@ -43,7 +43,7 @@ export function FlowDetail({ id }: { id: string }) {
   const canPublish = f.issues.length === 0 && (f.status === "draft" || f.hasUnpublishedChanges);
   return (
     <Page title={<span className="flex flex-wrap items-center gap-3">{f.name}<FlowStatusPill s={f.status} /></span>}
-      actions={<>{process && f.status === "active" && !me.support && <Link href={`/processes/${id}/start`} className={`${btn} inline-flex items-center gap-2`}><ClipboardPen aria-hidden className="size-4" />{t("start")}</Link>}{process && f.status !== "draft" && canSeeInsights(me.role) && <Link href={`/flows/runs?view=panel&flowId=${id}`} className={`${ghostBtn} inline-flex items-center gap-2`}><ChartNoAxesColumn aria-hidden className="size-4" />{t("insights")}</Link>}{manage && <>
+      actions={<>{process && f.status === "active" && !me.support && <Link href={f.formId ? `/forms/${f.formId}/new` : `/processes/${id}/start`} className={`${btn} inline-flex items-center gap-2`}><ClipboardPen aria-hidden className="size-4" />{t("start")}</Link>}{process && f.status !== "draft" && canSeeInsights(me.role) && <Link href={`/flows/runs?view=panel&flowId=${id}`} className={`${ghostBtn} inline-flex items-center gap-2`}><ChartNoAxesColumn aria-hidden className="size-4" />{t("insights")}</Link>}{manage && <>
         <Link href={`${base}/${id}/edit`} className={`${ghostBtn} inline-flex items-center gap-2`}><PencilRuler aria-hidden className="size-4" />{t(process ? "editProcess" : "edit")}</Link>
         {f.status === "active" && <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} disabled={busy} onClick={() => act(() => api.post(`flows/${id}/pause`, {}), t("paused"))}><Pause aria-hidden className="size-4" />{t("pause")}</button>}
         {f.status === "paused" && <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} disabled={busy} onClick={() => act(() => api.post(`flows/${id}/resume`, {}), t("resumed"))}><Play aria-hidden className="size-4" />{t("resume")}</button>}
@@ -54,6 +54,7 @@ export function FlowDetail({ id }: { id: string }) {
         {f.status === "draft" ? t("draftHint") : t(f.status === "paused" ? "pausedHint" : process ? "startedByPerson" : "runsWhen", { trigger: trigger(f.triggerType), n: f.version ?? 0 })}
         {f.status !== "draft" && f.hasUnpublishedChanges && ` ${t("unpublished")}`}
       </p>
+      {f.formId && <p className="mb-6 rounded-ax border border-ax-info/40 bg-ax-info/10 px-4 py-3 text-sm">{t("managedByForm")} <Link className="text-ax-accent hover:underline" href={`/forms/${f.formId}`}>{t("openForm")}</Link></p>}
       {f.issues.length > 0 && <Issues issues={f.issues} xml={f.draftXml} />}
       {canManageFlows(me.role) && f.draftXml.includes('axion:trigger="webhook.received"') && <HookPanel flowId={id} active={f.status === "active" && f.triggerType === "webhook.received"} readOnly={!manage} busy={busy} act={act} />}
       <section className={`${card} mb-6 p-3`}><FlowDiagram xml={f.draftXml} label={t("drawingLabel", { name: f.name })} /></section>

@@ -265,7 +265,8 @@
       "flowTasks": "Minhas tarefas",
       "flowRuns": "Acompanhamento",
       "flowWebhooks": "Webhooks",
-      "processes": "Processos"
+      "processes": "Processos",
+      "forms": "Formulários"
     },
     "priority": {
       "critical": "Crítica",
@@ -2573,7 +2574,9 @@
       "backProcesses": "Todos os processos",
       "startedByPerson": "A equipe inicia pelo formulário. Versão {n} no ar.",
       "cases": "Casos recentes",
-      "insights": "Tempos e gargalos"
+      "insights": "Tempos e gargalos",
+      "managedByForm": "Este processo é mantido por um formulário com aprovação e muda junto com ele.",
+      "openForm": "Abrir o formulário"
     },
     "runs": {
       "flow": "Automação",
@@ -2651,7 +2654,9 @@
         },
         "outcome": "Resposta: {value}",
         "by": "por {name}",
-        "reassignedTo": "Passou para {to}"
+        "reassignedTo": "Passou para {to}",
+        "recordCreated": "registro #{n} criado",
+        "recordUpdated": "registro #{n} alterado"
       },
       "process": "Processo",
       "data": "Dados do caso",
@@ -2670,7 +2675,9 @@
       "onlyLate": "Só atrasados",
       "since": "começou {when}",
       "lateFor": "Venceu {when}",
-      "dueIn": "Vence {when}"
+      "dueIn": "Vence {when}",
+      "changes": "O que muda no registro",
+      "record": "Registro"
     },
     "tasks": {
       "scope": "Quais tarefas",
@@ -2804,7 +2811,15 @@
       "field_conflict": "O campo \"{detail}\" tem outro tipo em outra etapa. Remova um deles.",
       "unknown_field": "Usa um campo que não existe mais nos formulários ({detail}).",
       "lane_owner_required": "Esta raia tem etapa sem responsável. Escolha quem responde por ela.",
-      "one_pool": "O arquivo tem mais de um processo. Deixe só um por desenho."
+      "one_pool": "O arquivo tem mais de um processo. Deixe só um por desenho.",
+      "form_empty": "Adicione pelo menos um campo.",
+      "approval_without_records": "Para ter aprovação, ligue \"Guardar como cadastro\".",
+      "unique_field": "O campo que não pode repetir não serve ou saiu do formulário ({detail}).",
+      "field_type_changed": "Já há registros usando \"{detail}\" com outro tipo. Volte ao tipo anterior ou crie um campo novo.",
+      "unknown_registry": "O campo \"{detail}\" aponta para um cadastro que não está publicado.",
+      "unknown_approver": "Quem aprova saiu da equipe ou não existe mais. Escolha outra pessoa.",
+      "record_field_missing": "O cadastro exige \"{detail}\", e nenhuma etapa preenche esse campo.",
+      "record_field_type": "O campo \"{detail}\" tem outro tipo no cadastro."
     },
     "failures": {
       "http": "O sistema de destino recusou o envio (HTTP {detail}).",
@@ -2828,13 +2843,15 @@
       "module_disabled": "O módulo de IA está desligado para a organização.",
       "other": "Falha inesperada ({detail}).",
       "ticket_required": "A etapa precisa de um chamado, e o fluxo ainda não tem um.",
-      "empty_subject": "O assunto do chamado ficou vazio com os dados recebidos."
+      "empty_subject": "O assunto do chamado ficou vazio com os dados recebidos.",
+      "form_missing": "O cadastro não existe mais ou está arquivado.",
+      "duplicate_record": "Já existe um registro com o mesmo valor no campo que não pode repetir."
     },
     "errors": {
       "generic": "Não deu certo. Tente de novo.",
       "network": "Sem conexão com o servidor. Tente de novo.",
       "forbidden_role": "Seu perfil não permite isso.",
-      "version_conflict": "Outra pessoa alterou este fluxo. A tela foi atualizada; confira e tente de novo.",
+      "version_conflict": "Outra pessoa alterou isto antes de você. Recarregue, confira e tente de novo.",
       "flow_invalid": "O fluxo tem problemas que impedem a publicação.",
       "flow_not_active": "Este fluxo não está ativo.",
       "already_running": "Este fluxo já está rodando neste chamado.",
@@ -2854,7 +2871,20 @@
       "own_request": "Quem pediu não pode responder esta etapa.",
       "invalid_assignee": "Essa pessoa ou equipe não pode receber a tarefa agora.",
       "file_too_large": "O arquivo passa de 15 MB.",
-      "empty_file": "O arquivo está vazio."
+      "empty_file": "O arquivo está vazio.",
+      "duplicate_record": "Já existe um registro com esse valor.",
+      "duplicate_record_of": "Já existe um registro com esse valor: #{n} {title}.",
+      "form_not_ready": "O formulário tem pendências que impedem a publicação.",
+      "form_in_use": "Outros processos ou formulários usam este. Tire de lá antes de arquivar.",
+      "form_managed": "Este processo é mantido pelo formulário. Mude por lá.",
+      "form_archived": "Este formulário está arquivado.",
+      "form_not_registry": "Este formulário não guarda registros.",
+      "form_missing": "O cadastro não existe mais ou está arquivado.",
+      "change_pending": "Já há uma mudança deste registro esperando aprovação.",
+      "nothing_changed": "Nada foi alterado.",
+      "record_archived": "Este registro está arquivado.",
+      "not_archived": "Isto já foi restaurado.",
+      "not_your_record": "Só quem criou, a coordenação ou a gestão altera este registro."
     },
     "editor": {
       "title": "Editor do fluxo",
@@ -2977,6 +3007,10 @@
         "create": {
           "name": "Abrir chamado",
           "hint": "Abre um chamado, por exemplo com os dados de um webhook."
+        },
+        "record": {
+          "name": "Gravar no cadastro",
+          "hint": "Cria ou atualiza um registro com os dados do caso."
         }
       },
       "kinds": {
@@ -3100,7 +3134,8 @@
         "notify": "Avisar pessoas",
         "ai_propose": "Pedir proposta da IA",
         "webhook": "Chamar outro sistema (webhook)",
-        "ticket_create": "Abrir um chamado"
+        "ticket_create": "Abrir um chamado",
+        "record_save": "Gravar no cadastro"
       },
       "action": {
         "what": "O que fazer",
@@ -3125,7 +3160,14 @@
         "noEndpoints": "Cadastre um destino em Fluxos > Webhooks.",
         "subject": "Assunto",
         "description": "Descrição",
-        "createHint": "Se o fluxo ainda não tem chamado, as próximas etapas trabalham neste."
+        "createHint": "Se o fluxo ainda não tem chamado, as próximas etapas trabalham neste.",
+        "registry": "Cadastro",
+        "registryHint": "Os campos são ligados pelo formulário da biblioteca usado no processo.",
+        "noRegistries": "Ainda não há cadastro publicado. Crie um em Formulários.",
+        "recordFields": "O que vai para o registro",
+        "fieldFound": "no processo",
+        "fieldMissing": "falta",
+        "fieldEmpty": "fica vazio"
       },
       "recipients": {
         "assignee": "Responsável pelo chamado",
@@ -3235,6 +3277,10 @@
       "processes": {
         "title": "Processos",
         "lead": "Desenhe os processos da empresa com etapas, responsáveis e formulários. Cada solicitação vira um caso, com número e histórico."
+      },
+      "forms": {
+        "title": "Formulários",
+        "lead": "Crie um formulário uma vez e use em vários processos, como cadastro ou como pedido que passa por aprovação."
       }
     },
     "hook": {
@@ -3298,7 +3344,8 @@
         "client": "Empresa",
         "table": "Tabela de itens",
         "info": "Texto de orientação",
-        "file": "Arquivos"
+        "file": "Arquivos",
+        "record": "Item de um cadastro"
       },
       "newInfo": "Escreva aqui uma orientação para quem preenche.",
       "option": "Opção {n}",
@@ -3334,7 +3381,19 @@
         "label": "Dê um nome ao campo.",
         "options": "Informe pelo menos uma opção.",
         "range": "O mínimo está maior que o máximo.",
-        "columns": "Toda coluna precisa de nome, e as de lista, de opções."
+        "columns": "Toda coluna precisa de nome, e as de lista, de opções.",
+        "registry": "Escolha de qual cadastro a pessoa seleciona."
+      },
+      "registry": "Cadastro",
+      "noRegistries": "Ainda não há cadastro publicado. Crie um em Formulários.",
+      "library": {
+        "use": "Usar um da biblioteca",
+        "linked": "Da biblioteca: {name}, versão {n}.",
+        "gone": "Veio de um formulário que saiu da biblioteca.",
+        "update": "Atualizar para a versão {n}",
+        "unlink": "Desvincular",
+        "replace": "Trocar os campos desta etapa pelos do formulário escolhido?",
+        "error": "Não deu para trazer o formulário. Tente de novo."
       }
     },
     "form": {
@@ -3358,7 +3417,14 @@
       "addFile": "Anexar arquivo",
       "uploading": "Enviando...",
       "removeFile": "Remover {name}",
-      "fileLimit": "Até 10 arquivos de 15 MB."
+      "fileLimit": "Até 10 arquivos de 15 MB.",
+      "searchRecord": "Buscar no cadastro",
+      "changeRecord": "Trocar {name}",
+      "searching": "Buscando...",
+      "noRecords": "Nenhum registro encontrado.",
+      "recordsError": "Não deu para buscar neste cadastro.",
+      "before": "Antes",
+      "after": "Depois"
     },
     "process": {
       "title": "Processo",
@@ -3381,7 +3447,9 @@
       "with": "Com {name}",
       "due": "prazo {when}",
       "seeCase": "Ver o andamento do caso",
-      "notes": "Recados"
+      "notes": "Recados",
+      "changeOf": "Mudança no registro",
+      "noChanges": "Nada muda em relação ao que vale hoje."
     },
     "insights": {
       "lead": "Quanto tempo cada processo leva e qual etapa mais segura os casos.",
@@ -3423,6 +3491,131 @@
       "oldest": "a mais antiga começou {when}",
       "tasksN": "{n, plural, one {# tarefa} other {# tarefas}}",
       "lateN": "{n, plural, one {# atrasada} other {# atrasadas}}"
+    },
+    "forms": {
+      "title": "Formulário",
+      "status": {
+        "draft": "Rascunho",
+        "active": "Publicado",
+        "archived": "Arquivado"
+      },
+      "new": "Novo formulário",
+      "show": "Mostrar",
+      "current": "Em uso",
+      "archivedTab": "Arquivados",
+      "searchForms": "Buscar formulário",
+      "restored": "Formulário restaurado como rascunho. Publique para voltar a usar.",
+      "noArchived": "Nenhum formulário arquivado.",
+      "empty": "Nenhum formulário ainda",
+      "emptyManager": "Comece por um modelo, como o cadastro de fornecedores, ou do zero.",
+      "emptyStaff": "Quando a gestão publicar um formulário, ele aparece aqui.",
+      "noMatch": "Nada encontrado com essa busca.",
+      "unpublished": "Mudanças não publicadas",
+      "fieldCount": "{n, plural, one {# campo} other {# campos}}",
+      "registry": "Cadastro",
+      "withApproval": "Com aprovação",
+      "restrictedTag": "Restrito",
+      "recordsLabel": "Registros",
+      "pendingLabel": "Em aprovação",
+      "fill": "Preencher",
+      "open": "Abrir",
+      "continueDraft": "Continuar",
+      "restore": "Restaurar",
+      "pick": "Escolha um ponto de partida",
+      "pickLead": "Dá para mudar tudo depois.",
+      "close": "Fechar",
+      "blank": "Do zero",
+      "blankHint": "Um formulário vazio para montar do seu jeito.",
+      "forbidden": "Só administrador e gestor criam formulários.",
+      "save": "Salvar",
+      "saved": "Rascunho salvo.",
+      "publish": "Publicar",
+      "fixFirst": "Resolva o que falta antes de publicar.",
+      "leaveConfirm": "Sair sem salvar as mudanças?",
+      "back": "Voltar aos formulários",
+      "backForm": "Voltar ao formulário",
+      "stateDirty": "Mudanças não salvas.",
+      "stateDraft": "Rascunho. Só aparece para a equipe depois de publicar.",
+      "stateSaved": "Rascunho salvo. A equipe ainda usa a versão {n}.",
+      "stateLive": "Igual à versão {n}, que está em uso.",
+      "missing": "Falta para publicar",
+      "fieldsTitle": "Campos",
+      "editFields": "Editar campos",
+      "addFields": "Montar formulário",
+      "noFields": "Nenhum campo ainda.",
+      "settings": "Configuração",
+      "name": "Nome",
+      "description": "Descrição",
+      "keepRecords": "Guardar como cadastro",
+      "keepRecordsHint": "Cada preenchimento vira um registro, com lista, busca, histórico e exportação. Desligado, o formulário só serve dentro de processos.",
+      "approver": "Quem aprova",
+      "noApproval": "Ninguém, vale na hora",
+      "approverHint": "Com aprovador, registro novo ou alterado só vale depois do ok. A pessoa aprova, devolve para corrigir ou recusa em Minhas tarefas.",
+      "dueHours": "Prazo para aprovar, em horas úteis",
+      "noDue": "Sem prazo",
+      "unique": "Campo que não pode repetir",
+      "uniqueNone": "Nenhum",
+      "uniqueHint": "Por exemplo o CNPJ: um segundo registro com o mesmo valor é recusado.",
+      "restricted": "Técnico vê só o que preencheu",
+      "restrictedHint": "Coordenação e gestão continuam vendo tudo.",
+      "usedBy": "Usado em",
+      "usedByHint": "Mudanças aqui não alteram esses processos sozinhas: atualize a versão no desenho de cada um.",
+      "kinds": {
+        "flow": "fluxo",
+        "form": "formulário"
+      },
+      "archive": "Arquivar formulário",
+      "archiveConfirm": "Arquivar \"{name}\"? Os registros ficam guardados e voltam se você restaurar.",
+      "designerTitle": "Campos de {name}",
+      "editForm": "Editar formulário",
+      "libraryOnly": "Este formulário é usado dentro de processos. Para guardar preenchimentos avulsos, ligue \"Guardar como cadastro\" na configuração.",
+      "notPublished": "Este formulário ainda não foi publicado.",
+      "approvedBy": "Passa por aprovação: {name}.",
+      "tabs": {
+        "records": "Registros",
+        "requests": "Pedidos",
+        "archived": "Arquivados"
+      },
+      "searchRecords": "Buscar em qualquer campo ou número",
+      "sort": "Ordenar",
+      "sorts": {
+        "number": "Mais novos",
+        "title": "Nome",
+        "updated": "Alterados por último"
+      },
+      "export": "Exportar",
+      "noArchivedRecords": "Nenhum registro arquivado.",
+      "noRecords": "Nenhum registro ainda",
+      "noRecordsBody": "O que for preenchido e, se for o caso, aprovado aparece aqui.",
+      "pages": "Páginas",
+      "total": "{n, plural, one {# registro} other {# registros}}",
+      "prev": "Anterior",
+      "next": "Próxima",
+      "pageOf": "{n} de {total}",
+      "record": "Registro",
+      "updatedAt": "Alterado em",
+      "cannotFill": "Este formulário não está aberto para preenchimento.",
+      "sendApproval": "Enviar para aprovação",
+      "saveRecord": "Salvar registro",
+      "cancel": "Cancelar",
+      "archiveRecord": "Arquivar",
+      "archiveRecordConfirm": "Arquivar \"{name}\"? Ele sai das listas e das escolhas, e pode ser restaurado.",
+      "recordArchived": "Registro arquivado.",
+      "recordRestored": "Registro restaurado.",
+      "recordSaved": "Registro salvo.",
+      "propose": "Propor mudança",
+      "edit": "Editar",
+      "proposeHint": "O registro só muda depois da aprovação.",
+      "changeWaiting": "Uma mudança neste registro espera aprovação.",
+      "seeRequest": "Pedido #{n}",
+      "seeCase": "Ver o caso",
+      "history": "Histórico",
+      "events": {
+        "created": "Criado",
+        "updated": "Alterado",
+        "archived": "Arquivado",
+        "restored": "Restaurado"
+      }
     }
   }
 }

@@ -6,7 +6,7 @@ import type { ProcessModel, Variables } from "./model.js";
  * Formulários do processo: ficam na configuração da etapa (início ou tarefa), então são versionados junto com o
  * desenho. O valor de cada campo vive em `data.<chave>`; a mesma chave em outra etapa é o mesmo dado, para corrigir.
  */
-export const FIELD_TYPES = ["text", "textarea", "number", "money", "date", "select", "multiselect", "boolean", "person", "client", "file", "table", "info"] as const;
+export const FIELD_TYPES = ["text", "textarea", "number", "money", "date", "select", "multiselect", "boolean", "person", "client", "record", "file", "table", "info"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 export const FIELD_FORMATS = ["email", "url", "phone", "cpf", "cnpj"] as const;
 export const COLUMN_TYPES = ["text", "number", "money", "date", "select"] as const;
@@ -35,6 +35,8 @@ export const fieldSchema = z.discriminatedUnion("type", [
   z.strictObject({ ...base, type: z.literal("boolean") }),
   z.strictObject({ ...base, type: z.literal("person") }),
   z.strictObject({ ...base, type: z.literal("client") }),
+  /** Escolhe um registro de um cadastro (formulário que guarda os preenchimentos). */
+  z.strictObject({ ...base, type: z.literal("record"), formId: z.uuid() }),
   z.strictObject({ ...base, type: z.literal("file") }),
   z.strictObject({ ...base, type: z.literal("table"), columns: z.array(columnSchema).min(1).max(8).refine((c) => new Set(c.map((x) => x.key)).size === c.length, { message: "duplicate_key" }) }),
   /** Texto de orientação no meio do formulário: não guarda valor. */
@@ -138,7 +140,7 @@ export function validateForm(form: FormField[], input: Record<string, unknown>, 
       value = out;
       if (needed && f.required && !out.length) errors.push({ field: f.key, code: "required" });
     } else {
-      const uuid = f.type === "person" || f.type === "client";
+      const uuid = f.type === "person" || f.type === "client" || f.type === "record";
       const r = scalar(f, uuid && v && typeof v === "object" ? (v as { id?: unknown }).id : v);
       if ("error" in r || (uuid && r.value !== null && !z.uuid().safeParse(r.value).success)) { errors.push({ field: f.key, ...("error" in r ? r.error : { code: "invalid" as const }) }); continue; }
       value = r.value;
@@ -177,7 +179,8 @@ export function processFields(model: ProcessModel): FormField[] {
   return [...out.values()];
 }
 
-const shape = (f: FormField) => (f.type === "table" ? `table:${f.columns.map((c) => `${c.key}:${c.type}`).join()}` : f.type);
+export const sameShape = (a: FormField, b: FormField) => shape(a) === shape(b);
+const shape = (f: FormField) => (f.type === "table" ? `table:${f.columns.map((c) => `${c.key}:${c.type}`).join()}` : f.type === "record" ? `record:${f.formId}` : f.type);
 /** Fora de textos entre aspas, o que uma condição lê dos dados do caso. */
 const refsIn = (src: string) => [...src.replace(/"[^"]*"|'[^']*'/g, "").matchAll(/\b(data|totals)\.([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?/g)];
 

@@ -10,7 +10,7 @@ import { Segmented, Toasts, useToasts } from "@/components/desk/ticket/parts";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
 import { canManageFlows, canSeeInsights, flowBase, RUN_STATUSES, type FlowKind, type FlowRow, type Run, type RunJob, type RunRow, type Runs, type RunStatus, type RunStep, type Waiting } from "@/lib/flow";
-import { DataView } from "./form/FormFields";
+import { ChangesView, DataView } from "./form/FormFields";
 import { FlowDiagram, type Marks } from "./FlowDiagram";
 import { InsightsPanel, periodOf } from "./Insights";
 import { Pending, RunStatusPill, Shell, useActionError, useFailure, useResource, useTook, useTriggerLabel } from "./common";
@@ -168,6 +168,7 @@ export function RunDetail({ id }: { id: string }) {
       <dl className={`${card} mb-6 grid gap-x-8 gap-y-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-4`}>
         {r.kind === "process" && <Fact label={t("process")}><Link className="hover:text-ax-accent" href={`/processes/${r.flowId}`}>{r.flowName}</Link></Fact>}
         {(r.kind === "automation" || r.ticketId) && <Fact label={t("ticket")}>{r.ticketId ? <Link className="text-ax-accent hover:underline" href={`/tickets/${r.ticketId}`}>#{r.ticketNumber} {r.ticketSubject}</Link> : "—"}</Fact>}
+        {r.record && <Fact label={t("record")}><Link className="text-ax-accent hover:underline" href={`/forms/records/${r.record.id}`}>#{r.record.number} {r.record.title}</Link></Fact>}
         <Fact label={t("startedBy")}>{r.startedBy ? t("person", { name: r.startedBy }) : trigger(r.triggerType)}</Fact>
         <Fact label={t("version")}><Link className="hover:text-ax-accent" href={`${flowBase(r.kind)}/${r.flowId}`}>{t("versionN", { n: r.version })}</Link></Fact>
         <Fact label={t("started")}>{format.dateTime(new Date(r.startedAt), { dateStyle: "short", timeStyle: "medium" })}{r.finishedAt && <span className="text-ax-muted"> · {t("took", { time: took(r.startedAt, r.finishedAt) })}</span>}</Fact>
@@ -178,6 +179,7 @@ export function RunDetail({ id }: { id: string }) {
         <section className="mb-6"><h2 className="mb-3 font-semibold">{t("now")}</h2>
           <ul className={`${card} divide-y divide-ax-border`}>{r.jobs.map((j) => <JobItem key={j.id} j={j} ticketId={r.ticketId} process={r.kind === "process"} />)}</ul></section>
       )}
+      {r.record?.changes && Object.keys(r.record.changes).length > 0 && <section className="mb-6"><h2 className="mb-3 font-semibold">{t("changes")}</h2><div className={`${card} p-5`}><ChangesView fields={r.fields} changes={r.record.changes} currency={r.currency} /></div></section>}
       {r.fields.length > 0 && <section className="mb-6"><h2 className="mb-3 font-semibold">{t("data")}</h2><div className={`${card} p-5`}><DataView fields={r.fields} data={r.data} currency={r.currency} /></div></section>}
       <h2 className="mb-3 font-semibold">{t("timeline")}</h2>
       <ol className={`${card} p-5`}>{r.steps.map((s, i) => <StepItem key={s.id} s={s} last={i === r.steps.length - 1} />)}</ol>
@@ -254,6 +256,7 @@ function StepDetail({ s }: { s: RunStep }) {
     if (d.timedOut === false) lines.push(t("arrived"));
     if (Array.isArray(d.changed)) lines.push(d.changed.length ? t("changed", { n: d.changed.length }) : t("unchanged"));
     if (typeof d.recipients === "number") lines.push(t("notified", { n: d.recipients }));
+    if (d.recordId) lines.push(t(d.event === "updated" ? "recordUpdated" : "recordCreated", { n: Number(d.number) }));
     if (d.messageId && !d.decision) lines.push(t("commented"));
     if (typeof d.status === "number") lines.push(t("delivered", { endpoint: str("endpoint"), status: d.status }));
     const decision = str("decision");

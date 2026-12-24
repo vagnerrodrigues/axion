@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseDuration } from "./duration.js";
 import { evaluate } from "./expression.js";
-import { checkForms, formSchema } from "./form.js";
+import { checkForms, formOf, formSchema } from "./form.js";
 import type { FlowIssue } from "./parse.js";
 import type { FlowNode, ProcessModel } from "./model.js";
 
@@ -23,6 +23,8 @@ const filter = z.strictObject({
   teamId: ids.optional(),
   clientOrgId: ids.optional(),
 }).optional();
+/** De qual formulário da biblioteca os campos vieram. Eles são copiados para o desenho: a versão publicada não muda sozinha. */
+const libraryRef = z.strictObject({ formId: z.uuid(), version: z.number().int().positive() }).optional();
 const condition = z.string().trim().max(1000).optional();
 const base = { filter, condition };
 
@@ -35,7 +37,7 @@ export const TRIGGERS = {
   "sla.warning": z.strictObject({ ...base, kind: SLA_KIND.default("resolution"), minutesBefore: z.number().int().min(5).max(10_080) }),
   "sla.breached": z.strictObject({ ...base, kind: z.enum(["resolution", "first_response", "any"]).default("any") }),
   /** Uma pessoa preencheu o formulário de início de um processo. `title` dá nome ao caso. */
-  "form.submitted": z.strictObject({ form: formSchema.optional(), title: z.string().trim().max(200).optional() }),
+  "form.submitted": z.strictObject({ form: formSchema.optional(), library: libraryRef, title: z.string().trim().max(200).optional() }),
   /** Outro sistema chamou o endereço do fluxo. O corpo fica em event.body; `ticketNumber` liga a um chamado existente. */
   "webhook.received": z.strictObject({ condition, ticketNumber: z.string().trim().max(200).optional() }),
 } as const;
@@ -70,6 +72,8 @@ export const ACTIONS = {
   /** A IA propõe e uma pessoa decide, sempre. `allow` limita o que ela pode propor. */
   "ai.propose": z.strictObject({ instruction: text(2000), allow: z.array(z.enum(["reply", "priority", "type", "category"])).min(1).max(4) }),
   webhook: z.strictObject({ endpointId: z.uuid() }),
+  /** Grava os dados do caso num cadastro: cria o registro ou atualiza o que o caso já criou ou propôs mudar. */
+  "record.save": z.strictObject({ formId: z.uuid() }),
 } as const;
 export type ActionType = keyof typeof ACTIONS;
 export type ActionConfig<K extends ActionType> = z.output<(typeof ACTIONS)[K]>;
@@ -93,6 +97,7 @@ export const taskSchema = z.strictObject({
     commentRequired: z.boolean().optional() })).max(6).optional(),
   /** Campos que a pessoa preenche para concluir. */
   form: formSchema.optional(),
+  library: libraryRef,
   /** Quem iniciou o caso não pode decidir esta etapa (separação de funções). */
   notStarter: z.boolean().optional(),
   /** SLA da etapa, em ISO 8601 (PT4H). */
@@ -200,7 +205,7 @@ function withoutTicket(model: ProcessModel): FlowIssue[] {
 
 /** Referências a cadastros da organização, para a API conferir se existem antes de publicar. */
 export function flowReferences(model: ProcessModel) {
-  const out: { nodeId: string; kind: "team" | "category" | "client" | "member" | "endpoint"; id: string }[] = [];
+  const out: { nodeId: string; kind: "team" | "category" | "client" | "member" | "endpoint" | "registry"; id: string }[] = [];
   const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
   const owner = (nodeId: string, v: unknown) => {
     if (typeof v !== "string") return;
@@ -216,6 +221,8 @@ export function flowReferences(model: ProcessModel) {
     add("member", c.assigneeId); add("endpoint", c.endpointId);
     if (n.type === "userTask") owner(n.id, c.assignee);
     if (n.taskType === "notify") add("member", c.to);
+    if (n.taskType === "record.save") add("registry", c.formId);
+    for (const x of formOf(n)) if (x.type === "record") add("registry", x.formId);
   }
   return out;
 }

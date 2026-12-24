@@ -10,7 +10,7 @@ import { usePathname } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
 import { errorCode, isTrigger, splitError, took, type FlowIssue, type FlowStatus, type RunStatus } from "@/lib/flow";
 
-const SCREENS = { "/processes": "processes", "/flows/runs": "runs", "/flows/tasks": "tasks", "/flows/webhooks": "webhooks" } as const;
+const SCREENS = { "/forms": "forms", "/processes": "processes", "/flows/runs": "runs", "/flows/tasks": "tasks", "/flows/webhooks": "webhooks" } as const;
 
 /** Moldura das telas do Flow; a navegação do módulo fica no menu lateral. Desenhar e publicar é da gestão (a API também recusa). */
 export function Shell({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
@@ -79,7 +79,12 @@ export function useFailure() {
 /** Erro de uma ação da tela. */
 export function useActionError() {
   const t = useTranslations("flow.errors");
-  return (e: unknown) => { const c = errorCode(e); return t.has(c as "generic") ? t(c as "generic") : t("generic"); };
+  return (e: unknown) => {
+    const c = errorCode(e);
+    const other = c === "duplicate_record" ? ((e as { body?: { record?: { number: number; title: string } } }).body?.record) : undefined;
+    if (other) return t("duplicate_record_of", { n: other.number, title: other.title });
+    return t.has(c as "generic") ? t(c as "generic") : t("generic");
+  };
 }
 
 export function useTook() {

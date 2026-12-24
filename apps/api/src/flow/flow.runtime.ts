@@ -1,7 +1,7 @@
 import { HttpException, Injectable, Logger } from "@nestjs/common";
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
-  BpmnValidationError, checkFlow, completeToken, FlowEngineError, messagesFor, ownerOf, parseBpmn, parseDuration, render, startInstance, TASK_ROLES, teamOf, triggerMatches,
+  BpmnValidationError, checkFlow, completeToken, FlowEngineError, messagesFor, ownerOf, parseBpmn, parseDuration, processFields, render, startInstance, TASK_ROLES, teamOf, triggerMatches,
   type ActionConfig, type ActionType, type Effect, type InstanceState, type ProcessModel, type StepResult, type TaskConfig, type Variables,
 } from "@axion/flow";
 import {
@@ -16,6 +16,7 @@ import { addBusinessMinutes } from "../desk/sla.js";
 import { TicketsService } from "../desk/tickets.service.js";
 import { tenantLimits } from "../platform/modules.js";
 import { NotificationsService } from "./notifications.js";
+import { RecordError, RecordStore } from "./records.js";
 import { OutboundError } from "./safe-fetch.js";
 import { WebhookService } from "./webhooks.js";
 
@@ -37,6 +38,7 @@ class ActionError extends Error { constructor(readonly code: string) { super(cod
 
 function describe(e: unknown): { code: string; retryable: boolean } {
   if (e instanceof ActionError) return { code: e.code, retryable: false };
+  if (e instanceof RecordError) return { code: e.code, retryable: false };
   if (e instanceof OutboundError) return { code: e.code, retryable: e.retryable };
   if (e instanceof FlowEngineError) return { code: `engine: ${e.message}`, retryable: false };
   if (e instanceof BpmnValidationError) return { code: "invalid_flow", retryable: false };
@@ -53,7 +55,7 @@ export class FlowRuntime {
 
   constructor(
     @InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly tickets: TicketsService, private readonly ai: AiService,
-    private readonly notices: NotificationsService, private readonly hooks: WebhookService,
+    private readonly notices: NotificationsService, private readonly hooks: WebhookService, private readonly records: RecordStore,
   ) {}
 
   private sys<T>(tenantId: string, fn: (tx: Tx) => Promise<T>) { return withContext(this.db, { tenantId }, fn); }
@@ -127,11 +129,11 @@ export class FlowRuntime {
 
   /** Inicia uma execução. Devolve null quando já há uma em andamento para o mesmo chamado. */
   async start(tx: Tx, tenantId: string, flow: Flow, versionId: string,
-    o: { ticketId?: string; title?: string; triggerType: string; eventId?: string; depth?: number; startedBy?: string; vars: Variables; ip?: string | null }): Promise<string | null> {
+    o: { ticketId?: string; title?: string; triggerType: string; eventId?: string; depth?: number; startedBy?: string; recordId?: string; vars: Variables; ip?: string | null }): Promise<string | null> {
     const model = await this.model(tx, versionId);
     const r = startInstance(model, { ...o.vars, steps: {} });
     const [inst] = await tx.insert(flowInstances).values({
-      tenantId, flowId: flow.id, versionId, ticketId: o.ticketId, title: o.title, eventId: o.eventId, triggerType: o.triggerType, startedBy: o.startedBy, depth: o.depth ?? 0, state: r.state,
+      tenantId, flowId: flow.id, versionId, ticketId: o.ticketId, recordId: o.recordId, title: o.title, eventId: o.eventId, triggerType: o.triggerType, startedBy: o.startedBy, depth: o.depth ?? 0, state: r.state,
     }).onConflictDoNothing().returning();
     if (!inst) return null;
     if (inst.number) r.state.variables.case = { number: inst.number, title: inst.title };
@@ -381,6 +383,12 @@ export class FlowRuntime {
         }, notice);
         // Chamado sem responsável, equipe vazia: o aviso não some, vai para a gestão.
         return { recipients: recipients || await this.notices.send(tx, tenantId, { roles: LEADS }, notice) };
+      }
+      case "record.save": {
+        const r = await this.records.save(tx, { tenantId, formId: (config as ActionConfig<"record.save">).formId, instanceId: inst.id, recordId: inst.recordId, actorId: inst.startedBy,
+          data: (vars.data ?? {}) as Record<string, unknown>, form: processFields(await this.model(tx, inst.versionId)) });
+        await this.audit.record(tx, { tenantId, actorType: "system", action: `record.${r.event}`, targetType: "form_record", targetId: r.id, metadata: { ...meta, number: r.number, title: r.title } });
+        return { recordId: r.id, number: r.number, title: r.title, event: r.event };
       }
       default: throw new ActionError("unknown_action");
     }

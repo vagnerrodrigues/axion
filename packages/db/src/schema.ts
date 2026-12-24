@@ -824,6 +824,8 @@ export const flows = pgTable("flows", {
   triggerConfig: jsonb("trigger_config").$type<Record<string, unknown>>().notNull().default({}),
   activeVersionId: uuid("active_version_id"),
   templateKey: text("template_key"),
+  /** Processo de aprovação gerado por um formulário: quem o edita é o formulário. */
+  formId: uuid("form_id"),
   rev: integer("rev").notNull().default(1),
   createdBy: uuid("created_by"),
   updatedBy: uuid("updated_by"),
@@ -873,6 +875,8 @@ export const flowInstances = pgTable("flow_instances", {
   /** Caso de processo: número por organização (o banco atribui) e título. */
   number: bigint("number", { mode: "number" }),
   title: text("title"),
+  /** Registro que este caso propõe mudar. */
+  recordId: uuid("record_id"),
   status: text("status").$type<FlowInstanceStatus>().notNull().default("running"),
   /** InstanceState do motor (@axion/flow). */
   state: jsonb("state").$type<unknown>().notNull(),
@@ -917,6 +921,7 @@ export const flowFiles = pgTable("flow_files", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
   instanceId: uuid("instance_id"),
+  recordId: uuid("record_id"),
   fileName: text("file_name").notNull(),
   contentType: text("content_type").notNull(),
   sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
@@ -924,6 +929,61 @@ export const flowFiles = pgTable("flow_files", {
   sha256: char("sha256", { length: 64 }).notNull(),
   uploadedBy: uuid("uploaded_by"),
   createdAt: ts("created_at"),
+});
+
+/** Biblioteca de formulários; `draft` e `spec` são o FormSpec de @axion/flow. */
+export const forms = pgTable("forms", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  status: text("status").$type<"draft" | "active" | "archived">().notNull().default("draft"),
+  draft: jsonb("draft").$type<unknown>().notNull(),
+  rev: integer("rev").notNull().default(1),
+  activeVersionId: uuid("active_version_id"),
+  lastNumber: bigint("last_number", { mode: "number" }).notNull().default(0),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+export const formVersions = pgTable("form_versions", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  formId: uuid("form_id").notNull(),
+  version: integer("version").notNull(),
+  spec: jsonb("spec").$type<unknown>().notNull(),
+  publishedBy: uuid("published_by"),
+  publishedAt: ts("published_at"),
+});
+/** Registro de um cadastro: o que valeu depois de aprovado, se o formulário pede aprovação. */
+export const formRecords = pgTable("form_records", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  formId: uuid("form_id").notNull(),
+  versionId: uuid("version_id").notNull(),
+  number: bigint("number", { mode: "number" }).notNull(),
+  title: text("title").notNull(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  search: text("search").notNull().default(""),
+  uniqueValue: text("unique_value"),
+  status: text("status").$type<"active" | "archived">().notNull().default("active"),
+  rev: integer("rev").notNull().default(1),
+  instanceId: uuid("instance_id"),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+export const formRecordEvents = pgTable("form_record_events", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  recordId: uuid("record_id").notNull(),
+  event: text("event").$type<"created" | "updated" | "archived" | "restored">().notNull(),
+  changes: jsonb("changes").$type<Record<string, [unknown, unknown]>>().notNull().default({}),
+  instanceId: uuid("instance_id"),
+  actorId: uuid("actor_id"),
+  createdAt: tsNull("created_at").notNull().default(sql`clock_timestamp()`),
 });
 
 export const flowSteps = pgTable("flow_steps", {

@@ -13,14 +13,15 @@ import { canManageFlows, flowApi, type FlowRow, type StartForm, type TaskDetail 
 import { FlowItem, TemplatePicker } from "./FlowList";
 import { Pending, Shell, useActionError, useResource } from "./common";
 import { Reassign } from "./Reassign";
-import { DataView, FormFields, useForm } from "./form/FormFields";
+import { ChangesView, DataView, FormFields, useForm } from "./form/FormFields";
 
 /** Processos da organização: a equipe inicia; a gestão também desenha. */
 export function ProcessesPage() {
   const t = useTranslations("flow.process");
   const me = useMe();
   const manage = canManageFlows(me.role) && !me.support;
-  const { data, error } = useResource<FlowRow[]>("flows?kind=process", 30_000);
+  const { data: all, error } = useResource<FlowRow[]>("flows?kind=process", 30_000);
+  const data = all?.filter((f) => !f.formId); // aprovação de formulário mora em Formulários
   const [creating, setCreating] = useState(false);
   const active = data?.filter((f) => f.status === "active") ?? [];
   return (
@@ -115,6 +116,8 @@ function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown>
           {x.instructions && <p className="mb-5 whitespace-pre-wrap text-sm">{x.instructions}</p>}
           {x.notes.length > 0 && <section aria-label={t("notes")} className="mb-5 grid gap-2">{x.notes.map((n) => (
             <div key={n.id} className="rounded-ax-sm border-l-2 border-ax-info bg-ax-bg px-3 py-2 text-sm"><p className="text-xs text-ax-muted">{[n.by, n.task, n.answer, when(n.at)].filter(Boolean).join(" · ")}</p><p className="mt-1 whitespace-pre-wrap">{n.comment}</p></div>))}</section>}
+          {x.record?.change && <section className="mb-5 rounded-ax border border-ax-info/40 bg-ax-info/5 p-4"><h2 className="mb-3 text-sm font-semibold">{t("changeOf")} <Link className="text-ax-accent hover:underline" href={`/forms/records/${x.record.id}`}>#{x.record.number} {x.record.title}</Link></h2>
+            {x.record.changes && Object.keys(x.record.changes).length > 0 ? <ChangesView fields={x.fields} changes={x.record.changes} currency={x.currency} /> : <p className="text-sm text-ax-muted">{t("noChanges")}</p>}</section>}
           {can ? (
             <form noValidate onSubmit={(e) => e.preventDefault()} className="grid gap-5">
               {x.form.length > 0 && <FormFields fields={x.form} value={form.value} set={form.set} errors={form.errors} currency={x.currency} />}
