@@ -29,7 +29,7 @@ export function TicketFlows({ ticketId, onChanged, notify }: { ticketId: string;
 
   const manage = canManageFlows(me.role);
   const busy = new Set(runs.data.items.filter((r) => r.status === "running").map((r) => r.flowId));
-  const runnable = me.support ? [] : flows.data.filter((f) => f.status === "active" && (f.triggerType === "manual" || manage));
+  const runnable = me.support ? [] : flows.data.filter((f) => f.status === "active" && f.triggerType !== "webhook.received" && (f.triggerType === "manual" || manage));
   const proposals = ai.data?.flowProposals.filter((p) => p.status === "pending") ?? [];
   if (!runs.data.items.length && !tasks.data?.length && !proposals.length && !runnable.length) return null;
   async function run(f: FlowRow) {

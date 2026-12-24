@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
 import { z } from "zod";
 import { FLOW_LOCALES, type FlowLocale } from "@axion/flow";
+import { ApiScope } from "../auth/api-scope.js";
 import { Ctx, Roles, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import {
@@ -17,12 +18,12 @@ const localeSchema = z.object({ locale: z.enum(FLOW_LOCALES).default("pt-BR") })
 export class FlowController {
   constructor(private readonly svc: FlowService) {}
 
-  @Get() list(@Ctx() c: TenantCtx) { return this.svc.list(c); }
+  @ApiScope("flows:read", "List flows") @Get() list(@Ctx() c: TenantCtx) { return this.svc.list(c); }
   @Get("templates") templates(@Query(new ZodPipe(localeSchema)) q: { locale: FlowLocale }) { return this.svc.templates(q.locale); }
-  @Get("instances") instances(@Ctx() c: TenantCtx, @Query(new ZodPipe(instancesSchema)) q: InstancesFilter) { return this.svc.instances(c, q); }
-  @Get("instances/:id") instance(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.instance(c, id); }
-  @Get("tasks") tasks(@Ctx() c: TenantCtx, @Query(new ZodPipe(tasksSchema)) q: TasksFilter) { return this.svc.tasks(c, q); }
-  @Post("tasks/:id/complete") @HttpCode(200)
+  @ApiScope("flows:read", "List runs") @Get("instances") instances(@Ctx() c: TenantCtx, @Query(new ZodPipe(instancesSchema)) q: InstancesFilter) { return this.svc.instances(c, q); }
+  @ApiScope("flows:read", "Get a run with its steps") @Get("instances/:id") instance(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.instance(c, id); }
+  @ApiScope("flows:read", "List open flow tasks") @Get("tasks") tasks(@Ctx() c: TenantCtx, @Query(new ZodPipe(tasksSchema)) q: TasksFilter) { return this.svc.tasks(c, q); }
+  @ApiScope("flows:run", "Complete a flow task") @Post("tasks/:id/complete") @HttpCode(200)
   completeTask(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(completeSchema)) b: CompleteTask) { return this.svc.completeTask(c, id, b); }
 
   @Post() @Roles("admin", "manager") create(@Ctx() c: TenantCtx, @Body(new ZodPipe(createFlowSchema)) b: CreateFlow) { return this.svc.create(c, b); }
@@ -38,5 +39,5 @@ export class FlowController {
   @Delete(":id") @HttpCode(200) @Roles("admin", "manager") archive(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.setStatus(c, id, "archived"); }
   @Post(":id/versions/:version/restore") @HttpCode(200) @Roles("admin", "manager")
   restore(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Param("version", ParseIntPipe) v: number) { return this.svc.restore(c, id, v); }
-  @Post(":id/run") run(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(runSchema)) b: { ticketId: string }) { return this.svc.run(c, id, b.ticketId); }
+  @ApiScope("flows:run", "Run a flow on a ticket") @Post(":id/run") run(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(runSchema)) b: { ticketId: string }) { return this.svc.run(c, id, b.ticketId); }
 }

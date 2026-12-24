@@ -8,7 +8,7 @@ import { PRIORITIES, STATUSES, type Category, type Client, type Person, type Tea
 import type { FlowIssue, WebhookEndpoint } from "@/lib/flow";
 import { ACTIONS, AI_FIELDS, EVENTS, outcomeKey, RECIPIENTS, TASK_ROLES, TICKET_FIELDS, TICKET_TYPES, TRIGGERS, type Config } from "@/lib/flow-editor";
 import { IssueText, useResource } from "../common";
-import { Check, Checks, ConditionField, Duration, Select, Text, type Option, type Source } from "./fields";
+import { Check, Checks, ConditionField, Duration, FromWebhook, Select, Text, type Option, type Source } from "./fields";
 import { configOf, setCondition, setConfig, setDefault, setDuration, setMessage, setProps, svc, type Bo, type El } from "./modeler";
 
 interface Outcome { key: string; label: string }
@@ -36,8 +36,9 @@ export function Properties({ modeler: m, el, dir, issues, onFocus }: { modeler: 
   const t = useTranslations("flow.editor");
   const bo = el.businessObject;
   const kind = kindOf(bo);
+  const fromWebhook = svc(m, "elementRegistry").filter((e) => e.businessObject.$type === "bpmn:StartEvent" && e.businessObject.trigger === "webhook.received").length > 0;
   return (
-    <div className="grid gap-4">
+    <FromWebhook value={fromWebhook}><div className="grid gap-4">
       <div><h2 className="font-semibold">{t(`kinds.${kind}`)}</h2><p className="mt-1 text-sm text-ax-muted">{t(`kindHints.${kind}`)}</p></div>
       {issues.length > 0 && <ul className="space-y-1 rounded-ax-sm border border-ax-warning/40 bg-ax-warning/10 px-3 py-2 text-sm">{issues.map((i, n) => <li key={n} className="flex gap-2"><TriangleAlert aria-hidden className="mt-0.5 size-4 flex-none text-ax-warning" /><span><IssueText i={i} /></span></li>)}</ul>}
       <Text label={t(kind === "flow" ? "pathName" : "name")} value={bo.name ?? ""} onCommit={(v) => setProps(m, el, { name: v || undefined })} />
@@ -48,7 +49,7 @@ export function Properties({ modeler: m, el, dir, issues, onFocus }: { modeler: 
       {kind === "event" && <EventForm m={m} el={el} />}
       {kind === "xor" && <GatewayForm m={m} el={el} dir={dir} onFocus={onFocus} />}
       {kind === "flow" && bo.sourceRef?.$type === "bpmn:ExclusiveGateway" && <PathForm m={m} el={el} dir={dir} />}
-    </div>
+    </div></FromWebhook>
   );
 }
 
@@ -90,7 +91,7 @@ function StartForm({ m, el, dir }: FormProps) {
   const set = (p: Config) => setConfig(m, el, p);
   const filter = (k: string, label: string, options: Option[]) => <Checks label={label} options={options} value={list(f[k])} onChange={(v) => set({ filter: { ...((configOf(el).filter ?? {}) as Config), [k]: v } })} />;
   /** Trocar de gatilho mantém o filtro, que é comum, e larga o que era só do anterior. */
-  const change = (v: string) => setProps(m, el, { trigger: v, config: JSON.stringify(v === "manual" ? {} : { ...(c.filter ? { filter: c.filter } : {}), ...(c.condition ? { condition: c.condition } : {}), ...(v === "sla.warning" ? { minutesBefore: 60 } : {}) }) });
+  const change = (v: string) => setProps(m, el, { trigger: v, config: JSON.stringify(v === "manual" || v === "webhook.received" || trigger === "webhook.received" ? {} : { ...(c.filter ? { filter: c.filter } : {}), ...(c.condition ? { condition: c.condition } : {}), ...(v === "sla.warning" ? { minutesBefore: 60 } : {}) }) });
   return (
     <>
       <Select label={t("start.when")} value={trigger} empty={trigger ? undefined : t("choose")} options={TRIGGERS.map((k) => ({ value: k, label: tr(slug(k) as "manual") }))} onChange={change} />
@@ -102,7 +103,11 @@ function StartForm({ m, el, dir }: FormProps) {
       {trigger.startsWith("sla.") && <Select label={t("start.sla")} value={str(c.kind) || (trigger === "sla.breached" ? "any" : "resolution")}
         options={(trigger === "sla.breached" ? (["any", "resolution", "first_response"] as const) : (["resolution", "first_response"] as const)).map((k) => ({ value: k, label: t(`slaKind.${k}`) }))} onChange={(v) => set({ kind: v })} />}
       {trigger === "sla.warning" && <Text key={String(c.minutesBefore)} label={t("start.minutesBefore")} hint={t("start.minutesHint")} value={String(c.minutesBefore ?? "")} max={5} onCommit={(v) => set({ minutesBefore: /^\d+$/.test(v) ? Math.min(10_080, Math.max(5, Number(v))) : 60 })} />}
-      {trigger && trigger !== "manual" && <>
+      {trigger === "webhook.received" && <>
+        <p className="rounded-ax-sm bg-ax-bg px-3 py-2 text-xs text-ax-muted">{t("start.webhookHint")}</p>
+        <Text label={t("start.ticketNumber")} hint={t("start.ticketNumberHint")} value={str(c.ticketNumber)} max={200} placeholder="{{event.body.ticket}}" onCommit={(v) => set({ ticketNumber: v })} />
+        <div><p className="mb-1.5 text-sm font-medium">{t("start.onlyIf")}</p><ConditionField value={str(c.condition) || undefined} sources={c.ticketNumber ? ticket : []} onChange={(v) => set({ condition: v })} /></div></>}
+      {trigger && trigger !== "manual" && trigger !== "webhook.received" && <>
         <details className="group rounded-ax-sm border border-ax-border p-3" open={Object.keys(f).length > 0}>
           <summary className="cursor-pointer text-sm font-medium">{t("start.filter")}</summary>
           <div className="mt-3 grid gap-4"><p className="text-xs text-ax-muted">{t("start.filterHint")}</p>
@@ -149,7 +154,7 @@ function PersonForm({ m, el, dir }: FormProps) {
 
 /** Ao trocar de ação, a configuração começa do zero: os campos não têm nada em comum. */
 const FRESH: Record<(typeof ACTIONS)[number], Config> = {
-  "ticket.update": {}, "ticket.assign": { mode: "least_busy" }, "ticket.comment": { visibility: "internal" }, notify: { to: ["assignee"], title: "#{{ticket.number}} {{ticket.subject}}" }, "ai.propose": { allow: ["reply"] }, webhook: {},
+  "ticket.create": { type: "incident", priority: "medium" }, "ticket.update": {}, "ticket.assign": { mode: "least_busy" }, "ticket.comment": { visibility: "internal" }, notify: { to: ["assignee"], title: "#{{ticket.number}} {{ticket.subject}}" }, "ai.propose": { allow: ["reply"] }, webhook: {},
 };
 
 function ActionForm({ m, el, dir }: FormProps) {
@@ -164,6 +169,15 @@ function ActionForm({ m, el, dir }: FormProps) {
     <>
       <Select label={t("action.what")} value={action} empty={action ? undefined : t("choose")} options={ACTIONS.map((k) => ({ value: k, label: t(`actions.${slug(k) as "notify"}`) }))}
         onChange={(v) => setProps(m, el, { taskType: v, config: JSON.stringify(FRESH[v as "notify"]) })} />
+      {action === "ticket.create" && <>
+        <Text label={t("action.subject")} value={str(c.subject)} max={300} tokens onCommit={(v) => set({ subject: v })} />
+        <Text label={t("action.description")} value={str(c.description)} multiline max={5000} tokens onCommit={(v) => set({ description: v })} />
+        <Select label={t("ticketFields.type")} options={e.types} value={str(c.type) || "incident"} onChange={(v) => set({ type: v })} />
+        <Select label={t("ticketFields.priority")} options={e.priorities} value={str(c.priority) || "medium"} onChange={(v) => set({ priority: v })} />
+        <Select label={t("ticketFields.clientOrgId")} empty={t("none")} options={dir.clients} value={str(c.clientOrgId)} onChange={(v) => set({ clientOrgId: v })} />
+        <Select label={t("ticketFields.categoryId")} empty={t("none")} options={dir.categories} value={str(c.categoryId)} onChange={(v) => set({ categoryId: v })} />
+        <Select label={t("ticketFields.teamId")} empty={t("none")} options={dir.teams} value={str(c.teamId)} onChange={(v) => set({ teamId: v })} />
+        <p className="text-xs text-ax-muted">{t("action.createHint")}</p></>}
       {action === "ticket.update" && <>
         <Select label={t("ticketFields.status")} empty={none} options={e.statuses} value={str(c.status)} onChange={(v) => set({ status: v })} />
         <Select label={t("ticketFields.priority")} empty={none} options={e.priorities} value={str(c.priority)} onChange={(v) => set({ priority: v })} />

@@ -1003,7 +1003,8 @@
       "members": "Pessoas",
       "teams": "Times",
       "categories": "Categorias",
-      "privacy": "Suporte e dados"
+      "privacy": "Suporte e dados",
+      "api": "API"
     },
     "profile": {
       "title": "Meu perfil",
@@ -1184,6 +1185,35 @@
         "exporting": "Gerando…",
         "deletion": "Para excluir a organização e todos os dados, fale com o suporte AXION. A exclusão é feita após 7 dias de carência e não pode ser desfeita."
       }
+    },
+    "api": {
+      "title": "Tokens de API",
+      "lead": "Para outro sistema abrir e consultar chamados pela API. O token vale como você, só no que for marcado.",
+      "docs": "Documentação (OpenAPI)",
+      "name": "Nome",
+      "namePlaceholder": "Ex.: Monitoramento Zabbix",
+      "validity": "Validade",
+      "days": "{n} dias",
+      "never": "Sem validade",
+      "scopes": "O que pode fazer",
+      "scopeNames": {
+        "tickets_read": "Ler chamados",
+        "tickets_write": "Abrir e alterar chamados",
+        "clients_read": "Ler empresas e pessoas",
+        "flows_read": "Ler fluxos e execuções",
+        "flows_run": "Rodar fluxos e concluir tarefas"
+      },
+      "create": "Criar token",
+      "copyNow": "Token de {name}. Copie agora: ele não aparece de novo.",
+      "error": "Não deu certo. Tente de novo.",
+      "empty": "Nenhum token criado.",
+      "by": "Criado por {name} em {when}",
+      "lastUsed": "usado {when}",
+      "neverUsed": "nunca usado",
+      "expires": "vale até {when}",
+      "expired": "venceu em {when}",
+      "revoke": "Revogar",
+      "revokeConfirm": "Revogar \"{name}\"? O sistema que usa este token perde o acesso na hora."
     }
   },
   "platform": {
@@ -2487,7 +2517,8 @@
       "ticket_updated": "Campo do chamado mudou",
       "ticket_message_added": "Mensagem no chamado",
       "sla_warning": "SLA perto de estourar",
-      "sla_breached": "SLA estourado"
+      "sla_breached": "SLA estourado",
+      "webhook_received": "Outro sistema chamou (webhook)"
     },
     "list": {
       "new": "Novo fluxo",
@@ -2652,7 +2683,7 @@
       "add": "Adicionar",
       "created": "Destino criado.",
       "empty": "Nenhum destino cadastrado",
-      "emptyBody": "Cadastre um endereço para usar a ação de webhook nos fluxos.",
+      "emptyBody": "Cadastre um endereço para receber eventos do AXION ou para usar nos fluxos.",
       "enabled": "Ligado",
       "saved": "Alteração salva.",
       "rotate": "Trocar segredo",
@@ -2665,9 +2696,29 @@
       "secretTitle": "Segredo de {name}",
       "secretLead": "Copie agora: ele não aparece de novo.",
       "secretDone": "Já copiei",
-      "copy": "Copiar",
-      "copied": "Copiado.",
-      "copyError": "Não deu para copiar. Selecione o texto e copie."
+      "events": "Receber eventos",
+      "eventsHint": "Vão direto para este endereço, sem precisar de fluxo. Sem nada marcado, ele só é chamado pelos fluxos.",
+      "eventNames": {
+        "ticket_created": "Chamado aberto",
+        "ticket_status_changed": "Status mudou",
+        "ticket_updated": "Campo mudou",
+        "ticket_message_added": "Mensagem nova",
+        "sla_breached": "SLA estourado",
+        "ping": "Teste"
+      },
+      "details": "{n, plural, =0 {Eventos} one {# evento} other {# eventos}}",
+      "deliveries": "Últimos envios",
+      "noDeliveries": "Nada enviado ainda.",
+      "ping": "Enviar teste",
+      "pingSent": "Teste na fila. O resultado aparece abaixo.",
+      "resend": "Reenviar",
+      "requeued": "Envio na fila de novo.",
+      "willRetry": "Vai tentar de novo.",
+      "status": {
+        "queued": "Na fila",
+        "delivered": "Entregue",
+        "failed": "Falhou"
+      }
     },
     "issues": {
       "title": "{n, plural, one {# problema impede} other {# problemas impedem}} a publicação",
@@ -2696,7 +2747,8 @@
       "unknown_trigger": "Gatilho desconhecido ({detail}).",
       "action_required": "Escolha o que esta ação faz.",
       "unknown_reference": "Aponta para um cadastro que não existe mais ou está desativado.",
-      "other": "Problema no desenho ({detail})."
+      "other": "Problema no desenho ({detail}).",
+      "ticket_required": "Esta etapa precisa de um chamado. Coloque \"Abrir chamado\" antes dela ou ligue o início a um chamado existente."
     },
     "failures": {
       "http": "O sistema de destino recusou o envio (HTTP {detail}).",
@@ -2718,7 +2770,9 @@
       "ai_disabled": "A IA não está configurada neste servidor.",
       "ai_failed": "A IA não respondeu ({detail}).",
       "module_disabled": "O módulo de IA está desligado para a organização.",
-      "other": "Falha inesperada ({detail})."
+      "other": "Falha inesperada ({detail}).",
+      "ticket_required": "A etapa precisa de um chamado, e o fluxo ainda não tem um.",
+      "empty_subject": "O assunto do chamado ficou vazio com os dados recebidos."
     },
     "errors": {
       "generic": "Não deu certo. Tente de novo.",
@@ -2736,7 +2790,8 @@
       "module_disabled": "O módulo está desligado para esta organização.",
       "approval_pending": "O chamado espera aprovação e não pode mudar agora.",
       "encryption_unavailable": "O servidor está sem a chave de criptografia (APP_ENCRYPTION_KEY).",
-      "validation_failed": "Confira os campos e tente de novo."
+      "validation_failed": "Confira os campos e tente de novo.",
+      "webhook_only": "Este fluxo só começa pelo webhook."
     },
     "editor": {
       "title": "Editor do fluxo",
@@ -2855,6 +2910,10 @@
         "event": {
           "name": "Esperar evento",
           "hint": "Espera o cliente responder ou o chamado mudar, com limite de tempo."
+        },
+        "create": {
+          "name": "Abrir chamado",
+          "hint": "Abre um chamado, por exemplo com os dados de um webhook."
         }
       },
       "kinds": {
@@ -2893,7 +2952,11 @@
         "minutesHint": "De 5 a 10.080 (7 dias).",
         "filter": "Só para alguns chamados",
         "filterHint": "Sem nada marcado, vale para todos.",
-        "condition": "Condição extra"
+        "condition": "Condição extra",
+        "webhookHint": "O endereço para o outro sistema chamar fica na página do fluxo. O JSON enviado entra nos textos como event.body.campo, entre chaves duplas.",
+        "ticketNumber": "Ligar a um chamado existente (opcional)",
+        "ticketNumberHint": "Campo do JSON que traz o número do chamado. Em branco, o fluxo começa sem chamado.",
+        "onlyIf": "Só iniciar quando"
       },
       "from": {
         "customer": "Cliente",
@@ -2956,7 +3019,8 @@
         "ticket_comment": "Comentar no chamado",
         "notify": "Avisar pessoas",
         "ai_propose": "Pedir proposta da IA",
-        "webhook": "Chamar outro sistema (webhook)"
+        "webhook": "Chamar outro sistema (webhook)",
+        "ticket_create": "Abrir um chamado"
       },
       "action": {
         "what": "O que fazer",
@@ -2978,7 +3042,10 @@
         "aiApproval": "Nada vale até uma pessoa aprovar no chamado. Use uma decisão depois desta etapa para tratar a recusa.",
         "endpoint": "Sistema de destino",
         "endpointHint": "Recebe os dados do chamado e o resultado das etapas anteriores.",
-        "noEndpoints": "Cadastre um destino em Fluxos > Webhooks."
+        "noEndpoints": "Cadastre um destino em Fluxos > Webhooks.",
+        "subject": "Assunto",
+        "description": "Descrição",
+        "createHint": "Se o fluxo ainda não tem chamado, as próximas etapas trabalham neste."
       },
       "recipients": {
         "assignee": "Responsável pelo chamado",
@@ -3033,8 +3100,12 @@
         "aiDecision": "Proposta de \"{name}\"",
         "wait": "Espera \"{name}\"",
         "timedOut": "passou do tempo",
-        "arrived": "aconteceu"
-      }
+        "arrived": "aconteceu",
+        "receivedName": "Nome do campo no JSON",
+        "receivedHint": "Campo dentro de outro: alerta.nivel"
+      },
+      "received": "Dado recebido",
+      "receivedField": "campo"
     },
     "screens": {
       "flows": {
@@ -3051,8 +3122,28 @@
       },
       "webhooks": {
         "title": "Webhooks",
-        "lead": "Sistemas que os fluxos podem chamar. Cada envio vai assinado com o segredo do destino, para o outro lado conferir que veio do AXION."
+        "lead": "Outros sistemas que o AXION avisa ou que os fluxos chamam. Cada envio vai assinado com o segredo do destino, para o outro lado conferir que veio do AXION."
       }
+    },
+    "hook": {
+      "title": "Endereço do webhook",
+      "lead": "Crie o endereço que o outro sistema vai chamar para iniciar este fluxo. Quem tiver o endereço consegue iniciar, então guarde como uma senha.",
+      "ends": "Endereço criado, final {hint}.",
+      "lastUsed": "Última chamada em {when}.",
+      "neverUsed": "Ainda não foi chamado.",
+      "inactive": "O fluxo não está ativo com este gatilho: as chamadas são recusadas até você publicar.",
+      "create": "Criar endereço",
+      "rotate": "Trocar endereço",
+      "remove": "Remover",
+      "rotateConfirm": "Trocar o endereço? O atual para de funcionar na hora.",
+      "removeConfirm": "Remover o endereço? Nenhum sistema consegue mais iniciar este fluxo.",
+      "created": "Endereço criado.",
+      "removed": "Endereço removido.",
+      "copyNow": "Copie agora: o endereço não aparece de novo.",
+      "example": "Exemplo de chamada",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyError": "Não deu para copiar. Selecione o texto e copie."
     }
   }
 }

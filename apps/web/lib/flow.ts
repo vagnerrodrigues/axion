@@ -3,7 +3,7 @@ import { ApiError, api, type Priority, type Role } from "@/lib/desk/api";
 export { splitError, took } from "./flow-format";
 
 /** Tipos e chamadas do AXION Flow. Contrato em docs/api.md. */
-export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached"] as const;
+export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached", "webhook.received"] as const;
 export type Trigger = (typeof TRIGGERS)[number];
 export type FlowStatus = "draft" | "active" | "paused" | "archived";
 export const RUN_STATUSES = ["running", "completed", "failed", "cancelled"] as const;
@@ -50,7 +50,15 @@ export interface FlowProposal {
   payload: { reply: string | null; changes: { priority?: Priority; type?: string; categoryId?: string }; summary: string; rationale: string; confidence: number; flowName: string; instanceId: string };
 }
 
-export interface WebhookEndpoint { id: string; name: string; url: string; enabled: boolean; createdAt: string; updatedAt: string; secret?: string }
+/** Eventos que um destino pode receber sem fluxo. */
+export const HOOK_EVENTS = ["ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.breached"] as const;
+export type HookEvent = (typeof HOOK_EVENTS)[number];
+export interface Delivery {
+  id: string; event: HookEvent | "ping"; status: "queued" | "delivered" | "failed"; attempts: number; responseStatus: number | null; error: string | null;
+  createdAt: string; finishedAt: string | null; ticketId: string | null; ticketNumber: number | null;
+}
+export interface FlowHook { hint: string; createdAt: string; lastUsedAt: string | null }
+export interface WebhookEndpoint { id: string; name: string; url: string; enabled: boolean; events: HookEvent[]; createdAt: string; updatedAt: string; secret?: string }
 
 export interface Notice {
   id: string; kind: string; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string;

@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  aiApprovals, aiRuns, createDb, flowEvents, flowInstances, flowJobs, flows, flowSteps, flowVersions, identities, memberships, notifications, tenants, ticketMessages, tickets, webhookEndpoints, withContext,
+  aiApprovals, aiRuns, apiTokens, createDb, flowEvents, flowHooks, flowInstances, flowJobs, flows, flowSteps, flowVersions, identities, memberships, notifications, tenants, ticketMessages, tickets, webhookDeliveries, webhookEndpoints, withContext,
 } from "../src/index.js";
 import { APP_URL, OWNER_URL } from "./env.js";
 
@@ -31,9 +31,12 @@ async function seed(label: string, trigger = "ticket.status_changed", config: Re
     await tx.insert(flowJobs).values({ tenantId, instanceId: inst!.id, ticketId: ticket!.id, tokenId: "t1", nodeId: "A", kind: "action", status: "queued", runAfter: new Date() });
     await tx.insert(flowSteps).values({ tenantId, instanceId: inst!.id, nodeId: "A", event: "entered" });
     await tx.insert(notifications).values({ tenantId, identityId: me!.id, kind: "flow.notify", title: "oi", link: "/tickets/1" });
-    await tx.insert(webhookEndpoints).values({ tenantId, name: "ERP", url: "https://erp.test", secretSealed: "v1.x" });
+    const [endpoint] = await tx.insert(webhookEndpoints).values({ tenantId, name: "ERP", url: "https://erp.test", secretSealed: "v1.x" }).returning();
+    await tx.insert(webhookDeliveries).values({ tenantId, endpointId: endpoint!.id, event: "ping" });
+    await tx.insert(apiTokens).values({ tenantId, identityId: me!.id, name: label, hint: "abcd", tokenHash: `tok-${tenantId}`, scopes: ["tickets:read"] });
+    await tx.insert(flowHooks).values({ tenantId, flowId: flow!.id, tokenHash: `hook-${tenantId}`, hint: "abcd" });
     await tx.insert(flowEvents).values({ tenantId, type: trigger, ticketId: ticket!.id });
-    return { tenantId, identityId: me!.id, ticketId: ticket!.id, flowId: flow!.id, versionId: version!.id, instanceId: inst!.id };
+    return { tenantId, identityId: me!.id, ticketId: ticket!.id, flowId: flow!.id, versionId: version!.id, instanceId: inst!.id, endpointId: endpoint!.id };
   });
 }
 type S = Awaited<ReturnType<typeof seed>>;
@@ -46,7 +49,7 @@ let B: S;
 beforeAll(async () => { A = await seed("flow-a"); B = await seed("flow-b"); });
 
 describe("Flow: isolamento", () => {
-  for (const [name, table] of Object.entries({ notifications, webhookEndpoints, flows, flowVersions, flowEvents, flowInstances, flowJobs, flowSteps })) {
+  for (const [name, table] of Object.entries({ apiTokens, flowHooks, webhookDeliveries, notifications, webhookEndpoints, flows, flowVersions, flowEvents, flowInstances, flowJobs, flowSteps })) {
     it(`${name}: cada organização só enxerga as próprias linhas; sem contexto, nada`, async () => {
       const rows = await as(A, (tx) => tx.select().from(table));
       expect(rows.length).toBeGreaterThan(0);
@@ -162,5 +165,41 @@ describe("Flow: fila", () => {
       await owner.begin(async (t) => { await t`SELECT set_config('axion.purging_tenant', ${P.tenantId}, true)`; await t`DELETE FROM tenants WHERE id = ${P.tenantId}`; });
     });
     expect((await owner`SELECT count(*)::int AS n FROM flow_instances WHERE tenant_id = ${P.tenantId}`)[0]!.n).toBe(0);
+  });
+});
+
+describe("Integrações", () => {
+  const call = async (fn: string, arg: string) => (await withContext(db, {}, (tx) => tx.execute(sql`SELECT * FROM ${sql.identifier(fn)}(${arg})`))) as unknown as Record<string, unknown>[];
+
+  it("não liga token, endereço nem envio a cadastro de outra organização", async () => {
+    expect(await pgError(as(A, (tx) => tx.insert(apiTokens).values({ tenantId: A.tenantId, identityId: B.identityId, name: "x", hint: "x", tokenHash: randomUUID(), scopes: ["tickets:read"] })))).toMatch(/foreign key/);
+    expect(await pgError(as(A, (tx) => tx.insert(webhookDeliveries).values({ tenantId: A.tenantId, endpointId: B.endpointId, event: "ping" })))).toMatch(/foreign key/);
+    expect(await pgError(as(A, (tx) => tx.insert(webhookDeliveries).values({ tenantId: B.tenantId, endpointId: B.endpointId, event: "ping" })))).toMatch(/row-level security/);
+    await as(A, (tx) => tx.delete(flowHooks).where(eq(flowHooks.flowId, B.flowId)));
+    expect((await owner`SELECT 1 FROM flow_hooks WHERE flow_id = ${B.flowId}`).length).toBe(1);
+  });
+
+  it("escopo e dono do token não mudam; revogado ou vencido não resolve", async () => {
+    expect(await pgError(as(A, (tx) => tx.update(apiTokens).set({ scopes: ["tickets:write"] })))).toMatch(/permission denied/);
+    const hash = `tok-${A.tenantId}`;
+    expect(await call("api_token_resolve", hash)).toMatchObject([{ tenant_id: A.tenantId, identity_id: A.identityId, scopes: ["tickets:read"] }]);
+    await owner`UPDATE api_tokens SET expires_at = now() - interval '1 second' WHERE token_hash = ${hash}`;
+    expect(await call("api_token_resolve", hash)).toHaveLength(0);
+    await owner`UPDATE api_tokens SET expires_at = NULL WHERE token_hash = ${hash}`;
+    await as(A, (tx) => tx.update(apiTokens).set({ revokedAt: new Date() }));
+    expect(await call("api_token_resolve", hash)).toHaveLength(0);
+    expect(await call("api_token_resolve", `tok-${B.tenantId}`)).toHaveLength(1); // a revogação ficou na organização A
+    expect(await call("flow_hook_resolve", `hook-${B.tenantId}`)).toEqual([{ tenant_id: B.tenantId, flow_id: B.flowId }]);
+  });
+
+  it("evento vira envio só para o destino que assinou, na própria organização", async () => {
+    await owner`DELETE FROM webhook_deliveries`;
+    await as(A, (tx) => tx.update(webhookEndpoints).set({ events: ["ticket.updated"] }));
+    for (const s of [A, B]) await as(s, (tx) => tx.update(tickets).set({ priority: "critical", status: "open" }).where(eq(tickets.id, s.ticketId)));
+    const rows = await owner`SELECT tenant_id, event, payload FROM webhook_deliveries`;
+    expect(rows).toMatchObject([{ tenant_id: A.tenantId, event: "ticket.updated", payload: { changes: { priority: { to: "critical" } } } }]);
+    expect(await pgError(as(A, (tx) => tx.update(webhookEndpoints).set({ events: ["qualquer"] })))).toMatch(/check constraint/);
+    const [x, y] = await Promise.all([claim("webhook_deliveries_claim"), claim("webhook_deliveries_claim")]);
+    expect([...x, ...y]).toHaveLength(1);
   });
 });

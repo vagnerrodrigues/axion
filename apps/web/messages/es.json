@@ -1003,7 +1003,8 @@
       "members": "Personas",
       "teams": "Equipos",
       "categories": "Categorías",
-      "privacy": "Soporte y datos"
+      "privacy": "Soporte y datos",
+      "api": "API"
     },
     "profile": {
       "title": "Mi perfil",
@@ -1184,6 +1185,35 @@
         "exporting": "Generando…",
         "deletion": "Para eliminar la organización y todos sus datos, contacta al soporte de AXION. La eliminación ocurre tras 7 días de gracia y no se puede deshacer."
       }
+    },
+    "api": {
+      "title": "Tokens de API",
+      "lead": "Para que otro sistema abra y consulte tickets por la API. El token actúa como usted, solo en lo marcado.",
+      "docs": "Documentación (OpenAPI)",
+      "name": "Nombre",
+      "namePlaceholder": "Ej.: Monitoreo Zabbix",
+      "validity": "Validez",
+      "days": "{n} días",
+      "never": "Sin vencimiento",
+      "scopes": "Qué puede hacer",
+      "scopeNames": {
+        "tickets_read": "Leer tickets",
+        "tickets_write": "Abrir y modificar tickets",
+        "clients_read": "Leer empresas y personas",
+        "flows_read": "Leer flujos y ejecuciones",
+        "flows_run": "Ejecutar flujos y completar tareas"
+      },
+      "create": "Crear token",
+      "copyNow": "Token de {name}. Cópielo ahora: no vuelve a aparecer.",
+      "error": "No funcionó. Inténtelo de nuevo.",
+      "empty": "Ningún token creado.",
+      "by": "Creado por {name} el {when}",
+      "lastUsed": "usado {when}",
+      "neverUsed": "nunca usado",
+      "expires": "válido hasta {when}",
+      "expired": "venció el {when}",
+      "revoke": "Revocar",
+      "revokeConfirm": "¿Revocar \"{name}\"? El sistema que usa este token pierde el acceso de inmediato."
     }
   },
   "platform": {
@@ -2487,7 +2517,8 @@
       "ticket_updated": "Cambió un campo del ticket",
       "ticket_message_added": "Mensaje en el ticket",
       "sla_warning": "SLA por vencer",
-      "sla_breached": "SLA vencido"
+      "sla_breached": "SLA vencido",
+      "webhook_received": "Otro sistema llamó (webhook)"
     },
     "list": {
       "new": "Nuevo flujo",
@@ -2652,7 +2683,7 @@
       "add": "Agregar",
       "created": "Destino creado.",
       "empty": "Ningún destino registrado",
-      "emptyBody": "Registre una dirección para usar la acción de webhook en los flujos.",
+      "emptyBody": "Registre una dirección para recibir eventos de AXION o para usarla en los flujos.",
       "enabled": "Activado",
       "saved": "Cambio guardado.",
       "rotate": "Cambiar secreto",
@@ -2665,9 +2696,29 @@
       "secretTitle": "Secreto de {name}",
       "secretLead": "Cópielo ahora: no volverá a mostrarse.",
       "secretDone": "Ya lo copié",
-      "copy": "Copiar",
-      "copied": "Copiado.",
-      "copyError": "No se pudo copiar. Seleccione el texto y cópielo."
+      "events": "Recibir eventos",
+      "eventsHint": "Van directo a esta dirección, sin necesidad de un flujo. Sin nada marcado, solo la llaman los flujos.",
+      "eventNames": {
+        "ticket_created": "Ticket abierto",
+        "ticket_status_changed": "Cambió el estado",
+        "ticket_updated": "Cambió un campo",
+        "ticket_message_added": "Mensaje nuevo",
+        "sla_breached": "SLA vencido",
+        "ping": "Prueba"
+      },
+      "details": "{n, plural, =0 {Eventos} one {# evento} other {# eventos}}",
+      "deliveries": "Últimos envíos",
+      "noDeliveries": "Nada enviado todavía.",
+      "ping": "Enviar prueba",
+      "pingSent": "Prueba en cola. El resultado aparece abajo.",
+      "resend": "Reenviar",
+      "requeued": "Envío en cola otra vez.",
+      "willRetry": "Se intentará de nuevo.",
+      "status": {
+        "queued": "En cola",
+        "delivered": "Entregado",
+        "failed": "Falló"
+      }
     },
     "issues": {
       "title": "{n, plural, one {# problema impide} other {# problemas impiden}} la publicación",
@@ -2696,7 +2747,8 @@
       "unknown_trigger": "Disparador desconocido ({detail}).",
       "action_required": "Elija qué hace esta acción.",
       "unknown_reference": "Apunta a un registro que ya no existe o está desactivado.",
-      "other": "Problema en el diagrama ({detail})."
+      "other": "Problema en el diagrama ({detail}).",
+      "ticket_required": "Esta etapa necesita un ticket. Ponga \"Abrir ticket\" antes o vincule el inicio a un ticket existente."
     },
     "failures": {
       "http": "El sistema de destino rechazó el envío (HTTP {detail}).",
@@ -2718,7 +2770,9 @@
       "ai_disabled": "La IA no está configurada en este servidor.",
       "ai_failed": "La IA no respondió ({detail}).",
       "module_disabled": "El módulo de IA está desactivado para la organización.",
-      "other": "Falla inesperada ({detail})."
+      "other": "Falla inesperada ({detail}).",
+      "ticket_required": "La etapa necesita un ticket y el flujo aún no tiene uno.",
+      "empty_subject": "El asunto del ticket quedó vacío con los datos recibidos."
     },
     "errors": {
       "generic": "No funcionó. Intente de nuevo.",
@@ -2736,7 +2790,8 @@
       "module_disabled": "El módulo está desactivado para esta organización.",
       "approval_pending": "El ticket espera aprobación y no puede cambiar ahora.",
       "encryption_unavailable": "El servidor no tiene la clave de cifrado (APP_ENCRYPTION_KEY).",
-      "validation_failed": "Revise los campos e intente de nuevo."
+      "validation_failed": "Revise los campos e intente de nuevo.",
+      "webhook_only": "Este flujo solo empieza por el webhook."
     },
     "editor": {
       "title": "Editor del flujo",
@@ -2855,6 +2910,10 @@
         "event": {
           "name": "Esperar evento",
           "hint": "Espera que el cliente responda o el ticket cambie, con límite de tiempo."
+        },
+        "create": {
+          "name": "Abrir ticket",
+          "hint": "Abre un ticket, por ejemplo con los datos de un webhook."
         }
       },
       "kinds": {
@@ -2893,7 +2952,11 @@
         "minutesHint": "De 5 a 10.080 (7 días).",
         "filter": "Solo para algunos tickets",
         "filterHint": "Sin nada marcado, vale para todos.",
-        "condition": "Condición adicional"
+        "condition": "Condición adicional",
+        "webhookHint": "La dirección para el otro sistema está en la página del flujo. El JSON enviado entra en los textos como event.body.campo, entre llaves dobles.",
+        "ticketNumber": "Vincular a un ticket existente (opcional)",
+        "ticketNumberHint": "Campo del JSON con el número del ticket. En blanco, el flujo empieza sin ticket.",
+        "onlyIf": "Iniciar solo cuando"
       },
       "from": {
         "customer": "Cliente",
@@ -2956,7 +3019,8 @@
         "ticket_comment": "Comentar en el ticket",
         "notify": "Avisar a personas",
         "ai_propose": "Pedir una propuesta a la IA",
-        "webhook": "Llamar a otro sistema (webhook)"
+        "webhook": "Llamar a otro sistema (webhook)",
+        "ticket_create": "Abrir un ticket"
       },
       "action": {
         "what": "Qué hacer",
@@ -2978,7 +3042,10 @@
         "aiApproval": "Nada se aplica hasta que una persona apruebe en el ticket. Use una decisión después de esta etapa para tratar el rechazo.",
         "endpoint": "Sistema de destino",
         "endpointHint": "Recibe los datos del ticket y el resultado de las etapas anteriores.",
-        "noEndpoints": "Registre un destino en Flujos > Webhooks."
+        "noEndpoints": "Registre un destino en Flujos > Webhooks.",
+        "subject": "Asunto",
+        "description": "Descripción",
+        "createHint": "Si el flujo aún no tiene ticket, las siguientes etapas trabajan en este."
       },
       "recipients": {
         "assignee": "Responsable del ticket",
@@ -3033,8 +3100,12 @@
         "aiDecision": "Propuesta de \"{name}\"",
         "wait": "Espera \"{name}\"",
         "timedOut": "venció el tiempo",
-        "arrived": "ocurrió"
-      }
+        "arrived": "ocurrió",
+        "receivedName": "Nombre del campo en el JSON",
+        "receivedHint": "Campo dentro de otro: alerta.nivel"
+      },
+      "received": "Dato recibido",
+      "receivedField": "campo"
     },
     "screens": {
       "flows": {
@@ -3051,8 +3122,28 @@
       },
       "webhooks": {
         "title": "Webhooks",
-        "lead": "Sistemas que los flujos pueden llamar. Cada envío va firmado con el secreto del destino, para que el otro lado verifique que viene de AXION."
+        "lead": "Otros sistemas a los que AXION avisa o que los flujos llaman. Cada envío va firmado con el secreto del destino, para que el otro lado compruebe que vino de AXION."
       }
+    },
+    "hook": {
+      "title": "Dirección del webhook",
+      "lead": "Cree la dirección que el otro sistema llamará para iniciar este flujo. Quien tenga la dirección puede iniciarlo, así que guárdela como una contraseña.",
+      "ends": "Dirección creada, termina en {hint}.",
+      "lastUsed": "Última llamada el {when}.",
+      "neverUsed": "Aún no se ha llamado.",
+      "inactive": "El flujo no está activo con este disparador: las llamadas se rechazan hasta que lo publique.",
+      "create": "Crear dirección",
+      "rotate": "Cambiar dirección",
+      "remove": "Quitar",
+      "rotateConfirm": "¿Cambiar la dirección? La actual deja de funcionar de inmediato.",
+      "removeConfirm": "¿Quitar la dirección? Ningún sistema podrá iniciar este flujo.",
+      "created": "Dirección creada.",
+      "removed": "Dirección quitada.",
+      "copyNow": "Cópiela ahora: la dirección no vuelve a aparecer.",
+      "example": "Ejemplo de llamada",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyError": "No se pudo copiar. Seleccione el texto y cópielo."
     }
   }
 }

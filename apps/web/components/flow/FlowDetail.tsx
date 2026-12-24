@@ -10,6 +10,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
 import { canManageFlows, type Flow, type FlowIssue } from "@/lib/flow";
 import { FlowDiagram } from "./FlowDiagram";
+import { HookPanel } from "./HookPanel";
 import { FlowStatusPill, Pending, useActionError, useResource, useTriggerLabel } from "./common";
 import { RunList } from "./Runs";
 
@@ -52,6 +53,7 @@ export function FlowDetail({ id }: { id: string }) {
         {f.status !== "draft" && f.hasUnpublishedChanges && ` ${t("unpublished")}`}
       </p>
       {f.issues.length > 0 && <Issues issues={f.issues} xml={f.draftXml} />}
+      {canManageFlows(me.role) && f.draftXml.includes('axion:trigger="webhook.received"') && <HookPanel flowId={id} active={f.status === "active" && f.triggerType === "webhook.received"} readOnly={!manage} busy={busy} act={act} />}
       <section className={`${card} mb-6 p-3`}><FlowDiagram xml={f.draftXml} label={t("drawingLabel", { name: f.name })} /></section>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section><h2 className="mb-3 font-semibold">{t("runs")}</h2><RunList query={`flowId=${id}&limit=20`} hideFlow /></section>

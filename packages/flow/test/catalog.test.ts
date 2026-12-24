@@ -83,3 +83,16 @@ it("laço que passa por ação sem fim é barrado", () => {
   let r = startInstance(m);
   expect(() => { for (let i = 0; i < 2000; i++) r = completeToken(m, r.state, r.state.tokens[0]!.id); }).toThrow(FlowEngineError);
 });
+
+describe("fluxo iniciado por webhook", () => {
+  const xml = (config: object, first: "ticket.create" | "notify") => buildBpmn({ id: "p", name: "Hook", nodes: [
+    { id: "S", kind: "start", at: [0, 0], trigger: "webhook.received", config: config as Record<string, unknown> },
+    { id: "A", kind: "action", at: [1, 0], action: first, config: first === "notify" ? { to: ["managers"], title: "x" } : { subject: "{{event.body.title}}" } },
+    { id: "B", kind: "action", at: [2, 0], action: "ticket.comment", config: { body: "oi" } }, { id: "E", kind: "end", at: [3, 0] },
+  ], flows: [{ from: "S", to: "A" }, { from: "A", to: "B" }, { from: "B", to: "E" }] });
+  it("etapa de chamado exige um chamado antes: aberto pelo fluxo ou ligado pelo gatilho", () => {
+    expect(issues(xml({}, "notify"))).toEqual([{ code: "ticket_required", nodeId: "B" }]);
+    expect(issues(xml({}, "ticket.create"))).toEqual([]);
+    expect(issues(xml({ ticketNumber: "{{event.body.ticket}}" }, "notify"))).toEqual([]);
+  });
+});

@@ -1,10 +1,11 @@
 import { createParamDecorator, type CanActivate, type ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { and, eq, gt, isNull } from "drizzle-orm";
-import { sessions, type Db } from "@axion/db";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { sessions, withContext, type Db } from "@axion/db";
 import type { Request, Response } from "express";
 import { InjectDb } from "../db/db.module.js";
 import { clearSupportCookie, CSRF_HEADER, sessionTokensFrom } from "./session-cookie.js";
+import { API_SCOPE_KEY, API_TOKEN_PREFIX, type ScopedRoute } from "./api-scope.js";
 import { hashToken } from "./tokens.js";
 
 export interface AuthContext {
@@ -15,6 +16,7 @@ export interface AuthContext {
   mfaPending: boolean;
   /** Sessão de suporte: operador dentro da organização por autorização dela (somente leitura). */
   supportGrantId: string | null;
+  apiToken?: { id: string; name: string };
 }
 
 const MFA_PENDING_KEY = "axion:allowMfaPending";
@@ -31,6 +33,7 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const candidates = sessionTokensFrom(req);
     if (!candidates.length) throw new UnauthorizedException({ code: "unauthenticated" });
+    if (candidates[0]!.via === "bearer" && candidates[0]!.token.startsWith(API_TOKEN_PREFIX)) return this.byApiToken(ctx, req, candidates[0]!.token);
     if (candidates[0]!.via === "cookie" && !["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers[CSRF_HEADER] !== "1")
       throw new ForbiddenException({ code: "csrf" });
     let s: { id: string; identityId: string; tenantId: string | null; mfaPending: boolean; supportGrantId: string | null } | undefined;
@@ -49,6 +52,18 @@ export class AuthGuard implements CanActivate {
     if (s.mfaPending && !this.reflector.getAllAndOverride<boolean>(MFA_PENDING_KEY, [ctx.getHandler(), ctx.getClass()]))
       throw new UnauthorizedException({ code: "mfa_required" });
     req.auth = { sessionId: s.id, token, identityId: s.identityId, tenantId: s.tenantId, mfaPending: s.mfaPending, supportGrantId: s.supportGrantId };
+    return true;
+  }
+
+  /** Token de API só entra em rota marcada com @ApiScope, e só com o escopo dela. O resto (conta, equipe, tokens) é negado. */
+  private async byApiToken(ctx: ExecutionContext, req: AuthedRequest, token: string) {
+    const [t] = await withContext(this.db, {}, (tx) => tx.execute(sql`SELECT * FROM api_token_resolve(${hashToken(token)})`)) as unknown as
+      { id: string; tenant_id: string; identity_id: string; name: string; scopes: string[] }[];
+    if (!t) throw new UnauthorizedException({ code: "invalid_token" });
+    const route = this.reflector.get<ScopedRoute | undefined>(API_SCOPE_KEY, ctx.getHandler());
+    if (!route) throw new ForbiddenException({ code: "token_not_allowed" });
+    if (!t.scopes.includes(route.scope)) throw new ForbiddenException({ code: "missing_scope", scope: route.scope });
+    req.auth = { sessionId: t.id, token, identityId: t.identity_id, tenantId: t.tenant_id, mfaPending: false, supportGrantId: null, apiToken: { id: t.id, name: t.name } };
     return true;
   }
 }

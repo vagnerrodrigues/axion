@@ -8,7 +8,7 @@ import {
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
-import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
+import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { resolveModules } from "../platform/modules.js";
 import { AttachmentStore } from "./attachment-store.js";
@@ -32,7 +32,7 @@ export class TicketsService {
   }
 
   private log(tx: Tx, ctx: TenantCtx, action: string, targetId: string, metadata?: Record<string, unknown>, actor: Actor = "user") {
-    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: actor, actorId: actor === "user" ? ctx.identityId : null, action, targetType: "ticket", targetId, metadata, ip: ctx.ip });
+    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: actor, actorId: actor === "user" ? ctx.identityId : null, action, targetType: "ticket", targetId, metadata: actor === "user" ? withToken(ctx, metadata) : metadata, ip: ctx.ip });
   }
 
   /** Política: a do contrato, senão a padrão do tenant. Devolve meta da prioridade e calendário. */
@@ -81,7 +81,9 @@ export class TicketsService {
 
   /** Abre o chamado dentro de uma transação já aberta (ex.: requisição do catálogo com aprovação). */
   async createInTx(tx: Tx, ctx: TenantCtx, input: CreateTicket,
-    extra: { catalogItemId?: string; customFields?: Record<string, unknown>; approvalStatus?: "none" | "pending"; requesterIdentityId?: string } = {}) {
+    extra: { catalogItemId?: string; customFields?: Record<string, unknown>; approvalStatus?: "none" | "pending"; requesterIdentityId?: string } = {},
+    /** Aberto por um fluxo: sem pessoa autora; `metadata` diz qual na auditoria. */
+    system?: { metadata: Record<string, unknown> }) {
     let clientOrgId = input.clientOrgId;
     if (input.contactId) {
       const org = await this.contactOrg(tx, input.contactId);
@@ -98,9 +100,9 @@ export class TicketsService {
     const [row] = await tx.insert(tickets).values({
       ...input, ...extra, clientOrgId, tenantId: ctx.tenantId, status: input.assigneeId ? "open" : "new",
       slaPolicyId: sla.policyId, firstResponseDueAt: due.firstResponseDueAt, resolutionDueAt: due.resolutionDueAt,
-      createdByType: "user", createdById: ctx.identityId, createdAt: now,
+      createdByType: system ? "system" : "user", createdById: system ? null : ctx.identityId, createdAt: now,
     }).returning();
-    await this.log(tx, ctx, "ticket.created", row!.id, { number: row!.number, priority: row!.priority, channel: row!.channel });
+    await this.log(tx, ctx, "ticket.created", row!.id, { number: row!.number, priority: row!.priority, channel: row!.channel, ...system?.metadata }, system ? "system" : "user");
     if (!row!.categoryId) await this.enqueueTriage(tx, ctx, row!.id);
     return row!;
   }

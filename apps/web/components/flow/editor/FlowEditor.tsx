@@ -6,7 +6,7 @@ import "bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css";
 import "../flow-canvas.css";
 import type Modeler from "bpmn-js/lib/Modeler";
 import {
-  ArrowLeft, Bell, Circle, CircleDot, Clock3, Download, Ellipsis, GitFork, Maximize, MessageSquare, PenLine, Radio, Redo2, Rocket, Save, Sparkles, Split, ThumbsUp, TriangleAlert, Undo2, Upload,
+  ArrowLeft, Bell, Circle, CircleDot, Clock3, Download, Ellipsis, GitFork, Maximize, MessageSquare, PenLine, Radio, Redo2, Rocket, Save, Sparkles, Split, TicketPlus, ThumbsUp, TriangleAlert, Undo2, Upload,
   UserRound, UserRoundPlus, Webhook, type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -26,7 +26,7 @@ const ICONS: Record<ItemKey, { icon: LucideIcon; tone: string }> = {
   start: { icon: Circle, tone: "text-ax-success" }, end: { icon: CircleDot, tone: "text-ax-danger" },
   task: { icon: UserRound, tone: "text-ax-info" }, approval: { icon: ThumbsUp, tone: "text-ax-info" },
   xor: { icon: Split, tone: "text-ax-warning" }, and: { icon: GitFork, tone: "text-ax-warning" }, timer: { icon: Clock3, tone: "text-ax-muted" }, event: { icon: Radio, tone: "text-ax-muted" },
-  notify: { icon: Bell, tone: "text-ax-accent" }, update: { icon: PenLine, tone: "text-ax-accent" }, assign: { icon: UserRoundPlus, tone: "text-ax-accent" }, comment: { icon: MessageSquare, tone: "text-ax-accent" },
+  notify: { icon: Bell, tone: "text-ax-accent" }, create: { icon: TicketPlus, tone: "text-ax-accent" }, update: { icon: PenLine, tone: "text-ax-accent" }, assign: { icon: UserRoundPlus, tone: "text-ax-accent" }, comment: { icon: MessageSquare, tone: "text-ax-accent" },
   ai: { icon: Sparkles, tone: "text-ax-accent" }, webhook: { icon: Webhook, tone: "text-ax-accent" },
 };
 

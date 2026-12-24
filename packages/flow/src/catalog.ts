@@ -33,6 +33,8 @@ export const TRIGGERS = {
   "ticket.message_added": z.strictObject({ ...base, from: z.enum(["customer", "staff", "any"]).default("customer"), visibility: z.enum(["public", "internal", "any"]).default("public") }),
   "sla.warning": z.strictObject({ ...base, kind: SLA_KIND.default("resolution"), minutesBefore: z.number().int().min(5).max(10_080) }),
   "sla.breached": z.strictObject({ ...base, kind: z.enum(["resolution", "first_response", "any"]).default("any") }),
+  /** Outro sistema chamou o endereço do fluxo. O corpo fica em event.body; `ticketNumber` liga a um chamado existente. */
+  "webhook.received": z.strictObject({ condition, ticketNumber: z.string().trim().max(200).optional() }),
 } as const;
 export type TriggerType = keyof typeof TRIGGERS;
 
@@ -41,6 +43,11 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 export const RECIPIENTS = ["assignee", "team", "coordinators", "managers"] as const;
 
 export const ACTIONS = {
+  /** Abre um chamado. Em fluxo que começou sem chamado, as etapas seguintes passam a trabalhar nele. */
+  "ticket.create": z.strictObject({
+    subject: text(300), description: z.string().trim().max(5000).optional(), type: TYPE.default("incident"), priority: PRIORITY.default("medium"),
+    categoryId: z.uuid().optional(), teamId: z.uuid().optional(), clientOrgId: z.uuid().optional(),
+  }),
   "ticket.update": z.strictObject({
     status: STATUS.optional(), priority: PRIORITY.optional(), type: TYPE.optional(),
     categoryId: z.uuid().optional(), teamId: z.uuid().optional(), addTags: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
@@ -135,7 +142,24 @@ export function checkFlow(model: ProcessModel): { issues: FlowIssue[]; trigger: 
       issues.push({ code: "unknown_message", nodeId: n.id, detail: n.messageName });
     }
   }
+  if (trigger?.type === "webhook.received" && !trigger.config.ticketNumber) issues.push(...withoutTicket(model));
   return { issues, trigger };
+}
+
+/** Etapas que mexem no chamado e podem ser alcançadas antes de existir um. */
+function withoutTicket(model: ProcessModel): FlowIssue[] {
+  const issues: FlowIssue[] = [];
+  const seen = new Set<string>();
+  const queue = [model.startId];
+  for (let id = queue.pop(); id; id = queue.pop()) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const n = model.nodes[id]!;
+    if (n.taskType === "ticket.create") continue;
+    if (n.type === "messageEvent" || ["ticket.update", "ticket.assign", "ticket.comment", "ai.propose"].includes(n.type === "serviceTask" ? n.taskType ?? "" : "")) issues.push({ code: "ticket_required", nodeId: id });
+    queue.push(...n.outgoing.map((f) => model.flows[f]!.target));
+  }
+  return issues;
 }
 
 /** Referências a cadastros da organização, para a API conferir se existem antes de publicar. */
@@ -146,7 +170,7 @@ export function flowReferences(model: ProcessModel) {
     const c = n.config ?? {};
     const f = (c.filter ?? {}) as Record<string, unknown>;
     const add = (kind: (typeof out)[number]["kind"], v: unknown) => { for (const x of Array.isArray(v) ? v : [v]) if (uuid(x)) out.push({ nodeId: n.id, kind, id: x }); };
-    add("team", c.teamId); add("team", f.teamId); add("category", c.categoryId); add("category", f.categoryId); add("client", f.clientOrgId);
+    add("team", c.teamId); add("team", f.teamId); add("category", c.categoryId); add("category", f.categoryId); add("client", f.clientOrgId); add("client", c.clientOrgId);
     add("member", c.assigneeId); add("endpoint", c.endpointId);
     if (n.type === "userTask") add("member", c.assignee);
     if (n.taskType === "notify") add("member", c.to);
