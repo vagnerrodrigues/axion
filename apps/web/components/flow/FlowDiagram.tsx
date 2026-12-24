@@ -11,6 +11,7 @@ import { fit, moddleExtensions, svc, theme } from "./editor/modeler";
 import { drawTrail } from "./trail";
 
 export type Marks = Record<string, "done" | "wait" | "fail" | "hot">;
+export const trailMarks = (t: Trail): Marks => ({ ...Object.fromEntries(t.nodes.map((n) => [n, "done" as const])), ...Object.fromEntries(t.at.map((n) => [n, "wait" as const])) });
 /** Número no canto da etapa e texto embaixo dela. */
 export type Notes = Record<string, { count?: number; late?: boolean; text?: string }>;
 
@@ -56,9 +57,9 @@ export function FlowDiagram({ xml, marks, trail, notes, label, tall }: { xml: st
     : <div ref={box} role="img" aria-label={label} className={`ax-canvas ${tall ? "h-96" : "h-72"} w-full overflow-hidden rounded-ax-lg bg-ax-bg`} />;
 }
 
-/** O que as cores do caminho querem dizer. */
-export function TrailLegend({ open }: { open: boolean }) {
-  const t = useTranslations("flow.runs");
+/** O que as cores do caminho querem dizer; `requester` fala com quem pediu. */
+export function TrailLegend({ open, requester }: { open: boolean; requester?: boolean }) {
+  const t = useTranslations(requester ? "requests" : "flow.runs");
   return (
     <p className="flex flex-wrap gap-x-5 gap-y-1 px-2 pb-1 pt-3 text-xs text-ax-muted">
       <span className="inline-flex items-center gap-2"><span aria-hidden className="h-0.5 w-6 rounded bg-ax-accent" />{t("trail.done")}</span>

@@ -231,7 +231,7 @@ Gestão, com o processo publicado:
 
 | Método | Rota | Uso |
 |---|---|---|
-| GET / PUT | /v1/flows/:id/access | `{ portal, link, showSteps, message }`; a resposta traz `linkKey`, `active` e `issues`. 422 `flow_invalid` se um campo mostrar dado interno |
+| GET / PUT | /v1/flows/:id/access | `{ portal, link, showSteps, showMap, showPeople, showAnswers, message }`; mapa, pessoas ou respostas ligam `showSteps` junto. A resposta traz `linkKey`, `active`, `issues` e `shared` (etapas que o cliente pode ler). 422 `flow_invalid` se um campo mostrar dado interno |
 | POST | /v1/flows/:id/access/rotate | Troca o endereço público; o antigo para na hora. 409 `link_off` |
 | POST | /v1/flows/instances/:id/tracking | Novo endereço de acompanhamento de um pedido feito pelo link → `{ token }`, mostrado uma vez. Também a coordenação |
 
@@ -254,6 +254,10 @@ Público, sem sessão. O endereço é a credencial:
 | GET | /v1/public/track/:token | Andamento |
 | POST | /v1/public/track/:token/tasks/:task | Responde a etapa que voltou |
 | POST / GET | /v1/public/track/:token/files · /files/:file | Envia / baixa |
+
+Andamento (portal e público, migração 0029, ADR-028): `map` (`{ xml, trail }` ou `null`), `current` (`[{ name, since, who?, role? }]`) e
+`events`. Em etapa da equipe, o evento traz `by`, `answer`, `body` (comentário) e `fields`/`data` só com a opção correspondente ligada;
+os três últimos campos, só se a etapa tem `shared: true` na configuração. O XML sai sem configuração, condição nem anotação.
 
 Limites: `PUBLIC_RATE_LIMIT_PER_MIN` por IP, 300 pedidos por dia por processo e 1 GB por dia de arquivos anônimos por
 organização (429 `daily_limit`). Erros: 404 `unknown_link`, 409 `flow_not_active`, 409 `already_done`, 422 `form_invalid`.

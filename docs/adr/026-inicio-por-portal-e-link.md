@@ -1,6 +1,6 @@
 # ADR-026: Início pelo portal ou por link público
 
-Status: aceito (2026-12-24). Completa os ADRs [022](022-processos-e-formularios.md) e [023](023-raias-aprovacoes-e-tarefas.md).
+Status: aceito (2026-12-24). O item 5 foi ampliado pelo ADR [028](028-acompanhamento-de-quem-pediu.md). Completa os ADRs [022](022-processos-e-formularios.md) e [023](023-raias-aprovacoes-e-tarefas.md).
 
 ## Contexto
 Só a equipe iniciava processos. Compra, onboarding ou aprovação de proposta começam no cliente, que hoje manda e-mail e

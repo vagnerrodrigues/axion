@@ -11,7 +11,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/desk/api";
 import { canManageFlows, flowApi, type FlowRow, type StartForm, type TaskDetail } from "@/lib/flow";
 import { PublicLink } from "./AccessPanel";
-import { FlowDiagram, TrailLegend, type Marks } from "./FlowDiagram";
+import { FlowDiagram, trailMarks, TrailLegend } from "./FlowDiagram";
 import { FlowItem, TemplatePicker } from "./FlowList";
 import { Pending, Shell, useActionError, useResource } from "./common";
 import { Reassign } from "./Reassign";
@@ -104,7 +104,6 @@ function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown>
   const editing = new Set(x.form.map((f) => f.key));
   const rest = x.fields.filter((f) => !can || !editing.has(f.key));
   const box = useRef<HTMLTextAreaElement>(null);
-  const marks: Marks = { ...Object.fromEntries(x.trail.nodes.map((n) => [n, "done" as const])), ...Object.fromEntries(x.trail.at.map((n) => [n, "wait" as const])) };
   async function finish(outcome: string, needsComment = false) {
     if (needsComment && !comment.trim()) { push("error", errorText(new ApiError(422, "comment_required", null))); box.current?.focus(); return; }
     setBusy(true);
@@ -114,7 +113,7 @@ function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown>
   return (
     <Page title={x.name ?? x.flowName}>
       <Back href="/flows/tasks">{t("backTasks")}</Back>
-      {x.kind === "process" && <section className={`${card} mb-6 p-3`}><FlowDiagram xml={x.xml} trail={x.trail} marks={marks} label={x.flowName} /><TrailLegend open={x.trail.now.length > 0} /></section>}
+      {x.kind === "process" && <section className={`${card} mb-6 p-3`}><FlowDiagram xml={x.xml} trail={x.trail} marks={trailMarks(x.trail)} label={x.flowName} /><TrailLegend open={x.trail.now.length > 0} /></section>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className={`${card} p-5 sm:p-6`}>
           {x.external && <p className="mb-5 rounded-ax-sm border-l-2 border-ax-warning bg-ax-bg px-3 py-2 text-sm">{t("waitingRequester")}</p>}
@@ -123,11 +122,12 @@ function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown>
             <div key={n.id} className="rounded-ax-sm border-l-2 border-ax-info bg-ax-bg px-3 py-2 text-sm"><p className="text-xs text-ax-muted">{[n.by, n.task, n.answer, when(n.at)].filter(Boolean).join(" · ")}</p><p className="mt-1 whitespace-pre-wrap">{n.comment}</p></div>))}</section>}
           {x.record?.change && <section className="mb-5 rounded-ax border border-ax-info/40 bg-ax-info/5 p-4"><h2 className="mb-3 text-sm font-semibold">{t("changeOf")} <Link className="text-ax-accent hover:underline" href={`/forms/records/${x.record.id}`}>#{x.record.number} {x.record.title}</Link></h2>
             {x.record.changes && Object.keys(x.record.changes).length > 0 ? <ChangesView fields={x.fields} changes={x.record.changes} currency={x.currency} /> : <p className="text-sm text-ax-muted">{t("noChanges")}</p>}</section>}
+          {can && x.shared && !x.external && <p className="mb-5 rounded-ax-sm border-l-2 border-ax-warning bg-ax-bg px-3 py-2 text-sm">{t("sharedStep")}</p>}
           {can ? (
             <form noValidate onSubmit={(e) => e.preventDefault()} className="grid gap-5">
               {x.form.length > 0 && <FormFields fields={x.form} value={form.value} set={form.set} errors={form.errors} currency={x.currency} />}
               <label className="grid gap-1.5 text-sm"><span className="font-medium">{tt("comment")}</span><textarea ref={box} className={`${input} min-h-20`} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
-                {x.origin !== "team" && !x.external && !!x.outcomes && <span className="text-xs text-ax-muted">{t("requesterReads")}</span>}</label>
+                {x.origin !== "team" && !x.external && !x.shared && !!x.outcomes && <span className="text-xs text-ax-muted">{t("requesterReads")}</span>}</label>
               <div className="flex flex-wrap gap-2">{(x.outcomes ?? [{ key: "done", label: tt("done") }]).map((o, i) => <button key={o.key} type="button" className={i ? ghostBtn : btn} disabled={busy} onClick={() => finish(o.key, "commentRequired" in o && !!o.commentRequired)}>{o.label}</button>)}</div>
             </form>
           ) : <p className="text-sm text-ax-muted">{tt(x.ownRequest ? "ownRequest" : "notYours")}</p>}

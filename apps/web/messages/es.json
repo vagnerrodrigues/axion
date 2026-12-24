@@ -3169,7 +3169,9 @@
         "commentRequired": "Exige comentario",
         "pathsHint": "Las respuestas aún no llevan a ningún lado. Cree la decisión con un camino para cada una.",
         "createPaths": "Crear los caminos",
-        "notStarter": "Quien lo pidió no puede responder esta etapa"
+        "notStarter": "Quien lo pidió no puede responder esta etapa",
+        "shared": "El cliente puede leer lo que se responda",
+        "sharedHint": "Los campos y el comentario de esta etapa aparecen en el seguimiento si el proceso está abierto a clientes con “Mostrar las respuestas”. Los campos de persona, empresa y registro nunca aparecen."
       },
       "actions": {
         "ticket_update": "Modificar el ticket",
@@ -3516,7 +3518,8 @@
       "noChanges": "Nada cambia respecto a lo vigente.",
       "waitingRequester": "Esta etapa espera a quien solicitó. Si la respuesta llega por otra vía, como el teléfono, usted puede completarla por esa persona.",
       "requesterReads": "Si esta respuesta devuelve la solicitud a quien la hizo, esa persona lee este comentario.",
-      "requester": "quien solicitó"
+      "requester": "quien solicitó",
+      "sharedStep": "Quien hizo la solicitud puede leer lo que complete y comente aquí."
     },
     "insights": {
       "lead": "Cuánto tarda cada proceso y qué etapa retiene más los casos.",
@@ -3701,7 +3704,7 @@
     },
     "access": {
       "title": "Abrir a clientes",
-      "lead": "Personas ajenas al equipo inician este proceso y siguen el avance. Ven el nombre y la descripción del proceso, lo que completaron y los avisos para quien lo inició. Comentarios, responsables y datos de las otras etapas quedan internos; solo el comentario de una devolución se muestra a la persona.",
+      "lead": "Quien es de fuera del equipo inicia este proceso y sigue su avance. Siempre ve el nombre y la descripción del proceso, lo que completó, los avisos para quien lo inició y el motivo cuando algo vuelve para corregir.",
       "portal": "Portal del cliente",
       "portalHint": "Aparece en Servicios para quienes tienen acceso al portal.",
       "link": "Enlace público",
@@ -3716,7 +3719,17 @@
       "messagePlaceholder": "Ej.: Respondemos en 1 día hábil.",
       "saveMessage": "Guardar mensaje",
       "copyLink": "Copiar enlace público",
-      "linkCopied": "Enlace copiado"
+      "linkCopied": "Enlace copiado",
+      "show": "Qué puede seguir el cliente",
+      "never": "Todo empieza desactivado. Nunca aparecen: correos del equipo, instrucciones, reglas de las decisiones, notas del diagrama, reasignaciones, fallos ni lo completado en etapas no marcadas.",
+      "showMap": "Mostrar el mapa",
+      "showMapHint": "El diagrama completo del proceso, con el camino recorrido y dónde está la solicitud. El cliente lee el nombre de todas las etapas, carriles y flechas.",
+      "showPeople": "Mostrar quién atiende",
+      "showPeopleHint": "Nombre de quien respondió y de quien lo tiene ahora. Sin persona definida, aparece el equipo o el rol.",
+      "showAnswers": "Mostrar las respuestas",
+      "showAnswersHint": "La opción elegida en cada etapa. Campos y comentario solo de las etapas marcadas en el diagrama con “El cliente puede leer lo que se responda”.",
+      "shared": "El cliente lee los campos y el comentario de: {list}.",
+      "sharedNone": "Ninguna etapa está marcada, así que el cliente ve solo la opción elegida. Para mostrar campos y comentario, abra el diagrama, elija la etapa, marque “El cliente puede leer lo que se responda” y publique. Vale para las solicitudes hechas después."
     }
   },
   "requests": {
@@ -3749,7 +3762,12 @@
       "finished": "Solicitud concluida",
       "finishedAs": "Concluido: {name}",
       "cancelled": "Solicitud cancelada",
-      "answeredTo": "Usted respondió: {name}"
+      "answeredTo": "Usted respondió: {name}",
+      "answer": "Respuesta: {answer}",
+      "by": "Por {name}",
+      "nowAt": "Ahora en: {name}",
+      "with": "Con {name}",
+      "since": "desde {when}"
     },
     "errors": {
       "generic": "Algo salió mal. Inténtelo de nuevo.",
@@ -3773,6 +3791,12 @@
       "keep": "Guarde esta dirección: con ella sigue el avance y responde si el equipo necesita algo. No la enviamos por correo.",
       "requestTitle": "Nueva solicitud",
       "trackTitle": "Seguir solicitud"
+    },
+    "map": "Dónde está su solicitud",
+    "mapLabel": "Mapa del proceso {name}",
+    "trail": {
+      "done": "Por dónde pasó la solicitud",
+      "now": "Dónde está ahora"
     }
   }
 }

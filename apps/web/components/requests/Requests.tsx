@@ -1,16 +1,17 @@
 "use client";
 
-import { ArrowLeft, Ban, CircleCheck, CircleDot, Inbox, MessageSquareText, Reply, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Ban, CircleCheck, CircleDot, Hourglass, Inbox, MessageSquareText, Reply, type LucideIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { btn, card, Empty, ghostBtn, input } from "@/components/desk/ui";
+import { FlowDiagram, trailMarks, TrailLegend } from "@/components/flow/FlowDiagram";
 import { DataView, FormFields, FormFiles, useForm, type FileStore } from "@/components/flow/form/FormFields";
 import { Pill } from "@/components/itsm/common";
 import { Skeleton } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/desk/api";
 import type { CaseData } from "@/lib/flow";
-import { portalCase, portalRequests, type CaseEvent, type CaseRow, type CaseSource, type CaseStatus, type CaseTask, type CaseView, type RequestForm } from "@/lib/requests";
+import { portalCase, portalRequests, type CaseEvent, type CaseNow, type CaseRow, type CaseSource, type CaseStatus, type CaseTask, type CaseView, type RequestForm } from "@/lib/requests";
 
 export type { CaseRow, OpenProcess } from "@/lib/requests";
 
@@ -118,10 +119,13 @@ export function CaseScreen({ source, banner }: { source: CaseSource; banner?: (c
       {banner?.(c)}
       <header className="mb-6"><p className="text-sm text-ax-muted">{c.process}</p>
         <h1 className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-semibold tracking-tight"><span className="min-w-0 break-words"><span className="text-ax-muted">#{c.number}</span> {c.title}</span><CaseStatusPill s={c.status} /></h1>
-        <p className="mt-1 text-sm text-ax-muted">{t("sentAt", { when: when(c.startedAt) })}{c.current.length > 0 && ` · ${t("now", { list: format.list(c.current) })}`}</p></header>
+        <p className="mt-1 text-sm text-ax-muted">{t("sentAt", { when: when(c.startedAt) })}{c.current.length > 0 && ` · ${t("now", { list: format.list(c.current.map((x) => x.name)) })}`}</p></header>
       {c.tasks.map((x) => <TaskForm key={x.id} x={x} c={c} source={source} onDone={setC} />)}
+      {c.map && <section className="mb-8"><h2 className="mb-3 font-semibold">{t("map")}</h2>
+        <div className={`${card} p-3`}><FlowDiagram xml={c.map.xml} trail={c.map.trail} marks={trailMarks(c.map.trail)} label={t("mapLabel", { name: c.process })} /><TrailLegend requester open={c.map.trail.now.length > 0} /></div></section>}
       <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section><h2 className="mb-3 font-semibold">{t("progress")}</h2><ol className={`${card} p-5`}>{c.events.map((e, i) => <EventItem key={i} e={e} when={when(e.at)} last={i === c.events.length - 1} />)}</ol></section>
+        <section><h2 className="mb-3 font-semibold">{t("progress")}</h2><ol className={`${card} p-5`}>{c.events.map((e, i) => <EventItem key={i} e={e} when={when(e.at)} currency={c.currency} last={i === c.events.length - 1 && !c.current.length} />)}
+          {c.current.map((x, i) => <NowItem key={`${x.name}${x.since}`} x={x} since={when(x.since)} last={i === c.current.length - 1} />)}</ol></section>
         <section><h2 className="mb-3 font-semibold">{t("yourData")}</h2><div className={`${card} p-5`}><DataView fields={c.fields} data={c.data} currency={c.currency} /></div></section>
       </div>
     </FormFiles>
@@ -132,14 +136,27 @@ const EVENT: Record<CaseEvent["kind"], { icon: LucideIcon; tone: string }> = {
   received: { icon: Inbox, tone: "text-ax-info" }, answered: { icon: Reply, tone: "text-ax-success" }, step: { icon: CircleDot, tone: "text-ax-info" }, message: { icon: MessageSquareText, tone: "text-ax-accent" },
   finished: { icon: CircleCheck, tone: "text-ax-success" }, cancelled: { icon: Ban, tone: "text-ax-muted" },
 };
-function EventItem({ e, when, last }: { e: CaseEvent; when: string; last: boolean }) {
+function EventItem({ e, when, currency, last }: { e: CaseEvent; when: string; currency: string; last: boolean }) {
   const t = useTranslations("requests.events");
   const E = EVENT[e.kind];
   return (
     <li className="flex gap-3"><span aria-hidden className="flex flex-col items-center"><E.icon className={`size-[18px] flex-none ${E.tone}`} />{!last && <span className="w-px flex-1 bg-ax-border" />}</span>
       <div className={`min-w-0 flex-1 text-sm ${last ? "" : "pb-5"}`}><p className="break-words font-medium">{e.kind === "message" ? e.title : e.kind === "step" ? t("step", { name: e.name ?? "" }) : e.kind === "finished" && e.name ? t("finishedAs", { name: e.name }) : e.kind === "answered" && e.name ? t("answeredTo", { name: e.name }) : t(e.kind)}</p>
-        {e.body && <p className="mt-1 whitespace-pre-wrap break-words">{e.body}</p>}
-        <time dateTime={e.at} className="text-xs text-ax-muted">{when}</time></div></li>
+        {e.answer && <p className="mt-0.5 break-words">{t("answer", { answer: e.answer })}</p>}
+        {e.body && <p className={`mt-1 whitespace-pre-wrap break-words ${e.kind === "step" ? "border-l-2 border-ax-border pl-3" : ""}`}>{e.body}</p>}
+        {e.fields && <div className="my-2 rounded-ax-sm border border-ax-border bg-ax-bg p-3"><DataView fields={e.fields} data={e.data ?? {}} currency={currency} /></div>}
+        <p className="text-xs text-ax-muted">{e.by && `${t("by", { name: e.by })} · `}<time dateTime={e.at}>{when}</time></p></div></li>
+  );
+}
+/** Etapa da equipe em andamento, no fim da linha do tempo. */
+function NowItem({ x, since, last }: { x: CaseNow; since: string; last: boolean }) {
+  const t = useTranslations("requests.events");
+  const tr = useTranslations("app.roles");
+  const who = x.who ?? (x.role && tr(x.role));
+  return (
+    <li className="flex gap-3"><span aria-hidden className="flex flex-col items-center"><Hourglass className="size-[18px] flex-none text-ax-accent" />{!last && <span className="w-px flex-1 bg-ax-border" />}</span>
+      <div className={`min-w-0 flex-1 text-sm ${last ? "" : "pb-5"}`}><p className="break-words font-medium">{t("nowAt", { name: x.name })}</p>
+        <p className="text-xs text-ax-muted">{who && `${t("with", { name: who })} · `}{t("since", { when: since })}</p></div></li>
   );
 }
 

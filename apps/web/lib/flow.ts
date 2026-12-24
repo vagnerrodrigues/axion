@@ -39,7 +39,7 @@ export interface Trail { done: string[]; now: string[]; nodes: string[]; at: str
 
 /** De onde veio o pedido: a equipe, o portal do cliente ou um link público. */
 export type Origin = "team" | "portal" | "link";
-export interface FlowAccess { portal: boolean; link: boolean; linkKey: string | null; showSteps: boolean; message: string | null; active: boolean; issues: FlowIssue[] }
+export interface FlowAccess { portal: boolean; link: boolean; linkKey: string | null; showSteps: boolean; showMap: boolean; showPeople: boolean; showAnswers: boolean; message: string | null; active: boolean; issues: FlowIssue[]; /** Etapas marcadas para o cliente ler. */ shared: string[] }
 export type WaitKind = "action" | "timer" | "task" | "message" | "approval" | "call";
 /** Onde o caso está: etapa, com quem, desde quando e até quando. */
 export interface Waiting { name: string | null; kind: WaitKind; nodeId: string; since: string; dueAt: string | null; owner: string | null; role: Role | null; external: boolean; /** Número do caso aberto por esta etapa. */ child: number | null }
@@ -78,7 +78,7 @@ export interface FlowTask {
 }
 /** Arquivo de um campo, já enviado. */
 export interface CaseFile { id: string; name: string; size: number }
-export interface TaskDetail extends FlowTask, Collected { record: CaseRecord | null; xml: string; trail: Trail; form: FormField[]; startedAt: string; startedBy: string | null; notes: { id: string; task: string | null; answer: string | null; comment: string; by: string | null; at: string }[] }
+export interface TaskDetail extends FlowTask, Collected { record: CaseRecord | null; xml: string; trail: Trail; form: FormField[]; /** Quem pediu pode ler os campos e o comentário. */ shared: boolean; startedAt: string; startedBy: string | null; notes: { id: string; task: string | null; answer: string | null; comment: string; by: string | null; at: string }[] }
 
 /** Tempos em segundos corridos; `share` é a parte do tempo total do processo gasta na etapa. */
 export interface StepStat { nodeId: string; name: string | null; kind: WaitKind; open: number; late: number; oldest: string | null; done: number; doneLate: number; avg: number | null; p90: number | null; share: number }

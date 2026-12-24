@@ -3169,7 +3169,9 @@
         "commentRequired": "Exige comentário",
         "pathsHint": "Cada resposta ainda não leva a lugar nenhum. Crie a decisão com um caminho para cada uma.",
         "createPaths": "Criar os caminhos",
-        "notStarter": "Quem pediu não pode responder esta etapa"
+        "notStarter": "Quem pediu não pode responder esta etapa",
+        "shared": "O cliente pode ler o que for respondido",
+        "sharedHint": "Campos e comentário desta etapa aparecem no acompanhamento, se o processo estiver aberto para clientes com “Mostrar as respostas”. Campos de pessoa, empresa e cadastro nunca aparecem."
       },
       "actions": {
         "ticket_update": "Alterar o chamado",
@@ -3516,7 +3518,8 @@
       "noChanges": "Nada muda em relação ao que vale hoje.",
       "waitingRequester": "Esta etapa espera quem pediu. Se a resposta chegar por outro caminho, como telefone, você pode preencher por essa pessoa.",
       "requesterReads": "Se esta resposta devolver o pedido a quem pediu, a pessoa lê este comentário.",
-      "requester": "quem pediu"
+      "requester": "quem pediu",
+      "sharedStep": "Quem pediu pode ler o que você preencher e comentar aqui."
     },
     "insights": {
       "lead": "Quanto tempo cada processo leva e qual etapa mais segura os casos.",
@@ -3701,7 +3704,7 @@
     },
     "access": {
       "title": "Abrir para clientes",
-      "lead": "Quem é de fora da equipe inicia este processo e acompanha o andamento. Vê o nome e a descrição do processo, o que preencheu e os avisos para quem iniciou. Comentários, responsáveis e dados das outras etapas ficam internos; só o comentário de uma devolução aparece para a pessoa.",
+      "lead": "Quem é de fora da equipe inicia este processo e acompanha o andamento. Sempre vê o nome e a descrição do processo, o que preencheu, os avisos para quem iniciou e o motivo quando algo volta para corrigir.",
       "portal": "Portal do cliente",
       "portalHint": "Aparece em Serviços para quem tem acesso ao portal.",
       "link": "Link público",
@@ -3716,7 +3719,17 @@
       "messagePlaceholder": "Ex.: Respondemos em até 1 dia útil.",
       "saveMessage": "Salvar recado",
       "copyLink": "Copiar link público",
-      "linkCopied": "Link copiado"
+      "linkCopied": "Link copiado",
+      "show": "O que o cliente acompanha",
+      "never": "Tudo começa desligado. Nunca aparecem: e-mail da equipe, instruções, regras das decisões, anotações do desenho, repasses, falhas e o que foi preenchido em etapas não marcadas.",
+      "showMap": "Mostrar o mapa",
+      "showMapHint": "O desenho inteiro do processo, com o caminho feito e onde o pedido está. O cliente lê o nome de todas as etapas, raias e setas.",
+      "showPeople": "Mostrar quem cuida",
+      "showPeopleHint": "Nome de quem respondeu e com quem está agora. Sem pessoa definida, aparece a equipe ou a função.",
+      "showAnswers": "Mostrar as respostas",
+      "showAnswersHint": "A opção escolhida em cada etapa. Campos e comentário só das etapas marcadas no desenho com “O cliente pode ler o que for respondido”.",
+      "shared": "O cliente lê os campos e o comentário de: {list}.",
+      "sharedNone": "Nenhuma etapa está marcada, então o cliente vê só a opção escolhida. Para mostrar campos e comentário, abra o desenho, escolha a etapa, marque “O cliente pode ler o que for respondido” e publique. Vale para os pedidos feitos depois disso."
     }
   },
   "requests": {
@@ -3749,7 +3762,12 @@
       "finished": "Pedido concluído",
       "finishedAs": "Concluído: {name}",
       "cancelled": "Pedido cancelado",
-      "answeredTo": "Você respondeu: {name}"
+      "answeredTo": "Você respondeu: {name}",
+      "answer": "Resposta: {answer}",
+      "by": "Por {name}",
+      "nowAt": "Agora em: {name}",
+      "with": "Com {name}",
+      "since": "desde {when}"
     },
     "errors": {
       "generic": "Não deu certo. Tente de novo.",
@@ -3773,6 +3791,12 @@
       "keep": "Guarde este endereço: é por ele que você acompanha o andamento e responde, se a equipe precisar de algo. Não enviamos por e-mail.",
       "requestTitle": "Novo pedido",
       "trackTitle": "Acompanhar pedido"
+    },
+    "map": "Onde está o seu pedido",
+    "mapLabel": "Mapa do processo {name}",
+    "trail": {
+      "done": "Por onde o pedido já passou",
+      "now": "Onde ele está agora"
     }
   }
 }

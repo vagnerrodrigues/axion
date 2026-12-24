@@ -100,6 +100,8 @@ export const taskSchema = z.strictObject({
   library: libraryRef,
   /** Quem iniciou o caso não pode decidir esta etapa (separação de funções). */
   notStarter: z.boolean().optional(),
+  /** Processo aberto para fora: quem pediu pode ler os campos e o comentário desta etapa. */
+  shared: z.boolean().optional(),
   /** SLA da etapa, em ISO 8601 (PT4H). */
   dueIn: z.string().optional(),
   /** Conta o SLA da etapa só no horário de atendimento da política do chamado. */
@@ -151,6 +153,9 @@ export const requesterNodes = (model: ProcessModel) => Object.values(model.nodes
 export function checkExternal(model: ProcessModel): FlowIssue[] {
   return requesterNodes(model).flatMap((n) => formOf(n).filter((f) => INTERNAL_FIELDS.includes(f.type)).map((f) => ({ code: "external_field", nodeId: n.id, detail: f.label })));
 }
+
+/** Campos de uma etapa que podem ser lidos por quem pediu: nenhum, se ela não foi marcada; nunca os de dado interno. */
+export const sharedFields = (node: FlowNode | undefined) => (node?.config?.shared ? formOf(node).filter((f) => f.type !== "info" && !INTERNAL_FIELDS.includes(f.type)) : []);
 
 /** Mensagens que um evento intermediário pode esperar, sempre do chamado da execução. */
 export const MESSAGES = ["customer.replied", "ticket.resolved", "ticket.status_changed", "ticket.updated"] as const;
