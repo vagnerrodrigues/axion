@@ -156,7 +156,7 @@ retomar: admin e gestor.
 | Método | Rota | O quê |
 |---|---|---|
 | GET | /v1/flows/templates?locale=&kind= | Modelos prontos com o XML no idioma pedido |
-| GET / POST | /v1/flows | Lista com contagem de execuções; `?kind=process\|automation` filtra / cria de `template` ou `xml` (com `kind`) |
+| GET / POST | /v1/flows | Lista com contagem de execuções; `?kind=process\|automation` filtra / cria de `template`, de `xml` (com `kind`) ou de `formId` (processo que começa por um formulário publicado) |
 | GET / PATCH / DELETE | /v1/flows/:id | Detalhe com versões e problemas / salva rascunho (`rev` obrigatório, 409 `version_conflict`) / arquiva |
 | POST | /v1/flows/validate | `{ xml, kind }` → `{ issues: [{ code, nodeId, detail }] }` |
 | POST | /v1/flows/:id/publish | `{ rev }`. Congela a versão e liga. 422 `flow_invalid` com `issues` |
@@ -211,6 +211,38 @@ Eventos que um destino pode assinar: `ticket.created`, `ticket.status_changed`, 
 `POST /v1/hooks/<token>`, público, com um objeto JSON de até 64 KB. Os campos ficam em `event.body` no fluxo. Resposta:
 `{ started, instanceId?, reason? }`, com `reason` = `condition`, `already_running` ou `duplicate` (mesma `Idempotency-Key`).
 Erros: 404 `unknown_hook`, 409 `flow_not_active`, 413 `body_too_large`, 422 `ticket_not_found` ou `flow_error`.
+
+### Pedidos de fora: portal e link público (migração 0027, ADR-026)
+Gestão, com o processo publicado:
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET / PUT | /v1/flows/:id/access | `{ portal, link, showSteps, message }`; a resposta traz `linkKey`, `active` e `issues`. 422 `flow_invalid` se um campo mostrar dado interno |
+| POST | /v1/flows/:id/access/rotate | Troca o endereço público; o antigo para na hora. 409 `link_off` |
+| POST | /v1/flows/instances/:id/tracking | Novo endereço de acompanhamento de um pedido feito pelo link → `{ token }`, mostrado uma vez. Também a coordenação |
+
+Portal (papel `requester`, com sessão):
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET | /v1/portal/processes · /:id | Processos abertos ao portal / formulário de um |
+| POST | /v1/portal/processes/:id/start | `{ data }` → `{ id, number }` |
+| GET | /v1/portal/cases · /:id | Os pedidos da própria pessoa / andamento |
+| POST | /v1/portal/cases/:id/tasks/:task | `{ outcome?, comment?, data? }`: responde a etapa que voltou |
+| POST / GET | /v1/portal/files?name= · /v1/portal/cases/:id/files/:file | Envia (15 MB) / baixa |
+
+Público, sem sessão. O endereço é a credencial:
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET / POST | /v1/public/requests/:key | Formulário / `{ name, email, company?, data }` → `{ token, number }` |
+| POST | /v1/public/requests/:key/files?name= | Arquivo de até 10 MB |
+| GET | /v1/public/track/:token | Andamento |
+| POST | /v1/public/track/:token/tasks/:task | Responde a etapa que voltou |
+| POST / GET | /v1/public/track/:token/files · /files/:file | Envia / baixa |
+
+Limites: `PUBLIC_RATE_LIMIT_PER_MIN` por IP, 300 pedidos por dia por processo e 1 GB por dia de arquivos anônimos por
+organização (429 `daily_limit`). Erros: 404 `unknown_link`, 409 `flow_not_active`, 409 `already_done`, 422 `form_invalid`.
 
 ## Tokens de API (migração 0023, ADR-021)
 

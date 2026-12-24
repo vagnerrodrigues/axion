@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseDuration } from "./duration.js";
 import { evaluate } from "./expression.js";
-import { checkForms, formOf, formSchema } from "./form.js";
+import { checkForms, formOf, formSchema, type FieldType } from "./form.js";
 import type { FlowIssue } from "./parse.js";
 import type { FlowNode, ProcessModel } from "./model.js";
 
@@ -113,6 +113,17 @@ export type TaskConfig = z.output<typeof taskSchema>;
 export function ownerOf(model: ProcessModel, node: FlowNode): string | undefined {
   const a = node.config?.assignee as string | undefined;
   return a === "lane" ? (model.lanes[node.lane ?? ""]?.config?.assignee as string | undefined) : a;
+}
+
+/** Campos que listam dados internos (equipe, empresas, cadastros): quem é de fora não pode escolher neles. */
+export const INTERNAL_FIELDS: readonly FieldType[] = ["person", "client", "record"];
+
+/** Etapas que quem pediu preenche: o início e as tarefas de "quem iniciou". */
+export const requesterNodes = (model: ProcessModel) => Object.values(model.nodes).filter((n) => n.id === model.startId || (n.type === "userTask" && ownerOf(model, n) === "starter"));
+
+/** Processo aberto para fora (portal ou link): nenhuma etapa do solicitante pode pedir dado interno. */
+export function checkExternal(model: ProcessModel): FlowIssue[] {
+  return requesterNodes(model).flatMap((n) => formOf(n).filter((f) => INTERNAL_FIELDS.includes(f.type)).map((f) => ({ code: "external_field", nodeId: n.id, detail: f.label })));
 }
 
 /** Mensagens que um evento intermediário pode esperar, sempre do chamado da execução. */

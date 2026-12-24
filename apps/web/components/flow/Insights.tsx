@@ -84,7 +84,7 @@ function OneProcess({ id, days }: { id: string; days: Period }) {
         <section><h3 className="mb-3 font-semibold">{t("steps")}</h3>{steps.length ? <StepTable steps={steps} hot={hot} /> : <Empty>{t("noData")}</Empty>}</section>
         <section><h3 className="mb-3 font-semibold">{t("owners")}</h3>
           {!p.owners.length ? <Empty>{t("noOwners")}</Empty> : <ul className={`${card} divide-y divide-ax-border`}>{p.owners.map((o, i) => (
-            <li key={i} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div className="min-w-0"><p className="truncate font-medium">{o.name ? (o.team ? t("team", { name: o.name }) : o.name) : o.role ? t("anyone", { role: tr(o.role) }) : "—"}</p>
+            <li key={i} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div className="min-w-0"><p className="truncate font-medium">{o.external ? t("requester") : o.name ? (o.team ? t("team", { name: o.name }) : o.name) : o.role ? t("anyone", { role: tr(o.role) }) : "—"}</p>
               <p className="text-xs text-ax-muted">{t("oldest", { when: format.relativeTime(new Date(o.oldest), now) })}</p></div>
               <p className="flex-none text-right tabular-nums"><span className="font-semibold">{t("tasksN", { n: o.open })}</span>{o.late > 0 && <span className="block text-xs text-ax-danger">{t("lateN", { n: o.late })}</span>}</p></li>))}</ul>}
         </section>

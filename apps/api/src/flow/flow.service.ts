@@ -4,11 +4,11 @@ import { and, asc, desc, eq, ilike, inArray, isNull, lt, ne, or, sql, type SQL }
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
-  BpmnValidationError, checkFlow, checkRecordSave, FLOW_KINDS, FLOW_LOCALES, flowReferences, formOf, ownerSchema, listTemplates, mergeForm, parseBpmn, processFields, render, TEMPLATE_KEYS, templateXml, validateForm,
+  BpmnValidationError, checkFlow, checkRecordSave, FLOW_KINDS, FLOW_LOCALES, flowReferences, requesterNodes, formOf, ownerSchema, listTemplates, mergeForm, checkExternal, parseBpmn, processFields, render, TEMPLATE_KEYS, templateXml, processXml, validateForm,
   type FieldError, type FlowIssue, type FlowKind, type FlowLocale, type FormField, type FormSpec, type InstanceState, type TaskConfig, type Variables,
 } from "@axion/flow";
 import {
-  aiApprovals, clientOrgs, flowFiles, flowInstances, flowJobs, flows, flowSteps, flowVersions, formRecords, forms, formVersions, identities, memberships, serviceCategories, teams, tenants, tickets, webhookEndpoints, type Db, type Tx,
+  aiApprovals, clientOrgs, flowAccess, flowFiles, flowInstances, flowJobs, flows, flowSteps, flowVersions, formRecords, forms, formVersions, identities, memberships, serviceCategories, teams, tenants, tickets, webhookEndpoints, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { notFound } from "../common/errors.js";
@@ -17,7 +17,7 @@ import { InjectDb } from "../db/db.module.js";
 import { AttachmentStore } from "../desk/attachment-store.js";
 import { ItsmBase } from "../itsm/itsm.base.js";
 import { requireModule } from "../platform/modules.js";
-import { FlowRuntime } from "./flow.runtime.js";
+import { FlowRuntime, REQUESTER_OWNER, type Requester } from "./flow.runtime.js";
 import { canSeeRecord, recordChanges } from "./records.js";
 
 const xml = z.string().min(1).max(500_000);
@@ -26,6 +26,8 @@ export const createFlowSchema = z.object({
   template: z.enum(TEMPLATE_KEYS).optional(), locale: z.enum(FLOW_LOCALES).default("pt-BR"), xml: xml.optional(),
   /** Só com `xml`: o modelo já sabe o seu tipo. */
   kind: z.enum(FLOW_KINDS).default("automation"),
+  /** Processo novo que começa por este formulário da biblioteca. */
+  formId: z.uuid().optional(),
 });
 export const updateFlowSchema = z.object({
   rev: z.number().int().positive(), name: z.string().trim().min(1).max(160).optional(), description: z.string().trim().max(2000).nullable().optional(), xml: xml.optional(),
@@ -99,12 +101,18 @@ export class FlowService extends ItsmBase {
       const versions = await tx.select({ id: flowVersions.id, version: flowVersions.version, publishedAt: flowVersions.publishedAt, publishedBy: identities.name })
         .from(flowVersions).leftJoin(identities, eq(identities.id, flowVersions.publishedBy)).where(eq(flowVersions.flowId, id)).orderBy(desc(flowVersions.version)).limit(100);
       const { activeXml, ...flow } = f;
-      return { ...flow, hasUnpublishedChanges: activeXml !== f.draftXml, versions, issues: await this.issues(tx, f.draftXml, f.kind) };
+      return { ...flow, hasUnpublishedChanges: activeXml !== f.draftXml, versions, issues: await this.issues(tx, f.draftXml, f.kind, f.id) };
     });
   }
 
   create(ctx: TenantCtx, input: CreateFlow) {
     return this.on(ctx, async (tx) => {
+      if (input.formId) {
+        const [f] = await tx.select({ name: forms.name, version: formVersions.version, spec: formVersions.spec }).from(forms).innerJoin(formVersions, eq(formVersions.id, forms.activeVersionId))
+          .where(and(eq(forms.id, input.formId), eq(forms.status, "active"))).limit(1);
+        if (!f) throw notFound("form");
+        input = { ...input, name: input.name ?? f.name, kind: "process", xml: processXml({ name: f.name, formId: input.formId, version: f.version, fields: (f.spec as FormSpec).fields, locale: input.locale }) };
+      }
       const template = input.template ?? (input.kind === "process" ? "process_blank" : "blank");
       const t = listTemplates(input.locale).find((x) => x.key === template)!;
       const blank = template === "blank" || template === "process_blank";
@@ -112,7 +120,7 @@ export class FlowService extends ItsmBase {
         tenantId: ctx.tenantId, name: input.name ?? t.name, description: input.description ?? (input.xml || blank ? null : t.description), kind: input.xml ? input.kind : t.kind,
         draftXml: input.xml ?? templateXml(template, input.locale), templateKey: input.xml ? null : template, createdBy: ctx.identityId, updatedBy: ctx.identityId,
       }).returning({ id: flows.id, name: flows.name, rev: flows.rev, status: flows.status });
-      await this.log(tx, ctx, "flow.created", "flow", row!.id, { name: row!.name, template: input.xml ? undefined : template });
+      await this.log(tx, ctx, "flow.created", "flow", row!.id, { name: row!.name, template: input.xml ? undefined : template, formId: input.formId });
       return row!;
     });
   }
@@ -132,15 +140,15 @@ export class FlowService extends ItsmBase {
       const [row] = await tx.update(flows).set({ name: input.name, description: input.description, draftXml: input.xml, rev: f.rev + 1, updatedBy: ctx.identityId })
         .where(eq(flows.id, id)).returning({ id: flows.id, name: flows.name, rev: flows.rev, updatedAt: flows.updatedAt });
       await this.log(tx, ctx, "flow.updated", "flow", id, { fields: Object.keys(input).filter((k) => k !== "rev") });
-      return { ...row!, issues: await this.issues(tx, input.xml ?? f.draftXml, f.kind) };
+      return { ...row!, issues: await this.issues(tx, input.xml ?? f.draftXml, f.kind, id) };
     });
   }
 
   validate(ctx: TenantCtx, source: string, kind?: FlowKind) { return this.on(ctx, async (tx) => ({ issues: await this.issues(tx, source, kind) })); }
 
-  private async issues(tx: Tx, source: string, kind?: FlowKind): Promise<FlowIssue[]> { return (await this.inspect(tx, source, kind)).issues; }
+  private async issues(tx: Tx, source: string, kind?: FlowKind, flowId?: string): Promise<FlowIssue[]> { return (await this.inspect(tx, source, kind, flowId)).issues; }
 
-  private async inspect(tx: Tx, source: string, kind?: FlowKind) {
+  private async inspect(tx: Tx, source: string, kind?: FlowKind, flowId?: string) {
     let model;
     try { model = parseBpmn(source); } catch (e) {
       if (e instanceof BpmnValidationError) return { issues: e.issues, trigger: null };
@@ -152,6 +160,8 @@ export class FlowService extends ItsmBase {
       const [v] = await tx.select({ spec: formVersions.spec }).from(forms).innerJoin(formVersions, eq(formVersions.id, forms.activeVersionId)).where(and(eq(forms.id, String(n.config!.formId)), eq(forms.status, "active"))).limit(1);
       if (v) r.issues.push(...checkRecordSave(model, n.id, (v.spec as FormSpec).fields));
     }
+    const [open] = flowId ? await tx.select({ id: flowAccess.flowId }).from(flowAccess).where(and(eq(flowAccess.flowId, flowId), or(flowAccess.portal, flowAccess.link))).limit(1) : [];
+    if (open) r.issues.push(...checkExternal(model));
     return { issues: [...r.issues, ...(await this.missing(tx, flowReferences(model)))], trigger: r.trigger };
   }
 
@@ -180,7 +190,7 @@ export class FlowService extends ItsmBase {
 
   private async release(tx: Tx, ctx: TenantCtx, f: typeof flows.$inferSelect) {
     const id = f.id;
-    const { issues, trigger } = await this.inspect(tx, f.draftXml, f.kind);
+    const { issues, trigger } = await this.inspect(tx, f.draftXml, f.kind, id);
     if (issues.length || !trigger) throw new UnprocessableEntityException({ code: "flow_invalid", issues });
     const [{ n }] = await tx.select({ n: sql<number>`coalesce(max(${flowVersions.version}), 0)::int + 1` }).from(flowVersions).where(eq(flowVersions.flowId, id)) as [{ n: number }];
     const [v] = await tx.insert(flowVersions).values({ tenantId: ctx.tenantId, flowId: id, version: n, xml: f.draftXml, triggerType: trigger.type, triggerConfig: trigger.config, publishedBy: ctx.identityId }).returning({ id: flowVersions.id });
@@ -245,7 +255,7 @@ export class FlowService extends ItsmBase {
   }
 
   // ---------- Processo: iniciar por formulário ----------
-  private async startable(tx: Tx, id: string) {
+  async startable(tx: Tx, id: string) {
     const [f] = await tx.select().from(flows).where(eq(flows.id, id)).limit(1);
     if (!f || f.status === "archived" || f.kind !== "process") throw notFound("flow");
     if (f.status !== "active") throw new ConflictException({ code: "flow_not_active" });
@@ -262,16 +272,16 @@ export class FlowService extends ItsmBase {
 
   start(ctx: TenantCtx, id: string, input: Record<string, unknown>) { return this.on(ctx, (tx) => this.startIn(tx, ctx, id, input)); }
 
-  /** `record`: registro que o caso propõe mudar; `check` roda com os dados conferidos, antes de abrir o caso. */
-  async startIn(tx: Tx, ctx: TenantCtx, id: string, input: Record<string, unknown>, o: { record?: { id: string; data: Record<string, unknown> }; check?: (data: Record<string, unknown>) => Promise<unknown> } = {}) {
+  /** `from`: quem pediu, quando não é da equipe. `record`: registro que o caso propõe mudar; `check` roda com os dados conferidos, antes de abrir o caso. */
+  async startIn(tx: Tx, ctx: TenantCtx, id: string, input: Record<string, unknown>, o: { from?: Requester; record?: { id: string; data: Record<string, unknown> }; check?: (data: Record<string, unknown>) => Promise<unknown> } = {}) {
     const { f, start } = await this.startable(tx, id);
     const form = formOf(start);
-    const { data, files } = await this.readForm(tx, ctx, form, input, { recordId: o.record?.id, keep: o.record?.data });
+    const { data, files } = await this.readForm(tx, ctx, form, input, { recordId: o.record?.id, keep: o.record?.data, flowId: f.id });
     await o.check?.(data);
-    const [me] = await tx.select({ id: identities.id, name: identities.name }).from(identities).where(eq(identities.id, ctx.identityId)).limit(1);
-    const vars: Variables = { event: { type: "form.submitted" }, starter: me, ...mergeForm({}, form, data) };
+    const [me] = o.from ? [{ name: o.from.name, email: o.from.email, company: o.from.company ?? null }] : await tx.select({ id: identities.id, name: identities.name }).from(identities).where(eq(identities.id, ctx.identityId)).limit(1);
+    const vars: Variables = { event: { type: "form.submitted", origin: o.from?.origin ?? "team" }, starter: me, ...mergeForm({}, form, data) };
     const title = render(String(start.config?.title ?? ""), vars).trim().slice(0, 300) || f.name;
-    const instanceId = (await this.runtime.start(tx, ctx.tenantId, f, f.activeVersionId!, { title, triggerType: "form.submitted", startedBy: ctx.identityId, ip: ctx.ip, vars, recordId: o.record?.id }));
+    const instanceId = (await this.runtime.start(tx, ctx.tenantId, f, f.activeVersionId!, { title, triggerType: "form.submitted", startedBy: ctx.identityId || undefined, ip: ctx.ip, vars, recordId: o.record?.id, from: o.from }));
     if (!instanceId) throw new ConflictException({ code: "change_pending" });
     await this.keepFiles(tx, files, instanceId);
     const [i] = await tx.select({ number: flowInstances.number }).from(flowInstances).where(eq(flowInstances.id, instanceId)).limit(1);
@@ -280,7 +290,7 @@ export class FlowService extends ItsmBase {
 
   /** Confere o preenchimento e troca pessoa, empresa e arquivo pelo registro com nome: o caso guarda o nome da época. */
   async readForm(tx: Tx, ctx: TenantCtx, form: FormField[], input: Record<string, unknown>,
-    o: { required?: boolean; instanceId?: string; recordId?: string | null; /** Valores atuais: quem saiu da equipe continua valendo onde já estava. */ keep?: Record<string, unknown> } = {}) {
+    o: { required?: boolean; /** Processo do formulário: sem conta, só vale arquivo enviado nele. */ flowId?: string; instanceId?: string; recordId?: string | null; /** Valores atuais: quem saiu da equipe continua valendo onde já estava. */ keep?: Record<string, unknown> } = {}) {
     const { data, errors } = validateForm(form, input, { required: o.required });
     const pick = (type: "person" | "client" | "record") => form.filter((x) => x.type === type && data[x.key]);
     const names = new Map<string, string>();
@@ -305,8 +315,9 @@ export class FlowService extends ItsmBase {
     // Só entra arquivo que esta pessoa acabou de enviar ou que já é deste caso.
     const wanted = form.filter((x) => x.type === "file").map((x) => [x.key, (data[x.key] ?? []) as string[]] as const);
     const files = wanted.flatMap(([, ids]) => ids);
+    const fresh = and(isNull(flowFiles.instanceId), isNull(flowFiles.recordId), ctx.identityId ? eq(flowFiles.uploadedBy, ctx.identityId) : and(isNull(flowFiles.uploadedBy), o.flowId ? eq(flowFiles.flowId, o.flowId) : sql`false`));
     const known = new Map((files.length ? await tx.select({ id: flowFiles.id, name: flowFiles.fileName, size: flowFiles.sizeBytes }).from(flowFiles)
-      .where(and(inArray(flowFiles.id, files), or(and(isNull(flowFiles.instanceId), isNull(flowFiles.recordId), eq(flowFiles.uploadedBy, ctx.identityId)), o.instanceId ? eq(flowFiles.instanceId, o.instanceId) : undefined, o.recordId ? eq(flowFiles.recordId, o.recordId) : undefined))) : []).map((x) => [x.id, x]));
+      .where(and(inArray(flowFiles.id, files), or(fresh, o.instanceId ? eq(flowFiles.instanceId, o.instanceId) : undefined, o.recordId ? eq(flowFiles.recordId, o.recordId) : undefined))) : []).map((x) => [x.id, x]));
     for (const [key, ids] of wanted) if (ids.every((x) => known.has(x))) out[key] = ids.map((x) => known.get(x)); else missing.push({ field: key, code: "invalid" });
     if (errors.length || missing.length) throw new UnprocessableEntityException({ code: "form_invalid", errors: [...errors, ...missing].slice(0, 100) });
     return { data: out, files };
@@ -355,14 +366,14 @@ export class FlowService extends ItsmBase {
       if (f.q) {
         const number = /^#?(\d{1,9})$/.exec(f.q)?.[1];
         const like = `%${f.q.replace(/[\\%_]/g, "\\$&")}%`;
-        w.push(or(number ? eq(flowInstances.number, Number(number)) : undefined, ilike(flowInstances.title, like), ilike(identities.name, like)));
+        w.push(or(number ? eq(flowInstances.number, Number(number)) : undefined, ilike(flowInstances.title, like), ilike(identities.name, like), ilike(flowInstances.requesterName, like), ilike(flowInstances.requesterCompany, like)));
       }
       if (f.before) w.push(lt(flowInstances.id, f.before));
       const items = await tx.select({
-        id: flowInstances.id, kind: flows.kind, number: flowInstances.number, title: flowInstances.title, startedBy: identities.name, flowId: flowInstances.flowId, flowName: flows.name, version: flowVersions.version, status: flowInstances.status, triggerType: flowInstances.triggerType,
+        id: flowInstances.id, kind: flows.kind, number: flowInstances.number, title: flowInstances.title, startedBy: sql<string | null>`coalesce(${flowInstances.requesterName}, ${identities.name})`, origin: flowInstances.origin, requesterCompany: flowInstances.requesterCompany, flowId: flowInstances.flowId, flowName: flows.name, version: flowVersions.version, status: flowInstances.status, triggerType: flowInstances.triggerType,
         ticketId: flowInstances.ticketId, ticketNumber: tickets.number, ticketSubject: tickets.subject, error: flowInstances.error, startedAt: flowInstances.startedAt, finishedAt: flowInstances.finishedAt,
-        waitingOn: sql<{ name: string | null; kind: string; nodeId: string; since: string; dueAt: string | null; owner: string | null; role: Role | null }[] | null>`(SELECT jsonb_agg(jsonb_build_object('name', j.node_name, 'kind', j.kind, 'nodeId', j.node_id,
-            'since', j.created_at, 'dueAt', j.due_at, 'owner', coalesce(p.name, g.name), 'role', j.assignee_role) ORDER BY j.id)
+        waitingOn: sql<{ name: string | null; kind: string; nodeId: string; since: string; dueAt: string | null; owner: string | null; role: Role | null; external: boolean }[] | null>`(SELECT jsonb_agg(jsonb_build_object('name', j.node_name, 'kind', j.kind, 'nodeId', j.node_id,
+            'since', j.created_at, 'dueAt', j.due_at, 'owner', coalesce(p.name, g.name), 'role', j.assignee_role, 'external', j.external) ORDER BY j.id)
           FROM flow_jobs j LEFT JOIN identities p ON p.id = j.assignee_id LEFT JOIN teams g ON g.tenant_id = j.tenant_id AND g.id = j.assignee_team_id
           WHERE j.tenant_id = flow_instances.tenant_id AND j.instance_id = flow_instances.id AND j.status IN ('queued', 'running', 'waiting', 'failed'))`,
       }).from(flowInstances).innerJoin(flows, eq(flows.id, flowInstances.flowId)).innerJoin(flowVersions, eq(flowVersions.id, flowInstances.versionId))
@@ -376,7 +387,7 @@ export class FlowService extends ItsmBase {
       const starter = alias(identities, "starter");
       const [i] = await tx.select({
         id: flowInstances.id, kind: flows.kind, number: flowInstances.number, title: flowInstances.title, versionId: flowInstances.versionId, flowId: flowInstances.flowId, flowName: flows.name, version: flowVersions.version, xml: flowVersions.xml, status: flowInstances.status, triggerType: flowInstances.triggerType,
-        ticketId: flowInstances.ticketId, ticketNumber: tickets.number, ticketSubject: tickets.subject, startedBy: starter.name, error: flowInstances.error, startedAt: flowInstances.startedAt,
+        ticketId: flowInstances.ticketId, ticketNumber: tickets.number, ticketSubject: tickets.subject, startedBy: sql<string | null>`coalesce(${flowInstances.requesterName}, ${starter.name})`, origin: flowInstances.origin, requesterEmail: flowInstances.requesterEmail, requesterCompany: flowInstances.requesterCompany, error: flowInstances.error, startedAt: flowInstances.startedAt,
         finishedAt: flowInstances.finishedAt, state: flowInstances.state, recordId: flowInstances.recordId,
       }).from(flowInstances).innerJoin(flows, eq(flows.id, flowInstances.flowId)).innerJoin(flowVersions, eq(flowVersions.id, flowInstances.versionId))
         .leftJoin(tickets, eq(tickets.id, flowInstances.ticketId)).leftJoin(starter, eq(starter.id, flowInstances.startedBy)).where(and(eq(flowInstances.id, id), this.visible(ctx))).limit(1);
@@ -384,7 +395,7 @@ export class FlowService extends ItsmBase {
       const steps = await tx.select({ id: flowSteps.id, nodeId: flowSteps.nodeId, nodeName: flowSteps.nodeName, nodeType: flowSteps.nodeType, event: flowSteps.event, detail: flowSteps.detail, actorName: identities.name, createdAt: flowSteps.createdAt })
         .from(flowSteps).leftJoin(identities, eq(identities.id, flowSteps.actorId)).where(eq(flowSteps.instanceId, id)).orderBy(asc(flowSteps.seq)).limit(2000);
       const jobs = await tx.select({ id: flowJobs.id, nodeId: flowJobs.nodeId, nodeName: flowJobs.nodeName, kind: flowJobs.kind, taskType: flowJobs.taskType, status: flowJobs.status, attempts: flowJobs.attempts,
-        runAfter: flowJobs.runAfter, dueAt: flowJobs.dueAt, overdueAt: flowJobs.overdueAt, assigneeRole: flowJobs.assigneeRole, assigneeName: sql<string | null>`coalesce(${identities.name}, ${teams.name})`, messageName: flowJobs.messageName, approvalId: flowJobs.approvalId, error: flowJobs.error, createdAt: flowJobs.createdAt })
+        runAfter: flowJobs.runAfter, dueAt: flowJobs.dueAt, overdueAt: flowJobs.overdueAt, assigneeRole: flowJobs.assigneeRole, external: flowJobs.external, assigneeName: sql<string | null>`coalesce(${identities.name}, ${teams.name})`, messageName: flowJobs.messageName, approvalId: flowJobs.approvalId, error: flowJobs.error, createdAt: flowJobs.createdAt })
         .from(flowJobs).leftJoin(identities, eq(identities.id, flowJobs.assigneeId)).leftJoin(teams, eq(teams.id, flowJobs.assigneeTeamId)).where(and(eq(flowJobs.instanceId, id), inArray(flowJobs.status, ["queued", "running", "waiting", "failed"]))).orderBy(asc(flowJobs.id));
       const { state, versionId, ...rest } = i;
       const vars = (state as InstanceState).variables;
@@ -454,7 +465,7 @@ export class FlowService extends ItsmBase {
     return or(eq(flowJobs.assigneeId, ctx.identityId), and(isNull(flowJobs.assigneeId), inArray(flowJobs.assigneeRole, [...roles])),
       sql`EXISTS (SELECT 1 FROM team_members tm WHERE tm.tenant_id = ${flowJobs.tenantId} AND tm.team_id = ${flowJobs.assigneeTeamId} AND tm.identity_id = ${ctx.identityId})`,
       // Pessoa ou equipe apagada do cadastro: alguém precisa ver.
-      MANAGERS.includes(ctx.role) ? and(isNull(flowJobs.assigneeId), isNull(flowJobs.assigneeRole), isNull(flowJobs.assigneeTeamId)) : undefined)!;
+      MANAGERS.includes(ctx.role) ? and(isNull(flowJobs.assigneeId), isNull(flowJobs.assigneeRole), isNull(flowJobs.assigneeTeamId), eq(flowJobs.external, false)) : undefined)!;
   }
 
   tasks(ctx: TenantCtx, f: TasksFilter) { return this.on(ctx, (tx) => this.taskRows(tx, ctx, f)); }
@@ -464,7 +475,7 @@ export class FlowService extends ItsmBase {
     return this.on(ctx, async (tx) => {
       const [t] = await this.taskRows(tx, ctx, { scope: "all", id });
       if (!t) throw notFound("flow_task");
-      const [i] = await tx.select({ id: flowInstances.id, status: flowInstances.status, recordId: flowInstances.recordId, versionId: flowInstances.versionId, state: flowInstances.state, startedAt: flowInstances.startedAt, startedBy: identities.name }).from(flowInstances)
+      const [i] = await tx.select({ id: flowInstances.id, status: flowInstances.status, recordId: flowInstances.recordId, versionId: flowInstances.versionId, state: flowInstances.state, startedAt: flowInstances.startedAt, startedBy: sql<string | null>`coalesce(${flowInstances.requesterName}, ${identities.name})` }).from(flowInstances)
         .leftJoin(identities, eq(identities.id, flowInstances.startedBy)).where(eq(flowInstances.id, t.instanceId)).limit(1);
       const node = (await this.runtime.model(tx, i!.versionId)).nodes[t.nodeId]!;
       // Recados de quem decidiu ou repassou: quem recebe a devolução precisa ler o motivo aqui.
@@ -481,7 +492,7 @@ export class FlowService extends ItsmBase {
     const done = f.scope === "done";
     const rows = await tx.select({ id: flowJobs.id, nodeId: flowJobs.nodeId, instanceId: flowJobs.instanceId, kind: flows.kind, caseNumber: flowInstances.number, caseTitle: flowInstances.title,
       versionId: flowInstances.versionId, flowId: flowInstances.flowId, flowName: flows.name, name: flowJobs.nodeName, instructions: flowJobs.instructions, outcomes: flowJobs.outcomes,
-      assigneeId: flowJobs.assigneeId, assigneeTeamId: flowJobs.assigneeTeamId, assigneeName: sql<string | null>`coalesce(${identities.name}, ${teams.name})`, assigneeRole: flowJobs.assigneeRole,
+      assigneeId: flowJobs.assigneeId, assigneeTeamId: flowJobs.assigneeTeamId, assigneeName: sql<string | null>`coalesce(${identities.name}, ${teams.name})`, assigneeRole: flowJobs.assigneeRole, external: flowJobs.external, origin: flowInstances.origin,
       mine: sql<boolean>`${mine}`, startedById: flowInstances.startedBy, output: flowJobs.output, finishedAt: flowJobs.finishedAt, dueAt: flowJobs.dueAt, overdueAt: flowJobs.overdueAt, createdAt: flowJobs.createdAt,
       ticketId: flowJobs.ticketId, ticketNumber: tickets.number, ticketSubject: tickets.subject })
       .from(flowJobs).innerJoin(flowInstances, eq(flowInstances.id, flowJobs.instanceId)).innerJoin(flows, eq(flows.id, flowInstances.flowId))
@@ -508,10 +519,12 @@ export class FlowService extends ItsmBase {
       if (!t.canReassign) throw new ForbiddenException({ code: "not_your_task" });
       const l = await this.runtime.lock(tx, id, ["waiting"]);
       if (!l) throw new ConflictException({ code: "already_done" });
+      const model = await this.runtime.model(tx, l.inst.versionId);
       const spec = input.to === "me" ? ctx.identityId : input.to === "starter" ? l.inst.startedBy : input.to;
-      const to = await this.runtime.resolveOwner(tx, ctx.tenantId, spec);
+      // De volta a quem pediu de fora só a etapa que é dele: as outras podem ter campo ou instrução interna.
+      const to = input.to === "starter" && l.inst.origin !== "team" ? (requesterNodes(model).some((n) => n.id === l.job.nodeId) ? REQUESTER_OWNER : null) : await this.runtime.resolveOwner(tx, ctx.tenantId, spec);
       if (!to) throw new BadRequestException({ code: "invalid_assignee" });
-      const config = (await this.runtime.model(tx, l.inst.versionId)).nodes[l.job.nodeId]!.config as unknown as TaskConfig;
+      const config = model.nodes[l.job.nodeId]!.config as unknown as TaskConfig;
       if (config.notStarter && to.assigneeId && to.assigneeId === l.inst.startedBy) throw new ConflictException({ code: "own_request" });
       await tx.update(flowJobs).set(to).where(eq(flowJobs.id, id));
       const [name] = to.assigneeId ? await tx.select({ n: identities.name }).from(identities).where(eq(identities.id, to.assigneeId)).limit(1)
@@ -519,7 +532,7 @@ export class FlowService extends ItsmBase {
       const detail = { from: t.assigneeName, fromRole: t.assigneeRole, to: name?.n ?? null, toRole: to.assigneeRole, comment: input.comment ?? null };
       await tx.insert(flowSteps).values({ tenantId: ctx.tenantId, instanceId: l.inst.id, nodeId: l.job.nodeId, nodeName: l.job.nodeName, nodeType: "userTask", event: "reassigned", detail, actorId: ctx.identityId });
       await this.log(tx, ctx, "flow.task_reassigned", l.inst.ticketId ? "ticket" : "flow", l.inst.ticketId ?? l.flow.id, { flowId: l.flow.id, flowName: l.flow.name, instanceId: l.inst.id, task: l.job.nodeName, ...detail });
-      if (to.assigneeId !== ctx.identityId) await this.runtime.tellOwner(tx, ctx.tenantId, to, { kind: "flow.task", title: l.job.nodeName ?? l.flow.name, body: input.comment || l.inst.title, link: this.runtime.taskLink(l.inst, id),
+      if (!to.external && to.assigneeId !== ctx.identityId) await this.runtime.tellOwner(tx, ctx.tenantId, to, { kind: "flow.task", title: l.job.nodeName ?? l.flow.name, body: input.comment || l.inst.title, link: this.runtime.taskLink(l.inst, id),
         data: { caseNumber: l.inst.number ?? undefined, flowName: l.flow.name, ticketNumber: t.ticketNumber ?? undefined, jobId: id, dueAt: l.job.dueAt } });
       return { id, ...to };
     });
@@ -535,21 +548,28 @@ export class FlowService extends ItsmBase {
       if (!allowed) throw new ForbiddenException({ code: "not_your_task" });
       const node = (await this.runtime.model(tx, l.inst.versionId)).nodes[l.job.nodeId]!;
       if ((node.config as unknown as TaskConfig).notStarter && l.inst.startedBy === ctx.identityId) throw new ForbiddenException({ code: "own_request" });
-      const keys = l.job.outcomes?.map((o) => o.key);
-      const outcome = input.outcome ?? (keys ? undefined : "done");
-      if (!outcome || (keys ? !keys.includes(outcome) : outcome !== "done")) throw new BadRequestException({ code: "invalid_outcome", outcomes: keys ?? ["done"] });
-      const form = formOf(node);
-      if (!form.length && Object.keys(input.data).length) throw new UnprocessableEntityException({ code: "form_invalid", errors: Object.keys(input.data).map((field) => ({ field, code: "unknown" })) });
-      const option = l.job.outcomes?.find((o) => o.key === outcome);
-      if (option?.commentRequired && !input.comment) throw new UnprocessableEntityException({ code: "comment_required" });
-      const filled = form.length ? await this.readForm(tx, ctx, form, input.data, { required: !option?.optionalForm, instanceId: l.inst.id, recordId: l.inst.recordId, keep: ((l.inst.state as InstanceState).variables.data ?? {}) as Record<string, unknown> }) : null;
-      if (filled) await this.keepFiles(tx, filled.files, l.inst.id);
-      const raw = filled?.data;
-      await this.runtime.complete(tx, l.inst, l.flow, l.job, { outcome, ...(option ? { label: option.label } : {}), comment: input.comment ?? null, by: ctx.identityId }, ctx.identityId,
-        raw ? { raw, data: mergeForm((l.inst.state as InstanceState).variables, form, raw) } : undefined);
-      await this.log(tx, ctx, "flow.task_completed", l.inst.ticketId ? "ticket" : "flow", l.inst.ticketId ?? l.flow.id,
-        { flowId: l.flow.id, flowName: l.flow.name, instanceId: l.inst.id, task: l.job.nodeName, outcome, comment: input.comment });
-      return { id, outcome };
+      return this.finishTask(tx, ctx, l, input);
     });
+  }
+
+  /** Confere a resposta e avança. Quem chama já travou o caso e conferiu se a pessoa pode responder. `external`: respondeu quem pediu. */
+  async finishTask(tx: Tx, ctx: TenantCtx, l: NonNullable<Awaited<ReturnType<FlowRuntime["lock"]>>>, input: CompleteTask, external = false) {
+    const id = l.job.id;
+    const node = (await this.runtime.model(tx, l.inst.versionId)).nodes[l.job.nodeId]!;
+    const keys = l.job.outcomes?.map((o) => o.key);
+    const outcome = input.outcome ?? (keys ? undefined : "done");
+    if (!outcome || (keys ? !keys.includes(outcome) : outcome !== "done")) throw new BadRequestException({ code: "invalid_outcome", outcomes: keys ?? ["done"] });
+    const form = formOf(node);
+    if (!form.length && Object.keys(input.data).length) throw new UnprocessableEntityException({ code: "form_invalid", errors: Object.keys(input.data).map((field) => ({ field, code: "unknown" })) });
+    const option = l.job.outcomes?.find((o) => o.key === outcome);
+    if (option?.commentRequired && !input.comment) throw new UnprocessableEntityException({ code: "comment_required" });
+    const filled = form.length ? await this.readForm(tx, ctx, form, input.data, { required: !option?.optionalForm, instanceId: l.inst.id, recordId: l.inst.recordId, flowId: l.flow.id, keep: ((l.inst.state as InstanceState).variables.data ?? {}) as Record<string, unknown> }) : null;
+    if (filled) await this.keepFiles(tx, filled.files, l.inst.id);
+    const raw = filled?.data;
+    await this.runtime.complete(tx, l.inst, l.flow, l.job, { outcome, ...(option ? { label: option.label } : {}), comment: input.comment ?? null, by: ctx.identityId || null, ...(external ? { external } : {}) }, ctx.identityId || undefined,
+      raw ? { raw, data: mergeForm((l.inst.state as InstanceState).variables, form, raw) } : undefined);
+    await this.log(tx, ctx, "flow.task_completed", l.inst.ticketId ? "ticket" : "flow", l.inst.ticketId ?? l.flow.id,
+      { flowId: l.flow.id, flowName: l.flow.name, instanceId: l.inst.id, task: l.job.nodeName, outcome, comment: input.comment, ...(external ? { origin: l.inst.origin } : {}) });
+    return { id, outcome };
   }
 }

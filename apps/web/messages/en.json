@@ -2656,7 +2656,9 @@
         "by": "by {name}",
         "reassignedTo": "Handed over to {to}",
         "recordCreated": "record #{n} created",
-        "recordUpdated": "record #{n} updated"
+        "recordUpdated": "record #{n} updated",
+        "toldRequester": "Shown to the requester",
+        "byRequester": "by the requester"
       },
       "process": "Process",
       "data": "Case data",
@@ -2677,7 +2679,15 @@
       "lateFor": "Was due {when}",
       "dueIn": "Due {when}",
       "changes": "What changes in the record",
-      "record": "Record"
+      "record": "Record",
+      "requester": "the requester",
+      "origin": {
+        "portal": "Customer portal",
+        "link": "Public link"
+      },
+      "newTrack": "Create a new tracking link",
+      "newTrackConfirm": "The link the person has today will stop working. Create another?",
+      "newTrackReady": "New tracking address. Copy it now and send it to the person: it is not shown again."
     },
     "tasks": {
       "scope": "Which tasks",
@@ -2712,7 +2722,8 @@
       "people": "People",
       "teams": "Teams",
       "roles": "Roles",
-      "taken": "The task is yours now."
+      "taken": "The task is yours now.",
+      "requester": "The requester"
     },
     "ticket": {
       "title": "Flows",
@@ -2819,7 +2830,8 @@
       "unknown_registry": "The field \"{detail}\" points to a registry that is not published.",
       "unknown_approver": "The approver left the team or no longer exists. Choose someone else.",
       "record_field_missing": "The registry requires \"{detail}\", and no step fills in that field.",
-      "record_field_type": "The field \"{detail}\" has another type in the registry."
+      "record_field_type": "The field \"{detail}\" has another type in the registry.",
+      "external_field": "The field \"{detail}\" shows internal data (people, companies or registries), and customers fill in this process. Use another field type."
     },
     "failures": {
       "http": "The destination system refused the delivery (HTTP {detail}).",
@@ -2884,7 +2896,10 @@
       "nothing_changed": "Nothing was changed.",
       "record_archived": "This record is archived.",
       "not_archived": "This was already restored.",
-      "not_your_record": "Only its creator, coordinators or managers can change this record."
+      "not_your_record": "Only its creator, coordinators or managers can change this record.",
+      "link_off": "Turn on the public link before changing the address.",
+      "flow_not_published": "Publish the process first.",
+      "daily_limit": "Too many uploads today. Try tomorrow."
     },
     "editor": {
       "title": "Flow editor",
@@ -3240,7 +3255,8 @@
       "caseTokens": {
         "title": "Case title",
         "number": "Case number",
-        "starter": "Who started it"
+        "starter": "Who started it",
+        "company": "Requester company"
       },
       "returnOption": "Return",
       "fixStep": "Fix",
@@ -3417,14 +3433,15 @@
       "addFile": "Attach file",
       "uploading": "Uploading...",
       "removeFile": "Remove {name}",
-      "fileLimit": "Up to 10 files of 15 MB.",
+      "fileLimit": "Up to 10 files of {mb} MB.",
       "searchRecord": "Search the registry",
       "changeRecord": "Change {name}",
       "searching": "Searching...",
       "noRecords": "No records found.",
       "recordsError": "Could not search this registry.",
       "before": "Before",
-      "after": "After"
+      "after": "After",
+      "fileTooLarge": "is over {mb} MB."
     },
     "process": {
       "title": "Process",
@@ -3449,7 +3466,10 @@
       "seeCase": "See the case progress",
       "notes": "Notes",
       "changeOf": "Change to record",
-      "noChanges": "Nothing changes from what is valid today."
+      "noChanges": "Nothing changes from what is valid today.",
+      "waitingRequester": "This step is waiting for the requester. If the answer arrives another way, such as by phone, you can fill it in for them.",
+      "requesterReads": "If this answer returns the request to the requester, they will read this comment.",
+      "requester": "the requester"
     },
     "insights": {
       "lead": "How long each process takes and which step holds cases the most.",
@@ -3490,7 +3510,8 @@
       "anyone": "Any {role}",
       "oldest": "the oldest started {when}",
       "tasksN": "{n, plural, one {# task} other {# tasks}}",
-      "lateN": "{n} overdue"
+      "lateN": "{n} overdue",
+      "requester": "The requester (customer)"
     },
     "forms": {
       "title": "Form",
@@ -3568,7 +3589,7 @@
       "archiveConfirm": "Archive \"{name}\"? Its records are kept and come back if you restore it.",
       "designerTitle": "Fields of {name}",
       "editForm": "Edit form",
-      "libraryOnly": "This form is used inside processes. To keep standalone submissions, turn on \"Keep as a registry\" in the settings.",
+      "libraryOnly": "This form is used inside processes. To fill it in, start a process that uses it.",
       "notPublished": "This form is not published yet.",
       "approvedBy": "Goes through approval: {name}.",
       "tabs": {
@@ -3615,7 +3636,94 @@
         "updated": "Updated",
         "archived": "Archived",
         "restored": "Restored"
-      }
+      },
+      "openToClients": "Open to customers",
+      "use": {
+        "title": "How to use this form",
+        "lead": "It is published but there is nowhere to fill it in yet. Choose one way, or both.",
+        "process": "Start a process",
+        "processHint": "Filling it in opens a case that goes through the steps and approvals you design. It is also how customers fill it in, through the portal or a public link.",
+        "already": "Already used in:",
+        "processAction": "Create a process with it",
+        "keep": "Keep as a registry",
+        "keepHint": "Each submission becomes a record with a list, search and history. It can require approval. The team gets the Fill in button.",
+        "keepAction": "Turn on the registry",
+        "keepNext": "Registry on. Choose who approves, if needed, and click Publish."
+      },
+      "inProcesses": "Processes only"
+    },
+    "access": {
+      "title": "Open to customers",
+      "lead": "People outside the team start this process and follow its progress. They see the process name and description, what they filled in and the notifications sent to whoever started it. Comments, owners and data from other steps stay internal; only the comment of a return is shown to them.",
+      "portal": "Customer portal",
+      "portalHint": "Shown under Services to people with portal access.",
+      "link": "Public link",
+      "linkHint": "Anyone with the address can send a request, no account needed.",
+      "showSteps": "Show the steps",
+      "showStepsHint": "The customer sees the name of each step and how the process ended.",
+      "address": "Address to share",
+      "rotate": "Change the address",
+      "rotateConfirm": "The current address stops working immediately. Existing requests continue. Change it?",
+      "inactive": "The process is paused: nobody can send requests until you resume it.",
+      "message": "Message after sending through the link",
+      "messagePlaceholder": "E.g.: We reply within 1 business day.",
+      "saveMessage": "Save message"
+    }
+  },
+  "requests": {
+    "mine": "Requests",
+    "send": "Send request",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "checkFields": "Check the highlighted fields.",
+    "backCatalog": "Services",
+    "backHome": "My requests",
+    "sentAt": "Sent on {when}",
+    "now": "Now at: {list}",
+    "progress": "Progress",
+    "yourData": "What you sent",
+    "yourTurn": "Waiting for you",
+    "reason": "Why it came back",
+    "due": "Reply by {when}",
+    "comment": "Note to the team (optional)",
+    "answer": "Send reply",
+    "status": {
+      "running": "In progress",
+      "waiting": "Waiting for you",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "events": {
+      "received": "Request received",
+      "answered": "You replied",
+      "step": "{name}: done",
+      "finished": "Request completed",
+      "finishedAs": "Completed: {name}",
+      "cancelled": "Request cancelled",
+      "answeredTo": "You replied: {name}"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "load": "Could not load. Try again shortly.",
+      "not_found": "This address is no longer valid or is incomplete. Ask whoever sent it for a new one.",
+      "flow_not_active": "This form is not taking requests right now.",
+      "unknown_link": "This address is no longer valid.",
+      "already_done": "This reply was already sent or the team moved the request on. Reload the page.",
+      "daily_limit": "This form received too many requests today. Try tomorrow or contact the team.",
+      "slow_down": "Too many attempts in a short time. Wait a minute and try again.",
+      "comment_required": "Write a note to explain this reply.",
+      "validation_failed": "Check your name and email."
+    },
+    "public": {
+      "who": "Who is asking",
+      "name": "Name",
+      "email": "Email",
+      "company": "Company",
+      "poweredBy": "Powered by",
+      "sent": "Request sent",
+      "keep": "Keep this address: it is how you follow progress and reply if the team needs something. We do not send it by email.",
+      "requestTitle": "New request",
+      "trackTitle": "Follow request"
     }
   }
 }

@@ -113,6 +113,7 @@ function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown>
       <Back href="/flows/tasks">{t("backTasks")}</Back>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className={`${card} p-5 sm:p-6`}>
+          {x.external && <p className="mb-5 rounded-ax-sm border-l-2 border-ax-warning bg-ax-bg px-3 py-2 text-sm">{t("waitingRequester")}</p>}
           {x.instructions && <p className="mb-5 whitespace-pre-wrap text-sm">{x.instructions}</p>}
           {x.notes.length > 0 && <section aria-label={t("notes")} className="mb-5 grid gap-2">{x.notes.map((n) => (
             <div key={n.id} className="rounded-ax-sm border-l-2 border-ax-info bg-ax-bg px-3 py-2 text-sm"><p className="text-xs text-ax-muted">{[n.by, n.task, n.answer, when(n.at)].filter(Boolean).join(" · ")}</p><p className="mt-1 whitespace-pre-wrap">{n.comment}</p></div>))}</section>}
@@ -121,7 +122,8 @@ function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown>
           {can ? (
             <form noValidate onSubmit={(e) => e.preventDefault()} className="grid gap-5">
               {x.form.length > 0 && <FormFields fields={x.form} value={form.value} set={form.set} errors={form.errors} currency={x.currency} />}
-              <label className="grid gap-1.5 text-sm"><span className="font-medium">{tt("comment")}</span><textarea ref={box} className={`${input} min-h-20`} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} /></label>
+              <label className="grid gap-1.5 text-sm"><span className="font-medium">{tt("comment")}</span><textarea ref={box} className={`${input} min-h-20`} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
+                {x.origin !== "team" && !x.external && !!x.outcomes && <span className="text-xs text-ax-muted">{t("requesterReads")}</span>}</label>
               <div className="flex flex-wrap gap-2">{(x.outcomes ?? [{ key: "done", label: tt("done") }]).map((o, i) => <button key={o.key} type="button" className={i ? ghostBtn : btn} disabled={busy} onClick={() => finish(o.key, "commentRequired" in o && !!o.commentRequired)}>{o.label}</button>)}</div>
             </form>
           ) : <p className="text-sm text-ax-muted">{tt(x.ownRequest ? "ownRequest" : "notYours")}</p>}
@@ -130,7 +132,7 @@ function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown>
         <aside className={`${card} p-5`}>
           <h2 className="font-semibold">{x.caseNumber != null ? `#${x.caseNumber} ${x.caseTitle}` : x.flowName}</h2>
           <p className="mt-1 text-xs text-ax-muted">{[x.flowName, x.startedBy, when(x.startedAt)].filter(Boolean).join(" · ")}</p>
-          <p className="mt-1 text-xs text-ax-muted">{t("with", { name: x.assigneeName ?? (x.assigneeRole ? tr(x.assigneeRole) : "—") })}{x.dueAt && ` · ${t("due", { when: when(x.dueAt) })}`}</p>
+          <p className="mt-1 text-xs text-ax-muted">{t("with", { name: x.external ? t("requester") : x.assigneeName ?? (x.assigneeRole ? tr(x.assigneeRole) : "—") })}{x.dueAt && ` · ${t("due", { when: when(x.dueAt) })}`}</p>
           {x.ticketId && <Link href={`/tickets/${x.ticketId}`} className="mt-2 block truncate text-sm text-ax-accent hover:underline">#{x.ticketNumber} {x.ticketSubject}</Link>}
           {rest.length > 0 && <div className="mt-4 border-t border-ax-border pt-4"><DataView fields={rest} data={x.data} currency={x.currency} /></div>}
           <Link href={`/flows/runs/${x.instanceId}`} className="mt-4 inline-block text-sm text-ax-accent hover:underline">{t("seeCase")}</Link>

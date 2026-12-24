@@ -68,7 +68,7 @@ export function TaskCard({ task, onDone, notify, inTicket }: { task: FlowTask; o
       </div>
       {task.caseNumber != null && <p className="mt-1 truncate">#{task.caseNumber} {task.caseTitle}</p>}
       {!inTicket && task.ticketId && <Link href={`/tickets/${task.ticketId}`} className="mt-1 block truncate text-ax-accent hover:underline">#{task.ticketNumber} {task.ticketSubject}</Link>}
-      <p className="mt-1 text-xs text-ax-muted">{task.flowName} · {task.assigneeName ?? (task.assigneeRole ? tr(task.assigneeRole) : "—")}</p>
+      <p className="mt-1 text-xs text-ax-muted">{task.flowName} · {task.external ? t("requester") : task.assigneeName ?? (task.assigneeRole ? tr(task.assigneeRole) : "—")}</p>
       {task.instructions && <p className="mt-2 whitespace-pre-wrap">{task.instructions}</p>}
       {task.finishedAt ? <p className="mt-2">{task.answer && <span className="mr-3 rounded-full bg-ax-surface-2 px-2.5 py-1 text-xs">{task.answer}</span>}<Link href={`/flows/runs/${task.instanceId}`} className="text-ax-accent hover:underline">{t("seeCase")}</Link></p> : <>
       {/* Com formulário ou dados do caso, a decisão acontece na página da tarefa, com tudo à vista. */}

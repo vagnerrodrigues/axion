@@ -8,7 +8,7 @@ export const Page = ({ title, actions, children }: { title: ReactNode; actions?:
   <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 lg:py-8">
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <div className="flex gap-2">{actions}</div>
+      <div className="flex flex-wrap gap-2">{actions}</div>
     </div>
     {children}
   </main>

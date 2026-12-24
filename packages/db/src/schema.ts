@@ -811,6 +811,20 @@ export const flowHooks = pgTable("flow_hooks", {
   lastUsedAt: tsNull("last_used_at"),
 });
 
+/** Quem é de fora pode iniciar: pelo portal do cliente e/ou por um link público. */
+export const flowAccess = pgTable("flow_access", {
+  flowId: uuid("flow_id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  portal: boolean("portal").notNull().default(false),
+  link: boolean("link").notNull().default(false),
+  linkKey: text("link_key").notNull(),
+  showSteps: boolean("show_steps").notNull().default(false),
+  message: text("message"),
+  updatedBy: uuid("updated_by"),
+  updatedAt: ts("updated_at"),
+});
+
+export type FlowOrigin = "team" | "portal" | "link";
 export type FlowStatus = "draft" | "active" | "paused" | "archived";
 export const flows = pgTable("flows", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -877,6 +891,12 @@ export const flowInstances = pgTable("flow_instances", {
   title: text("title"),
   /** Registro que este caso propõe mudar. */
   recordId: uuid("record_id"),
+  /** De onde veio o pedido; os dados de quem pediu só existem quando não é da equipe. */
+  origin: text("origin").$type<FlowOrigin>().notNull().default("team"),
+  requesterName: text("requester_name"),
+  requesterEmail: text("requester_email"),
+  requesterCompany: text("requester_company"),
+  trackHash: text("track_hash"),
   status: text("status").$type<FlowInstanceStatus>().notNull().default("running"),
   /** InstanceState do motor (@axion/flow). */
   state: jsonb("state").$type<unknown>().notNull(),
@@ -904,6 +924,8 @@ export const flowJobs = pgTable("flow_jobs", {
   assigneeRole: memberRole("assignee_role"),
   assigneeId: uuid("assignee_id"),
   assigneeTeamId: uuid("assignee_team_id"),
+  /** Espera quem pediu, que não é da equipe. */
+  external: boolean("external").notNull().default(false),
   instructions: text("instructions"),
   outcomes: jsonb("outcomes").$type<{ key: string; label: string; optionalForm?: boolean; commentRequired?: boolean }[]>(),
   dueAt: tsNull("due_at"),
@@ -922,6 +944,8 @@ export const flowFiles = pgTable("flow_files", {
   tenantId: uuid("tenant_id").notNull(),
   instanceId: uuid("instance_id"),
   recordId: uuid("record_id"),
+  /** Enviado sem conta: só vale neste processo. */
+  flowId: uuid("flow_id"),
   fileName: text("file_name").notNull(),
   contentType: text("content_type").notNull(),
   sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),

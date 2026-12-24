@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, CheckCheck, ClipboardList, Database, EyeOff, PencilRuler, Plus, Rocket, Save, TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCheck, ClipboardList, Database, EyeOff, PencilRuler, Plus, Rocket, Save, TriangleAlert, Workflow, X } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useMe } from "@/components/desk/AppShell";
@@ -61,7 +61,7 @@ function FormItem({ f, onRestore, canFill }: { f: FormRow; onRestore?: () => voi
         <h2 className="flex flex-wrap items-center gap-2.5 font-medium">{f.status === "archived" ? f.name : <Link className="hover:text-ax-accent" href={f.status === "draft" ? `/forms/${f.id}/edit` : `/forms/${f.id}`}>{f.name}</Link>}{!live && <FormStatusPill s={f.status} />}{live && f.hasUnpublishedChanges && <Pill k="warn">{t("unpublished")}</Pill>}</h2>
         {f.description && <p className="mt-1 line-clamp-2 text-sm text-ax-muted">{f.description}</p>}
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ax-muted"><span>{t("fieldCount", { n: f.fields })}</span>
-          {f.keepRecords && <span className="inline-flex items-center gap-1.5"><Database aria-hidden className="size-3.5" />{t("registry")}</span>}{f.approval && <span className="inline-flex items-center gap-1.5"><CheckCheck aria-hidden className="size-3.5" />{t("withApproval")}</span>}{f.restricted && <span className="inline-flex items-center gap-1.5"><EyeOff aria-hidden className="size-3.5" />{t("restrictedTag")}</span>}</p>
+          {f.keepRecords && <span className="inline-flex items-center gap-1.5"><Database aria-hidden className="size-3.5" />{t("registry")}</span>}{live && !f.keepRecords && <span className="inline-flex items-center gap-1.5"><Workflow aria-hidden className="size-3.5" />{t("inProcesses")}</span>}{f.approval && <span className="inline-flex items-center gap-1.5"><CheckCheck aria-hidden className="size-3.5" />{t("withApproval")}</span>}{f.restricted && <span className="inline-flex items-center gap-1.5"><EyeOff aria-hidden className="size-3.5" />{t("restrictedTag")}</span>}</p>
       </div>
       {live && f.keepRecords && <dl className="flex gap-6 text-sm"><Count label={t("recordsLabel")} n={f.records} />{f.approval && <Count label={t("pendingLabel")} n={f.pending} />}</dl>}
       <div className="flex gap-2">
@@ -97,6 +97,36 @@ function Templates({ onClose }: { onClose: () => void }) {
         <li key={x.key}><button type="button" disabled={!!busy} aria-busy={busy === x.key} onClick={() => create(x.key)} className="h-full w-full rounded-ax-lg border border-ax-border bg-ax-bg p-4 text-left transition-colors hover:border-ax-accent/60 disabled:opacity-50">
           <span className="block text-sm font-medium">{x.key === "blank" ? t("blank") : x.name}</span><span className="mt-1 block text-sm text-ax-muted">{x.key === "blank" ? t("blankHint") : x.description}</span></button></li>))}</ul>
       {err && <p role="alert" className="mt-3 text-sm text-ax-danger">{err}</p>}
+    </section>
+  );
+}
+
+/** Formulário publicado que não guarda registros: os dois jeitos de colocar em uso. */
+export function UseForm({ f, onKeep }: { f: FormInfo; onKeep?: () => void }) {
+  const t = useTranslations("flow.forms.use");
+  const locale = useLocale();
+  const router = useRouter();
+  const errorText = useActionError();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function process() {
+    setBusy(true); setError(null);
+    try { router.push(`/processes/${(await api.post<{ id: string }>("flows", { formId: f.id, locale })).id}/edit`); } catch (e) { setError(errorText(e)); setBusy(false); }
+  }
+  const processes = f.usedBy?.filter((u) => u.kind === "flow") ?? [];
+  const box = "flex flex-col items-start gap-3 rounded-ax-lg border border-ax-border bg-ax-bg p-4";
+  return (
+    <section className={`${card} mb-6 p-5 text-sm`}>
+      <h2 className="font-semibold">{t("title")}</h2>{!processes.length && <p className="mt-1 text-ax-muted">{t("lead")}</p>}
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <div className={box}><h3 className="font-medium">{t("process")}</h3><p className="flex-1 text-ax-muted">{t("processHint")}</p>
+          {processes.length > 0 && <p className="text-ax-muted">{t("already")} {processes.map((u, i) => <span key={u.id}>{i > 0 && ", "}<Link className="text-ax-accent hover:underline" href={`/processes/${u.id}`}>{u.name}</Link></span>)}</p>}
+          <button type="button" className={`${processes.length ? ghostBtn : btn} inline-flex items-center gap-2`} disabled={busy} onClick={process}><Workflow aria-hidden className="size-4" />{t("processAction")}</button></div>
+        <div className={box}><h3 className="font-medium">{t("keep")}</h3><p className="flex-1 text-ax-muted">{t("keepHint")}</p>
+          {onKeep ? <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} onClick={onKeep}><Database aria-hidden className="size-4" />{t("keepAction")}</button>
+            : <Link href={`/forms/${f.id}/edit`} className={`${ghostBtn} inline-flex items-center gap-2`}><Database aria-hidden className="size-4" />{t("keepAction")}</Link>}</div>
+      </div>
+      <p role="alert" className="mt-3 text-ax-danger empty:hidden">{error}</p>
     </section>
   );
 }
@@ -161,6 +191,7 @@ function Editor({ f, reload }: { f: FormInfo; reload: () => Promise<unknown> }) 
       <p role="status" className="mb-5 text-sm text-ax-muted">{t(dirty ? "stateDirty" : f.status !== "active" ? "stateDraft" : f.hasUnpublishedChanges ? "stateSaved" : "stateLive", { n: f.version ?? 0 })}</p>
       {issues.length > 0 && <section role="alert" className="mb-6 rounded-ax border border-ax-warning/40 bg-ax-warning/10 px-4 py-3 text-sm"><p className="flex items-center gap-2 font-medium"><TriangleAlert aria-hidden className="size-4 text-ax-warning" />{t("missing")}</p>
         <ul className="mt-2 list-disc space-y-1 pl-9">{issues.map((i, n) => <li key={n}><IssueText i={i} /></li>)}</ul></section>}
+      {f.status === "active" && !dirty && !d.spec.keepRecords && <UseForm f={f} onKeep={() => { set({ keepRecords: true }); push("success", t("use.keepNext")); }} />}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className={`${card} min-w-0 p-5 sm:p-6`}>
           <header className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{t("fieldsTitle")}</h2><button type="button" className={`${d.spec.fields.length ? ghostBtn : btn} inline-flex items-center gap-2`} onClick={() => setOpen(true)}><PencilRuler aria-hidden className="size-4" />{t(d.spec.fields.length ? "editFields" : "addFields")}</button></header>

@@ -2656,7 +2656,9 @@
         "by": "por {name}",
         "reassignedTo": "Pasó a {to}",
         "recordCreated": "registro #{n} creado",
-        "recordUpdated": "registro #{n} modificado"
+        "recordUpdated": "registro #{n} modificado",
+        "toldRequester": "Aviso mostrado a quien solicitó",
+        "byRequester": "por quien solicitó"
       },
       "process": "Proceso",
       "data": "Datos del caso",
@@ -2677,7 +2679,15 @@
       "lateFor": "Venció {when}",
       "dueIn": "Vence {when}",
       "changes": "Qué cambia en el registro",
-      "record": "Registro"
+      "record": "Registro",
+      "requester": "quien solicitó",
+      "origin": {
+        "portal": "Portal del cliente",
+        "link": "Enlace público"
+      },
+      "newTrack": "Generar nuevo enlace de seguimiento",
+      "newTrackConfirm": "El enlace que la persona tiene hoy dejará de funcionar. ¿Generar otro?",
+      "newTrackReady": "Nueva dirección de seguimiento. Cópiela ahora y envíela a la persona: no se muestra de nuevo."
     },
     "tasks": {
       "scope": "Qué tareas",
@@ -2712,7 +2722,8 @@
       "people": "Personas",
       "teams": "Equipos",
       "roles": "Roles",
-      "taken": "La tarea ahora es suya."
+      "taken": "La tarea ahora es suya.",
+      "requester": "Quien solicitó"
     },
     "ticket": {
       "title": "Flujos",
@@ -2819,7 +2830,8 @@
       "unknown_registry": "El campo \"{detail}\" apunta a un registro que no está publicado.",
       "unknown_approver": "Quien aprueba salió del equipo o ya no existe. Elija a otra persona.",
       "record_field_missing": "El registro exige \"{detail}\" y ninguna etapa completa ese campo.",
-      "record_field_type": "El campo \"{detail}\" tiene otro tipo en el registro."
+      "record_field_type": "El campo \"{detail}\" tiene otro tipo en el registro.",
+      "external_field": "El campo \"{detail}\" muestra datos internos (personas, empresas o registros), y los clientes completan este proceso. Use otro tipo de campo."
     },
     "failures": {
       "http": "El sistema de destino rechazó el envío (HTTP {detail}).",
@@ -2884,7 +2896,10 @@
       "nothing_changed": "No se cambió nada.",
       "record_archived": "Este registro está archivado.",
       "not_archived": "Esto ya fue restaurado.",
-      "not_your_record": "Solo quien lo creó, la coordinación o la gestión modifica este registro."
+      "not_your_record": "Solo quien lo creó, la coordinación o la gestión modifica este registro.",
+      "link_off": "Active el enlace público antes de cambiar la dirección.",
+      "flow_not_published": "Publique el proceso primero.",
+      "daily_limit": "Demasiados envíos hoy. Inténtelo mañana."
     },
     "editor": {
       "title": "Editor del flujo",
@@ -3240,7 +3255,8 @@
       "caseTokens": {
         "title": "Título del caso",
         "number": "Número del caso",
-        "starter": "Quién lo inició"
+        "starter": "Quién lo inició",
+        "company": "Empresa de quien solicitó"
       },
       "returnOption": "Devolver",
       "fixStep": "Corregir",
@@ -3417,14 +3433,15 @@
       "addFile": "Adjuntar archivo",
       "uploading": "Enviando...",
       "removeFile": "Quitar {name}",
-      "fileLimit": "Hasta 10 archivos de 15 MB.",
+      "fileLimit": "Hasta 10 archivos de {mb} MB.",
       "searchRecord": "Buscar en el registro",
       "changeRecord": "Cambiar {name}",
       "searching": "Buscando...",
       "noRecords": "Ningún registro encontrado.",
       "recordsError": "No se pudo buscar en este registro.",
       "before": "Antes",
-      "after": "Después"
+      "after": "Después",
+      "fileTooLarge": "supera los {mb} MB."
     },
     "process": {
       "title": "Proceso",
@@ -3449,7 +3466,10 @@
       "seeCase": "Ver el avance del caso",
       "notes": "Mensajes",
       "changeOf": "Cambio en el registro",
-      "noChanges": "Nada cambia respecto a lo vigente."
+      "noChanges": "Nada cambia respecto a lo vigente.",
+      "waitingRequester": "Esta etapa espera a quien solicitó. Si la respuesta llega por otra vía, como el teléfono, usted puede completarla por esa persona.",
+      "requesterReads": "Si esta respuesta devuelve la solicitud a quien la hizo, esa persona lee este comentario.",
+      "requester": "quien solicitó"
     },
     "insights": {
       "lead": "Cuánto tarda cada proceso y qué etapa retiene más los casos.",
@@ -3490,7 +3510,8 @@
       "anyone": "Cualquier {role}",
       "oldest": "la más antigua empezó {when}",
       "tasksN": "{n, plural, one {# tarea} other {# tareas}}",
-      "lateN": "{n, plural, one {# atrasada} other {# atrasadas}}"
+      "lateN": "{n, plural, one {# atrasada} other {# atrasadas}}",
+      "requester": "Quien solicitó (cliente)"
     },
     "forms": {
       "title": "Formulario",
@@ -3568,7 +3589,7 @@
       "archiveConfirm": "¿Archivar \"{name}\"? Los registros se conservan y vuelven si lo restaura.",
       "designerTitle": "Campos de {name}",
       "editForm": "Editar formulario",
-      "libraryOnly": "Este formulario se usa dentro de procesos. Para guardar envíos sueltos, active \"Guardar como registro\" en la configuración.",
+      "libraryOnly": "Este formulario se usa dentro de procesos. Para completarlo, inicie un proceso que lo use.",
       "notPublished": "Este formulario aún no se publicó.",
       "approvedBy": "Pasa por aprobación: {name}.",
       "tabs": {
@@ -3615,7 +3636,94 @@
         "updated": "Modificado",
         "archived": "Archivado",
         "restored": "Restaurado"
-      }
+      },
+      "openToClients": "Abrir a clientes",
+      "use": {
+        "title": "Cómo usar este formulario",
+        "lead": "Está publicado, pero todavía no hay dónde completarlo. Elija un camino, o ambos.",
+        "process": "Iniciar un proceso",
+        "processHint": "Al completarlo se abre un caso que sigue las etapas y aprobaciones del diseño. También es por donde el cliente lo completa, por el portal o por enlace público.",
+        "already": "Ya usado en:",
+        "processAction": "Crear un proceso con él",
+        "keep": "Guardar como registro",
+        "keepHint": "Cada envío se convierte en un registro con lista, búsqueda e historial. Puede requerir aprobación. El equipo obtiene el botón Completar.",
+        "keepAction": "Activar el registro",
+        "keepNext": "Registro activado. Elija quién aprueba, si hace falta, y haga clic en Publicar."
+      },
+      "inProcesses": "Solo en procesos"
+    },
+    "access": {
+      "title": "Abrir a clientes",
+      "lead": "Personas ajenas al equipo inician este proceso y siguen el avance. Ven el nombre y la descripción del proceso, lo que completaron y los avisos para quien lo inició. Comentarios, responsables y datos de las otras etapas quedan internos; solo el comentario de una devolución se muestra a la persona.",
+      "portal": "Portal del cliente",
+      "portalHint": "Aparece en Servicios para quienes tienen acceso al portal.",
+      "link": "Enlace público",
+      "linkHint": "Cualquier persona con la dirección puede solicitar, sin cuenta.",
+      "showSteps": "Mostrar las etapas",
+      "showStepsHint": "El cliente ve el nombre de cada etapa y el final del proceso.",
+      "address": "Dirección para compartir",
+      "rotate": "Cambiar la dirección",
+      "rotateConfirm": "La dirección actual deja de funcionar de inmediato. Las solicitudes ya hechas continúan. ¿Cambiarla?",
+      "inactive": "El proceso está en pausa: nadie puede solicitar hasta que lo reanude.",
+      "message": "Mensaje después del envío por el enlace",
+      "messagePlaceholder": "Ej.: Respondemos en 1 día hábil.",
+      "saveMessage": "Guardar mensaje"
+    }
+  },
+  "requests": {
+    "mine": "Solicitudes",
+    "send": "Enviar solicitud",
+    "sending": "Enviando…",
+    "cancel": "Cancelar",
+    "checkFields": "Revise los campos marcados.",
+    "backCatalog": "Servicios",
+    "backHome": "Mis solicitudes",
+    "sentAt": "Enviado el {when}",
+    "now": "Ahora en: {list}",
+    "progress": "Avance",
+    "yourData": "Lo que envió",
+    "yourTurn": "Esperando por usted",
+    "reason": "Por qué volvió",
+    "due": "Responder antes del {when}",
+    "comment": "Mensaje para el equipo (opcional)",
+    "answer": "Enviar respuesta",
+    "status": {
+      "running": "En curso",
+      "waiting": "Esperando por usted",
+      "completed": "Concluido",
+      "cancelled": "Cancelado"
+    },
+    "events": {
+      "received": "Solicitud recibida",
+      "answered": "Usted respondió",
+      "step": "{name}: concluido",
+      "finished": "Solicitud concluida",
+      "finishedAs": "Concluido: {name}",
+      "cancelled": "Solicitud cancelada",
+      "answeredTo": "Usted respondió: {name}"
+    },
+    "errors": {
+      "generic": "Algo salió mal. Inténtelo de nuevo.",
+      "load": "No se pudo cargar. Inténtelo de nuevo en unos instantes.",
+      "not_found": "Esta dirección ya no es válida o está incompleta. Pida una nueva a quien se la envió.",
+      "flow_not_active": "Este formulario no está recibiendo solicitudes ahora.",
+      "unknown_link": "Esta dirección ya no es válida.",
+      "already_done": "Esta respuesta ya fue enviada o el equipo avanzó con la solicitud. Recargue la página.",
+      "daily_limit": "Este formulario recibió demasiadas solicitudes hoy. Inténtelo mañana o contacte al equipo.",
+      "slow_down": "Demasiados envíos en poco tiempo. Espere un minuto e inténtelo de nuevo.",
+      "comment_required": "Escriba un mensaje para explicar esta respuesta.",
+      "validation_failed": "Revise su nombre y correo."
+    },
+    "public": {
+      "who": "Quién solicita",
+      "name": "Nombre",
+      "email": "Correo electrónico",
+      "company": "Empresa",
+      "poweredBy": "Hecho con",
+      "sent": "Solicitud enviada",
+      "keep": "Guarde esta dirección: con ella sigue el avance y responde si el equipo necesita algo. No la enviamos por correo.",
+      "requestTitle": "Nueva solicitud",
+      "trackTitle": "Seguir solicitud"
     }
   }
 }

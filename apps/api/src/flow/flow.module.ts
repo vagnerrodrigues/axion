@@ -6,6 +6,7 @@ import { DeskModule } from "../desk/desk.module.js";
 import { FlowController } from "./flow.controller.js";
 import { DeliveriesController, DeliveriesService } from "./deliveries.js";
 import { FlowHooksController, FlowHooksService, HooksController } from "./hooks.js";
+import { ExternalService, FlowAccessController, PortalFlowsController, PublicRequestsController } from "./external.js";
 import { FormsController, FormsService } from "./forms.js";
 import { FlowInsights } from "./flow.insights.js";
 import { FlowRuntime } from "./flow.runtime.js";
@@ -17,7 +18,7 @@ import { WebhookController, WebhookService } from "./webhooks.js";
 
 @Module({
   imports: [AuthModule, DeskModule, AiModule],
-  controllers: [FlowController, FlowHooksController, HooksController, NotificationsController, WebhookController, DeliveriesController, FormsController],
-  providers: [FlowService, FlowInsights, FlowRuntime, FlowWorker, NotificationsService, WebhookService, FlowHooksService, DeliveriesService, FormsService, RecordStore, TenantGuard],
+  controllers: [FlowController, FlowHooksController, HooksController, NotificationsController, WebhookController, DeliveriesController, FormsController, FlowAccessController, PortalFlowsController, PublicRequestsController],
+  providers: [FlowService, FlowInsights, FlowRuntime, FlowWorker, NotificationsService, WebhookService, FlowHooksService, DeliveriesService, FormsService, ExternalService, RecordStore, TenantGuard],
 })
 export class FlowModule {}

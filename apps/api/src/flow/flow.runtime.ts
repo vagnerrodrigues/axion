@@ -28,9 +28,12 @@ const MAX_ATTEMPTS = 5;
 /** Fluxo que dispara fluxo: a partir daqui a cadeia para (dois fluxos que se respondem não rodam para sempre). */
 const MAX_DEPTH = 5;
 const NEEDS_TICKET = ["ticket.update", "ticket.assign", "ticket.comment", "ai.propose"];
-/** Dono de uma tarefa: um só dos três. */
-export interface Owner { assigneeId: string | null; assigneeRole: Role | null; assigneeTeamId: string | null }
-const owner = (o: Partial<Owner>): Owner => ({ assigneeId: null, assigneeRole: null, assigneeTeamId: null, ...o });
+/** Dono de uma tarefa: um só dos quatro. `external`: quem pediu, que não é da equipe. */
+export interface Owner { assigneeId: string | null; assigneeRole: Role | null; assigneeTeamId: string | null; external: boolean }
+/** Quem pediu, quando não é da equipe. */
+export interface Requester { origin: "portal" | "link"; name: string; email: string; company?: string | null; trackHash?: string }
+export const REQUESTER_OWNER: Owner = { assigneeId: null, assigneeRole: null, assigneeTeamId: null, external: true };
+const owner = (o: Partial<Owner>): Owner => ({ assigneeId: null, assigneeRole: null, assigneeTeamId: null, external: false, ...o });
 const LEADS: Role[] = ["admin", "manager"];
 
 /** Falha de negócio: tentar de novo não resolve. */
@@ -129,16 +132,17 @@ export class FlowRuntime {
 
   /** Inicia uma execução. Devolve null quando já há uma em andamento para o mesmo chamado. */
   async start(tx: Tx, tenantId: string, flow: Flow, versionId: string,
-    o: { ticketId?: string; title?: string; triggerType: string; eventId?: string; depth?: number; startedBy?: string; recordId?: string; vars: Variables; ip?: string | null }): Promise<string | null> {
+    o: { ticketId?: string; title?: string; triggerType: string; eventId?: string; depth?: number; startedBy?: string; recordId?: string; from?: Requester; vars: Variables; ip?: string | null }): Promise<string | null> {
     const model = await this.model(tx, versionId);
     const r = startInstance(model, { ...o.vars, steps: {} });
     const [inst] = await tx.insert(flowInstances).values({
       tenantId, flowId: flow.id, versionId, ticketId: o.ticketId, recordId: o.recordId, title: o.title, eventId: o.eventId, triggerType: o.triggerType, startedBy: o.startedBy, depth: o.depth ?? 0, state: r.state,
+      ...(o.from ? { origin: o.from.origin, requesterName: o.from.name, requesterEmail: o.from.email, requesterCompany: o.from.company, trackHash: o.from.trackHash } : {}),
     }).onConflictDoNothing().returning();
     if (!inst) return null;
     if (inst.number) r.state.variables.case = { number: inst.number, title: inst.title };
     await this.audit.record(tx, { tenantId, actorType: o.startedBy ? "user" : "system", actorId: o.startedBy, action: "flow.started", targetType: o.ticketId ? "ticket" : "flow", targetId: o.ticketId ?? flow.id,
-      metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, ...(inst.number ? { case: inst.number } : {}), trigger: o.triggerType }, ip: o.ip });
+      metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, ...(inst.number ? { case: inst.number } : {}), trigger: o.triggerType, ...(o.from ? { origin: o.from.origin } : {}) }, ip: o.ip });
     await this.apply(tx, inst, flow, model, r);
     return inst.id;
   }
@@ -168,12 +172,13 @@ export class FlowRuntime {
       const ticket = vars.ticket as { assigneeId: string | null; number: number } | undefined; // fluxo de webhook pode ainda não ter chamado
       const spec = ownerOf(model, node)!;
       // Chamado sem responsável, pessoa que saiu ou equipe vazia: a tarefa vai para a coordenação em vez de ficar sem dono.
-      let to = (await this.resolveOwner(tx, inst.tenantId, spec === "ticket_assignee" ? ticket?.assigneeId : spec === "starter" ? inst.startedBy : spec)) ?? owner({ assigneeRole: "coordinator" });
+      let to = spec === "starter" && inst.origin !== "team" ? REQUESTER_OWNER : (await this.resolveOwner(tx, inst.tenantId, spec === "ticket_assignee" ? ticket?.assigneeId : spec === "starter" ? inst.startedBy : spec)) ?? owner({ assigneeRole: "coordinator" });
       if (c.notStarter && to.assigneeId && to.assigneeId === inst.startedBy) to = owner({ assigneeRole: "manager" });
       const dueAt = c.dueIn ? await this.stepDue(tx, inst.ticketId, parseDuration(c.dueIn), c.businessHours) : null;
       const [job] = await tx.insert(flowJobs).values({ ...base, kind: "task", status: "waiting", ...to, dueAt,
         instructions: c.instructions ? render(c.instructions, vars) : null, outcomes: c.outcomes?.length ? c.outcomes : null }).returning({ id: flowJobs.id });
-      await this.tellOwner(tx, inst.tenantId, to, { kind: "flow.task", title: node.name ?? flow.name, body: inst.title, link: this.taskLink(inst, job!.id),
+      // Quem é de fora vê a tarefa no portal ou no endereço de acompanhamento.
+      if (!to.external) await this.tellOwner(tx, inst.tenantId, to, { kind: "flow.task", title: node.name ?? flow.name, body: inst.title, link: this.taskLink(inst, job!.id),
         data: { caseNumber: inst.number ?? undefined, flowName: flow.name, ticketNumber: ticket?.number, jobId: job!.id, dueAt } });
     }
   }
@@ -381,8 +386,10 @@ export class FlowRuntime {
           identityIds: [...c.to.filter((x) => x.length === 36), ...(c.to.includes("starter") ? [inst.startedBy] : []), ...(c.to.includes("assignee") ? [t?.assigneeId] : []), ...team],
           roles: [...(c.to.includes("coordinators") ? ["coordinator" as const] : []), ...(c.to.includes("managers") ? LEADS : [])],
         }, notice);
+        // Quem pediu e não é da equipe lê o aviso no acompanhamento do caso.
+        const message = c.to.includes("starter") && inst.origin !== "team" ? { title: notice.title, body: notice.body } : undefined;
         // Chamado sem responsável, equipe vazia: o aviso não some, vai para a gestão.
-        return { recipients: recipients || await this.notices.send(tx, tenantId, { roles: LEADS }, notice) };
+        return { ...(message ? { message } : {}), recipients: recipients || message ? recipients : await this.notices.send(tx, tenantId, { roles: LEADS }, notice) };
       }
       case "record.save": {
         const r = await this.records.save(tx, { tenantId, formId: (config as ActionConfig<"record.save">).formId, instanceId: inst.id, recordId: inst.recordId, actorId: inst.startedBy,

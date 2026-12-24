@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  aiApprovals, aiRuns, apiTokens, createDb, flowEvents, flowFiles, flowHooks, flowInstances, flowJobs, flows, flowSteps, flowVersions, formRecordEvents, formRecords, forms, formVersions, identities, memberships, notifications, teams, tenants, ticketMessages, tickets, webhookDeliveries, webhookEndpoints, withContext,
+  aiApprovals, aiRuns, apiTokens, createDb, flowAccess, flowEvents, flowFiles, flowHooks, flowInstances, flowJobs, flows, flowSteps, flowVersions, formRecordEvents, formRecords, forms, formVersions, identities, memberships, notifications, teams, tenants, ticketMessages, tickets, webhookDeliveries, webhookEndpoints, withContext,
 } from "../src/index.js";
 import { APP_URL, OWNER_URL } from "./env.js";
 
@@ -35,6 +35,7 @@ async function seed(label: string, trigger = "ticket.status_changed", config: Re
     await tx.insert(webhookDeliveries).values({ tenantId, endpointId: endpoint!.id, event: "ping" });
     await tx.insert(apiTokens).values({ tenantId, identityId: me!.id, name: label, hint: "abcd", tokenHash: `tok-${tenantId}`, scopes: ["tickets:read"] });
     await tx.insert(flowHooks).values({ tenantId, flowId: flow!.id, tokenHash: `hook-${tenantId}`, hint: "abcd" });
+    await tx.insert(flowAccess).values({ tenantId, flowId: flow!.id, linkKey: `link-${tenantId}`, link: true });
     await tx.insert(flowFiles).values({ tenantId, instanceId: inst!.id, fileName: "a.pdf", contentType: "application/pdf", sizeBytes: 1, storageKey: `${tenantId}/flow/a`, sha256: "0".repeat(64), uploadedBy: me!.id });
     await tx.insert(flowEvents).values({ tenantId, type: trigger, ticketId: ticket!.id });
     const [form] = await tx.insert(forms).values({ tenantId, name: label, draft: { fields: [] } }).returning();
@@ -54,7 +55,7 @@ let B: S;
 beforeAll(async () => { A = await seed("flow-a"); B = await seed("flow-b"); });
 
 describe("Flow: isolamento", () => {
-  for (const [name, table] of Object.entries({ apiTokens, flowFiles, flowHooks, webhookDeliveries, notifications, webhookEndpoints, flows, flowVersions, flowEvents, flowInstances, flowJobs, flowSteps, forms, formVersions, formRecords, formRecordEvents })) {
+  for (const [name, table] of Object.entries({ apiTokens, flowAccess, flowFiles, flowHooks, webhookDeliveries, notifications, webhookEndpoints, flows, flowVersions, flowEvents, flowInstances, flowJobs, flowSteps, forms, formVersions, formRecords, formRecordEvents })) {
     it(`${name}: cada organização só enxerga as próprias linhas; sem contexto, nada`, async () => {
       const rows = await as(A, (tx) => tx.select().from(table));
       expect(rows.length).toBeGreaterThan(0);
@@ -266,5 +267,44 @@ describe("formulários e cadastros (migração 0026)", () => {
     await owner`UPDATE flow_files SET created_at = now() - interval '3 days' WHERE storage_key = 'do-registro'`;
     const gone = await owner`SELECT storage_key FROM flow_files_purge(1000)`;
     expect(gone.map((g) => g.storage_key)).not.toContain("do-registro");
+  });
+});
+
+describe("pedidos de fora: portal e link (migração 0027)", () => {
+  const link = (key: string) => withContext(db, {}, (tx) => tx.execute(sql`SELECT * FROM flow_link_resolve(${key})`));
+  const track = (hash: string) => withContext(db, {}, (tx) => tx.execute(sql`SELECT * FROM flow_track_resolve(${hash})`));
+  const start = (s: S, v: Partial<typeof flowInstances.$inferInsert>) => as(s, (tx) => tx.insert(flowInstances)
+    .values({ tenantId: s.tenantId, flowId: s.flowId, versionId: s.versionId, triggerType: "form.submitted", state: {}, ...v }));
+
+  it("acesso e arquivo não apontam para processo de outra organização", async () => {
+    expect(await pgError(as(A, (tx) => tx.insert(flowAccess).values({ tenantId: A.tenantId, flowId: B.flowId, linkKey: "x".repeat(22) })))).toMatch(/foreign key|duplicate key/);
+    expect(await pgError(as(A, (tx) => tx.update(flowAccess).set({ updatedBy: B.identityId })))).toMatch(/foreign key/);
+    expect(await as(A, (tx) => tx.update(flowAccess).set({ link: false }).where(eq(flowAccess.flowId, B.flowId)).returning())).toEqual([]);
+    expect(await pgError(as(A, (tx) => tx.insert(flowFiles).values({ tenantId: A.tenantId, flowId: B.flowId, fileName: "a", contentType: "x/y", sizeBytes: 1, storageKey: "k", sha256: "0".repeat(64) })))).toMatch(/foreign key/);
+  });
+
+  it("o endereço público só leva ao próprio processo, e só com o link ligado e a organização ativa", async () => {
+    const key = `link-${A.tenantId}`;
+    expect(await link(key)).toMatchObject([{ tenant_id: A.tenantId, flow_id: A.flowId }]);
+    expect(await link("nada")).toEqual([]);
+    await as(A, (tx) => tx.update(flowAccess).set({ link: false }));
+    expect(await link(key)).toEqual([]);
+    await as(A, (tx) => tx.update(flowAccess).set({ link: true }));
+    await owner`UPDATE tenants SET status = 'suspended', suspended_at = now() WHERE id = ${A.tenantId}`;
+    expect(await link(key)).toEqual([]);
+    await owner`UPDATE tenants SET status = 'active', suspended_at = NULL WHERE id = ${A.tenantId}`;
+  });
+
+  it("acompanhamento: só casos do link, um endereço por caso, até 90 dias depois do fim", async () => {
+    const hash = `track-${randomUUID()}`;
+    await start(A, { origin: "link", trackHash: hash, requesterName: "Rui" });
+    expect(await track(hash)).toMatchObject([{ tenant_id: A.tenantId }]);
+    expect(await pgError(start(B, { origin: "link", trackHash: hash }))).toMatch(/duplicate key/);
+    expect(await pgError(start(A, { origin: "portal", trackHash: "outro" }))).toMatch(/check constraint/);
+    expect(await pgError(start(A, { origin: "x" as "link" }))).toMatch(/check constraint/);
+    await owner`UPDATE flow_instances SET status = 'completed', finished_at = now() - interval '89 days' WHERE track_hash = ${hash}`;
+    expect(await track(hash)).toHaveLength(1);
+    await owner`UPDATE flow_instances SET finished_at = now() - interval '91 days' WHERE track_hash = ${hash}`;
+    expect(await track(hash)).toEqual([]);
   });
 });

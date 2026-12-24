@@ -2,13 +2,17 @@
 
 import { Paperclip, Plus, Search, Trash2, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { fieldCls, iconBtn, secondaryBtn } from "@/components/desk/ticket/parts";
 import { ApiError, type Client, type Person } from "@/lib/desk/api";
 import { flowApi, type CaseData, type CaseFile, type Changes, type FormError } from "@/lib/flow";
 import type { FormColumn, FormField } from "@/lib/flow-editor";
 import { Link } from "@/i18n/navigation";
 import { useActionError, useResource } from "../common";
+
+/** Para onde vão e de onde vêm os arquivos. Portal e link público têm os seus endereços. */
+export interface FileStore { upload: (f: File) => Promise<CaseFile>; fileUrl: (id: string) => string; maxMb: number; /** O que ainda não foi enviado não dá para baixar. */ draft?: "locked" }
+export const FormFiles = createContext<FileStore>({ ...flowApi, maxMb: 15 });
 
 type Set = (key: string, value: unknown) => void;
 type Row = Record<string, unknown>;
@@ -159,6 +163,7 @@ const MAX_FILES = 10;
 function FileInput({ files, set, label, invalid, disabled }: { files: CaseFile[]; set: (v: unknown) => void; label: string; invalid: boolean; disabled?: boolean }) {
   const t = useTranslations("flow.form");
   const errorText = useActionError();
+  const { upload, maxMb, draft } = use(FormFiles);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   async function add(list: FileList | null) {
@@ -166,28 +171,31 @@ function FileInput({ files, set, label, invalid, disabled }: { files: CaseFile[]
     setBusy(true); setFailed(null);
     const done: CaseFile[] = [];
     for (const f of [...list].slice(0, MAX_FILES - files.length)) {
-      try { done.push(await flowApi.upload(f)); } catch (e) { setFailed(`${f.name}: ${errorText(e)}`); break; }
+      if (f.size > maxMb * 1024 * 1024) { setFailed(`${f.name}: ${t("fileTooLarge", { mb: maxMb })}`); break; }
+      try { done.push(await upload(f)); } catch (e) { setFailed(`${f.name}: ${errorText(e)}`); break; }
     }
     if (done.length) set([...files, ...done]);
     setBusy(false);
   }
   return (
     <div className="grid gap-2">
-      {files.length > 0 && <ul className="grid gap-1.5">{files.map((f) => <li key={f.id} className="flex items-center gap-2 rounded-ax-sm border border-ax-border bg-ax-bg px-3 py-1.5"><FileLink f={f} />
+      {files.length > 0 && <ul className="grid gap-1.5">{files.map((f) => <li key={f.id} className="flex items-center gap-2 rounded-ax-sm border border-ax-border bg-ax-bg px-3 py-1.5"><FileLink f={f} plain={draft === "locked"} />
         <button type="button" className={`${iconBtn} ml-auto`} aria-label={t("removeFile", { name: f.name })} title={t("removeFile", { name: f.name })} onClick={() => set(files.filter((x) => x.id !== f.id))}><Trash2 aria-hidden className="size-4" /></button></li>)}</ul>}
       {files.length < MAX_FILES && <label data-invalid={invalid || undefined} className={`${secondaryBtn} relative cursor-pointer justify-self-start px-2.5 py-1.5 text-xs focus-within:outline focus-within:outline-2 focus-within:outline-ax-accent`}>
         <Paperclip aria-hidden className="size-3.5" />{t(busy ? "uploading" : "addFile")}
         <input type="file" multiple disabled={busy || disabled} aria-label={`${label}: ${t("addFile")}`} aria-invalid={invalid} className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => { const l = e.target.files; void add(l).then(() => { e.target.value = ""; }); }} /></label>}
-      <p role="status" className={failed ? "text-xs text-ax-danger" : "text-xs text-ax-muted"}>{failed ?? t("fileLimit")}</p>
+      <p role="status" className={failed ? "text-xs text-ax-danger" : "text-xs text-ax-muted"}>{failed ?? t("fileLimit", { mb: maxMb })}</p>
     </div>
   );
 }
 
-function FileLink({ f }: { f: CaseFile }) {
+function FileLink({ f, plain }: { f: CaseFile; plain?: boolean }) {
   const format = useFormatter();
+  const { fileUrl } = use(FormFiles);
   const kb = f.size / 1024;
-  return <a href={flowApi.fileUrl(f.id)} className="flex min-w-0 items-center gap-2 hover:text-ax-accent"><Paperclip aria-hidden className="size-3.5 flex-none text-ax-muted" /><span className="truncate">{f.name}</span>
-    <span className="flex-none text-xs text-ax-muted">{format.number(kb < 1024 ? Math.max(1, Math.round(kb)) : kb / 1024, { style: "unit", unit: kb < 1024 ? "kilobyte" : "megabyte", maximumFractionDigits: 1 })}</span></a>;
+  const body = <><Paperclip aria-hidden className="size-3.5 flex-none text-ax-muted" /><span className="truncate">{f.name}</span>
+    <span className="flex-none text-xs text-ax-muted">{format.number(kb < 1024 ? Math.max(1, Math.round(kb)) : kb / 1024, { style: "unit", unit: kb < 1024 ? "kilobyte" : "megabyte", maximumFractionDigits: 1 })}</span></>;
+  return plain ? <span className="flex min-w-0 items-center gap-2">{body}</span> : <a href={fileUrl(f.id)} className="flex min-w-0 items-center gap-2 hover:text-ax-accent">{body}</a>;
 }
 
 /** Itens em linhas; no celular cada linha vira um cartão. */
