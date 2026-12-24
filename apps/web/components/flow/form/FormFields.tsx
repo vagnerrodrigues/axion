@@ -1,12 +1,13 @@
 "use client";
 
-import { Paperclip, Plus, Trash2 } from "lucide-react";
+import { Paperclip, Plus, Search, Trash2, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { fieldCls, iconBtn, secondaryBtn } from "@/components/desk/ticket/parts";
 import { ApiError, type Client, type Person } from "@/lib/desk/api";
-import { flowApi, type CaseData, type CaseFile, type FormError } from "@/lib/flow";
+import { flowApi, type CaseData, type CaseFile, type Changes, type FormError } from "@/lib/flow";
 import type { FormColumn, FormField } from "@/lib/flow-editor";
+import { Link } from "@/i18n/navigation";
 import { useActionError, useResource } from "../common";
 
 type Set = (key: string, value: unknown) => void;
@@ -70,6 +71,7 @@ export function FieldInput({ f, value, set, errors, currency, disabled }: { f: F
       {f.type === "textarea" ? <textarea {...common} className={`${fieldCls} min-h-24`} maxLength={5000} value={(value as string | null) ?? ""} onChange={(e) => set(e.target.value)} />
         : f.type === "person" ? <PersonInput {...common} value={value} set={set} />
         : f.type === "client" ? <ClientInput {...common} value={value} set={set} />
+        : f.type === "record" ? <RecordInput {...common} formId={f.formId} value={value} set={set} />
         : <Scalar common={common} f={f} value={value} set={set} currency={currency} choose={t("choose")} />}
       {foot}
     </div>
@@ -108,6 +110,48 @@ function PersonInput(p: Common & { value: unknown; set: (v: unknown) => void }) 
 function ClientInput(p: Common & { value: unknown; set: (v: unknown) => void }) {
   const { data } = useResource<Client[]>("clients");
   return <Ref {...p} options={data ?? []} />;
+}
+
+/** Busca num cadastro e escolhe um registro. O cadastro pode ser grande, então a lista vem da API conforme se digita. */
+function RecordInput({ formId, value, set, ...common }: Common & { formId?: string; value: unknown; set: (v: unknown) => void }) {
+  const t = useTranslations("flow.form");
+  const list = useId();
+  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(0);
+  useEffect(() => { const x = setTimeout(() => { setQ(text.trim()); setAt(0); }, 200); return () => clearTimeout(x); }, [text]);
+  const cur = value as { id: string; name: string } | null;
+  if (cur?.id) return (
+    <div className={`${fieldCls} flex items-center gap-2`}><span className="min-w-0 flex-1 truncate">{cur.name}</span>
+      <button type="button" id={common.id} aria-describedby={common["aria-describedby"]} disabled={common.disabled} className="flex-none text-ax-muted hover:text-ax-text" aria-label={t("changeRecord", { name: cur.name })} title={t("changeRecord", { name: cur.name })} onClick={() => { set(null); setText(""); }}><X aria-hidden className="size-4" /></button></div>
+  );
+  const show = open && !!formId && !common.disabled;
+  const choose = (o: { id: string; name: string }) => { set({ id: o.id, name: o.name }); setOpen(false); };
+  return (
+    <div className="relative"><Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ax-subtle" />
+      <input {...common} role="combobox" aria-expanded={show} aria-controls={list} aria-autocomplete="list" aria-activedescendant={show ? `${list}-${at}` : undefined} autoComplete="off" className={`${fieldCls} pl-9`} placeholder={t("searchRecord")} value={text} maxLength={100}
+        onChange={(e) => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && show) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
+          if (e.key === "ArrowDown") { e.preventDefault(); if (show) setAt((n) => n + 1); else setOpen(true); }
+          if (e.key === "ArrowUp") { e.preventDefault(); setAt((n) => Math.max(0, n - 1)); }
+          if (e.key === "Enter" && show) { e.preventDefault(); document.getElementById(`${list}-${at}`)?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); }
+        }} />
+      {show && <Results id={list} path={`forms/${formId}/options?q=${encodeURIComponent(q)}`} at={at} onAt={setAt} choose={choose} />}</div>
+  );
+}
+function Results({ id, path, at, onAt, choose }: { id: string; path: string; at: number; onAt: (n: number) => void; choose: (o: { id: string; name: string }) => void }) {
+  const t = useTranslations("flow.form");
+  const { data, error } = useResource<{ id: string; number: number; name: string }[]>(path);
+  const last = (data?.length ?? 0) - 1;
+  useEffect(() => { if (data && at > last) onAt(Math.max(0, last)); }, [data, at, last, onAt]);
+  return (
+    <ul id={id} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-ax border border-ax-border bg-ax-surface p-1 shadow-ax-pop">
+      {!data?.length && <li className="px-3 py-2 text-ax-muted">{t(error ? "recordsError" : data ? "noRecords" : "searching")}</li>}
+      {data?.map((o, i) => <li key={o.id} id={`${id}-${i}`} role="option" aria-selected={i === at} onMouseEnter={() => onAt(i)} onMouseDown={(e) => { e.preventDefault(); choose(o); }} className={`flex cursor-pointer gap-2 rounded-ax-sm px-3 py-2 ${i === at ? "bg-ax-surface-2" : ""}`}><span className="tabular-nums text-ax-muted">#{o.number}</span><span className="truncate">{o.name}</span></li>)}
+    </ul>
+  );
 }
 
 const MAX_FILES = 10;
@@ -185,28 +229,55 @@ export function useMoney(currency: string) {
   return (n: number) => format.number(n, currency ? { style: "currency", currency } : { minimumFractionDigits: 2 });
 }
 
-/** Dados já preenchidos do caso, só para ler. */
-export function DataView({ fields, data, currency }: { fields: FormField[]; data: CaseData; currency: string }) {
+const isEmpty = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length);
+/** Um valor como a pessoa lê. */
+export function useValue(currency: string) {
   const t = useTranslations("flow.form");
   const format = useFormatter();
   const money = useMoney(currency);
-  const show = useMemo(() => fields.filter((f) => { const v = data[f.key]; return f.type !== "info" && v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && !v.length); }), [fields, data]);
   const text = (type: string, v: unknown): ReactNode => {
-    if (v === null || v === undefined || v === "") return "—";
+    if (isEmpty(v)) return "—";
     if (type === "money") return money(v as number);
     if (type === "number") return format.number(v as number, { maximumFractionDigits: 6 });
     if (type === "date") return format.dateTime(new Date(`${v as string}T00:00:00Z`), { dateStyle: "short", timeZone: "UTC" });
     if (type === "boolean") return t(v ? "yes" : "no");
     if (type === "multiselect") return (v as string[]).join(", ");
     if (type === "person" || type === "client") return (v as { name?: string }).name ?? "—";
+    if (type === "record") { const r = v as { id: string; name: string }; return <Link className="text-ax-accent hover:underline" href={`/forms/records/${r.id}`}>{r.name}</Link>; }
     return String(v);
   };
+  const full = (f: FormField, v: unknown): ReactNode => isEmpty(v) ? "—" : f.type === "file" ? <ul className="grid gap-1">{(v as CaseFile[]).map((x) => <li key={x.id}><FileLink f={x} /></li>)}</ul> : f.type === "table" ? <RowsView f={f} rows={v as Row[]} text={text} /> : text(f.type, v);
+  return { text, full };
+}
+
+/** O que muda: valor de antes riscado, valor novo ao lado. */
+export function ChangesView({ fields, changes, currency }: { fields: FormField[]; changes: Changes; currency: string }) {
+  const t = useTranslations("flow.form");
+  const { full } = useValue(currency);
+  return (
+    <dl className="grid gap-3 text-sm">{Object.entries(changes).map(([key, [before, after]]) => {
+      const f = fields.find((x) => x.key === key) ?? { key, label: key, type: "text" as const };
+      return (
+        <div key={key} className="min-w-0"><dt className="text-xs text-ax-muted">{f.label}</dt>
+          <dd className={`mt-0.5 grid gap-1 break-words ${f.type === "table" ? "" : "sm:grid-cols-2"}`}>
+            <div className="min-w-0 rounded-ax-sm bg-ax-danger/10 px-2.5 py-1.5"><span className="sr-only">{t("before")}: </span><div className={f.type === "table" || f.type === "file" ? "opacity-70" : "whitespace-pre-wrap text-ax-muted line-through"}>{full(f, before)}</div></div>
+            <div className="min-w-0 whitespace-pre-wrap rounded-ax-sm bg-ax-success/10 px-2.5 py-1.5"><span className="sr-only">{t("after")}: </span>{full(f, after)}</div></dd></div>
+      );
+    })}</dl>
+  );
+}
+
+/** Dados já preenchidos do caso, só para ler. */
+export function DataView({ fields, data, currency, wide }: { fields: FormField[]; data: CaseData; currency: string; wide?: boolean }) {
+  const t = useTranslations("flow.form");
+  const { full } = useValue(currency);
+  const show = useMemo(() => fields.filter((f) => f.type !== "info" && !isEmpty(data[f.key])), [fields, data]);
   if (!show.length) return <p className="text-sm text-ax-muted">{t("noData")}</p>;
   return (
-    <dl className="grid gap-4 text-sm">
+    <dl className={`grid gap-4 text-sm ${wide ? "sm:grid-cols-2" : ""}`}>
       {show.map((f) => (
-        <div key={f.key} className="min-w-0"><dt className="text-xs text-ax-muted">{f.label}</dt>
-          <dd className="mt-0.5 whitespace-pre-wrap break-words">{f.type === "file" ? <ul className="grid gap-1">{(data[f.key] as CaseFile[]).map((x) => <li key={x.id}><FileLink f={x} /></li>)}</ul> : f.type === "table" ? <RowsView f={f} rows={data[f.key] as Row[]} text={text} /> : text(f.type, data[f.key])}</dd></div>
+        <div key={f.key} className={`min-w-0 ${wide && ["textarea", "table", "file"].includes(f.type) ? "sm:col-span-2" : ""}`}><dt className="text-xs text-ax-muted">{f.label}</dt>
+          <dd className="mt-0.5 whitespace-pre-wrap break-words">{full(f, data[f.key])}</dd></div>
       ))}
     </dl>
   );

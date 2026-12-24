@@ -175,6 +175,14 @@ retomar: admin e gestor.
 | POST | /v1/flows/tasks/:id/reassign | `{ to, comment? }`; `to`: `me`, `starter`, papel, `team:<id>` ou id da pessoa. 400 `invalid_assignee`, 403 `not_your_task` |
 | POST | /v1/flows/files?name= | Corpo binário de até 15 MB, tipo em `x-file-type` → `{ id, name, size }` para usar em campo `file` |
 | GET | /v1/flows/files/:id | Baixa o arquivo; só quem vê o caso ou quem enviou |
+| GET / POST | /v1/forms | Biblioteca (`?archived=true` para a gestão) / cria de `template` (`blank`, `supplier`, `equipment`, `expense`). Modelos em `/v1/forms/templates?locale=` |
+| GET / PATCH / DELETE | /v1/forms/:id | Campos publicados em `spec`; gestão recebe também `draft`, `issues`, `versions`, `usedBy` / salva rascunho (`rev`) / arquiva, 409 `form_in_use` |
+| POST | /v1/forms/:id/publish · /restore | `{ rev, locale }`. 422 `form_not_ready` com `issues`, 409 `duplicate_record` se o campo único já tiver repetidos / volta como rascunho |
+| GET / POST | /v1/forms/:id/records | `?q=&status=&sort=number\|title\|updated&page=` / `{ data }` → `{ pending: false, recordId }` ou, com aprovação, `{ pending: true, instanceId }`. 409 `duplicate_record` com `record` |
+| GET | /v1/forms/:id/records.csv?q=&status=&locale= | Exporta até 10 mil registros. Gestão e coordenação |
+| GET | /v1/forms/:id/options?q= | Até 50 registros `{ id, number, name }` para o campo `record` |
+| GET / PATCH | /v1/forms/records/:id | Registro com histórico / `{ rev, data }` altera ou, com aprovação, propõe. 409 `change_pending`, `nothing_changed`, `version_conflict` |
+| POST | /v1/forms/records/:id/archive · /restore | Gestão e coordenação |
 | GET / POST | /v1/notifications · /v1/notifications/read | Avisos da própria pessoa / marca como lidos (`ids`, ou todos) |
 | GET / POST / PATCH / DELETE | /v1/webhook-endpoints | Destinos de saída. `events` escolhe o que recebem. O segredo aparece só ao criar ou com `rotateSecret` |
 | GET | /v1/webhook-endpoints/:id/deliveries?before=&limit= | Envios de eventos, mais recentes primeiro |

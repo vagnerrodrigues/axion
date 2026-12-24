@@ -17,6 +17,8 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
 export interface FlowIssue { code: string; nodeId?: string; detail?: string }
 export interface FlowRow {
   id: string; kind: FlowKind; name: string; description: string | null; status: FlowStatus; triggerType: Trigger | null; triggerConfig: Record<string, unknown> | null;
+  /** Processo mantido por um formulário com aprovação. */
+  formId: string | null;
   rev: number; version: number | null; publishedAt: string | null; createdAt: string; updatedAt: string;
   running: number; failed: number; completed: number; lastRunAt: string | null;
 }
@@ -47,7 +49,10 @@ export type CaseData = Record<string, unknown>;
 export interface Collected { data: CaseData; totals: Record<string, Record<string, number>>; fields: FormField[]; currency: string }
 export interface StartForm { id: string; name: string; description: string | null; form: FormField[]; currency: string }
 export interface FormError { field: string; code: "required" | "invalid" | "min" | "max" | "too_long" | "unknown"; detail?: string | number }
-export interface Run extends Omit<RunRow, "waitingOn">, Collected { xml: string; steps: RunStep[]; jobs: RunJob[] }
+/** Registro que o caso criou ou propõe mudar; `changes` enquanto a mudança espera. */
+export type Changes = Record<string, [unknown, unknown]>;
+export interface CaseRecord { id: string; formId: string; number: number; title: string; change: boolean; changes: Changes | null }
+export interface Run extends Omit<RunRow, "waitingOn">, Collected { record: CaseRecord | null; xml: string; steps: RunStep[]; jobs: RunJob[] }
 export interface Runs { items: RunRow[]; nextBefore: string | null }
 
 export interface FlowTask {
@@ -59,7 +64,7 @@ export interface FlowTask {
 }
 /** Arquivo de um campo, já enviado. */
 export interface CaseFile { id: string; name: string; size: number }
-export interface TaskDetail extends FlowTask, Collected { form: FormField[]; startedAt: string; startedBy: string | null; notes: { id: string; task: string | null; answer: string | null; comment: string; by: string | null; at: string }[] }
+export interface TaskDetail extends FlowTask, Collected { record: CaseRecord | null; form: FormField[]; startedAt: string; startedBy: string | null; notes: { id: string; task: string | null; answer: string | null; comment: string; by: string | null; at: string }[] }
 
 /** Tempos em segundos corridos; `share` é a parte do tempo total do processo gasta na etapa. */
 export interface StepStat { nodeId: string; name: string | null; kind: WaitKind; open: number; late: number; oldest: string | null; done: number; doneLate: number; avg: number | null; p90: number | null; share: number }

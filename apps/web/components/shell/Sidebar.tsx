@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, Webhook, Workflow, type LucideIcon,
+  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, ClipboardList, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, Webhook, Workflow, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -13,7 +13,7 @@ import { AxionLogo } from "./AxionLogo";
 import { NoticesButton, type NoticesState } from "./Notices";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
-  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "processes" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
+  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "processes" | "forms" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
 export interface NavGroup { key: "start" | "manage" | "flow" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
@@ -38,6 +38,7 @@ export function navFor(me: Me): NavGroup[] {
     ...(me.tenant.modules?.flow === false ? [] : [{
       key: "flow" as const, items: [
         { href: "/processes", key: "processes" as const, icon: Workflow },
+        { href: "/forms", key: "forms" as const, icon: ClipboardList },
         { href: "/flows/tasks", key: "flowTasks" as const, icon: ListChecks },
         { href: "/flows/runs", key: "flowRuns" as const, icon: History },
         { href: "/flows", key: "flows" as const, icon: Zap },

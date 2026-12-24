@@ -55,7 +55,7 @@ test("configuração vazia some e chave de opção é única", () => {
 });
 
 test("campo do editor de formulários sai no formato do motor", () => {
-  const full = { key: "a", label: " A ", help: " ", required: false, format: "email" as const, min: 1, max: 2, options: ["x", "x ", ""], columns: [{ key: "c", label: "C", type: "select" as const, options: ["y", "y"] }] };
+  const full = { key: "a", label: " A ", help: " ", required: false, format: "email" as const, min: 1, max: 2, options: ["x", "x ", ""], formId: "0b7a7c9e-1f53-4c56-9d3e-1d2f3a4b5c6d", columns: [{ key: "c", label: "C", type: "select" as const, options: ["y", "y"] }] };
   for (const type of ed.FIELD_TYPES) {
     const f = ed.tidyField({ ...full, type });
     assert.equal(ed.fieldProblem(f), null, type);
@@ -64,4 +64,5 @@ test("campo do editor de formulários sai no formato do motor", () => {
   assert.equal(ed.fieldProblem({ key: "a", label: "A", type: "select", options: [" "] }), "options");
   assert.equal(ed.fieldProblem({ key: "a", label: "A", type: "number", min: 3, max: 1 }), "range");
   assert.equal(ed.fieldProblem({ key: "a", label: "", type: "text" }), "label");
+  assert.equal(ed.fieldProblem({ key: "a", label: "A", type: "record" }), "registry");
 });

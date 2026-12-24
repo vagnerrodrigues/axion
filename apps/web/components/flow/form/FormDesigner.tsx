@@ -1,17 +1,19 @@
 "use client";
 
 import {
-  AlignLeft, ArrowDown, ArrowUp, Building2, Calendar, CircleDollarSign, Copy, GripVertical, Hash, Info, ListChecks, Paperclip, Plus, SquareCheck, SquareChevronDown, Table2, Trash2, Type, UserRound, X, type LucideIcon,
+  AlignLeft, ArrowDown, ArrowUp, Building2, BookMarked, Calendar, CircleDollarSign, Copy, GripVertical, Hash, Info, ListChecks, Paperclip, Plus, SquareCheck, SquareChevronDown, Table2, Trash2, Type, UserRound, X, type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { fieldCls, iconBtn, primaryBtn, secondaryBtn } from "@/components/desk/ticket/parts";
-import { COLUMN_TYPES, FIELD_FORMATS, FIELD_TYPES, fieldProblem, outcomeKey, tidyField, type FieldType, type FormColumn, type FormField } from "@/lib/flow-editor";
+import type { FormRow } from "@/lib/forms";
+import { COLUMN_TYPES, FIELD_FORMATS, FIELD_TYPES, fieldProblem, isRef, outcomeKey, tidyField, type FieldType, type FormColumn, type FormField } from "@/lib/flow-editor";
 import { Check, Field, Select } from "../editor/fields";
+import { useResource } from "../common";
 import { FieldInput } from "./FormFields";
 
 const ICON: Record<FieldType, LucideIcon> = {
-  text: Type, textarea: AlignLeft, number: Hash, money: CircleDollarSign, date: Calendar, select: SquareChevronDown, multiselect: ListChecks, boolean: SquareCheck, person: UserRound, client: Building2, file: Paperclip, table: Table2, info: Info,
+  text: Type, textarea: AlignLeft, number: Hash, money: CircleDollarSign, date: Calendar, select: SquareChevronDown, multiselect: ListChecks, boolean: SquareCheck, person: UserRound, client: Building2, record: BookMarked, file: Paperclip, table: Table2, info: Info,
 };
 /** Campos de outra etapa que este formulário pode mostrar para corrigir. */
 export interface StepForm { id: string; name: string; fields: FormField[] }
@@ -143,12 +145,23 @@ function FieldForm({ f, change }: { f: Draft; change: (p: Partial<Draft>) => voi
         {f.type === "text" && <Select label={t("format")} empty={t("anyText")} value={f.format ?? ""} options={FIELD_FORMATS.map((k) => ({ value: k, label: t(`formats.${k}`) }))} onChange={(v) => change({ format: (v || undefined) as FormField["format"] })} />}
         {(f.type === "number" || f.type === "money") && <div className="grid grid-cols-2 gap-3">{num("min")}{num("max")}</div>}
         {(f.type === "select" || f.type === "multiselect") && <Options value={f.options ?? []} onChange={(options) => change({ options })} />}
+        {f.type === "record" && <Registry value={f.formId} onChange={(formId) => change({ formId })} />}
         {f.type === "table" && <Columns value={f.columns ?? []} onChange={(columns) => change({ columns })} />}
         <Field label={t("help")}><textarea className={`${fieldCls} min-h-16`} maxLength={500} value={f.help ?? ""} onChange={(e) => change({ help: e.target.value })} /></Field>
-        <p className="text-xs text-ax-muted">{t("keyHint")} <code className="break-all">{`{{data.${f.key}${f.type === "person" || f.type === "client" ? ".name" : ""}}}`}</code></p>
+        <p className="text-xs text-ax-muted">{t("keyHint")} <code className="break-all">{`{{data.${f.key}${isRef(f) ? ".name" : ""}}}`}</code></p>
       </>}
     </div>
   );
+}
+
+/** De qual cadastro a pessoa escolhe. */
+function Registry({ value, onChange }: { value?: string; onChange: (id: string) => void }) {
+  const t = useTranslations("flow.designer");
+  const te = useTranslations("flow.editor");
+  const { data } = useResource<FormRow[]>("forms");
+  const options = (data ?? []).filter((x) => x.status === "active" && x.keepRecords).map((x) => ({ value: x.id, label: x.name }));
+  if (!data) return null;
+  return <Select label={t("registry")} hint={options.length ? undefined : t("noRegistries")} empty={value ? undefined : te("choose")} options={options} value={value ?? ""} onChange={onChange} />;
 }
 
 /** Uma opção por linha: dá para colar uma lista pronta. */

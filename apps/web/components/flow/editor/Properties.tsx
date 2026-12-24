@@ -5,9 +5,10 @@ import { ClipboardList, GitBranch, Plus, Trash2, TriangleAlert } from "lucide-re
 import { useTranslations } from "next-intl";
 import { createContext, use, useState } from "react";
 import { iconBtn, secondaryBtn } from "@/components/desk/ticket/parts";
-import { PRIORITIES, STATUSES, type Category, type Client, type Person, type Team } from "@/lib/desk/api";
+import { api, PRIORITIES, STATUSES, type Category, type Client, type Person, type Team } from "@/lib/desk/api";
 import type { FlowIssue, FlowKind, WebhookEndpoint } from "@/lib/flow";
-import { ACTIONS, AI_FIELDS, EVENTS, formOf, itemOf, outcomeKey, type FormField, type ItemKey, RECIPIENTS, TASK_ROLES, TICKET_FIELDS, TICKET_TYPES, TRIGGERS, type Config } from "@/lib/flow-editor";
+import type { FormInfo, FormRow } from "@/lib/forms";
+import { ACTIONS, AI_FIELDS, EVENTS, formOf, isRef, itemOf, outcomeKey, type FormField, type ItemKey, RECIPIENTS, TASK_ROLES, TICKET_FIELDS, TICKET_TYPES, TRIGGERS, type Config } from "@/lib/flow-editor";
 import { IssueText, useResource } from "../common";
 import { FormDesigner, type StepForm } from "../form/FormDesigner";
 import { CaseTokens, Check, Checks, ConditionField, Duration, FromWebhook, Select, Text, type Option, type Source } from "./fields";
@@ -26,10 +27,11 @@ export function useDirectory() {
   const cats = useResource<Category[]>("categories").data ?? [];
   const clients = useResource<Client[]>("clients").data ?? [];
   const hooks = useResource<WebhookEndpoint[]>("webhook-endpoints").data ?? [];
+  const forms = (useResource<FormRow[]>("forms").data ?? []).filter((f) => f.status === "active");
   const opt = (x: { id: string; name: string }): Option => ({ value: x.id, label: x.name });
   return {
     people: people.filter((p) => p.role !== "requester").map((p) => ({ value: p.identityId, label: p.name })), teams: teams.map(opt),
-    categories: cats.filter((c) => c.active).map(opt), clients: clients.map(opt), hooks: hooks.filter((h) => h.enabled).map(opt),
+    categories: cats.filter((c) => c.active).map(opt), clients: clients.map(opt), hooks: hooks.filter((h) => h.enabled).map(opt), forms,
   };
 }
 export type Directory = ReturnType<typeof useDirectory>;
@@ -43,7 +45,7 @@ export function Properties({ modeler: m, el, kind: flowKind, dir, labels, issues
   const process = flowKind === "process";
   // Dados do caso para inserir em textos, com o caminho que o motor lê.
   const tokens = process ? [{ path: "case.title", label: t("caseTokens.title") }, { path: "case.number", label: t("caseTokens.number") }, { path: "starter.name", label: t("caseTokens.starter") },
-    ...allFields(m).filter((f) => f.type !== "table").map((f) => ({ path: `data.${f.key}${f.type === "person" || f.type === "client" ? ".name" : ""}`, label: f.label }))] : null;
+    ...allFields(m).filter((f) => f.type !== "table").map((f) => ({ path: `data.${f.key}${isRef(f) ? ".name" : ""}`, label: f.label }))] : null;
   return (
     <IsProcess value={process}><CaseTokens value={tokens}><FromWebhook value={fromWebhook}><div className="grid gap-4">
       <div><h2 className="font-semibold">{t(`kinds.${kind}`)}</h2><p className="mt-1 text-sm text-ax-muted">{t(`kindHints.${process && kind === "start" ? "processStart" : kind}`)}</p></div>
@@ -72,11 +74,27 @@ function allFields(m: Modeler): FormField[] {
 }
 
 /** Resumo do formulário da etapa e o botão que abre o editor. */
-function StepFormField({ m, el }: { m: Modeler; el: El }) {
+function StepFormField({ m, el, dir }: FormProps) {
   const t = useTranslations("flow.designer");
   const te = useTranslations("flow.editor");
   const [open, setOpen] = useState(false);
   const fields = formOf(configOf(el));
+  const link = configOf(el).library as { formId: string; version: number } | undefined;
+  const linked = link && dir.forms.find((f) => f.id === link.formId);
+  const [failed, setFailed] = useState(false);
+  /** Copia os campos da versão publicada; o desenho guarda de onde vieram. */
+  async function take(id: string) {
+    if (!id || (fields.length && link?.formId !== id && !confirm(t("library.replace")))) return;
+    setFailed(false);
+    try {
+      const f = await api.get<FormInfo>(`forms/${id}`);
+      const form = f.spec!.fields;
+      // Título do caso que cita um campo que não veio passa a usar o primeiro campo de texto.
+      const title = str(configOf(el).title), first = form.find((x) => x.type === "text");
+      const stale = [...title.matchAll(/data\.(\w+)/g)].some((x) => !form.some((y) => y.key === x[1]));
+      setConfig(m, el, { form, library: { formId: id, version: f.version }, ...(el.businessObject.$type === "bpmn:StartEvent" && first && (!title || stale) ? { title: `{{data.${first.key}}}` } : {}) });
+    } catch { setFailed(true); }
+  }
   const name = el.businessObject.name || te("unnamed");
   return (
     <section className="rounded-ax border border-ax-border bg-ax-bg p-3 text-sm">
@@ -84,7 +102,12 @@ function StepFormField({ m, el }: { m: Modeler; el: El }) {
       {fields.length ? <ul className="mt-2 grid gap-1 text-ax-muted">{fields.slice(0, 8).map((f) => <li key={f.key} className="flex justify-between gap-3"><span className="truncate">{f.label}{f.required && <span className="text-ax-accent"> *</span>}</span><span className="flex-none text-xs">{t(`types.${f.type}`)}</span></li>)}{fields.length > 8 && <li className="text-xs">{t("moreFields", { n: fields.length - 8 })}</li>}</ul>
         : <p className="mt-1 text-xs text-ax-muted">{t(el.businessObject.$type === "bpmn:StartEvent" ? "noStartForm" : "noTaskForm")}</p>}
       <button type="button" className={`${secondaryBtn} mt-3 w-full px-2.5 py-1.5 text-xs`} onClick={() => setOpen(true)}>{t(fields.length ? "edit" : "create")}</button>
-      {open && <FormDesigner title={t("title", { name })} initial={fields} others={stepForms(m, te("unnamed")).filter((s) => s.id !== el.id)} onSave={(form) => setConfig(m, el, { form })} onClose={() => setOpen(false)} />}
+      {link ? <div className="mt-3 border-t border-ax-border pt-3 text-xs text-ax-muted"><p>{linked ? t("library.linked", { name: linked.name, n: link.version }) : t("library.gone")}</p>
+        <div className="mt-1.5 flex flex-wrap gap-3">{linked && linked.version! > link.version && <button type="button" className="text-ax-accent hover:underline" onClick={() => take(link.formId)}>{t("library.update", { n: linked.version! })}</button>}
+          <button type="button" className="hover:text-ax-text hover:underline" onClick={() => setConfig(m, el, { library: undefined })}>{t("library.unlink")}</button></div></div>
+        : dir.forms.length > 0 && <div className="mt-3"><Select label={t("library.use")} empty={te("choose")} value="" options={dir.forms.map((f) => ({ value: f.id, label: f.name }))} onChange={take} /></div>}
+      {failed && <p role="alert" className="mt-2 text-xs text-ax-danger">{t("library.error")}</p>}
+      {open && <FormDesigner title={t("title", { name })} initial={fields} others={stepForms(m, te("unnamed")).filter((s) => s.id !== el.id)} onSave={(form) => setConfig(m, el, { form, ...(JSON.stringify(form) !== JSON.stringify(fields) ? { library: undefined } : {}) })} onClose={() => setOpen(false)} />}
     </section>
   );
 }
@@ -128,7 +151,7 @@ function StartForm({ m, el, dir }: FormProps) {
   const c = configOf(el);
   const f = (c.filter ?? {}) as Config;
   const set = (p: Config) => setConfig(m, el, p);
-  if (process) return <><StepFormField m={m} el={el} /><Text label={t("start.caseTitle")} hint={t("start.caseTitleHint")} value={str(c.title)} max={200} tokens onCommit={(v) => set({ title: v })} /></>;
+  if (process) return <><StepFormField m={m} el={el} dir={dir} /><Text label={t("start.caseTitle")} hint={t("start.caseTitleHint")} value={str(c.title)} max={200} tokens onCommit={(v) => set({ title: v })} /></>;
   const filter = (k: string, label: string, options: Option[]) => <Checks label={label} options={options} value={list(f[k])} onChange={(v) => set({ filter: { ...((configOf(el).filter ?? {}) as Config), [k]: v } })} />;
   /** Trocar de gatilho mantém o filtro, que é comum, e larga o que era só do anterior. */
   const change = (v: string) => setProps(m, el, { trigger: v, config: JSON.stringify(v === "manual" || v === "webhook.received" || trigger === "webhook.received" ? {} : { ...(c.filter ? { filter: c.filter } : {}), ...(c.condition ? { condition: c.condition } : {}), ...(v === "sla.warning" ? { minutesBefore: 60 } : {}) }) });
@@ -201,7 +224,7 @@ function PersonForm({ m, el, dir, labels }: FormProps & { labels: Labels }) {
       <Select label={t("person.who")} value={str(c.assignee)} empty={c.assignee ? undefined : t("choose")} onChange={(v) => set({ assignee: v })}
         hint={c.assignee === "lane" && lane ? (laneOwner ? t("person.laneOwner", { owner: laneOwner }) : t("person.laneNoOwner")) : undefined}
         options={[...(lane || c.assignee === "lane" ? [{ value: "lane", label: t("person.lane", { name: lane?.businessObject.name || "—" }) }] : []), ...(process ? [] : [{ value: "ticket_assignee", label: t("person.ticketAssignee") }]), ...owners]} />
-      <StepFormField m={m} el={el} />
+      <StepFormField m={m} el={el} dir={dir} />
       <Text label={t("person.instructions")} value={str(c.instructions)} multiline max={2000} tokens onCommit={(v) => set({ instructions: v })} />
       <fieldset className="text-sm">
         <legend className="mb-1 font-medium">{t("person.outcomes")}</legend>
@@ -229,7 +252,7 @@ function PersonForm({ m, el, dir, labels }: FormProps & { labels: Labels }) {
 
 /** Ao trocar de ação, a configuração começa do zero: os campos não têm nada em comum. */
 const FRESH: Record<(typeof ACTIONS)[number], Config> = {
-  "ticket.create": { type: "incident", priority: "medium" }, "ticket.update": {}, "ticket.assign": { mode: "least_busy" }, "ticket.comment": { visibility: "internal" }, notify: { to: ["assignee"], title: "#{{ticket.number}} {{ticket.subject}}" }, "ai.propose": { allow: ["reply"] }, webhook: {},
+  "ticket.create": { type: "incident", priority: "medium" }, "ticket.update": {}, "ticket.assign": { mode: "least_busy" }, "ticket.comment": { visibility: "internal" }, notify: { to: ["assignee"], title: "#{{ticket.number}} {{ticket.subject}}" }, "ai.propose": { allow: ["reply"] }, webhook: {}, "record.save": {},
 };
 
 function ActionForm({ m, el, dir }: FormProps) {
@@ -243,7 +266,7 @@ function ActionForm({ m, el, dir }: FormProps) {
   const process = use(IsProcess);
   const hasTicket = useHasTicket(m);
   // Sem chamado no processo, ações sobre chamado não têm em que agir.
-  const actions = ACTIONS.filter((k) => !process || hasTicket || k === action || ["notify", "ticket.create", "webhook"].includes(k));
+  const actions = ACTIONS.filter((k) => !process || hasTicket || k === action || ["notify", "ticket.create", "webhook", "record.save"].includes(k));
   return (
     <>
       <Select label={t("action.what")} value={action} empty={action ? undefined : t("choose")} options={actions.map((k) => ({ value: k, label: t(`actions.${slug(k) as "notify"}`) }))}
@@ -279,9 +302,26 @@ function ActionForm({ m, el, dir }: FormProps) {
         <Text label={t("action.instruction")} hint={t("action.instructionHint")} value={str(c.instruction)} multiline max={2000} onCommit={(v) => set({ instruction: v })} />
         <Checks label={t("action.allow")} value={list(c.allow)} options={AI_FIELDS.map((k) => ({ value: k, label: t(`aiFields.${k}`) }))} onChange={(v) => set({ allow: v })} />
         <p className="rounded-ax-sm bg-ax-bg px-3 py-2 text-xs text-ax-muted">{t("action.aiApproval")}</p></>}
+      {action === "record.save" && <RecordSave dir={dir} m={m} value={str(c.formId)} onChange={(v) => set({ formId: v })} />}
       {action === "webhook" && <Select label={t("action.endpoint")} hint={t(dir.hooks.length ? "action.endpointHint" : "action.noEndpoints")} empty={c.endpointId ? undefined : t("choose")} options={dir.hooks} value={str(c.endpointId)} onChange={(v) => set({ endpointId: v })} />}
     </>
   );
+}
+
+/** Cadastro que recebe os dados e o que falta no processo para ele aceitar. */
+function RecordSave({ dir, m, value, onChange }: { dir: Directory; m: Modeler; value: string; onChange: (id: string) => void }) {
+  const t = useTranslations("flow.editor");
+  const options = dir.forms.filter((f) => f.keepRecords).map((f) => ({ value: f.id, label: f.name }));
+  return <><Select label={t("action.registry")} hint={t(options.length ? "action.registryHint" : "action.noRegistries")} empty={value ? undefined : t("choose")} options={options} value={value} onChange={onChange} />{value && <RecordFields key={value} id={value} m={m} />}</>;
+}
+function RecordFields({ id, m }: { id: string; m: Modeler }) {
+  const t = useTranslations("flow.editor");
+  const { data } = useResource<FormInfo>(`forms/${id}`);
+  const have = new Set(allFields(m).map((f) => f.key));
+  const fields = (data?.spec?.fields ?? []).filter((f) => f.type !== "info");
+  if (!fields.length) return null;
+  return <div className="rounded-ax-sm bg-ax-bg px-3 py-2.5 text-sm"><p className="mb-1.5 text-xs text-ax-muted">{t("action.recordFields")}</p>
+    <ul className="grid gap-1">{fields.map((f) => <li key={f.key} className="flex justify-between gap-3"><span className="truncate">{f.label}</span><span className={`flex-none text-xs ${have.has(f.key) ? "text-ax-success" : f.required ? "text-ax-danger" : "text-ax-muted"}`}>{t(have.has(f.key) ? "action.fieldFound" : f.required ? "action.fieldMissing" : "action.fieldEmpty")}</span></li>)}</ul></div>;
 }
 
 function EventForm({ m, el }: { m: Modeler; el: El }) {
@@ -310,6 +350,7 @@ function useCaseSources(m: Modeler, dir: Directory): Source[] {
       case "text": case "textarea": return [{ ...s, input: "text" }];
       case "select": return [{ ...s, values: (f.options ?? []).map((o) => ({ value: o, label: o })) }];
       case "boolean": return [{ ...s, values: [{ value: true, label: t("yes") }, { value: false, label: t("no") }] }];
+      case "record": return [{ ...s, path: `${s.path}.name`, input: "text" }];
       case "person": return [{ ...s, path: `${s.path}.id`, values: dir.people }].filter((x) => x.values.length);
       case "client": return [{ ...s, path: `${s.path}.id`, values: dir.clients }].filter((x) => x.values.length);
       case "table": return (f.columns ?? []).filter((c) => c.type === "money").map((c) => ({ path: `totals.${f.key}.${c.key}`, label: t("condition.tableTotal", { table: f.label, column: c.label }), values: [], input: "number" as const }));

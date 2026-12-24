@@ -3,7 +3,7 @@
  * packages/flow (catálogo); o teste deste arquivo confere que as duas pontas continuam iguais.
  */
 export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached", "form.submitted", "webhook.received"] as const;
-export const ACTIONS = ["ticket.create", "ticket.update", "ticket.assign", "ticket.comment", "notify", "ai.propose", "webhook"] as const;
+export const ACTIONS = ["ticket.create", "ticket.update", "ticket.assign", "ticket.comment", "notify", "ai.propose", "webhook", "record.save"] as const;
 export const RECIPIENTS = ["starter", "assignee", "team", "coordinators", "managers"] as const;
 /** Quem pode responder por uma raia ou etapa vira texto no desenho: papel, "starter", "team:<id>" ou id da pessoa. */
 export const TASK_ROLES = ["admin", "manager", "coordinator", "technician"] as const;
@@ -18,7 +18,7 @@ export const TOKENS = ["number", "subject", "clientName", "contactName", "assign
 export const RECEIVED = "event.body.";
 
 export type Config = Record<string, unknown>;
-export const ITEM_KEYS = ["start", "end", "task", "approval", "create", "update", "assign", "comment", "notify", "ai", "webhook", "xor", "and", "timer", "event"] as const;
+export const ITEM_KEYS = ["start", "end", "task", "approval", "create", "update", "assign", "comment", "notify", "ai", "webhook", "record", "xor", "and", "timer", "event"] as const;
 export type ItemKey = (typeof ITEM_KEYS)[number];
 export interface Item { type: string; def?: string; taskType?: (typeof ACTIONS)[number]; trigger?: (typeof TRIGGERS)[number]; config?: Config; duration?: string; message?: (typeof EVENTS)[number] }
 
@@ -35,6 +35,7 @@ export const ITEMS: Record<ItemKey, Item> = {
   notify: { type: "bpmn:ServiceTask", taskType: "notify", config: { to: ["assignee"], title: "#{{ticket.number}} {{ticket.subject}}" } },
   ai: { type: "bpmn:ServiceTask", taskType: "ai.propose", config: { allow: ["reply"] } },
   webhook: { type: "bpmn:ServiceTask", taskType: "webhook", config: {} },
+  record: { type: "bpmn:ServiceTask", taskType: "record.save", config: {} },
   xor: { type: "bpmn:ExclusiveGateway" },
   and: { type: "bpmn:ParallelGateway" },
   timer: { type: "bpmn:IntermediateCatchEvent", def: "bpmn:TimerEventDefinition", duration: "PT1H" },
@@ -45,7 +46,7 @@ export const PALETTE: { key: "events" | "people" | "actions" | "paths" | "waits"
   { key: "people", items: ["task", "approval"] },
   { key: "paths", items: ["xor", "and"] },
   { key: "waits", items: ["timer", "event"] },
-  { key: "actions", items: ["notify", "create", "update", "assign", "comment", "ai", "webhook"] },
+  { key: "actions", items: ["notify", "create", "update", "assign", "comment", "ai", "webhook", "record"] },
 ];
 
 /** Processo não parte de chamado: sem eventos do Desk na barra, e as etapas nascem ligadas a quem iniciou. */
@@ -54,7 +55,7 @@ export const PROCESS_PALETTE: typeof PALETTE = [
   { key: "people", items: ["task", "approval"] },
   { key: "paths", items: ["xor", "and"] },
   { key: "waits", items: ["timer"] },
-  { key: "actions", items: ["notify", "create", "webhook"] },
+  { key: "actions", items: ["record", "notify", "create", "webhook"] },
 ];
 const PROCESS_ITEMS: Partial<Record<ItemKey, Partial<Item>>> = {
   start: { trigger: "form.submitted", config: { form: [] } },
@@ -145,7 +146,7 @@ export function outcomeKey(label: string, taken: string[], fallback = "opcao"): 
 }
 
 // ---------- Formulários ----------
-export const FIELD_TYPES = ["text", "textarea", "number", "money", "date", "select", "multiselect", "boolean", "person", "client", "file", "table", "info"] as const;
+export const FIELD_TYPES = ["text", "textarea", "number", "money", "date", "select", "multiselect", "boolean", "person", "client", "record", "file", "table", "info"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 export const FIELD_FORMATS = ["email", "url", "phone", "cpf", "cnpj"] as const;
 export const COLUMN_TYPES = ["text", "number", "money", "date", "select"] as const;
@@ -153,7 +154,11 @@ export interface FormColumn { key: string; label: string; type: (typeof COLUMN_T
 export interface FormField {
   key: string; label: string; type: FieldType; help?: string; required?: boolean; format?: (typeof FIELD_FORMATS)[number];
   min?: number; max?: number; options?: string[]; columns?: FormColumn[];
+  /** Só em "record": de qual cadastro. */
+  formId?: string;
 }
+/** Guardam { id, name }; em texto se usa o nome. */
+export const isRef = (f: { type: string }) => f.type === "person" || f.type === "client" || f.type === "record";
 
 /** Campo no formato exato que o motor aceita: só as propriedades do tipo, sem vazios nem opções repetidas. */
 export function tidyField(f: FormField): FormField {
@@ -165,17 +170,22 @@ export function tidyField(f: FormField): FormField {
   if (f.type === "text" && f.format) out.format = f.format;
   if (f.type === "number" || f.type === "money") { if (f.min !== undefined) out.min = f.min; if (f.max !== undefined) out.max = f.max; }
   if (f.type === "select" || f.type === "multiselect") out.options = list(f.options);
+  if (f.type === "record") out.formId = f.formId;
   if (f.type === "table") out.columns = (f.columns ?? []).map((c) => ({ key: c.key, label: c.label.trim(), type: c.type, ...(c.required ? { required: true } : {}), ...(c.type === "select" ? { options: list(c.options) } : {}) }));
   return out;
 }
 
 /** O que falta no campo para ele poder ser salvo. */
-export function fieldProblem(f: FormField): "label" | "options" | "range" | "columns" | null {
+export function fieldProblem(f: FormField): "label" | "options" | "range" | "columns" | "registry" | null {
   const x = tidyField(f);
   if (!x.label) return "label";
   if (x.options && !x.options.length) return "options";
   if (x.min !== undefined && x.max !== undefined && x.min > x.max) return "range";
+  if (x.type === "record" && !x.formId) return "registry";
   if (x.type === "table" && (!x.columns!.length || x.columns!.some((c) => !c.label || (c.options && !c.options.length)))) return "columns";
   return null;
 }
 export const formOf = (c: Config): FormField[] => (Array.isArray(c.form) ? (c.form as FormField[]) : []);
+
+/** Tipos que servem de campo que não pode repetir num cadastro. */
+export const UNIQUE_TYPES = ["text", "number", "date", "select"] as const;

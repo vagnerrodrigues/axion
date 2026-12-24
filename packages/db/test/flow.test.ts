@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  aiApprovals, aiRuns, apiTokens, createDb, flowEvents, flowFiles, flowHooks, flowInstances, flowJobs, flows, flowSteps, flowVersions, identities, memberships, notifications, teams, tenants, ticketMessages, tickets, webhookDeliveries, webhookEndpoints, withContext,
+  aiApprovals, aiRuns, apiTokens, createDb, flowEvents, flowFiles, flowHooks, flowInstances, flowJobs, flows, flowSteps, flowVersions, formRecordEvents, formRecords, forms, formVersions, identities, memberships, notifications, teams, tenants, ticketMessages, tickets, webhookDeliveries, webhookEndpoints, withContext,
 } from "../src/index.js";
 import { APP_URL, OWNER_URL } from "./env.js";
 
@@ -37,7 +37,11 @@ async function seed(label: string, trigger = "ticket.status_changed", config: Re
     await tx.insert(flowHooks).values({ tenantId, flowId: flow!.id, tokenHash: `hook-${tenantId}`, hint: "abcd" });
     await tx.insert(flowFiles).values({ tenantId, instanceId: inst!.id, fileName: "a.pdf", contentType: "application/pdf", sizeBytes: 1, storageKey: `${tenantId}/flow/a`, sha256: "0".repeat(64), uploadedBy: me!.id });
     await tx.insert(flowEvents).values({ tenantId, type: trigger, ticketId: ticket!.id });
-    return { tenantId, identityId: me!.id, ticketId: ticket!.id, flowId: flow!.id, versionId: version!.id, instanceId: inst!.id, endpointId: endpoint!.id };
+    const [form] = await tx.insert(forms).values({ tenantId, name: label, draft: { fields: [] } }).returning();
+    const [formVersion] = await tx.insert(formVersions).values({ tenantId, formId: form!.id, version: 1, spec: { fields: [] } }).returning();
+    const [record] = await tx.insert(formRecords).values({ tenantId, formId: form!.id, versionId: formVersion!.id, number: 1, title: label, data: {}, uniqueValue: "1" }).returning();
+    await tx.insert(formRecordEvents).values({ tenantId, recordId: record!.id, event: "created" });
+    return { formId: form!.id, formVersionId: formVersion!.id, recordId: record!.id, tenantId, identityId: me!.id, ticketId: ticket!.id, flowId: flow!.id, versionId: version!.id, instanceId: inst!.id, endpointId: endpoint!.id };
   });
 }
 type S = Awaited<ReturnType<typeof seed>>;
@@ -50,7 +54,7 @@ let B: S;
 beforeAll(async () => { A = await seed("flow-a"); B = await seed("flow-b"); });
 
 describe("Flow: isolamento", () => {
-  for (const [name, table] of Object.entries({ apiTokens, flowFiles, flowHooks, webhookDeliveries, notifications, webhookEndpoints, flows, flowVersions, flowEvents, flowInstances, flowJobs, flowSteps })) {
+  for (const [name, table] of Object.entries({ apiTokens, flowFiles, flowHooks, webhookDeliveries, notifications, webhookEndpoints, flows, flowVersions, flowEvents, flowInstances, flowJobs, flowSteps, forms, formVersions, formRecords, formRecordEvents })) {
     it(`${name}: cada organização só enxerga as próprias linhas; sem contexto, nada`, async () => {
       const rows = await as(A, (tx) => tx.select().from(table));
       expect(rows.length).toBeGreaterThan(0);
@@ -229,5 +233,38 @@ describe("raias, equipes e arquivos (migração 0025)", () => {
     await add("velho", null); await add("novo", null); await add("usado", A.instanceId);
     await owner`UPDATE flow_files SET created_at = now() - interval '2 days' WHERE storage_key IN ('velho', 'usado')`;
     expect(await withContext(db, {}, (tx) => tx.execute(sql`SELECT * FROM flow_files_purge(10)`))).toEqual([{ storage_key: "velho" }]);
+  });
+});
+
+describe("formulários e cadastros (migração 0026)", () => {
+  const record = (v: Partial<typeof formRecords.$inferInsert>) => ({ tenantId: A.tenantId, formId: A.formId, versionId: A.formVersionId, number: 2, title: "x", data: {}, ...v });
+  const add = (v: Partial<typeof formRecords.$inferInsert>) => pgError(as(A, (tx) => tx.insert(formRecords).values(record(v))));
+
+  it("registro, processo, caso e arquivo não apontam para outra organização", async () => {
+    expect(await add({ formId: B.formId })).toMatch(/foreign key/);
+    expect(await add({ versionId: B.formVersionId })).toMatch(/foreign key/);
+    expect(await add({ createdBy: B.identityId })).toMatch(/foreign key/);
+    expect(await add({ instanceId: B.instanceId })).toMatch(/foreign key/);
+    expect(await add({ tenantId: B.tenantId })).toMatch(/row-level security/);
+    expect(await pgError(as(A, (tx) => tx.insert(formRecordEvents).values({ tenantId: A.tenantId, recordId: B.recordId, event: "updated" })))).toMatch(/foreign key/);
+    expect(await pgError(as(A, (tx) => tx.insert(flows).values({ tenantId: A.tenantId, name: "x", draftXml: "x", formId: B.formId })))).toMatch(/foreign key/);
+    expect(await pgError(as(A, (tx) => tx.update(flowInstances).set({ recordId: B.recordId }).where(eq(flowInstances.id, A.instanceId))))).toMatch(/foreign key/);
+    expect(await pgError(as(A, (tx) => tx.insert(flowFiles).values({ tenantId: A.tenantId, recordId: B.recordId, fileName: "a", contentType: "x/y", sizeBytes: 1, storageKey: "k", sha256: "0".repeat(64) })))).toMatch(/foreign key/);
+  });
+
+  it("versão e histórico não mudam, registro não é apagado e o valor único só vale entre os ativos", async () => {
+    expect(await pgError(as(A, (tx) => tx.update(formVersions).set({ version: 9 })))).toMatch(/permission denied/);
+    expect(await pgError(as(A, (tx) => tx.update(formRecordEvents).set({ event: "archived" })))).toMatch(/permission denied/);
+    expect(await pgError(as(A, (tx) => tx.delete(formRecords)))).toMatch(/permission denied/);
+    expect(await add({ uniqueValue: "1" })).toMatch(/form_records_unique/);
+    expect(await add({ uniqueValue: "1", status: "archived" })).toBe("");
+    expect(await add({ number: 2 })).toMatch(/duplicate key/);
+  });
+
+  it("arquivo guardado num registro não é apagado pela limpeza", async () => {
+    await as(A, (tx) => tx.insert(flowFiles).values({ tenantId: A.tenantId, recordId: A.recordId, fileName: "a", contentType: "x/y", sizeBytes: 1, storageKey: "do-registro", sha256: "0".repeat(64) }));
+    await owner`UPDATE flow_files SET created_at = now() - interval '3 days' WHERE storage_key = 'do-registro'`;
+    const gone = await owner`SELECT storage_key FROM flow_files_purge(1000)`;
+    expect(gone.map((g) => g.storage_key)).not.toContain("do-registro");
   });
 });

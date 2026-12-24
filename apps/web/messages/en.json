@@ -265,7 +265,8 @@
       "flowTasks": "My tasks",
       "flowRuns": "Tracking",
       "flowWebhooks": "Webhooks",
-      "processes": "Processes"
+      "processes": "Processes",
+      "forms": "Forms"
     },
     "priority": {
       "critical": "Critical",
@@ -2573,7 +2574,9 @@
       "backProcesses": "All processes",
       "startedByPerson": "Your team starts it from the form. Version {n} is live.",
       "cases": "Recent cases",
-      "insights": "Times and bottlenecks"
+      "insights": "Times and bottlenecks",
+      "managedByForm": "This process is kept by a form with approval and changes along with it.",
+      "openForm": "Open the form"
     },
     "runs": {
       "flow": "Automation",
@@ -2651,7 +2654,9 @@
         },
         "outcome": "Outcome: {value}",
         "by": "by {name}",
-        "reassignedTo": "Handed over to {to}"
+        "reassignedTo": "Handed over to {to}",
+        "recordCreated": "record #{n} created",
+        "recordUpdated": "record #{n} updated"
       },
       "process": "Process",
       "data": "Case data",
@@ -2670,7 +2675,9 @@
       "onlyLate": "Overdue only",
       "since": "started {when}",
       "lateFor": "Was due {when}",
-      "dueIn": "Due {when}"
+      "dueIn": "Due {when}",
+      "changes": "What changes in the record",
+      "record": "Record"
     },
     "tasks": {
       "scope": "Which tasks",
@@ -2804,7 +2811,15 @@
       "field_conflict": "The field \"{detail}\" has another type in another step. Remove one of them.",
       "unknown_field": "It uses a field that no longer exists in the forms ({detail}).",
       "lane_owner_required": "This lane has a step with no owner. Choose who is responsible for it.",
-      "one_pool": "The file has more than one process. Keep one per diagram."
+      "one_pool": "The file has more than one process. Keep one per diagram.",
+      "form_empty": "Add at least one field.",
+      "approval_without_records": "To have approval, turn on \"Keep as a registry\".",
+      "unique_field": "The field that cannot repeat is not suitable or left the form ({detail}).",
+      "field_type_changed": "Records already use \"{detail}\" with another type. Go back to the previous type or create a new field.",
+      "unknown_registry": "The field \"{detail}\" points to a registry that is not published.",
+      "unknown_approver": "The approver left the team or no longer exists. Choose someone else.",
+      "record_field_missing": "The registry requires \"{detail}\", and no step fills in that field.",
+      "record_field_type": "The field \"{detail}\" has another type in the registry."
     },
     "failures": {
       "http": "The destination system refused the delivery (HTTP {detail}).",
@@ -2828,13 +2843,15 @@
       "module_disabled": "The AI module is turned off for the organization.",
       "other": "Unexpected failure ({detail}).",
       "ticket_required": "The step needs a ticket and the flow does not have one yet.",
-      "empty_subject": "The ticket subject came out empty with the data received."
+      "empty_subject": "The ticket subject came out empty with the data received.",
+      "form_missing": "The registry no longer exists or is archived.",
+      "duplicate_record": "A record with the same value already exists in the field that cannot repeat."
     },
     "errors": {
       "generic": "That didn't work. Try again.",
       "network": "No connection to the server. Try again.",
       "forbidden_role": "Your role does not allow this.",
-      "version_conflict": "Someone else changed this flow. The page was refreshed; check it and try again.",
+      "version_conflict": "Someone else changed this before you. Reload, check it and try again.",
       "flow_invalid": "The flow has problems that prevent publishing.",
       "flow_not_active": "This flow is not active.",
       "already_running": "This flow is already running on this ticket.",
@@ -2854,7 +2871,20 @@
       "own_request": "The requester cannot answer this step.",
       "invalid_assignee": "That person or team cannot take the task right now.",
       "file_too_large": "The file is over 15 MB.",
-      "empty_file": "The file is empty."
+      "empty_file": "The file is empty.",
+      "duplicate_record": "A record with this value already exists.",
+      "duplicate_record_of": "A record with this value already exists: #{n} {title}.",
+      "form_not_ready": "The form has issues that prevent publishing.",
+      "form_in_use": "Other processes or forms use this one. Remove it there before archiving.",
+      "form_managed": "This process is kept by the form. Change it there.",
+      "form_archived": "This form is archived.",
+      "form_not_registry": "This form does not keep records.",
+      "form_missing": "The registry no longer exists or is archived.",
+      "change_pending": "A change to this record is already waiting for approval.",
+      "nothing_changed": "Nothing was changed.",
+      "record_archived": "This record is archived.",
+      "not_archived": "This was already restored.",
+      "not_your_record": "Only its creator, coordinators or managers can change this record."
     },
     "editor": {
       "title": "Flow editor",
@@ -2977,6 +3007,10 @@
         "create": {
           "name": "Open ticket",
           "hint": "Opens a ticket, for example with data from a webhook."
+        },
+        "record": {
+          "name": "Save to registry",
+          "hint": "Creates or updates a record with the case data."
         }
       },
       "kinds": {
@@ -3100,7 +3134,8 @@
         "notify": "Notify people",
         "ai_propose": "Ask the AI for a proposal",
         "webhook": "Call another system (webhook)",
-        "ticket_create": "Open a ticket"
+        "ticket_create": "Open a ticket",
+        "record_save": "Save to a registry"
       },
       "action": {
         "what": "What to do",
@@ -3125,7 +3160,14 @@
         "noEndpoints": "Add an endpoint in Flows > Webhooks.",
         "subject": "Subject",
         "description": "Description",
-        "createHint": "If the flow has no ticket yet, the next steps work on this one."
+        "createHint": "If the flow has no ticket yet, the next steps work on this one.",
+        "registry": "Registry",
+        "registryHint": "Fields match through the library form used in the process.",
+        "noRegistries": "There is no published registry yet. Create one in Forms.",
+        "recordFields": "What goes into the record",
+        "fieldFound": "in the process",
+        "fieldMissing": "missing",
+        "fieldEmpty": "stays empty"
       },
       "recipients": {
         "assignee": "The ticket's assignee",
@@ -3235,6 +3277,10 @@
       "processes": {
         "title": "Processes",
         "lead": "Design your company's processes with steps, owners and forms. Each request becomes a case with its own number and history."
+      },
+      "forms": {
+        "title": "Forms",
+        "lead": "Create a form once and use it in many processes, as a registry or as a request that goes through approval."
       }
     },
     "hook": {
@@ -3298,7 +3344,8 @@
         "client": "Company",
         "table": "Item table",
         "info": "Guidance text",
-        "file": "Files"
+        "file": "Files",
+        "record": "Item from a registry"
       },
       "newInfo": "Write guidance for whoever fills this in.",
       "option": "Option {n}",
@@ -3334,7 +3381,19 @@
         "label": "Name the field.",
         "options": "Enter at least one option.",
         "range": "The minimum is above the maximum.",
-        "columns": "Every column needs a name, and list columns need options."
+        "columns": "Every column needs a name, and list columns need options.",
+        "registry": "Choose which registry people select from."
+      },
+      "registry": "Registry",
+      "noRegistries": "There is no published registry yet. Create one in Forms.",
+      "library": {
+        "use": "Use one from the library",
+        "linked": "From the library: {name}, version {n}.",
+        "gone": "It came from a form that left the library.",
+        "update": "Update to version {n}",
+        "unlink": "Unlink",
+        "replace": "Replace the fields of this step with the chosen form?",
+        "error": "Could not bring in the form. Try again."
       }
     },
     "form": {
@@ -3358,7 +3417,14 @@
       "addFile": "Attach file",
       "uploading": "Uploading...",
       "removeFile": "Remove {name}",
-      "fileLimit": "Up to 10 files of 15 MB."
+      "fileLimit": "Up to 10 files of 15 MB.",
+      "searchRecord": "Search the registry",
+      "changeRecord": "Change {name}",
+      "searching": "Searching...",
+      "noRecords": "No records found.",
+      "recordsError": "Could not search this registry.",
+      "before": "Before",
+      "after": "After"
     },
     "process": {
       "title": "Process",
@@ -3381,7 +3447,9 @@
       "with": "With {name}",
       "due": "due {when}",
       "seeCase": "See the case progress",
-      "notes": "Notes"
+      "notes": "Notes",
+      "changeOf": "Change to record",
+      "noChanges": "Nothing changes from what is valid today."
     },
     "insights": {
       "lead": "How long each process takes and which step holds cases the most.",
@@ -3423,6 +3491,131 @@
       "oldest": "the oldest started {when}",
       "tasksN": "{n, plural, one {# task} other {# tasks}}",
       "lateN": "{n} overdue"
+    },
+    "forms": {
+      "title": "Form",
+      "status": {
+        "draft": "Draft",
+        "active": "Published",
+        "archived": "Archived"
+      },
+      "new": "New form",
+      "show": "Show",
+      "current": "In use",
+      "archivedTab": "Archived",
+      "searchForms": "Search forms",
+      "restored": "Form restored as a draft. Publish it to use it again.",
+      "noArchived": "No archived forms.",
+      "empty": "No forms yet",
+      "emptyManager": "Start from a template, such as the supplier registry, or from scratch.",
+      "emptyStaff": "When management publishes a form, it shows up here.",
+      "noMatch": "Nothing matches this search.",
+      "unpublished": "Unpublished changes",
+      "fieldCount": "{n, plural, one {# field} other {# fields}}",
+      "registry": "Registry",
+      "withApproval": "Needs approval",
+      "restrictedTag": "Restricted",
+      "recordsLabel": "Records",
+      "pendingLabel": "In approval",
+      "fill": "Fill in",
+      "open": "Open",
+      "continueDraft": "Continue",
+      "restore": "Restore",
+      "pick": "Pick a starting point",
+      "pickLead": "You can change everything later.",
+      "close": "Close",
+      "blank": "From scratch",
+      "blankHint": "An empty form to build your way.",
+      "forbidden": "Only administrators and managers create forms.",
+      "save": "Save",
+      "saved": "Draft saved.",
+      "publish": "Publish",
+      "fixFirst": "Fix what is missing before publishing.",
+      "leaveConfirm": "Leave without saving the changes?",
+      "back": "Back to forms",
+      "backForm": "Back to the form",
+      "stateDirty": "Unsaved changes.",
+      "stateDraft": "Draft. The team only sees it after you publish.",
+      "stateSaved": "Draft saved. The team still uses version {n}.",
+      "stateLive": "Same as version {n}, which is in use.",
+      "missing": "Missing to publish",
+      "fieldsTitle": "Fields",
+      "editFields": "Edit fields",
+      "addFields": "Build the form",
+      "noFields": "No fields yet.",
+      "settings": "Settings",
+      "name": "Name",
+      "description": "Description",
+      "keepRecords": "Keep as a registry",
+      "keepRecordsHint": "Each submission becomes a record, with list, search, history and export. When off, the form is only used inside processes.",
+      "approver": "Who approves",
+      "noApproval": "Nobody, valid right away",
+      "approverHint": "With an approver, a new or changed record is only valid after the ok. They approve, return it for fixes or reject it in My tasks.",
+      "dueHours": "Time to approve, in business hours",
+      "noDue": "No deadline",
+      "unique": "Field that cannot repeat",
+      "uniqueNone": "None",
+      "uniqueHint": "For example a tax ID: a second record with the same value is refused.",
+      "restricted": "Technicians only see their own",
+      "restrictedHint": "Coordinators and managers still see everything.",
+      "usedBy": "Used in",
+      "usedByHint": "Changes here do not alter these processes on their own: update the version in each drawing.",
+      "kinds": {
+        "flow": "flow",
+        "form": "form"
+      },
+      "archive": "Archive form",
+      "archiveConfirm": "Archive \"{name}\"? Its records are kept and come back if you restore it.",
+      "designerTitle": "Fields of {name}",
+      "editForm": "Edit form",
+      "libraryOnly": "This form is used inside processes. To keep standalone submissions, turn on \"Keep as a registry\" in the settings.",
+      "notPublished": "This form is not published yet.",
+      "approvedBy": "Goes through approval: {name}.",
+      "tabs": {
+        "records": "Records",
+        "requests": "Requests",
+        "archived": "Archived"
+      },
+      "searchRecords": "Search any field or number",
+      "sort": "Sort",
+      "sorts": {
+        "number": "Newest",
+        "title": "Name",
+        "updated": "Last updated"
+      },
+      "export": "Export",
+      "noArchivedRecords": "No archived records.",
+      "noRecords": "No records yet",
+      "noRecordsBody": "What is filled in and, if needed, approved shows up here.",
+      "pages": "Pages",
+      "total": "{n, plural, one {# record} other {# records}}",
+      "prev": "Previous",
+      "next": "Next",
+      "pageOf": "{n} of {total}",
+      "record": "Record",
+      "updatedAt": "Updated",
+      "cannotFill": "This form is not open for submissions.",
+      "sendApproval": "Send for approval",
+      "saveRecord": "Save record",
+      "cancel": "Cancel",
+      "archiveRecord": "Archive",
+      "archiveRecordConfirm": "Archive \"{name}\"? It leaves the lists and pickers, and can be restored.",
+      "recordArchived": "Record archived.",
+      "recordRestored": "Record restored.",
+      "recordSaved": "Record saved.",
+      "propose": "Propose a change",
+      "edit": "Edit",
+      "proposeHint": "The record only changes after approval.",
+      "changeWaiting": "A change to this record is waiting for approval.",
+      "seeRequest": "Request #{n}",
+      "seeCase": "See the case",
+      "history": "History",
+      "events": {
+        "created": "Created",
+        "updated": "Updated",
+        "archived": "Archived",
+        "restored": "Restored"
+      }
     }
   }
 }
