@@ -3169,7 +3169,9 @@
         "commentRequired": "Requires a comment",
         "pathsHint": "The answers lead nowhere yet. Create the decision with one path for each.",
         "createPaths": "Create the paths",
-        "notStarter": "The requester cannot answer this step"
+        "notStarter": "The requester cannot answer this step",
+        "shared": "The customer can read what is answered",
+        "sharedHint": "The fields and comment of this step show on the tracking page when the process is open to customers with “Show the answers”. Person, company and record fields are never shown."
       },
       "actions": {
         "ticket_update": "Change the ticket",
@@ -3516,7 +3518,8 @@
       "noChanges": "Nothing changes from what is valid today.",
       "waitingRequester": "This step is waiting for the requester. If the answer arrives another way, such as by phone, you can fill it in for them.",
       "requesterReads": "If this answer returns the request to the requester, they will read this comment.",
-      "requester": "the requester"
+      "requester": "the requester",
+      "sharedStep": "The requester can read what you fill in and comment here."
     },
     "insights": {
       "lead": "How long each process takes and which step holds cases the most.",
@@ -3701,7 +3704,7 @@
     },
     "access": {
       "title": "Open to customers",
-      "lead": "People outside the team start this process and follow its progress. They see the process name and description, what they filled in and the notifications sent to whoever started it. Comments, owners and data from other steps stay internal; only the comment of a return is shown to them.",
+      "lead": "People outside the team start this process and follow its progress. They always see the process name and description, what they filled in, notices to the requester and the reason when something comes back to be fixed.",
       "portal": "Customer portal",
       "portalHint": "Shown under Services to people with portal access.",
       "link": "Public link",
@@ -3716,7 +3719,17 @@
       "messagePlaceholder": "E.g.: We reply within 1 business day.",
       "saveMessage": "Save message",
       "copyLink": "Copy public link",
-      "linkCopied": "Link copied"
+      "linkCopied": "Link copied",
+      "show": "What the customer can follow",
+      "never": "Everything starts off. Never shown: team e-mails, instructions, decision rules, notes on the diagram, reassignments, failures and what was filled in on unmarked steps.",
+      "showMap": "Show the map",
+      "showMapHint": "The whole process diagram, with the path taken and where the request is. The customer reads the name of every step, lane and arrow.",
+      "showPeople": "Show who handles it",
+      "showPeopleHint": "Name of who answered and who has it now. With no person set, the team or role is shown.",
+      "showAnswers": "Show the answers",
+      "showAnswersHint": "The option chosen at each step. Fields and comment only from steps marked “The customer can read what is answered” in the diagram.",
+      "shared": "The customer reads the fields and comment of: {list}.",
+      "sharedNone": "No step is marked, so the customer sees only the chosen option. To show fields and comments, open the diagram, pick the step, tick “The customer can read what is answered” and publish. It applies to requests made after that."
     }
   },
   "requests": {
@@ -3749,7 +3762,12 @@
       "finished": "Request completed",
       "finishedAs": "Completed: {name}",
       "cancelled": "Request cancelled",
-      "answeredTo": "You replied: {name}"
+      "answeredTo": "You replied: {name}",
+      "answer": "Answer: {answer}",
+      "by": "By {name}",
+      "nowAt": "Now at: {name}",
+      "with": "With {name}",
+      "since": "since {when}"
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
@@ -3773,6 +3791,12 @@
       "keep": "Keep this address: it is how you follow progress and reply if the team needs something. We do not send it by email.",
       "requestTitle": "New request",
       "trackTitle": "Follow request"
+    },
+    "map": "Where your request is",
+    "mapLabel": "Map of the {name} process",
+    "trail": {
+      "done": "Where the request has been",
+      "now": "Where it is now"
     }
   }
 }

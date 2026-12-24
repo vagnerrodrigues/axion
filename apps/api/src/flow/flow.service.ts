@@ -533,7 +533,7 @@ export class FlowService extends ItsmBase {
       const notes = await tx.select({ id: flowSteps.id, task: flowSteps.nodeName, answer: sql<string | null>`${flowSteps.detail}->>'label'`, comment: sql<string>`${flowSteps.detail}->>'comment'`, by: identities.name, at: flowSteps.createdAt }).from(flowSteps)
         .leftJoin(identities, eq(identities.id, flowSteps.actorId))
         .where(and(eq(flowSteps.instanceId, t.instanceId), eq(flowSteps.nodeType, "userTask"), sql`${flowSteps.detail}->>'comment' <> ''`)).orderBy(desc(flowSteps.createdAt)).limit(5);
-      return { ...t, xml: drawing!.xml, trail: trailOf(model, entered, open.map((j) => j.nodeId)), notes, record: await this.recordOf(tx, i!, (i!.state as InstanceState).variables), form: formOf(node), startedAt: i!.startedAt, startedBy: i!.startedBy, ...(await this.collected(tx, ctx, i!.versionId, (i!.state as InstanceState).variables)) };
+      return { ...t, xml: drawing!.xml, trail: trailOf(model, entered, open.map((j) => j.nodeId)), notes, record: await this.recordOf(tx, i!, (i!.state as InstanceState).variables), form: formOf(node), shared: t.origin !== "team" && !!node.config?.shared, startedAt: i!.startedAt, startedBy: i!.startedBy, ...(await this.collected(tx, ctx, i!.versionId, (i!.state as InstanceState).variables)) };
     });
   }
 

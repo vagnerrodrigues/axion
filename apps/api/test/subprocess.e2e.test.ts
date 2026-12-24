@@ -181,7 +181,7 @@ describe("subprocesso", () => {
     const key = (await request(server).put(`/v1/flows/${parent}/access`).set(A.auth).send({ portal: false, link: true, showSteps: true }).expect(200)).body.linkKey;
     const s = (await pub(`requests/${key}`, { name: "Rui", email: "rui@fora.test", data: { nome: "Nobreak" } }).expect(201)).body;
     await drain();
-    expect(await see(`track/${s.token}`)).toMatchObject({ status: "running", current: ["Comprar servidor"], tasks: [] });
+    expect(await see(`track/${s.token}`)).toMatchObject({ status: "running", current: [{ name: "Comprar servidor" }], tasks: [] });
     const p = (await get(A.auth, `flows/instances?flowId=${parent}`)).items[0], c = (await runOf(A, p.id)).children[0];
     expect(await runOf(A, c.id)).toMatchObject({ origin: "team", startedBy: "Rui" });
     await answer(A, c.id, { outcome: "ok", data: { pedido: "PO-2", segredo: "margem" } });

@@ -248,6 +248,7 @@ function PersonForm({ m, el, dir, labels }: FormProps & { labels: Labels }) {
           <button type="button" className={`${secondaryBtn} mt-2 px-2.5 py-1.5 text-xs`} onClick={() => createPaths(m, el, labels)}><GitBranch aria-hidden className="size-3.5" />{t("person.createPaths")}</button></div>}
       </fieldset>
       {process && <Check label={t("person.notStarter")} checked={!!c.notStarter} onChange={(v) => set({ notStarter: v || undefined })} />}
+      {process && <div><Check label={t("person.shared")} checked={!!c.shared} onChange={(v) => set({ shared: v || undefined })} /><p className="mt-1 text-xs text-ax-muted">{t("person.sharedHint")}</p></div>}
       <Duration label={t("person.due")} hint={t("person.dueHint")} value={str(c.dueIn) || undefined} onChange={(v) => set({ dueIn: v })} />
       {!!c.dueIn && <>
         <Check label={t("person.businessHours")} checked={c.businessHours !== false} onChange={(v) => set({ businessHours: v })} />

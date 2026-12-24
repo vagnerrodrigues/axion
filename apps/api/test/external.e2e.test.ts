@@ -260,4 +260,86 @@ describe("abrir o processo para fora", () => {
     const c = await see(`track/${token}`);
     expect([c.status, kinds(c)]).toEqual(["cancelled", ["received", "cancelled"]]);
   });
+
+  it("mapa, quem cuida e respostas: cada um só com a opção ligada; campos e comentário só da etapa marcada", async () => {
+    const A = await signup("Mapa A");
+    const adminEmail = (await get(A.auth, "auth/me")).identity.email as string;
+    const chief = await member(A, "manager");
+    const source = (shared: boolean) => buildBpmn({
+      id: "p", name: "Orçamento",
+      nodes: [
+        { id: "Start", kind: "start", at: [0, 0], trigger: "form.submitted", name: "Pedido", config: { title: "{{data.assunto}}", form: ask } },
+        { id: "Quote", kind: "task", at: [1, 0], name: "Orçar", config: { assignee: "manager", instructions: "Margem mínima 30%", ...(shared ? { shared: true } : {}),
+          form: [field("valor", "money"), field("proposta", "file"), field("vendedor", "person")] } },
+        { id: "Check", kind: "task", at: [2, 0], name: "Conferir", config: { assignee: "manager", form: [field("valor", "money"), field("custo", "money")], outcomes: [{ key: "ok", label: "Aprovar" }, { key: "no", label: "Recusar" }] } },
+        { id: "Gw", kind: "xor", at: [3, 0], name: "Pode?" }, { id: "Ship", kind: "task", at: [4, 0], name: "Entregar", config: { assignee: "technician" } },
+        { id: "End", kind: "end", at: [5, 0], name: "Entregue" }, { id: "EndNo", kind: "end", at: [4, 1], name: "Recusado" },
+      ] as BuildNode[],
+      flows: [{ from: "Start", to: "Quote" }, { from: "Quote", to: "Check" }, { from: "Check", to: "Gw" }, { from: "Gw", to: "Ship", when: 'steps.Check.outcome == "ok"' }, { from: "Gw", to: "EndNo", default: true }, { from: "Ship", to: "End" }],
+    });
+    const run = async (shared: boolean) => {
+      const id = await publish(A, source(shared));
+      const key = (await open(A, id, { link: true }).expect(200)).body.linkKey as string;
+      const token = (await pub(`requests/${key}`, { ...rui, data: { assunto: "Notebook" } }).expect(201)).body.token as string;
+      const c = await caseOf(A, id);
+      const pdf = (await send("flows/files?name=proposta.pdf", Buffer.from("pdf"), A.auth).expect(201)).body.id as string;
+      const t = await taskOf(A, c.id);
+      expect((await get(A.auth, `flows/tasks/${t.id}`)).shared).toBe(shared); // quem responde é avisado
+      await post(A.auth, `flows/tasks/${t.id}/reassign`, { to: chief.id, comment: "repasse interno" }).expect(200);
+      await answer(A, c.id, { data: { valor: 5000, proposta: [pdf], vendedor: chief.id }, comment: "Validade de 10 dias." });
+      return { id, token, pdf, c, see: () => see(`track/${token}`) };
+    };
+    const r = await run(true);
+    const SECRET = /Margem|custo|vendedor|repasse|steps\.Check|conditionExpression|axion:\w+=/;
+
+    // Nada ligado: nada além do que já aparecia.
+    let v = await r.see();
+    expect(v).toMatchObject({ map: null, current: [] });
+    expect(kinds(v)).toEqual(["received"]);
+    expect(JSON.stringify(v)).not.toMatch(/Orçar|Conferir|Validade|Admin|5000/);
+    await request(server).get(`/v1/public/track/${r.token}/files/${r.pdf}`).expect(404);
+
+    // Cada opção libera só o que diz, e traz o nome das etapas junto.
+    expect((await open(A, r.id, { link: true, showMap: true }).expect(200)).body).toMatchObject({ showSteps: true, showMap: true, showPeople: false, showAnswers: false, shared: ["Orçar"] });
+    v = await r.see();
+    expect(v.map.trail).toMatchObject({ at: ["Check"], nodes: ["Start", "Quote", "Check"] });
+    expect(v.map.trail.now).toHaveLength(1);
+    expect(v.map.xml).toContain("Entregar");
+    expect(v.current).toEqual([{ name: "Conferir", since: expect.any(String) }]);
+    expect(JSON.stringify(v)).not.toMatch(SECRET); expect(JSON.stringify(v)).not.toMatch(/Validade|Admin|5000/);
+
+    await open(A, r.id, { link: true, showPeople: true }).expect(200);
+    v = await r.see();
+    expect(v.map).toBeNull();
+    expect(v.events[1]).toEqual({ kind: "step", name: "Orçar", by: "Admin", at: expect.any(String) });
+    expect(v.current).toMatchObject([{ name: "Conferir", who: null, role: "manager" }]);
+
+    // Outra etapa, não marcada, muda o mesmo campo: o cliente continua lendo o que a marcada respondeu.
+    await answer(A, r.c.id, { outcome: "ok", data: { valor: 9999, custo: 1234 }, comment: "cliente chato" });
+    await open(A, r.id, { link: true, showAnswers: true }).expect(200);
+    v = await r.see();
+    expect(v.events[1]).toMatchObject({ name: "Orçar", body: "Validade de 10 dias.", data: { valor: 5000, proposta: [{ id: r.pdf, name: "proposta.pdf" }] } });
+    expect(v.events[1].fields.map((f: { key: string }) => f.key)).toEqual(["valor", "proposta"]);
+    expect(v.events[2]).toEqual({ kind: "step", name: "Conferir", answer: "Aprovar", at: expect.any(String) });
+    await request(server).get(`/v1/public/track/${r.token}/files/${r.pdf}`).expect(200);
+
+    // Tudo ligado: continua sem e-mail, instrução, regra, repasse, comentário e campo de etapa não marcada.
+    await open(A, r.id, { link: true, showMap: true, showPeople: true, showAnswers: true }).expect(200);
+    v = await r.see();
+    expect(v.current).toMatchObject([{ name: "Entregar", role: "technician" }]);
+    expect(JSON.stringify(v)).not.toMatch(SECRET); expect(JSON.stringify(v)).not.toMatch(/9999|1234|chato/);
+    for (const x of [adminEmail, A.id, chief.id, "@test.axion"]) expect(JSON.stringify(v)).not.toContain(x);
+
+    // Etapa que falha ou caso cancelado: o mapa mostra onde parou, sem dizer que falhou.
+    await post(A.auth, `flows/instances/${r.c.id}/cancel`).expect(200);
+    v = await r.see();
+    expect([v.status, v.current, v.map.trail.at]).toEqual(["cancelled", [], []]);
+
+    // Etapa não marcada: com as respostas à mostra, só a opção; quem comentou achando que era interno segue protegido.
+    const n = await run(false);
+    expect((await open(A, n.id, { link: true, showAnswers: true }).expect(200)).body.shared).toEqual([]);
+    v = await n.see();
+    expect(v.events[1]).toEqual({ kind: "step", name: "Orçar", at: expect.any(String) });
+    await request(server).get(`/v1/public/track/${n.token}/files/${n.pdf}`).expect(404);
+  });
 });

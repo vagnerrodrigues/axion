@@ -6,9 +6,9 @@ import { Throttle } from "@nestjs/throttler";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { checkExternal, formOf, requesterNodes, type FormField, type InstanceState } from "@axion/flow";
+import { checkExternal, formOf, publicXml, requesterNodes, sharedFields, trailOf, type FormField, type InstanceState } from "@axion/flow";
 import {
-  clientContacts, clientOrgs, flowAccess, flowFiles, flowInstances, flowJobs, flows, flowSteps, identities, tenants, withContext, type Db, type Tx,
+  clientContacts, clientOrgs, flowAccess, flowFiles, flowInstances, flowJobs, flows, flowSteps, flowVersions, identities, teams, tenants, withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { hashToken } from "../auth/tokens.js";
@@ -27,7 +27,10 @@ const DAY_REQUESTS = 300;
 const DAY_BYTES = 1024 ** 3;
 const PUBLIC_FILE_BYTES = 10 * 1024 * 1024;
 
-const accessSchema = z.object({ portal: z.boolean(), link: z.boolean(), showSteps: z.boolean().default(false), message: z.string().trim().max(500).nullish() });
+const show = z.boolean().default(false);
+const accessSchema = z.object({ portal: z.boolean(), link: z.boolean(), showSteps: show, showMap: show, showPeople: show, showAnswers: show, message: z.string().trim().max(500).nullish() })
+  // Mapa, pessoa e resposta trazem o nome da etapa junto.
+  .transform((a) => ({ ...a, showSteps: a.showSteps || a.showMap || a.showPeople || a.showAnswers }));
 const publicStartSchema = startSchema.extend({
   name: z.string().trim().min(2).max(160), email: z.email().max(320), company: z.string().trim().max(200).optional(),
   /** Campo escondido na página: só robô preenche. */
@@ -36,6 +39,10 @@ const publicStartSchema = startSchema.extend({
 type Access = z.infer<typeof accessSchema>;
 type PublicStart = z.infer<typeof publicStartSchema>;
 type Instance = typeof flowInstances.$inferSelect;
+interface CaseEvent {
+  kind: "received" | "answered" | "step" | "message" | "finished" | "cancelled"; name?: string | null; title?: string; body?: string | null; at: Date;
+  by?: string; answer?: string; fields?: FormField[]; data?: Record<string, unknown>;
+}
 type Answer = Pick<CompleteTask, "outcome" | "comment" | "data">;
 
 const tooMany = (code: string) => new HttpException({ code }, 429);
@@ -44,8 +51,9 @@ const byKey = (fields: FormField[]) => [...new Map(fields.filter((f) => f.type !
 
 /**
  * Processo visto por quem é de fora da equipe: inicia pelo portal ou por um link público, acompanha e responde o que
- * voltou para ele. Só sai daqui o que a própria pessoa preencheu, os avisos endereçados a ela e, se a organização
- * quiser, o nome das etapas. Responsáveis, comentários internos e dados das outras etapas nunca saem.
+ * voltou para ele. Sai daqui o que a própria pessoa preencheu, os avisos endereçados a ela e o que a organização liga em
+ * cada processo: nome das etapas, mapa, quem cuida e o que foi respondido. Campos e comentário, só das etapas marcadas no
+ * desenho. E-mail da equipe, instruções, condições, repasses, falhas e dados das outras etapas nunca saem.
  */
 @Injectable()
 export class ExternalService extends ItsmBase {
@@ -60,9 +68,12 @@ export class ExternalService extends ItsmBase {
     return this.on(ctx, async (tx) => {
       const f = await this.process(tx, flowId);
       const [a] = await tx.select().from(flowAccess).where(eq(flowAccess.flowId, flowId)).limit(1);
+      const model = f.activeVersionId ? await this.runtime.model(tx, f.activeVersionId) : null;
       return {
-        portal: a?.portal ?? false, link: a?.link ?? false, linkKey: a?.link ? a.linkKey : null, showSteps: a?.showSteps ?? false, message: a?.message ?? null,
-        active: f.status === "active", issues: f.activeVersionId ? checkExternal(await this.runtime.model(tx, f.activeVersionId)) : [],
+        portal: a?.portal ?? false, link: a?.link ?? false, linkKey: a?.link ? a.linkKey : null, showSteps: a?.showSteps ?? false, showMap: a?.showMap ?? false, showPeople: a?.showPeople ?? false, showAnswers: a?.showAnswers ?? false, message: a?.message ?? null,
+        active: f.status === "active", issues: model ? checkExternal(model) : [],
+        // Etapas marcadas para o cliente ler, na versão no ar.
+        shared: model ? Object.values(model.nodes).filter((n) => n.config?.shared).map((n) => n.name ?? n.id) : [],
       };
     });
   }
@@ -82,9 +93,10 @@ export class ExternalService extends ItsmBase {
         const issues = checkExternal(await this.runtime.model(tx, f.activeVersionId));
         if (issues.length) throw new UnprocessableEntityException({ code: "flow_invalid", issues });
       }
-      const v = { portal: input.portal, link: input.link, showSteps: input.showSteps, message: input.message || null, updatedBy: ctx.identityId, updatedAt: new Date() };
+      const { message, ...options } = input;
+      const v = { ...options, message: message || null, updatedBy: ctx.identityId, updatedAt: new Date() };
       await tx.insert(flowAccess).values({ flowId, tenantId: ctx.tenantId, linkKey: newKey(16), ...v }).onConflictDoUpdate({ target: flowAccess.flowId, set: v });
-      await this.log(tx, ctx, "flow.access_changed", "flow", flowId, { name: f.name, portal: input.portal, link: input.link, showSteps: input.showSteps });
+      await this.log(tx, ctx, "flow.access_changed", "flow", flowId, { name: f.name, ...options });
     });
     return this.access(ctx, flowId);
   }
@@ -119,33 +131,51 @@ export class ExternalService extends ItsmBase {
   }
 
   private async view(tx: Tx, i: Instance) {
-    const [f] = await tx.select({ name: flows.name, showSteps: flowAccess.showSteps, message: flowAccess.message, organization: tenants.name, currency: tenants.currency }).from(flows)
+    const [f] = await tx.select({ name: flows.name, showSteps: flowAccess.showSteps, showMap: flowAccess.showMap, showPeople: flowAccess.showPeople, showAnswers: flowAccess.showAnswers, message: flowAccess.message, organization: tenants.name, currency: tenants.currency }).from(flows)
       .innerJoin(tenants, eq(tenants.id, flows.tenantId)).leftJoin(flowAccess, eq(flowAccess.flowId, flows.id)).where(eq(flows.id, i.flowId)).limit(1);
     const model = await this.runtime.model(tx, i.versionId);
-    const steps = await tx.select({ nodeId: flowSteps.nodeId, name: flowSteps.nodeName, type: flowSteps.nodeType, event: flowSteps.event, detail: flowSteps.detail, at: flowSteps.createdAt })
-      .from(flowSteps).where(eq(flowSteps.instanceId, i.id)).orderBy(asc(flowSteps.seq)).limit(2000);
-    const jobs = i.status === "running" ? await tx.select({ id: flowJobs.id, nodeId: flowJobs.nodeId, name: flowJobs.nodeName, external: flowJobs.external, instructions: flowJobs.instructions, outcomes: flowJobs.outcomes, dueAt: flowJobs.dueAt })
-      .from(flowJobs).where(and(eq(flowJobs.instanceId, i.id), inArray(flowJobs.kind, ["task", "call"]), inArray(flowJobs.status, ["waiting", "queued"]))).orderBy(asc(flowJobs.id)) : [];
+    const steps = await tx.select({ nodeId: flowSteps.nodeId, name: flowSteps.nodeName, type: flowSteps.nodeType, event: flowSteps.event, detail: flowSteps.detail, by: identities.name, at: flowSteps.createdAt })
+      .from(flowSteps).leftJoin(identities, eq(identities.id, flowSteps.actorId)).where(eq(flowSteps.instanceId, i.id)).orderBy(asc(flowSteps.seq)).limit(2000);
+    // Trabalho que falhou também marca onde o caso está; que ele falhou é assunto da equipe.
+    const open = await tx.select({ id: flowJobs.id, nodeId: flowJobs.nodeId, name: flowJobs.nodeName, external: flowJobs.external, instructions: flowJobs.instructions, outcomes: flowJobs.outcomes, dueAt: flowJobs.dueAt, kind: flowJobs.kind, status: flowJobs.status,
+      who: sql<string | null>`coalesce(${identities.name}, ${teams.name})`, role: flowJobs.assigneeRole, since: flowJobs.createdAt })
+      .from(flowJobs).leftJoin(identities, eq(identities.id, flowJobs.assigneeId)).leftJoin(teams, eq(teams.id, flowJobs.assigneeTeamId))
+      .where(and(eq(flowJobs.instanceId, i.id), inArray(flowJobs.status, ["queued", "running", "waiting", "failed"]))).orderBy(asc(flowJobs.id));
+    const jobs = i.status === "running" ? open.filter((j) => (j.kind === "task" || j.kind === "call") && (j.status === "waiting" || j.status === "queued")) : [];
     const showSteps = f!.showSteps ?? false;
     const all = ((i.state as InstanceState).variables.data ?? {}) as Record<string, unknown>;
     // Campos das etapas de quem pediu pelas quais o caso já passou.
     const reached = new Set(steps.map((s) => s.nodeId));
     const fields = byKey(requesterNodes(model).filter((n) => reached.has(n.id)).flatMap((n) => formOf(n))).filter((x) => Object.hasOwn(all, x.key));
-    const tasks = jobs.filter((j) => j.external).map(({ external: _, nodeId, ...j }) => ({ ...j, outcomes: j.outcomes?.map((o) => ({ key: o.key, label: o.label, commentRequired: o.commentRequired })) ?? null, reason: reasonFor(steps, nodeId), form: formOf(model.nodes[nodeId]) }));
+    const tasks = jobs.filter((j) => j.external).map(({ nodeId, ...j }) => ({ id: j.id, name: j.name, instructions: j.instructions, dueAt: j.dueAt, outcomes: j.outcomes?.map((o) => ({ key: o.key, label: o.label, commentRequired: o.commentRequired })) ?? null, reason: reasonFor(steps, nodeId), form: formOf(model.nodes[nodeId]) }));
 
-    const events: { kind: "received" | "answered" | "step" | "message" | "finished" | "cancelled"; name?: string | null; title?: string; body?: string | null; at: Date }[] = [{ kind: "received", at: i.startedAt }];
+    /** O que uma etapa da equipe conta: quem fez, o que escolheu e, se foi marcada no desenho, o que preencheu e comentou. */
+    const told = (s: (typeof steps)[number], d: { label?: string; comment?: string | null; data?: Record<string, unknown> }): Partial<CaseEvent> => {
+      const node = model.nodes[s.nodeId ?? ""];
+      const read = f!.showAnswers ? sharedFields(node).filter((x) => d.data && Object.hasOwn(d.data, x.key)) : [];
+      return {
+        ...(f!.showPeople && s.by ? { by: s.by } : {}), ...(f!.showAnswers && d.label ? { answer: d.label } : {}),
+        ...(f!.showAnswers && node?.config?.shared && d.comment ? { body: d.comment } : {}),
+        // O que foi respondido naquela hora, não o que outra etapa mudou depois.
+        ...(read.length ? { fields: read, data: Object.fromEntries(read.map((x) => [x.key, d.data![x.key]])) } : {}),
+      };
+    };
+    const events: CaseEvent[] = [{ kind: "received", at: i.startedAt }];
     for (const s of steps) {
-      const d = s.detail as { external?: boolean; message?: { title: string; body: string | null } };
-      if (s.event === "completed" && (s.type === "userTask" || s.type === "callActivity")) { if (d.external) events.push({ kind: "answered", name: s.name, at: s.at }); else if (showSteps) events.push({ kind: "step", name: s.name, at: s.at }); }
+      const d = s.detail as { external?: boolean; label?: string; comment?: string | null; data?: Record<string, unknown>; message?: { title: string; body: string | null } };
+      if (s.event === "completed" && (s.type === "userTask" || s.type === "callActivity")) { if (d.external) events.push({ kind: "answered", name: s.name, ...(d.label ? { answer: d.label } : {}), at: s.at }); else if (showSteps) events.push({ kind: "step", name: s.name, ...told(s, d), at: s.at }); }
       else if (s.event === "completed" && d.message) events.push({ kind: "message", title: d.message.title, body: d.message.body, at: s.at });
       else if (s.event === "cancelled") events.push({ kind: "cancelled", at: s.at });
     }
     if (i.status === "completed") events.push({ kind: "finished", name: showSteps ? steps.findLast((s) => s.type === "endEvent")?.name ?? null : null, at: i.finishedAt! });
+    const [drawing] = f!.showMap ? await tx.select({ xml: flowVersions.xml }).from(flowVersions).where(eq(flowVersions.id, i.versionId)).limit(1) : [];
+    const entered = steps.filter((s) => s.event === "entered").map((s) => ({ nodeId: s.nodeId, via: (s.detail as { via?: string }).via }));
     return {
       id: i.id, number: i.number, title: i.title, process: f!.name, organization: f!.organization, message: f!.message, currency: f!.currency, startedAt: i.startedAt, finishedAt: i.finishedAt,
       // Falha de uma etapa é assunto da equipe: para quem pediu, o caso segue em andamento.
       status: i.status === "completed" || i.status === "cancelled" ? i.status : tasks.length ? ("waiting" as const) : ("running" as const),
-      current: showSteps ? jobs.filter((j) => !j.external && j.name).map((j) => j.name!) : [], tasks, events, fields, data: Object.fromEntries(fields.map((x) => [x.key, all[x.key]])),
+      current: showSteps ? jobs.filter((j) => !j.external && j.name).map((j) => ({ name: j.name!, since: j.since, ...(f!.showPeople ? { who: j.who, role: j.role } : {}) })) : [],
+      map: drawing ? { xml: publicXml(drawing.xml), trail: trailOf(model, entered, open.map((j) => j.nodeId)) } : null, tasks, events, fields, data: Object.fromEntries(fields.map((x) => [x.key, all[x.key]])),
     };
   }
 
@@ -159,8 +189,8 @@ export class ExternalService extends ItsmBase {
 
   /** Só arquivos que aparecem nos dados que a pessoa enxerga. */
   private async file(tx: Tx, i: Instance, id: string) {
-    const { data, fields } = await this.view(tx, i);
-    const seen = fields.filter((f) => f.type === "file").flatMap((f) => (data[f.key] as { id: string }[] | null) ?? []);
+    const v = await this.view(tx, i);
+    const seen = [v, ...v.events].flatMap(({ data, fields }) => (fields ?? []).filter((f) => f.type === "file").flatMap((f) => (data?.[f.key] as { id: string }[] | null) ?? []));
     if (!seen.some((x) => x.id === id)) throw notFound("flow_file");
     const [f] = await tx.select({ name: flowFiles.fileName, key: flowFiles.storageKey }).from(flowFiles).where(eq(flowFiles.id, id)).limit(1);
     if (!f) throw notFound("flow_file");

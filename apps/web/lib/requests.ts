@@ -1,5 +1,5 @@
-import { api, publicApi } from "@/lib/desk/api";
-import type { CaseData, CaseFile } from "@/lib/flow";
+import { api, publicApi, type Role } from "@/lib/desk/api";
+import type { CaseData, CaseFile, Trail } from "@/lib/flow";
 import type { FormField } from "@/lib/flow-editor";
 
 /** Processo visto por quem é de fora da equipe. Contrato em docs/api.md. */
@@ -8,10 +8,12 @@ export interface OpenProcess { id: string; name: string; description: string | n
 export interface RequestForm { name: string; description: string | null; organization: string; currency: string; form: FormField[] }
 export interface CaseRow { id: string; number: number; title: string; process: string; status: CaseStatus; startedAt: string; finishedAt: string | null }
 export interface CaseTask { id: string; name: string | null; instructions: string | null; reason: string | null; dueAt: string | null; outcomes: { key: string; label: string; commentRequired?: boolean }[] | null; form: FormField[] }
-export interface CaseEvent { kind: "received" | "answered" | "step" | "message" | "finished" | "cancelled"; name?: string | null; title?: string; body?: string | null; at: string }
+export interface CaseEvent { kind: "received" | "answered" | "step" | "message" | "finished" | "cancelled"; name?: string | null; title?: string; body?: string | null; at: string; by?: string; answer?: string; fields?: FormField[]; data?: CaseData }
+/** Etapa em andamento; `who` e `role` só vêm se o processo mostra quem cuida. */
+export interface CaseNow { name: string; since: string; who?: string | null; role?: Role | null }
 export interface CaseView {
   number: number; title: string; process: string; organization: string; message: string | null; currency: string; status: CaseStatus; startedAt: string; finishedAt: string | null;
-  current: string[]; tasks: CaseTask[]; events: CaseEvent[]; fields: FormField[]; data: CaseData;
+  current: CaseNow[]; map: { xml: string; trail: Trail } | null; tasks: CaseTask[]; events: CaseEvent[]; fields: FormField[]; data: CaseData;
 }
 export interface Answer { outcome?: string; comment?: string; data?: CaseData }
 /** De onde a tela lê e para onde responde: portal (com conta) ou endereço de acompanhamento (sem conta). */

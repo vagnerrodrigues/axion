@@ -283,6 +283,13 @@ describe("pedidos de fora: portal e link (migração 0027)", () => {
     expect(await pgError(as(A, (tx) => tx.insert(flowFiles).values({ tenantId: A.tenantId, flowId: B.flowId, fileName: "a", contentType: "x/y", sizeBytes: 1, storageKey: "k", sha256: "0".repeat(64) })))).toMatch(/foreign key/);
   });
 
+  it("nada aparece a mais por padrão, e mapa, pessoa ou resposta não ficam sem as etapas (migração 0029)", async () => {
+    const [row] = await as(A, (tx) => tx.select().from(flowAccess).where(eq(flowAccess.flowId, A.flowId)));
+    expect(row).toMatchObject({ showSteps: false, showMap: false, showPeople: false, showAnswers: false });
+    for (const v of [{ showMap: true }, { showPeople: true }, { showAnswers: true }]) expect(await pgError(as(A, (tx) => tx.update(flowAccess).set(v)))).toMatch(/flow_access_show/);
+    expect(await as(B, (tx) => tx.update(flowAccess).set({ showSteps: true, showMap: true }).where(eq(flowAccess.flowId, A.flowId)).returning())).toEqual([]);
+  });
+
   it("o endereço público só leva ao próprio processo, e só com o link ligado e a organização ativa", async () => {
     const key = `link-${A.tenantId}`;
     expect(await link(key)).toMatchObject([{ tenant_id: A.tenantId, flow_id: A.flowId }]);
