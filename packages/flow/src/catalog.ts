@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseDuration } from "./duration.js";
 import { evaluate } from "./expression.js";
-import { checkForms, formOf, formSchema, type FieldType } from "./form.js";
+import { checkForms, fieldKey, formOf, formSchema, sameShape, type FieldType, type FormField } from "./form.js";
 import type { FlowIssue } from "./parse.js";
 import type { FlowNode, ProcessModel } from "./model.js";
 
@@ -109,6 +109,32 @@ export const taskSchema = z.strictObject({
 });
 export type TaskConfig = z.output<typeof taskSchema>;
 
+export const callSchema = z.strictObject({
+  /** Processo iniciado: vale a versão publicada no momento em que a etapa começa. */
+  flowId: z.uuid(),
+  /** Campo do formulário de início dele → campo deste processo que o preenche. */
+  map: z.record(fieldKey, fieldKey).default({}),
+  /** Campos dele que voltam para este processo, copiados do desenho dele como em `library`. */
+  form: formSchema.optional(),
+});
+export type CallConfig = z.output<typeof callSchema>;
+
+/** O valor de `from` serve em `to`? Texto aceita opção de lista; o formato é conferido com o valor na mão. */
+export const fits = (from: FormField, to: FormField) => sameShape(from, to) || (["text", "textarea"].includes(to.type) && ["text", "textarea", "select"].includes(from.type));
+
+/** O que este processo entrega e espera de volta combina com o processo iniciado? */
+export function checkCall(fields: FormField[], node: FlowNode, child: { start: FormField[]; fields: FormField[] }): FlowIssue[] {
+  const c = node.config as unknown as CallConfig;
+  const issue = (code: string, f: FormField) => ({ code, nodeId: node.id, detail: f.label });
+  return [
+    ...child.start.flatMap((f) => {
+      const from = fields.find((x) => x.key === c.map[f.key]);
+      return !from ? (f.type !== "info" && (f.required || c.map[f.key]) ? [issue("call_field_required", f)] : []) : fits(from, f) ? [] : [issue("call_field_type", f)];
+    }),
+    ...(c.form ?? []).filter((f) => !child.fields.some((x) => x.key === f.key && sameShape(x, f))).map((f) => issue("call_return_missing", f)),
+  ];
+}
+
 /** Quem responde pela etapa, já trocando "lane" pelo dono da raia. */
 export function ownerOf(model: ProcessModel, node: FlowNode): string | undefined {
   const a = node.config?.assignee as string | undefined;
@@ -188,6 +214,9 @@ export function checkFlow(model: ProcessModel, kind?: FlowKind): { issues: FlowI
       if (ok && n.config!.dueIn) {
         try { if (parseDuration(n.config!.dueIn as string) < 60_000) throw new Error(); } catch { issues.push({ code: "invalid_duration", nodeId: n.id, detail: String(n.config!.dueIn) }); }
       }
+    } else if (n.type === "callActivity") {
+      if (kind === "automation") issues.push({ code: "process_only", nodeId: n.id });
+      check(n, callSchema);
     } else if (n.type === "messageEvent" && !(MESSAGES as readonly string[]).includes(n.messageName!)) {
       issues.push({ code: "unknown_message", nodeId: n.id, detail: n.messageName });
     }
@@ -216,7 +245,7 @@ function withoutTicket(model: ProcessModel): FlowIssue[] {
 
 /** Referências a cadastros da organização, para a API conferir se existem antes de publicar. */
 export function flowReferences(model: ProcessModel) {
-  const out: { nodeId: string; kind: "team" | "category" | "client" | "member" | "endpoint" | "registry"; id: string }[] = [];
+  const out: { nodeId: string; kind: "team" | "category" | "client" | "member" | "endpoint" | "registry" | "process"; id: string }[] = [];
   const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
   const owner = (nodeId: string, v: unknown) => {
     if (typeof v !== "string") return;
@@ -231,6 +260,7 @@ export function flowReferences(model: ProcessModel) {
     add("team", c.teamId); add("team", f.teamId); add("category", c.categoryId); add("category", f.categoryId); add("client", f.clientOrgId); add("client", c.clientOrgId);
     add("member", c.assigneeId); add("endpoint", c.endpointId);
     if (n.type === "userTask") owner(n.id, c.assignee);
+    if (n.type === "callActivity") add("process", c.flowId);
     if (n.taskType === "notify") add("member", c.to);
     if (n.taskType === "record.save") add("registry", c.formId);
     for (const x of formOf(n)) if (x.type === "record") add("registry", x.formId);

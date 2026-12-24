@@ -2576,7 +2576,8 @@
       "cases": "Casos recientes",
       "insights": "Tiempos y cuellos de botella",
       "managedByForm": "Este proceso lo mantiene un formulario con aprobación y cambia junto con él.",
-      "openForm": "Abrir el formulario"
+      "openForm": "Abrir el formulario",
+      "usedBy": "También lo inicia:"
     },
     "runs": {
       "flow": "Automatización",
@@ -2615,7 +2616,8 @@
         "timer": "Espera de tiempo",
         "task": "Tarea de una persona",
         "message": "Espera un evento del ticket",
-        "approval": "Propuesta de la IA para aprobar"
+        "approval": "Propuesta de la IA para aprobar",
+        "call": "Otro proceso en curso"
       },
       "node": {
         "startEvent": "Inicio",
@@ -2625,7 +2627,8 @@
         "exclusiveGateway": "Decisión",
         "parallelGateway": "Caminos en paralelo",
         "timerEvent": "Espera",
-        "messageEvent": "Espera de evento"
+        "messageEvent": "Espera de evento",
+        "callActivity": "Otro proceso"
       },
       "event": {
         "entered": "iniciada",
@@ -2658,7 +2661,9 @@
         "recordCreated": "registro #{n} creado",
         "recordUpdated": "registro #{n} modificado",
         "toldRequester": "Aviso mostrado a quien solicitó",
-        "byRequester": "por quien solicitó"
+        "byRequester": "por quien solicitó",
+        "childEnded": "El caso #{n} terminó",
+        "childEndedAs": "El caso #{n} terminó en \"{name}\""
       },
       "process": "Proceso",
       "data": "Datos del caso",
@@ -2687,7 +2692,15 @@
       },
       "newTrack": "Generar nuevo enlace de seguimiento",
       "newTrackConfirm": "El enlace que la persona tiene hoy dejará de funcionar. ¿Generar otro?",
-      "newTrackReady": "Nueva dirección de seguimiento. Cópiela ahora y envíela a la persona: no se muestra de nuevo."
+      "newTrackReady": "Nueva dirección de seguimiento. Cópiela ahora y envíela a la persona: no se muestra de nuevo.",
+      "inCase": "caso #{n}",
+      "parent": "Parte de",
+      "children": "Casos que este inició",
+      "openCase": "Abrir {name}",
+      "trail": {
+        "done": "Por dónde ya pasó el caso",
+        "now": "Dónde está detenido ahora"
+      }
     },
     "tasks": {
       "scope": "Qué tareas",
@@ -2815,7 +2828,7 @@
       "trigger_required": "Elija qué inicia el flujo.",
       "unknown_trigger": "Disparador desconocido ({detail}).",
       "action_required": "Elija qué hace esta acción.",
-      "unknown_reference": "Apunta a un registro que ya no existe o está desactivado.",
+      "unknown_reference": "Apunta a un registro o proceso que ya no existe o está desactivado.",
       "other": "Problema en el diagrama ({detail}).",
       "ticket_required": "Esta etapa necesita un ticket. Ponga \"Abrir ticket\" antes o vincule el inicio a un ticket existente.",
       "wrong_trigger": "Un proceso empieza por un formulario y una automatización por un evento. Cambie el inicio.",
@@ -2831,7 +2844,12 @@
       "unknown_approver": "Quien aprueba salió del equipo o ya no existe. Elija a otra persona.",
       "record_field_missing": "El registro exige \"{detail}\" y ninguna etapa completa ese campo.",
       "record_field_type": "El campo \"{detail}\" tiene otro tipo en el registro.",
-      "external_field": "El campo \"{detail}\" muestra datos internos (personas, empresas o registros), y los clientes completan este proceso. Use otro tipo de campo."
+      "external_field": "El campo \"{detail}\" muestra datos internos (personas, empresas o registros), y los clientes completan este proceso. Use otro tipo de campo.",
+      "self_call": "Un proceso no puede iniciarse a sí mismo.",
+      "process_only": "Solo los procesos pueden iniciar otro proceso.",
+      "call_field_required": "El otro proceso exige \"{detail}\" para comenzar. Elija de dónde viene ese dato.",
+      "call_field_type": "El dato vinculado a \"{detail}\" es de un tipo que el otro proceso no acepta.",
+      "call_return_missing": "El otro proceso ya no tiene \"{detail}\" para traer de vuelta. Desmárquelo o elija otro campo."
     },
     "failures": {
       "http": "El sistema de destino rechazó el envío (HTTP {detail}).",
@@ -2857,7 +2875,11 @@
       "ticket_required": "La etapa necesita un ticket y el flujo aún no tiene uno.",
       "empty_subject": "El asunto del ticket quedó vacío con los datos recibidos.",
       "form_missing": "El registro ya no existe o está archivado.",
-      "duplicate_record": "Ya existe un registro con el mismo valor en el campo que no puede repetirse."
+      "duplicate_record": "Ya existe un registro con el mismo valor en el campo que no puede repetirse.",
+      "subprocess_cancelled": "El caso iniciado por esta etapa fue cancelado. Reintentar abre otro.",
+      "subprocess_unavailable": "El proceso que esta etapa inicia está en pausa o ya no existe.",
+      "subprocess_data": "El otro proceso rechazó los datos enviados ({detail}).",
+      "chain_limit": "Demasiados procesos llamándose en cadena. Revise si dos de ellos no se llaman entre sí."
     },
     "errors": {
       "generic": "No funcionó. Intente de nuevo.",
@@ -2899,7 +2921,8 @@
       "not_your_record": "Solo quien lo creó, la coordinación o la gestión modifica este registro.",
       "link_off": "Active el enlace público antes de cambiar la dirección.",
       "flow_not_published": "Publique el proceso primero.",
-      "daily_limit": "Demasiados envíos hoy. Inténtelo mañana."
+      "daily_limit": "Demasiados envíos hoy. Inténtelo mañana.",
+      "flow_in_use": "Otros procesos inician este. Quítelo de allí antes de archivar."
     },
     "editor": {
       "title": "Editor del flujo",
@@ -3026,6 +3049,10 @@
         "record": {
           "name": "Guardar en registro",
           "hint": "Crea o actualiza un registro con los datos del caso."
+        },
+        "call": {
+          "name": "Iniciar proceso",
+          "hint": "Abre un caso de otro proceso y espera a que termine."
         }
       },
       "kinds": {
@@ -3040,7 +3067,8 @@
         "flow": "Camino",
         "other": "Elemento no compatible",
         "lane": "Carril",
-        "pool": "Proceso"
+        "pool": "Proceso",
+        "call": "Iniciar proceso"
       },
       "kindHints": {
         "start": "Cuándo y para qué tickets se ejecuta el flujo.",
@@ -3055,7 +3083,8 @@
         "other": "AXION no ejecuta este elemento. Reemplácelo por uno de la barra lateral.",
         "processStart": "Quien inicia completa este formulario, y el caso empieza.",
         "lane": "Quién responde por las etapas dibujadas aquí.",
-        "pool": "El marco que reúne los carriles. Arrastre el borde para agrandarlo."
+        "pool": "El marco que reúne los carriles. Arrastre el borde para agrandarlo.",
+        "call": "Abre un caso de otro proceso, espera a que termine y trae el resultado."
       },
       "start": {
         "when": "Empieza cuando",
@@ -3248,7 +3277,8 @@
           "lte": "menor o igual a"
         },
         "nothing": "Aún no hay qué comparar. Cree un formulario u opciones de decisión en las etapas anteriores.",
-        "tableTotal": "{table}: total de {column}"
+        "tableTotal": "{table}: total de {column}",
+        "ended": "Cómo terminó \"{name}\""
       },
       "received": "Dato recibido",
       "receivedField": "campo",
@@ -3271,6 +3301,23 @@
         "ownerHint": "Recibe toda etapa del carril que no tenga un responsable propio.",
         "ownTasks": "{n, plural, one {# etapa tiene} other {# etapas tienen}} responsable propio: {names}.",
         "useForAll": "Usar el responsable del carril"
+      },
+      "call": {
+        "which": "Qué proceso",
+        "whichHint": "Siempre se usa la versión publicada cuando comienza la etapa.",
+        "none": "No hay otro proceso publicado. Publique uno para usarlo aquí.",
+        "gone": "Este proceso está en pausa, archivado o sin publicar. Elija otro o reanúdelo.",
+        "open": "Abrir el proceso en otra pestaña",
+        "send": "Qué enviar",
+        "sendHint": "Cada campo de su inicio recibe un dato de este proceso.",
+        "sendNothing": "Comienza sin pedir ningún dato.",
+        "match": "{n, plural, one {Vincular # campo igual} other {Vincular # campos iguales}}",
+        "leaveEmpty": "Dejar vacío",
+        "noField": "Ningún campo de este proceso sirve aquí.",
+        "bring": "Qué traer de vuelta",
+        "bringHint": "Los campos marcados quedan disponibles en este proceso cuando el otro termine.",
+        "bringNothing": "No reúne ningún dato para traer.",
+        "endsHint": "Puede terminar de más de una forma: {list}. Para seguir caminos distintos, agregue una Decisión después de esta etapa."
       }
     },
     "screens": {

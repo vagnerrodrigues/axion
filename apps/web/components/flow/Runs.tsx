@@ -9,9 +9,9 @@ import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import { Segmented, Toasts, useToasts } from "@/components/desk/ticket/parts";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
-import { canManageFlows, canSeeInsights, flowBase, RUN_STATUSES, type FlowKind, type FlowRow, type Run, type RunJob, type RunRow, type Runs, type RunStatus, type RunStep, type Waiting } from "@/lib/flow";
+import { canManageFlows, canSeeInsights, flowBase, RUN_STATUSES, type CaseLink, type FlowKind, type FlowRow, type Run, type RunJob, type RunRow, type Runs, type RunStatus, type RunStep, type Waiting } from "@/lib/flow";
 import { ChangesView, DataView } from "./form/FormFields";
-import { FlowDiagram, type Marks } from "./FlowDiagram";
+import { FlowDiagram, TrailLegend, type Marks } from "./FlowDiagram";
 import { CopyLine } from "./HookPanel";
 import { InsightsPanel, periodOf } from "./Insights";
 import { Pending, RunStatusPill, Shell, useActionError, useFailure, useResource, useTook, useTriggerLabel } from "./common";
@@ -128,7 +128,7 @@ function WaitLine({ w }: { w: Waiting }) {
   const due = w.dueAt ? new Date(w.dueAt) : null;
   const owner = w.external ? t("requester") : w.owner ?? (w.role ? tr(w.role) : null);
   return (
-    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><CircleDot aria-hidden className="size-3.5 text-ax-info" /><span>{w.name ?? t(`kind.${w.kind}`)}</span>
+    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><CircleDot aria-hidden className="size-3.5 text-ax-info" /><span>{w.name ?? t(`kind.${w.kind}`)}</span>{w.child != null && <span className="text-ax-muted">{t("inCase", { n: w.child })}</span>}
       <span className="text-ax-muted">{[owner && t("with", { name: owner }), t("since", { when: format.relativeTime(new Date(w.since), now) })].filter(Boolean).join(" · ")}</span>
       {due && <span className={due < now ? "rounded-full bg-ax-danger/15 px-2 py-0.5 text-xs font-medium text-ax-danger" : "text-xs text-ax-muted"}>{t(due < now ? "lateFor" : "dueIn", { when: format.relativeTime(due, now) })}</span>}</span>
   );
@@ -168,18 +168,22 @@ export function RunDetail({ id }: { id: string }) {
       <Link href={`/flows/runs?kind=${r.kind}`} className="-mt-3 mb-5 inline-flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text"><ArrowLeft aria-hidden className="size-4" />{t("back")}</Link>
       <dl className={`${card} mb-6 grid gap-x-8 gap-y-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-4`}>
         {r.kind === "process" && <Fact label={t("process")}><Link className="hover:text-ax-accent" href={`/processes/${r.flowId}`}>{r.flowName}</Link></Fact>}
+        {r.parent && <Fact label={t("parent")}><Link className="text-ax-accent hover:underline" href={`/flows/runs/${r.parent.id}`}>{caseName(r.parent)}</Link><span className="block text-xs text-ax-muted">{r.parent.flowName}</span></Fact>}
         {(r.kind === "automation" || r.ticketId) && <Fact label={t("ticket")}>{r.ticketId ? <Link className="text-ax-accent hover:underline" href={`/tickets/${r.ticketId}`}>#{r.ticketNumber} {r.ticketSubject}</Link> : "—"}</Fact>}
         {r.record && <Fact label={t("record")}><Link className="text-ax-accent hover:underline" href={`/forms/records/${r.record.id}`}>#{r.record.number} {r.record.title}</Link></Fact>}
         {r.origin !== "team" ? <Requester r={r} onError={(e) => push("error", errorText(e))} /> : <Fact label={t("startedBy")}>{r.startedBy ? t("person", { name: r.startedBy }) : trigger(r.triggerType)}</Fact>}
         <Fact label={t("version")}><Link className="hover:text-ax-accent" href={`${flowBase(r.kind)}/${r.flowId}`}>{t("versionN", { n: r.version })}</Link></Fact>
         <Fact label={t("started")}>{format.dateTime(new Date(r.startedAt), { dateStyle: "short", timeStyle: "medium" })}{r.finishedAt && <span className="text-ax-muted"> · {t("took", { time: took(r.startedAt, r.finishedAt) })}</span>}</Fact>
       </dl>
-      <section className={`${card} mb-6 p-3`}><FlowDiagram xml={r.xml} marks={marks} label={r.flowName} /></section>
+      <section className={`${card} mb-6 p-3`}><FlowDiagram xml={r.xml} marks={marks} trail={r.trail} label={r.flowName} /><TrailLegend open={r.trail.now.length > 0} /></section>
       {r.status === "failed" && <p role="alert" className="mb-6 rounded-ax border border-ax-danger/40 bg-ax-danger/10 px-4 py-3 text-sm">{failure(r.error)}</p>}
       {r.status === "running" && r.jobs.length > 0 && (
         <section className="mb-6"><h2 className="mb-3 font-semibold">{t("now")}</h2>
-          <ul className={`${card} divide-y divide-ax-border`}>{r.jobs.map((j) => <JobItem key={j.id} j={j} ticketId={r.ticketId} process={r.kind === "process"} />)}</ul></section>
+          <ul className={`${card} divide-y divide-ax-border`}>{r.jobs.map((j) => <JobItem key={j.id} j={j} child={r.children.find((c) => c.jobId === j.id && c.status !== "cancelled")} ticketId={r.ticketId} process={r.kind === "process"} />)}</ul></section>
       )}
+      {r.children.length > 0 && <section className="mb-6"><h2 className="mb-3 font-semibold">{t("children")}</h2>
+        <ul className={`${card} divide-y divide-ax-border`}>{r.children.map((c) => <li key={c.id}><Link href={`/flows/runs/${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 text-sm transition-colors hover:bg-ax-surface-2"><span className="font-medium">{caseName(c)}</span><RunStatusPill s={c.status} />
+          <span className="text-ax-muted">{c.flowName}</span><span className="ml-auto text-xs text-ax-muted">{c.finishedAt ? t("took", { time: took(c.startedAt, c.finishedAt) }) : format.dateTime(new Date(c.startedAt), { dateStyle: "short", timeStyle: "short" })}</span></Link></li>)}</ul></section>}
       {r.record?.changes && Object.keys(r.record.changes).length > 0 && <section className="mb-6"><h2 className="mb-3 font-semibold">{t("changes")}</h2><div className={`${card} p-5`}><ChangesView fields={r.fields} changes={r.record.changes} currency={r.currency} /></div></section>}
       {r.fields.length > 0 && <section className="mb-6"><h2 className="mb-3 font-semibold">{t("data")}</h2><div className={`${card} p-5`}><DataView fields={r.fields} data={r.data} currency={r.currency} /></div></section>}
       <h2 className="mb-3 font-semibold">{t("timeline")}</h2>
@@ -188,6 +192,8 @@ export function RunDetail({ id }: { id: string }) {
     </Page>
   );
 }
+
+const caseName = (c: CaseLink) => `${c.number != null ? `#${c.number} ` : ""}${c.title ?? c.flowName}`;
 
 /** Quem pediu de fora e, se veio do link, a forma de dar um novo endereço de acompanhamento. */
 function Requester({ r, onError }: { r: Run; onError: (e: unknown) => void }) {
@@ -212,7 +218,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return <div className="min-w-0"><dt className="text-xs text-ax-muted">{label}</dt><dd className="mt-0.5 break-words">{children}</dd></div>;
 }
 
-function JobItem({ j, ticketId, process }: { j: RunJob; ticketId: string | null; process: boolean }) {
+function JobItem({ j, child, ticketId, process }: { j: RunJob; child?: CaseLink; ticketId: string | null; process: boolean }) {
   const t = useTranslations("flow.runs");
   const tr = useTranslations("app.roles");
   const failure = useFailure();
@@ -228,6 +234,7 @@ function JobItem({ j, ticketId, process }: { j: RunJob; ticketId: string | null;
       {(j.kind === "timer" || j.kind === "message") && j.runAfter && <p className="mt-1 text-ax-muted">{t("until", { when: at(j.runAfter) })}</p>}
       {j.kind === "action" && j.error && j.runAfter && <p className="mt-1 text-ax-warning">{t("retrying", { reason: failure(j.error), when: at(j.runAfter) })}</p>}
       {j.kind === "task" && process && <Link href={`/flows/tasks/${j.id}`} className="mt-1 inline-block text-ax-accent hover:underline">{t("openTask")}</Link>}
+      {child && <Link href={`/flows/runs/${child.id}`} className="mt-1 inline-block text-ax-accent hover:underline">{t("openCase", { name: caseName(child) })}</Link>}
       {j.kind === "approval" && ticketId && <Link href={`/tickets/${ticketId}`} className="mt-1 inline-block text-ax-accent hover:underline">{t("decideOnTicket")}</Link>}
     </li>
   );
@@ -237,7 +244,7 @@ const STEP: Record<RunStep["event"], { icon: LucideIcon; tone: string }> = {
   entered: { icon: CircleDot, tone: "text-ax-info" }, completed: { icon: CircleCheck, tone: "text-ax-success" }, failed: { icon: CircleX, tone: "text-ax-danger" },
   retried: { icon: RotateCcw, tone: "text-ax-warning" }, reassigned: { icon: UserRoundPlus, tone: "text-ax-info" }, overdue: { icon: Clock3, tone: "text-ax-warning" }, cancelled: { icon: Ban, tone: "text-ax-muted" },
 };
-const NODES = ["startEvent", "endEvent", "serviceTask", "userTask", "exclusiveGateway", "parallelGateway", "timerEvent", "messageEvent"] as const;
+const NODES = ["startEvent", "endEvent", "serviceTask", "userTask", "exclusiveGateway", "parallelGateway", "timerEvent", "messageEvent", "callActivity"] as const;
 
 function StepItem({ s, last }: { s: RunStep; last: boolean }) {
   const t = useTranslations("flow.runs");
@@ -282,7 +289,8 @@ function StepDetail({ s }: { s: RunStep }) {
     if (typeof d.status === "number") lines.push(t("delivered", { endpoint: str("endpoint"), status: d.status }));
     const decision = str("decision");
     if (["approved", "rejected", "expired", "no_change"].includes(decision)) lines.push(t(`decision.${decision as "approved"}`));
-    if (str("outcome") && str("outcome") !== "done") lines.push(t("outcome", { value: str("label") || str("outcome") }));
+    if (s.nodeType === "callActivity") lines.push(t(str("label") ? "childEndedAs" : "childEnded", { n: Number(d.number), name: str("label") }));
+    else if (str("outcome") && str("outcome") !== "done") lines.push(t("outcome", { value: str("label") || str("outcome") }));
   }
   if (d.external) lines.push(t("byRequester")); else if (s.actorName) lines.push(t("by", { name: s.actorName }));
   return <>

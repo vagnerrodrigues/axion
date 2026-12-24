@@ -125,7 +125,7 @@ export class ExternalService extends ItsmBase {
     const steps = await tx.select({ nodeId: flowSteps.nodeId, name: flowSteps.nodeName, type: flowSteps.nodeType, event: flowSteps.event, detail: flowSteps.detail, at: flowSteps.createdAt })
       .from(flowSteps).where(eq(flowSteps.instanceId, i.id)).orderBy(asc(flowSteps.seq)).limit(2000);
     const jobs = i.status === "running" ? await tx.select({ id: flowJobs.id, nodeId: flowJobs.nodeId, name: flowJobs.nodeName, external: flowJobs.external, instructions: flowJobs.instructions, outcomes: flowJobs.outcomes, dueAt: flowJobs.dueAt })
-      .from(flowJobs).where(and(eq(flowJobs.instanceId, i.id), eq(flowJobs.kind, "task"), eq(flowJobs.status, "waiting"))).orderBy(asc(flowJobs.id)) : [];
+      .from(flowJobs).where(and(eq(flowJobs.instanceId, i.id), inArray(flowJobs.kind, ["task", "call"]), inArray(flowJobs.status, ["waiting", "queued"]))).orderBy(asc(flowJobs.id)) : [];
     const showSteps = f!.showSteps ?? false;
     const all = ((i.state as InstanceState).variables.data ?? {}) as Record<string, unknown>;
     // Campos das etapas de quem pediu pelas quais o caso já passou.
@@ -136,7 +136,7 @@ export class ExternalService extends ItsmBase {
     const events: { kind: "received" | "answered" | "step" | "message" | "finished" | "cancelled"; name?: string | null; title?: string; body?: string | null; at: Date }[] = [{ kind: "received", at: i.startedAt }];
     for (const s of steps) {
       const d = s.detail as { external?: boolean; message?: { title: string; body: string | null } };
-      if (s.event === "completed" && s.type === "userTask") { if (d.external) events.push({ kind: "answered", name: s.name, at: s.at }); else if (showSteps) events.push({ kind: "step", name: s.name, at: s.at }); }
+      if (s.event === "completed" && (s.type === "userTask" || s.type === "callActivity")) { if (d.external) events.push({ kind: "answered", name: s.name, at: s.at }); else if (showSteps) events.push({ kind: "step", name: s.name, at: s.at }); }
       else if (s.event === "completed" && d.message) events.push({ kind: "message", title: d.message.title, body: d.message.body, at: s.at });
       else if (s.event === "cancelled") events.push({ kind: "cancelled", at: s.at });
     }

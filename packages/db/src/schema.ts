@@ -891,6 +891,8 @@ export const flowInstances = pgTable("flow_instances", {
   title: text("title"),
   /** Registro que este caso propõe mudar. */
   recordId: uuid("record_id"),
+  /** Etapa de outro caso que abriu este (subprocesso). */
+  parentJobId: uuid("parent_job_id"),
   /** De onde veio o pedido; os dados de quem pediu só existem quando não é da equipe. */
   origin: text("origin").$type<FlowOrigin>().notNull().default("team"),
   requesterName: text("requester_name"),
@@ -906,7 +908,7 @@ export const flowInstances = pgTable("flow_instances", {
   finishedAt: tsNull("finished_at"),
 });
 
-export type FlowJobKind = "action" | "timer" | "task" | "message" | "approval";
+export type FlowJobKind = "action" | "timer" | "task" | "message" | "approval" | "call";
 export const flowJobs = pgTable("flow_jobs", {
   id: uuid("id").primaryKey().default(sql`uuid_v7()`),
   tenantId: uuid("tenant_id").notNull(),

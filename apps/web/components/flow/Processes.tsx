@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/desk/api";
 import { canManageFlows, flowApi, type FlowRow, type StartForm, type TaskDetail } from "@/lib/flow";
+import { FlowDiagram, TrailLegend, type Marks } from "./FlowDiagram";
 import { FlowItem, TemplatePicker } from "./FlowList";
 import { Pending, Shell, useActionError, useResource } from "./common";
 import { Reassign } from "./Reassign";
@@ -102,6 +103,7 @@ function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown>
   const editing = new Set(x.form.map((f) => f.key));
   const rest = x.fields.filter((f) => !can || !editing.has(f.key));
   const box = useRef<HTMLTextAreaElement>(null);
+  const marks: Marks = { ...Object.fromEntries(x.trail.nodes.map((n) => [n, "done" as const])), ...Object.fromEntries(x.trail.at.map((n) => [n, "wait" as const])) };
   async function finish(outcome: string, needsComment = false) {
     if (needsComment && !comment.trim()) { push("error", errorText(new ApiError(422, "comment_required", null))); box.current?.focus(); return; }
     setBusy(true);
@@ -111,6 +113,7 @@ function TaskBody({ x, reload }: { x: TaskDetail; reload: () => Promise<unknown>
   return (
     <Page title={x.name ?? x.flowName}>
       <Back href="/flows/tasks">{t("backTasks")}</Back>
+      {x.kind === "process" && <section className={`${card} mb-6 p-3`}><FlowDiagram xml={x.xml} trail={x.trail} marks={marks} label={x.flowName} /><TrailLegend open={x.trail.now.length > 0} /></section>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className={`${card} p-5 sm:p-6`}>
           {x.external && <p className="mb-5 rounded-ax-sm border-l-2 border-ax-warning bg-ax-bg px-3 py-2 text-sm">{t("waitingRequester")}</p>}

@@ -37,6 +37,7 @@ const AXION = {
     { name: "Start", extends: ["bpmn:StartEvent"], properties: [{ name: "trigger", isAttr: true, type: "String" }, { name: "config", isAttr: true, type: "String" }] },
     { name: "Service", extends: ["bpmn:ServiceTask"], properties: [{ name: "taskType", isAttr: true, type: "String" }, { name: "config", isAttr: true, type: "String" }] },
     { name: "Person", extends: ["bpmn:UserTask"], properties: [{ name: "config", isAttr: true, type: "String" }] },
+    { name: "Call", extends: ["bpmn:CallActivity"], properties: [{ name: "config", isAttr: true, type: "String" }] },
     { name: "Owner", extends: ["bpmn:Lane"], properties: [{ name: "config", isAttr: true, type: "String" }] },
     { name: "Wait", extends: ["bpmn:IntermediateCatchEvent"], properties: [{ name: "timeout", isAttr: true, type: "String" }] },
   ],
@@ -63,7 +64,7 @@ export function makeShape(m: Modeler, key: ItemKey, labels: Labels): El {
   // Com raias no desenho, a etapa nova é de quem responde pela raia onde for solta.
   if (process && it.type === "bpmn:UserTask" && lanesOf(m).length) config = { ...config, assignee: "lane" };
   const businessObject = f.create(it.type, { name: labels[key], ...(it.taskType && { taskType: it.taskType }), ...(it.trigger && { trigger: it.trigger }), ...(config && { config: JSON.stringify(config) }) });
-  const task = it.type.endsWith("Task");
+  const task = it.type.endsWith("Task") || it.type === "bpmn:CallActivity";
   const shape = svc(m, "elementFactory").createShape({ type: it.type, businessObject, ...(it.def && { eventDefinitionType: it.def }), ...(task && { width: 130, height: 80 }) });
   const def = shape.businessObject.eventDefinitions?.[0];
   if (def && it.duration) def.timeDuration = f.create("bpmn:FormalExpression", { body: it.duration }) as { body?: string };

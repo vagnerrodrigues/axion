@@ -69,6 +69,7 @@ export class FlowController {
   @Delete(":id") @HttpCode(200) @Roles("admin", "manager") archive(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.setStatus(c, id, "archived"); }
   @Post(":id/versions/:version/restore") @HttpCode(200) @Roles("admin", "manager")
   restore(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Param("version", ParseIntPipe) v: number) { return this.svc.restore(c, id, v); }
+  @Get(":id/contract") @Roles("admin", "manager") contract(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.contract(c, id); }
   @ApiScope("flows:read", "Get the start form of a process") @Get(":id/start") startForm(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.startForm(c, id); }
   @ApiScope("flows:run", "Start a process with its form filled in") @Post(":id/start") start(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(startSchema)) b: { data: Record<string, unknown> }) { return this.svc.start(c, id, b.data); }
   @ApiScope("flows:run", "Run a flow on a ticket") @Post(":id/run") run(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(runSchema)) b: { ticketId: string }) { return this.svc.run(c, id, b.ticketId); }

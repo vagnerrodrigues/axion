@@ -1,14 +1,15 @@
 "use client";
 
 import type Modeler from "bpmn-js/lib/Modeler";
-import { ClipboardList, GitBranch, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ClipboardList, ExternalLink, GitBranch, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { createContext, use, useState } from "react";
+import { createContext, use, useEffect, useState } from "react";
 import { iconBtn, secondaryBtn } from "@/components/desk/ticket/parts";
+import { Link } from "@/i18n/navigation";
 import { api, PRIORITIES, STATUSES, type Category, type Client, type Person, type Team } from "@/lib/desk/api";
-import type { FlowIssue, FlowKind, WebhookEndpoint } from "@/lib/flow";
+import type { Contract, Flow, FlowIssue, FlowKind, FlowRow, WebhookEndpoint } from "@/lib/flow";
 import type { FormInfo, FormRow } from "@/lib/forms";
-import { ACTIONS, AI_FIELDS, EVENTS, formOf, isRef, itemOf, outcomeKey, type FormField, type ItemKey, RECIPIENTS, TASK_ROLES, TICKET_FIELDS, TICKET_TYPES, TRIGGERS, type Config } from "@/lib/flow-editor";
+import { ACTIONS, AI_FIELDS, EVENTS, fits, formOf, isRef, itemOf, outcomeKey, type FormField, type ItemKey, RECIPIENTS, TASK_ROLES, TICKET_FIELDS, TICKET_TYPES, TRIGGERS, type Config } from "@/lib/flow-editor";
 import { IssueText, useResource } from "../common";
 import { FormDesigner, type StepForm } from "../form/FormDesigner";
 import { CaseTokens, Check, Checks, ConditionField, Duration, FromWebhook, Select, Text, type Option, type Source } from "./fields";
@@ -21,17 +22,20 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const slug = (s: string) => s.replace(".", "_");
 
 /** Cadastros usados nos formulários. Fica no editor, não no formulário, para não buscar de novo a cada item clicado. */
-export function useDirectory() {
+export function useDirectory(flow: Flow) {
   const people = useResource<Person[]>("people").data ?? [];
   const teams = useResource<Team[]>("teams").data ?? [];
   const cats = useResource<Category[]>("categories").data ?? [];
   const clients = useResource<Client[]>("clients").data ?? [];
   const hooks = useResource<WebhookEndpoint[]>("webhook-endpoints").data ?? [];
   const forms = (useResource<FormRow[]>("forms").data ?? []).filter((f) => f.status === "active");
+  const flows = useResource<FlowRow[]>("flows?kind=process").data ?? [];
   const opt = (x: { id: string; name: string }): Option => ({ value: x.id, label: x.name });
   return {
     people: people.filter((p) => p.role !== "requester").map((p) => ({ value: p.identityId, label: p.name })), teams: teams.map(opt),
     categories: cats.filter((c) => c.active).map(opt), clients: clients.map(opt), hooks: hooks.filter((h) => h.enabled).map(opt), forms,
+    // Quem tem formulário com aprovação começa pelo formulário, não por outro processo.
+    processes: flows.filter((f) => f.status === "active" && !f.formId && f.id !== flow.id).map(opt),
   };
 }
 export type Directory = ReturnType<typeof useDirectory>;
@@ -53,6 +57,7 @@ export function Properties({ modeler: m, el, kind: flowKind, dir, labels, issues
       <Text label={t(kind === "flow" ? "pathName" : "name")} value={bo.name ?? ""} onCommit={(v) => setProps(m, el, { name: v || undefined })} />
       {kind === "start" && <StartForm m={m} el={el} dir={dir} />}
       {kind === "person" && <PersonForm m={m} el={el} dir={dir} labels={labels} />}
+      {kind === "call" && <CallForm m={m} el={el} dir={dir} />}
       {kind === "lane" && <LaneForm m={m} el={el} dir={dir} />}
       {kind === "action" && <ActionForm m={m} el={el} dir={dir} />}
       {kind === "timer" && <Duration label={t("waitFor")} required value={bo.eventDefinitions?.[0]?.timeDuration?.body} onChange={(v) => v && setDuration(m, el, v)} />}
@@ -65,7 +70,7 @@ export function Properties({ modeler: m, el, kind: flowKind, dir, labels, issues
 
 /** Formulários de todas as etapas, na ordem em que foram desenhadas. */
 function stepForms(m: Modeler, unnamed: string): StepForm[] {
-  return svc(m, "elementRegistry").filter((e) => !e.labelTarget && ["bpmn:StartEvent", "bpmn:UserTask"].includes(e.businessObject.$type))
+  return svc(m, "elementRegistry").filter((e) => !e.labelTarget && ["bpmn:StartEvent", "bpmn:UserTask", "bpmn:CallActivity"].includes(e.businessObject.$type))
     .map((e) => ({ id: e.id, name: e.businessObject.name || unnamed, fields: formOf(configOf(e)) }));
 }
 /** Campos do processo, uma vez cada: a mesma chave em duas etapas é o mesmo dado. */
@@ -112,7 +117,7 @@ function StepFormField({ m, el, dir }: FormProps) {
   );
 }
 
-type Kind = "start" | "end" | "person" | "action" | "xor" | "and" | "timer" | "event" | "flow" | "lane" | "pool" | "other";
+type Kind = "start" | "end" | "person" | "action" | "xor" | "and" | "timer" | "event" | "flow" | "lane" | "pool" | "call" | "other";
 function kindOf(bo: Bo): Kind {
   switch (bo.$type) {
     case "bpmn:StartEvent": return "start";
@@ -121,6 +126,7 @@ function kindOf(bo: Bo): Kind {
     case "bpmn:EndEvent": return "end";
     case "bpmn:UserTask": return "person";
     case "bpmn:ServiceTask": return "action";
+    case "bpmn:CallActivity": return "call";
     case "bpmn:ExclusiveGateway": return "xor";
     case "bpmn:ParallelGateway": return "and";
     case "bpmn:SequenceFlow": return "flow";
@@ -246,6 +252,53 @@ function PersonForm({ m, el, dir, labels }: FormProps & { labels: Labels }) {
       {!!c.dueIn && <>
         <Check label={t("person.businessHours")} checked={c.businessHours !== false} onChange={(v) => set({ businessHours: v })} />
         <Select label={t("person.onOverdue")} value={str(c.onOverdue) || "notify"} options={[{ value: "notify", label: t("person.overdueNotify") }, { value: "escalate", label: t("person.overdueEscalate") }]} onChange={(v) => set({ onOverdue: v })} /></>}
+    </>
+  );
+}
+
+/** Início, campos e fins dos processos que o desenho chama. */
+function useContracts(ids: string[]) {
+  const [found, setFound] = useState<Record<string, Contract | null>>({});
+  const key = [...new Set(ids)].sort().join();
+  useEffect(() => {
+    let alive = true;
+    for (const id of key.split(",").filter(Boolean)) api.get<Contract>(`flows/${id}/contract`).then((c) => c, () => null).then((c) => { if (alive) setFound((f) => ({ ...f, [id]: c })); });
+    return () => { alive = false; };
+  }, [key]);
+  return found;
+}
+
+/** Etapa que inicia outro processo: o que mandar para o começo dele e o que trazer quando ele acabar. */
+function CallForm({ m, el, dir }: FormProps) {
+  const t = useTranslations("flow.editor");
+  const c = configOf(el);
+  const flowId = str(c.flowId);
+  const contract = useContracts(flowId ? [flowId] : [])[flowId];
+  const mine = [...new Map(stepForms(m, "").filter((s) => s.id !== el.id).flatMap((s) => s.fields).filter((f) => f.type !== "info").map((f) => [f.key, f])).values()];
+  const map = (c.map ?? {}) as Record<string, string>;
+  const back = formOf(c);
+  const asks = contract?.start.filter((f) => f.type !== "info") ?? [];
+  // Campo de mesma chave e tipo entra ligado; o resto a pessoa escolhe.
+  const auto = Object.fromEntries(asks.flatMap((f) => { const x = mine.find((y) => y.key === f.key && fits(y, f)); return !(f.key in map) && x ? [[f.key, x.key]] : []; }));
+  const suggest = Object.keys(auto).length > 0 && !Object.keys(map).length;
+  return (
+    <>
+      <Select label={t("call.which")} hint={t(dir.processes.length ? "call.whichHint" : "call.none")} empty={flowId ? undefined : t("choose")} options={dir.processes} value={flowId} onChange={(v) => setConfig(m, el, { flowId: v }, true)} />
+      {flowId && contract === null && <p role="alert" className="rounded-ax-sm bg-ax-bg px-3 py-2 text-sm text-ax-warning">{t("call.gone")}</p>}
+      {contract && <>
+        <Link href={`/processes/${flowId}`} target="_blank" className="inline-flex items-center gap-1.5 justify-self-start text-xs text-ax-accent hover:underline"><ExternalLink aria-hidden className="size-3.5" />{t("call.open")}</Link>
+        <section className="grid gap-3 rounded-ax border border-ax-border bg-ax-bg p-3">
+          <div><h3 className="text-sm font-medium">{t("call.send")}</h3><p className="mt-0.5 text-xs text-ax-muted">{t(asks.length ? "call.sendHint" : "call.sendNothing")}</p></div>
+          {suggest && <button type="button" className={`${secondaryBtn} justify-self-start px-2.5 py-1.5 text-xs`} onClick={() => setConfig(m, el, { map: auto })}>{t("call.match", { n: Object.keys(auto).length })}</button>}
+          {asks.map((f) => <Select key={f.key} label={`${f.label}${f.required ? " *" : ""}`} empty={f.required && !map[f.key] ? t("choose") : t("call.leaveEmpty")} value={map[f.key] ?? ""}
+            options={mine.filter((x) => fits(x, f)).map((x) => ({ value: x.key, label: x.label }))} hint={mine.some((x) => fits(x, f)) ? undefined : t("call.noField")} onChange={(v) => setConfig(m, el, { map: { ...map, [f.key]: v } })} />)}
+        </section>
+        <section className="grid gap-2 rounded-ax border border-ax-border bg-ax-bg p-3">
+          {!contract.fields.length && <p className="text-xs text-ax-muted">{t("call.bringNothing")}</p>}
+          <Checks label={t("call.bring")} hint={t("call.bringHint")} value={back.map((f) => f.key)} options={contract.fields.map((f) => ({ value: f.key, label: f.label }))}
+            onChange={(v) => setConfig(m, el, { form: v.flatMap((k) => contract.fields.find((f) => f.key === k) ?? back.find((f) => f.key === k) ?? []) })} />
+        </section>
+        {contract.ends.length > 1 && <p className="rounded-ax-sm bg-ax-bg px-3 py-2 text-xs text-ax-muted">{t("call.endsHint", { list: contract.ends.map((e) => e.name ?? t("unnamed")).join(", ") })}</p>}</>}
     </>
   );
 }
@@ -387,6 +440,7 @@ function useSources(m: Modeler, gateway: Bo, dir: Directory): Source[] {
     const next = layer.flatMap((n) => (n.incoming ?? []).map((f) => f.sourceRef!)).filter((n) => n && !seen.has(n.id) && !!seen.add(n.id));
     before.push(...next); layer = next;
   }
+  const contracts = useContracts(before.flatMap((n) => { const e = n.$type === "bpmn:CallActivity" && svc(m, "elementRegistry").get(n.id); return e ? [str(configOf(e).flowId)] : []; }));
   const steps = before.flatMap((n): Source[] => {
     const el = svc(m, "elementRegistry").get(n.id);
     if (!el) return [];
@@ -395,6 +449,10 @@ function useSources(m: Modeler, gateway: Bo, dir: Directory): Source[] {
     if (n.$type === "bpmn:UserTask") {
       const o = (Array.isArray(c.outcomes) ? c.outcomes : []) as Outcome[];
       return o.length ? [{ path: `steps.${n.id}.outcome`, label: t("condition.answer", { name }), values: o.map((x) => ({ value: x.key, label: x.label })) }] : [];
+    }
+    if (n.$type === "bpmn:CallActivity") {
+      const ends = contracts[str(c.flowId)]?.ends ?? [];
+      return ends.length ? [{ path: `steps.${n.id}.outcome`, label: t("condition.ended", { name }), values: ends.map((x) => ({ value: x.id, label: x.name ?? t("unnamed") })) }] : [];
     }
     if (n.taskType === "ai.propose") return [{ path: `steps.${n.id}.decision`, label: t("condition.aiDecision", { name }), values: (["approved", "rejected", "no_change", "expired"] as const).map((k) => ({ value: k, label: t(`aiDecisions.${k}`) })) }];
     if (n.eventDefinitions?.[0]?.$type === "bpmn:MessageEventDefinition") return [{ path: `steps.${n.id}.timedOut`, label: t("condition.wait", { name }), values: [{ value: true, label: t("condition.timedOut") }, { value: false, label: t("condition.arrived") }] }];

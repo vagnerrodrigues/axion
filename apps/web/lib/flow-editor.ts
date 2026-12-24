@@ -18,7 +18,7 @@ export const TOKENS = ["number", "subject", "clientName", "contactName", "assign
 export const RECEIVED = "event.body.";
 
 export type Config = Record<string, unknown>;
-export const ITEM_KEYS = ["start", "end", "task", "approval", "create", "update", "assign", "comment", "notify", "ai", "webhook", "record", "xor", "and", "timer", "event"] as const;
+export const ITEM_KEYS = ["start", "end", "task", "approval", "create", "update", "assign", "comment", "notify", "ai", "webhook", "record", "call", "xor", "and", "timer", "event"] as const;
 export type ItemKey = (typeof ITEM_KEYS)[number];
 export interface Item { type: string; def?: string; taskType?: (typeof ACTIONS)[number]; trigger?: (typeof TRIGGERS)[number]; config?: Config; duration?: string; message?: (typeof EVENTS)[number] }
 
@@ -36,6 +36,7 @@ export const ITEMS: Record<ItemKey, Item> = {
   ai: { type: "bpmn:ServiceTask", taskType: "ai.propose", config: { allow: ["reply"] } },
   webhook: { type: "bpmn:ServiceTask", taskType: "webhook", config: {} },
   record: { type: "bpmn:ServiceTask", taskType: "record.save", config: {} },
+  call: { type: "bpmn:CallActivity", config: {} },
   xor: { type: "bpmn:ExclusiveGateway" },
   and: { type: "bpmn:ParallelGateway" },
   timer: { type: "bpmn:IntermediateCatchEvent", def: "bpmn:TimerEventDefinition", duration: "PT1H" },
@@ -55,7 +56,7 @@ export const PROCESS_PALETTE: typeof PALETTE = [
   { key: "people", items: ["task", "approval"] },
   { key: "paths", items: ["xor", "and"] },
   { key: "waits", items: ["timer"] },
-  { key: "actions", items: ["record", "notify", "create", "webhook"] },
+  { key: "actions", items: ["call", "record", "notify", "create", "webhook"] },
 ];
 const PROCESS_ITEMS: Partial<Record<ItemKey, Partial<Item>>> = {
   start: { trigger: "form.submitted", config: { form: [] } },
@@ -159,6 +160,10 @@ export interface FormField {
 }
 /** Guardam { id, name }; em texto se usa o nome. */
 export const isRef = (f: { type: string }) => f.type === "person" || f.type === "client" || f.type === "record";
+
+/** Dado de um campo que serve em outro, com a mesma regra da publicação. */
+export const fits = (from: FormField, to: FormField) => (from.type === to.type && (from.type !== "record" || from.formId === to.formId) && (from.type !== "table" || JSON.stringify(from.columns?.map((c) => [c.key, c.type])) === JSON.stringify(to.columns?.map((c) => [c.key, c.type]))))
+  || (["text", "textarea"].includes(to.type) && ["text", "textarea", "select"].includes(from.type));
 
 /** Campo no formato exato que o motor aceita: só as propriedades do tipo, sem vazios nem opções repetidas. */
 export function tidyField(f: FormField): FormField {

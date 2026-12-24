@@ -13,7 +13,8 @@ export const COLUMN_TYPES = ["text", "number", "money", "date", "select"] as con
 export const MAX_ROWS = 100;
 export const MAX_FILES = 10;
 
-const key = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/).refine((k) => k !== "constructor" && k !== "prototype");
+export const fieldKey = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/).refine((k) => k !== "constructor" && k !== "prototype");
+const key = fieldKey;
 const label = z.string().trim().min(1).max(160);
 const options = z.array(z.string().trim().min(1).max(120)).min(1).max(100).refine((o) => new Set(o).size === o.length, { message: "duplicate_option" });
 const range = { min: z.number().optional(), max: z.number().optional() };

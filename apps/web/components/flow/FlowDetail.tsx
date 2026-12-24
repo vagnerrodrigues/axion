@@ -56,6 +56,7 @@ export function FlowDetail({ id }: { id: string }) {
         {f.status !== "draft" && f.hasUnpublishedChanges && ` ${t("unpublished")}`}
       </p>
       {f.formId && <p className="mb-6 rounded-ax border border-ax-info/40 bg-ax-info/10 px-4 py-3 text-sm">{t("managedByForm")} <Link className="text-ax-accent hover:underline" href={`/forms/${f.formId}`}>{t("openForm")}</Link></p>}
+      {f.usedBy.length > 0 && <p className="mb-6 text-sm text-ax-muted">{t("usedBy")} {f.usedBy.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link className="text-ax-accent hover:underline" href={`/processes/${x.id}`}>{x.name}</Link></span>)}</p>}
       {f.issues.length > 0 && <Issues issues={f.issues} xml={f.draftXml} />}
       {canManageFlows(me.role) && f.draftXml.includes('axion:trigger="webhook.received"') && <HookPanel flowId={id} active={f.status === "active" && f.triggerType === "webhook.received"} readOnly={!manage} busy={busy} act={act} />}
       {process && f.version != null && f.status !== "archived" && canManageFlows(me.role) && <AccessPanel flowId={id} readOnly={!!me.support} />}

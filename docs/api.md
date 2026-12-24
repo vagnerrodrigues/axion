@@ -163,14 +163,15 @@ retomar: admin e gestor.
 | POST | /v1/flows/:id/pause · /resume · /versions/:n/restore | Pausar não interrompe o que já está rodando. Restaurar copia a versão para o rascunho |
 | POST | /v1/flows/:id/run | `{ ticketId }`. Gatilho manual: equipe; os outros: gestão. 409 `already_running`, 409 `form_only` em processo |
 | GET | /v1/flows/:id/start | Formulário de início do processo publicado: `{ name, description, form, currency }` |
+| GET | /v1/flows/:id/contract | O que outro processo precisa para iniciar este: `{ start, fields, ends }`. Gestão |
 | POST | /v1/flows/:id/start | `{ data }` → `{ instanceId, number, title }`. 422 `form_invalid`, 409 `flow_not_active` |
 | GET | /v1/flows/instances?kind=&flowId=&ticketId=&status=&q=&late=true&before= | Execuções e casos (`number`, `title`), mais recentes primeiro. `waitingOn` traz etapa, `owner` ou `role`, `since` e `dueAt`; `q` busca número, título ou quem iniciou |
 | GET | /v1/flows/insights?days=30 | Resumo por processo: abertos, atrasados, concluídos, tempo médio (segundos) e a etapa que mais segura. Gestão e coordenação |
 | GET | /v1/flows/:id/insights?days=30 | Um processo: `steps` com média, p90, espera atual e parte do tempo; `owners` com quem está cada tarefa; o desenho em `xml` |
-| GET | /v1/flows/instances/:id | XML da versão, histórico de etapas, o que está em espera e os dados do caso (`data`, `totals`, `fields`) |
+| GET | /v1/flows/instances/:id | XML da versão, histórico de etapas, o que está em espera e os dados do caso (`data`, `totals`, `fields`). `trail` traz as setas percorridas (`done`), as que levam à etapa em espera (`now`), as etapas visitadas (`nodes`) e as que esperam (`at`). `parent` e `children` são os casos ligados que a pessoa pode ver |
 | POST | /v1/flows/instances/:id/cancel · /retry | Cancelar expira a proposta da IA pendente. Retomar repete a etapa que falhou |
 | GET | /v1/flows/tasks?scope=mine\|all\|done&ticketId= | Tarefas abertas, por prazo. `done`: as que eu concluí, com `answer` e `finishedAt` |
-| GET | /v1/flows/tasks/:id | A tarefa com `form`, os dados já preenchidos e `notes` (recados de quem decidiu ou repassou) |
+| GET | /v1/flows/tasks/:id | A tarefa com `form`, o desenho (`xml`, `trail`), os dados já preenchidos e `notes` (recados de quem decidiu ou repassou) |
 | POST | /v1/flows/tasks/:id/complete | `{ outcome, comment, data }`. 422 `form_invalid`, 403 `not_your_task`, 400 `invalid_outcome`, 409 `already_done`, 422 `comment_required`, 403 `own_request` |
 | POST | /v1/flows/tasks/:id/reassign | `{ to, comment? }`; `to`: `me`, `starter`, papel, `team:<id>` ou id da pessoa. 400 `invalid_assignee`, 403 `not_your_task` |
 | POST | /v1/flows/files?name= | Corpo binário de até 15 MB, tipo em `x-file-type` → `{ id, name, size }` para usar em campo `file` |
@@ -211,6 +212,19 @@ Eventos que um destino pode assinar: `ticket.created`, `ticket.status_changed`, 
 `POST /v1/hooks/<token>`, público, com um objeto JSON de até 64 KB. Os campos ficam em `event.body` no fluxo. Resposta:
 `{ started, instanceId?, reason? }`, com `reason` = `condition`, `already_running` ou `duplicate` (mesma `Idempotency-Key`).
 Erros: 404 `unknown_hook`, 409 `flow_not_active`, 413 `body_too_large`, 422 `ticket_not_found` ou `flow_error`.
+
+### Subprocessos (migração 0028, ADR-027)
+
+Etapa `bpmn:callActivity` com `axion:config`:
+
+```json
+{ "flowId": "<processo>", "map": { "item": "projeto" }, "form": [{ "key": "pedido", "label": "Nº do pedido", "type": "text" }] }
+```
+
+`map` liga cada campo do início do outro processo a um campo deste; `form` são os campos dele que voltam. O resultado fica em
+`steps.<etapa>.outcome` (id do fim alcançado). Problemas ao publicar: `self_call`, `process_only`, `call_field_required`,
+`call_field_type`, `call_return_missing`, `unknown_reference`. Arquivar um processo chamado por outro: 409 `flow_in_use` com
+`usedBy`. Falhas da etapa: `subprocess_cancelled`, `subprocess_unavailable`, `subprocess_data`, `chain_limit`.
 
 ### Pedidos de fora: portal e link público (migração 0027, ADR-026)
 Gestão, com o processo publicado:
