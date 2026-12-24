@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar, Card, PanelHeader, Tooltip } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
-import { api, PRIORITIES, STATUSES, type Category, type Contact, type Person, type Priority, type Team, type TicketDetail, type TicketRow, type Usage } from "@/lib/desk/api";
+import { api, PRIORITIES, STATUSES, type Category, type Contact, type Contract, type Person, type Priority, type Team, type TicketDetail, type TicketRow, type Usage } from "@/lib/desk/api";
 import { SlaDue } from "../ui";
 import { PRIORITY_DOT, Spinner, statusTone } from "./parts";
 
@@ -107,14 +107,16 @@ export function ManagementPanel({ ticket, readOnly, onPatch }: {
 }
 
 /** Empresa, pessoa solicitante e contrato do chamado. */
-export function RelationPanel({ ticket, contacts, usage, readOnly, onPatch }: {
-  ticket: TicketDetail; contacts: Contact[]; usage: Usage | null; readOnly?: boolean;
+export function RelationPanel({ ticket, contacts, contracts, usage, readOnly, onPatch }: {
+  ticket: TicketDetail; contacts: Contact[]; contracts: Contract[]; usage: Usage | null; readOnly?: boolean;
   onPatch: (change: Record<string, unknown>, key: string) => Promise<void>;
 }) {
   const t = useTranslations("desk.workspace.relation");
   const format = useFormatter();
   const [changing, setChanging] = useState(false);
   const c = ticket.contact;
+  // O contrato atual aparece mesmo encerrado; os demais, só os ativos.
+  const options = contracts.filter((k) => k.status === "active" || k.id === ticket.contractId);
   return (
     <Card className="p-5" aria-label={t("title")}>
       <PanelHeader icon={Building2} title={t("title")} />
@@ -152,6 +154,15 @@ export function RelationPanel({ ticket, contacts, usage, readOnly, onPatch }: {
           <button type="button" onClick={() => setChanging(true)} className="px-1.5 text-xs font-medium text-ax-accent hover:underline">{t("changeContact")}</button>
         ))}
       </div>
+      {ticket.client && !readOnly && options.length > 0 && (
+        <label className="mt-3 grid gap-1 border-t border-ax-border px-1.5 pt-3 text-xs text-ax-muted">{t("contractLabel")}
+          <select value={ticket.contractId ?? ""} onChange={(e) => onPatch({ contractId: e.target.value || null }, "contract")}
+            className="w-full rounded-ax-sm border border-ax-border bg-ax-bg px-2 py-1.5 text-sm text-ax-text">
+            <option value="">{t("noContract")}</option>
+            {options.map((k) => <option key={k.id} value={k.id}>{k.code} · {k.name}</option>)}
+          </select>
+        </label>
+      )}
       {ticket.contract && (
         <div className="mt-3 space-y-1.5 border-t border-ax-border pt-3">
           <p className="flex items-center gap-2 text-xs text-ax-muted"><FileText aria-hidden className="size-3.5" />

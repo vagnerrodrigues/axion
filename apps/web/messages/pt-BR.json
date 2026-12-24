@@ -278,7 +278,7 @@
       "new": "Novo",
       "open": "Em atendimento",
       "pending_customer": "Aguardando cliente",
-      "pending_vendor": "Aguardando fornecedor",
+      "pending_vendor": "Aguardando terceiros",
       "on_hold": "Em espera",
       "resolved": "Resolvido",
       "closed": "Fechado",
@@ -682,7 +682,8 @@
         "assignee": "Responsável atualizado.",
         "contact": "Pessoa do chamado atualizada.",
         "team": "Equipe atualizada.",
-        "category": "Categoria atualizada."
+        "category": "Categoria atualizada.",
+        "contract": "Contrato do chamado atualizado."
       },
       "actions": {
         "more": "Mais ações",
@@ -704,7 +705,9 @@
         "articleWorking": "Escrevendo o rascunho do artigo…",
         "articleAiOff": "A IA não está ligada para esta organização.",
         "articleQuota": "O limite diário da IA foi atingido.",
-        "articleError": "Não foi possível criar o artigo. Tente de novo."
+        "articleError": "Não foi possível criar o artigo. Tente de novo.",
+        "close": "Fechar chamado",
+        "vendor": "Aguardar terceiros"
       },
       "history": {
         "role": {
@@ -776,7 +779,9 @@
           "warning": "Contrato acima de 80% das horas.",
           "exceeded": "Horas do contrato excedidas."
         },
-        "taxId": "CNPJ {id}"
+        "taxId": "CNPJ {id}",
+        "contractLabel": "Contrato",
+        "noContract": "Sem contrato: as horas não consomem saldo"
       },
       "approvalPending": "Requisição aguardando aprovação: ainda não pode ser resolvida.",
       "composer": {
@@ -836,7 +841,9 @@
         "timeOptions": "Opções de apontamento",
         "billingHint": "Clique para alternar entre faturável e não faturável",
         "send": "Enviar",
-        "sendOptions": "Enviar e mudar o status"
+        "sendOptions": "Enviar e mudar o status",
+        "closedPublic": "Chamado encerrado: a conversa com o cliente está travada. Reabra para responder. Nota interna e apontamento continuam liberados.",
+        "ticketClosed": "O chamado foi encerrado: nada foi enviado. Reabra para responder ao cliente."
       },
       "conversation": "Conversa do chamado",
       "openPanel": "Mostrar painel de contexto",
@@ -993,9 +1000,13 @@
           "flow_retried": "retomou um fluxo",
           "flow_task_completed": "concluiu uma tarefa do fluxo",
           "flow_task_overdue": "registrou atraso numa tarefa do fluxo",
-          "ai_flow_proposal": "propôs uma ação para um fluxo"
+          "ai_flow_proposal": "propôs uma ação para um fluxo",
+          "ticket_reopened": "reabriu o chamado",
+          "ticket_approval_approved": "aprovou a requisição",
+          "ticket_approval_rejected": "recusou a requisição"
         }
-      }
+      },
+      "ticketClosed": "O chamado já foi fechado. Reabra para responder ao cliente."
     }
   },
   "settings": {
@@ -2037,7 +2048,13 @@
       "send": "Abrir chamado",
       "manual": "Abrir manualmente",
       "chat": "Abrir conversando",
-      "chatLead": "Conte o que está acontecendo. O assistente faz algumas perguntas, tenta resolver com você e, se precisar, prepara o chamado."
+      "chatLead": "Conte o que está acontecendo. O assistente faz algumas perguntas, tenta resolver com você e, se precisar, prepara o chamado.",
+      "files": "Anexos",
+      "attach": "Anexar arquivo",
+      "attachHint": "Ou cole um print com Ctrl + V. Até {n} arquivos de 15 MB.",
+      "sending": "Enviando…",
+      "partial": "O chamado #{number} foi aberto, mas estes arquivos não subiram: {names}.",
+      "partialLink": "Abrir o chamado e anexar de novo"
     },
     "ticket": {
       "back": "Meus chamados",
@@ -2052,7 +2069,7 @@
       "replyPlaceholder": "Escreva sua mensagem…",
       "reopenHint": "Responder reabre o chamado.",
       "send": "Enviar",
-      "closed": "Este chamado está encerrado. Abra um novo se precisar.",
+      "closed": "Este chamado foi fechado e não recebe mais mensagens. Se precisar, abra um novo.",
       "yourRequest": "Sua solicitação",
       "conversation": "Conversa com a equipe",
       "noReplies": "A equipe ainda não respondeu. As respostas aparecem aqui.",
@@ -2070,7 +2087,13 @@
       "failedKept": "Mensagem enviada, mas os arquivos marcados não foram. Tente anexar de novo.",
       "pasteHint": "Cole um print com Ctrl + V",
       "showRequest": "Ver detalhes",
-      "hideRequest": "Recolher"
+      "hideRequest": "Recolher",
+      "cancelled": "Este chamado foi cancelado e não recebe mais mensagens. Se precisar, abra um novo.",
+      "closedReopen": "Este chamado foi fechado e não recebe mais mensagens. Se o problema continua, você pode reabrir até {date}.",
+      "reopen": "Reabrir chamado",
+      "reopenReason": "O que ainda não foi resolvido?",
+      "reopenExpired": "O prazo para reabrir terminou. Abra um chamado novo.",
+      "newTicket": "Abrir um chamado novo"
     },
     "catalog": {
       "title": "Serviços",

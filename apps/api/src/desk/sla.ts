@@ -77,6 +77,25 @@ export function addBusinessMinutes(start: Date, minutes: number, calendar?: Cale
   throw new Error("calendário sem horário de atendimento");
 }
 
+/** Minutos úteis entre dois instantes (0 se `to` não vem depois). Sem calendário, tempo corrido. */
+export function businessMinutesBetween(from: Date, to: Date, calendar?: Calendar | null): number {
+  if (to <= from) return 0;
+  if (!calendar) return (to.getTime() - from.getTime()) / MINUTE;
+  const holidays = new Set(calendar.holidays);
+  const last = localParts(to, calendar.timezone).date;
+  let total = 0;
+  for (let { date } = localParts(from, calendar.timezone); date <= last; date = nextDate(date)) {
+    if (holidays.has(date)) continue;
+    const weekday = DAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]!;
+    for (const [open, close] of calendar.hours[weekday] ?? []) {
+      const a = Math.max(zonedInstant(date, toMin(open), calendar.timezone).getTime(), from.getTime());
+      const b = Math.min(zonedInstant(date, toMin(close), calendar.timezone).getTime(), to.getTime());
+      if (b > a) total += b - a;
+    }
+  }
+  return total / MINUTE;
+}
+
 export interface SlaTarget {
   firstResponseMinutes: number;
   resolutionMinutes: number;

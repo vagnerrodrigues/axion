@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, BookOpen, Building2, CheckCircle2, ChevronDown, Copy, Ellipsis, FileText, Flag, Hourglass, Link2, ListChecks, MessagesSquare, NotebookPen,
+  ArrowLeft, BookOpen, Building2, CheckCircle2, ChevronDown, Copy, Ellipsis, FileText, Flag, Hourglass, Link2, ListChecks, Lock, MessagesSquare, NotebookPen,
   Paperclip, PanelRightClose, PanelRightOpen, PauseCircle, RefreshCw, Shapes, Timer, User, UserCheck, UserMinus, Users, History, X,
 } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Skeleton } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
 import { DATA_CHANGED } from "@/lib/assistant/api";
-import { api, ApiError, PRIORITIES, type Contact, type Person, type Priority, type Team, type TicketDetail as T, type Usage } from "@/lib/desk/api";
+import { api, ApiError, PRIORITIES, type Contact, type Contract, type Person, type Priority, type Team, type TicketDetail as T, type Usage } from "@/lib/desk/api";
 import { AiPanel } from "./AiPanel";
 import { TicketFlows } from "@/components/flow/TicketFlows";
 import { useMe } from "./AppShell";
@@ -37,6 +37,7 @@ export function TicketDetail({ id }: { id: string }) {
   const readOnly = !!me.support;
   const [ticket, setTicket] = useState<T | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -60,6 +61,7 @@ export function TicketDetail({ id }: { id: string }) {
     if (tk.clientOrgId && contactFor.current !== tk.clientOrgId) {
       contactFor.current = tk.clientOrgId;
       api.get<Contact[]>(`contacts?clientId=${tk.clientOrgId}`).then(setContacts, () => {});
+      api.get<Contract[]>(`contracts?clientId=${tk.clientOrgId}`).then(setContracts, () => {});
     }
     if (tk.contractId) api.get<Usage>(`contracts/${tk.contractId}/usage`).then(setUsage, () => {});
     else setUsage(null);
@@ -91,7 +93,7 @@ export function TicketDetail({ id }: { id: string }) {
       await api.patch(`tickets/${id}`, { version: ticket.version, ...change });
       push("success", t(`saved.${key as "status"}`));
     } catch (e) {
-      push("error", e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : e instanceof ApiError && e.code === "approval_pending" ? t("approvalPending") : t("saveError"));
+      push("error", e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : e instanceof ApiError && e.code === "approval_pending" ? t("approvalPending") : e instanceof ApiError && e.code === "ticket_closed" ? t("ticketClosed") : t("saveError"));
     }
     await load();
   }, [ticket, id, push, t, load]);
@@ -121,7 +123,7 @@ export function TicketDetail({ id }: { id: string }) {
       <AiPanel ticketId={id} readOnly={readOnly} current={{ priority: ticket.priority, type: ticket.type }} onApplied={load}
         onUseDraft={(text) => { setTab("chat"); setDrawer(false); composer.current?.applyDraft(text); push("success", t("draftApplied")); }} />
       <ItsmPanels ticket={ticket} onDone={load} />
-      <RelationPanel ticket={ticket} contacts={contacts} usage={usage} readOnly={readOnly} onPatch={patch} />
+      <RelationPanel ticket={ticket} contacts={contacts} contracts={contracts} usage={usage} readOnly={readOnly} onPatch={patch} />
       <AssigneePanel ticket={ticket} people={people} teams={teams} meId={me.identity.id} readOnly={readOnly} onPatch={patch} />
       <QuickLinks ticket={ticket} canManage={canManage} />
       <RelatedTickets ticket={ticket} />
@@ -291,13 +293,19 @@ function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onR
                     label: <span className="inline-flex items-center gap-2">{t("actions.priorityTo")}<span className={`size-2 rounded-full ${PRIORITY_DOT[p]}`} />{tp(p)}</span>,
                   })),
                   "sep",
-                  ...(!closed ? [{ key: "pending", label: t("actions.pending"), icon: PauseCircle, onSelect: () => onPatch({ status: "pending_customer" }, "status") }] : []),
+                  ...(!closed ? [{ key: "pending", label: t("actions.pending"), icon: PauseCircle, onSelect: () => onPatch({ status: "pending_customer" }, "status") },
+                    { key: "vendor", label: t("actions.vendor"), icon: Hourglass, onSelect: () => onPatch({ status: "pending_vendor" }, "status") }] : []),
                   ...(ticket.status === "resolved" || ticket.status === "closed" ? [{ key: "article", label: t("actions.article"), icon: BookOpen, onSelect: () => { void toArticle(); } }] : []),
                   { key: "copy", label: t("actions.copyLink"), icon: Link2, onSelect: () => copy(location.href) },
                   { key: "copyn", label: t("actions.copyNumber"), icon: Copy, onSelect: () => copy(`#${ticket.number} ${ticket.subject}`) },
                   ...(ticket.client ? [{ key: "client", label: t("actions.openClient"), icon: Building2, onSelect: () => router.push(`/clients/${ticket.client!.id}`) }] : []),
                   { key: "reload", label: t("actions.reload"), icon: RefreshCw, onSelect: () => { void onReload(); } },
                 ]} />
+              {ticket.status === "resolved" && (
+                <button type="button" className={secondaryBtn} onClick={() => onPatch({ status: "closed" }, "status")}>
+                  <Lock aria-hidden className="size-4" />{t("actions.close")}
+                </button>
+              )}
               {closed ? (
                 <button type="button" className={secondaryBtn} onClick={() => onPatch({ status: "open" }, "status")}>
                   <RefreshCw aria-hidden className="size-4" />{t("actions.reopen")}

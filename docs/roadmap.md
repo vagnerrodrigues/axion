@@ -13,7 +13,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | — | IA (1º caso) | gateway, ai_runs, aprovação, triagem | ✓ |
 | — | Triagem automática | fila na abertura, categoria com 85% ou mais, sugestão na fila de chamados (ADR-012) | ✓ |
 | 1 | Equipe e administração | convite de usuários, papéis, perfil (idioma/fuso), times/filas, categorias, MFA TOTP, sessão em cookie httpOnly, Console da plataforma | ✓ |
-| 2 | Canais | portal do cliente (solicitante) ✓: convite pela ficha da pessoa, meus chamados, abrir chamado, conversa pública, catálogo; anexos, e-mail de entrada e saída, notificações ○ | ▶ |
+| 2 | Canais | portal do cliente (solicitante) ✓: convite pela ficha da pessoa, meus chamados, abrir chamado, conversa pública, catálogo, anexos, fechamento e reabertura (ADR-029 e 030); e-mail de entrada e saída, notificações ○ | ▶ |
 | 3 | Conhecimento | base de conhecimento (3 idiomas), CSAT ao fechar | ○ |
 | — | Assistente em linguagem natural | conversa com a IA em qualquer tela, com consulta aos dados e propostas de chamado com confirmação (antecipado do bloco 11) | ✓ |
 | — | Central da IA | visão geral, habilidades e atividade da IA para a gestão (`/ai`) | ✓ |

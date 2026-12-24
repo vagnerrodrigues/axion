@@ -278,7 +278,7 @@
       "new": "New",
       "open": "In progress",
       "pending_customer": "Waiting on customer",
-      "pending_vendor": "Waiting on vendor",
+      "pending_vendor": "Waiting on third party",
       "on_hold": "On hold",
       "resolved": "Resolved",
       "closed": "Closed",
@@ -682,7 +682,8 @@
         "assignee": "Assignee updated.",
         "contact": "Ticket person updated.",
         "team": "Team updated.",
-        "category": "Category updated."
+        "category": "Category updated.",
+        "contract": "Ticket contract updated."
       },
       "actions": {
         "more": "More actions",
@@ -704,7 +705,9 @@
         "articleWorking": "Writing the article draft…",
         "articleAiOff": "AI is not enabled for this organization.",
         "articleQuota": "The daily AI limit has been reached.",
-        "articleError": "Couldn't create the article. Try again."
+        "articleError": "Couldn't create the article. Try again.",
+        "close": "Close ticket",
+        "vendor": "Wait for third party"
       },
       "history": {
         "role": {
@@ -776,7 +779,9 @@
           "warning": "Contract above 80% of its hours.",
           "exceeded": "Contract hours exceeded."
         },
-        "taxId": "Tax ID {id}"
+        "taxId": "Tax ID {id}",
+        "contractLabel": "Contract",
+        "noContract": "No contract: hours do not use up any balance"
       },
       "approvalPending": "Request awaiting approval: it can't be resolved yet.",
       "composer": {
@@ -836,7 +841,9 @@
         "timeOptions": "Time entry options",
         "billingHint": "Click to switch between billable and non-billable",
         "send": "Send",
-        "sendOptions": "Send and change status"
+        "sendOptions": "Send and change status",
+        "closedPublic": "Ticket closed: the conversation with the customer is locked. Reopen it to reply. Internal notes and time entries are still available.",
+        "ticketClosed": "The ticket was closed, so nothing was sent. Reopen it to reply to the customer."
       },
       "conversation": "Ticket conversation",
       "openPanel": "Show context panel",
@@ -993,9 +1000,13 @@
           "flow_retried": "resumed a flow",
           "flow_task_completed": "completed a flow task",
           "flow_task_overdue": "recorded an overdue flow task",
-          "ai_flow_proposal": "proposed an action for a flow"
+          "ai_flow_proposal": "proposed an action for a flow",
+          "ticket_reopened": "reopened the ticket",
+          "ticket_approval_approved": "approved the request",
+          "ticket_approval_rejected": "rejected the request"
         }
-      }
+      },
+      "ticketClosed": "The ticket is already closed. Reopen it to reply to the customer."
     }
   },
   "settings": {
@@ -2037,7 +2048,13 @@
       "send": "Open ticket",
       "manual": "Open manually",
       "chat": "Open by chatting",
-      "chatLead": "Tell us what is happening. The assistant asks a few questions, tries to solve it with you and, if needed, prepares the ticket."
+      "chatLead": "Tell us what is happening. The assistant asks a few questions, tries to solve it with you and, if needed, prepares the ticket.",
+      "files": "Attachments",
+      "attach": "Attach file",
+      "attachHint": "Or paste a screenshot with Ctrl + V. Up to {n} files of 15 MB.",
+      "sending": "Sending…",
+      "partial": "Ticket #{number} was opened, but these files did not upload: {names}.",
+      "partialLink": "Open the ticket and attach them again"
     },
     "ticket": {
       "back": "My tickets",
@@ -2052,7 +2069,7 @@
       "replyPlaceholder": "Write your message…",
       "reopenHint": "Replying reopens the ticket.",
       "send": "Send",
-      "closed": "This ticket is closed. Open a new one if needed.",
+      "closed": "This ticket is closed and no longer accepts messages. Open a new one if you need to.",
       "yourRequest": "Your request",
       "conversation": "Conversation with the team",
       "noReplies": "The team has not replied yet. Replies show up here.",
@@ -2070,7 +2087,13 @@
       "failedKept": "Message sent, but the marked files were not. Try attaching them again.",
       "pasteHint": "Paste a screenshot with Ctrl + V",
       "showRequest": "Show details",
-      "hideRequest": "Collapse"
+      "hideRequest": "Collapse",
+      "cancelled": "This ticket was cancelled and no longer accepts messages. Open a new one if you need to.",
+      "closedReopen": "This ticket is closed and no longer accepts messages. If the problem persists, you can reopen it until {date}.",
+      "reopen": "Reopen ticket",
+      "reopenReason": "What is still not solved?",
+      "reopenExpired": "The time to reopen has passed. Open a new ticket.",
+      "newTicket": "Open a new ticket"
     },
     "catalog": {
       "title": "Services",
