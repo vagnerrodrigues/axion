@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Avatar, Card, EmptyState, PanelHeader } from "@/components/ui/primitives";
 import { api, type HistoryEvent, type TicketDetail } from "@/lib/desk/api";
 import { formatTotal } from "@/lib/desk/duration";
-import { AttachmentRow } from "./Conversation";
+import { AttachmentList } from "./Attachments";
 import { TimeEntries, totals } from "./TimeEntries";
 
 /** Indicadores de horas do chamado + lista de apontamentos (mesma tabela time_entries). */
@@ -78,7 +78,7 @@ export function FilesTab({ ticket, meId }: { ticket: TicketDetail; meId: string 
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {files.map(({ a, m }) => (
             <div key={a.id} className="space-y-1">
-              <ul><AttachmentRow a={a} href={api.url(`tickets/${ticket.id}/attachments/${a.id}`)} /></ul>
+              <AttachmentList items={[a]} path={`tickets/${ticket.id}`} />
               <p className="flex items-center gap-1.5 pl-1 text-[11px] text-ax-muted">
                 {m.visibility === "internal" && <span className="font-semibold uppercase text-ax-warning">{t("internal")}</span>}
                 {m.authorId === meId ? t("you") : m.authorName ?? "—"} · {format.dateTime(new Date(m.createdAt), { dateStyle: "short", timeStyle: "short" })}

@@ -6,19 +6,17 @@ import {
 import { useTranslations } from "next-intl";
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Tooltip } from "@/components/ui/primitives";
-import { api, ApiError, type Attachment, type Person, type Status } from "@/lib/desk/api";
+import { api, type Person, type Status } from "@/lib/desk/api";
 import { formatDuration, parseDuration } from "@/lib/desk/duration";
 import { clock, formatBytes, iconBtn, Spinner, usePopover } from "./parts";
+import { MAX_FILES, useUploads } from "./useUploads";
 
-const MAX_FILES = 10;
-const MAX_BYTES = 15 * 1024 * 1024;
 /** Opções rápidas do apontamento, em minutos. */
 const PRESETS = [15, 30, 45, 60, 90, 120];
 const EMOJIS = ["👍", "🙏", "✅", "👏", "🙂", "😉", "😊", "🚀", "🔧", "⚠️", "❗", "📎", "📌", "🕐", "💡", "🔍", "📄", "📊", "🎯", "🤝", "❌", "⏳", "🔒", "🙌"];
 
 type Mode = "public" | "internal" | "hours";
 type Then = "keep" | "pending_customer" | "resolved";
-interface Pending { key: string; name: string; size: number; state: "uploading" | "done" | "error"; att?: Attachment; error?: string }
 
 export interface ComposerHandle { applyDraft: (text: string) => void; focusNote: () => void }
 
@@ -39,7 +37,8 @@ export const Composer = forwardRef<ComposerHandle, {
   const t = useTranslations("desk.workspace.composer");
   const [mode, setMode] = useState<Mode>("public");
   const [body, setBody] = useState("");
-  const [files, setFiles] = useState<Pending[]>([]);
+  const up = useUploads(`tickets/${ticketId}`, () => notify("error", t("tooMany", { n: MAX_FILES })));
+  const { files, uploading } = up;
   const [time, setTime] = useState("");
   const [billable, setBillable] = useState(true);
   const [date, setDate] = useState("");
@@ -88,23 +87,12 @@ export const Composer = forwardRef<ComposerHandle, {
     insert(`${before}${sel}${after}`, [before.length, before.length + sel.length]);
   }
 
-  async function addFiles(list: FileList | null) {
+  function addFiles(list: FileList | null) {
     if (!list || hoursOnly) return;
-    const room = MAX_FILES - files.length;
-    if (list.length > room) notify("error", t("tooMany", { n: MAX_FILES }));
-    for (const f of [...list].slice(0, Math.max(0, room))) {
-      const key = `${f.name}-${f.size}-${Math.random().toString(36).slice(2)}`;
-      if (f.size > MAX_BYTES) { setFiles((x) => [...x, { key, name: f.name, size: f.size, state: "error", error: t("tooLarge") }]); continue; }
-      setFiles((x) => [...x, { key, name: f.name, size: f.size, state: "uploading" }]);
-      api.upload<Attachment>(`tickets/${ticketId}/attachments?name=${encodeURIComponent(f.name)}`, f).then(
-        (att) => setFiles((x) => x.map((p) => p.key === key ? { ...p, state: "done", att } : p)),
-        (e) => setFiles((x) => x.map((p) => p.key === key ? { ...p, state: "error", error: e instanceof ApiError && e.code === "file_too_large" ? t("tooLarge") : t("uploadError") } : p)),
-      );
-    }
+    up.add([...list]);
     if (picker.current) picker.current.value = "";
   }
 
-  const uploading = files.some((f) => f.state === "uploading");
   async function submit(then: Then = "keep", e?: FormEvent) {
     e?.preventDefault();
     setTouched(true);
@@ -118,14 +106,13 @@ export const Composer = forwardRef<ComposerHandle, {
       if (hoursOnly) {
         await api.post(`tickets/${ticketId}/time-entries`, { ...entry, description: text.slice(0, 2000) });
       } else {
-        const attachmentIds = files.filter((f) => f.state === "done").map((f) => f.att!.id);
         await api.post(`tickets/${ticketId}/messages`, {
-          body: text, visibility: mode, attachmentIds: attachmentIds.length ? attachmentIds : undefined, timeEntry: entry,
+          body: text, visibility: mode, attachmentIds: up.ids.length ? up.ids : undefined, timeEntry: entry,
         });
       }
       const timeText = entry ? t("loggedSuffix", { time: formatDuration(entry.minutes), billing: t(billable ? "billable" : "nonBillable") }) : "";
       notify("success", `${t(hoursOnly ? "doneHours" : internal ? "doneNote" : "doneReply")}${timeText}`);
-      setBody(""); setFiles([]); setTime(""); setTouched(false); setDate(""); setBillable(true);
+      setBody(""); up.clear(); setTime(""); setTouched(false); setDate(""); setBillable(true);
       await onDone(then);
     } catch (err) {
       const code = (err as { code?: string }).code;
@@ -179,8 +166,8 @@ export const Composer = forwardRef<ComposerHandle, {
                 <li key={f.key} className={`inline-flex max-w-72 items-center gap-2 rounded-ax-sm border px-2.5 py-1.5 text-xs ${f.state === "error" ? "border-ax-danger/50 text-ax-danger" : "border-ax-border bg-ax-surface-2"}`}>
                   {f.state === "uploading" ? <Spinner className="size-3.5" /> : <Paperclip aria-hidden className="size-3.5 flex-none" />}
                   <span className="truncate">{f.name}</span>
-                  <span className="flex-none text-ax-subtle">{f.error ?? formatBytes(f.size)}</span>
-                  <button type="button" aria-label={t("removeFile", { name: f.name })} onClick={() => setFiles((x) => x.filter((p) => p.key !== f.key))}
+                  <span className="flex-none text-ax-subtle">{f.error ? t(f.error === "tooLarge" ? "tooLarge" : "uploadError") : formatBytes(f.size)}</span>
+                  <button type="button" aria-label={t("removeFile", { name: f.name })} onClick={() => up.remove(f.key)}
                     className="grid size-4 place-items-center rounded text-ax-muted hover:text-ax-text"><X aria-hidden className="size-3" /></button>
                 </li>
               ))}
@@ -189,7 +176,7 @@ export const Composer = forwardRef<ComposerHandle, {
 
           <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-ax-border px-2 py-1.5">
             <input ref={picker} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
-            <Tool label={t("attach")} icon={Paperclip} disabled={readOnly || hoursOnly || files.length >= MAX_FILES} onClick={() => picker.current?.click()} />
+            <Tool label={t("attach")} icon={Paperclip} disabled={readOnly || hoursOnly || up.full} onClick={() => picker.current?.click()} />
             <EmojiButton disabled={readOnly} onPick={(e) => insert(e)} />
             <MentionButton disabled={readOnly} people={people} onPick={(name) => insert(`@${name} `)} />
             <span className="mx-1 hidden h-5 w-px bg-ax-border sm:block" aria-hidden />

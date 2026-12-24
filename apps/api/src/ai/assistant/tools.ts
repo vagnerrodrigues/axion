@@ -104,7 +104,7 @@ export class AssistantTools {
             created_at: t.createdAt, first_responded_at: t.firstRespondedAt, resolution_due_at: t.resolutionDueAt, resolved_at: t.resolvedAt, sla_breached: t.resolutionBreached,
             problems: t.problems.map((p) => ({ number: `PRB-${p.number}`, title: p.title, status: p.status })),
             messages_total: t.messages.length,
-            last_messages: t.messages.slice(-20).map((m) => ({ at: m.createdAt, by: m.authorName, author_type: m.authorType, visibility: m.visibility, body: cut(m.body, 1500) })),
+            last_messages: t.messages.slice(-20).map((m) => ({ at: m.createdAt, by: m.authorName, author_type: m.authorType, visibility: m.visibility, body: cut(m.body, 1500), files: m.attachments.length ? m.attachments.map((a) => a.fileName) : undefined })),
             hours_logged: Math.round((t.timeEntries.reduce((s, e) => s + e.minutes, 0) / 60) * 100) / 100,
           };
         },

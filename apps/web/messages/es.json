@@ -900,7 +900,8 @@
         "editHint": "El mensaje no cambia; el cambio queda en el historial.",
         "noPermission": "Solo quien lo registró o un gestor puede cambiarlo.",
         "activity": "<b>{name}</b> registró horas sin mensaje",
-        "customer": "Cliente"
+        "customer": "Cliente",
+        "openImage": "Abrir {name}"
       },
       "details": {
         "title": "Detalles del ticket",
@@ -2058,7 +2059,18 @@
       "assistant": "Asistente AXION",
       "today": "Hoy",
       "yesterday": "Ayer",
-      "shortcut": "Ctrl + Enter para enviar"
+      "shortcut": "Ctrl + Enter para enviar",
+      "attach": "Adjuntar archivo",
+      "dropHint": "Suelte para adjuntar",
+      "removeFile": "Quitar {name}",
+      "tooLarge": "mayor de 15 MB",
+      "tooMany": "Hasta {n} adjuntos por mensaje.",
+      "uploadError": "falló",
+      "dailyLimit": "límite de archivos de hoy alcanzado",
+      "failedKept": "Mensaje enviado, pero los archivos marcados no. Intente adjuntarlos de nuevo.",
+      "pasteHint": "Pegue una captura con Ctrl + V",
+      "showRequest": "Ver detalles",
+      "hideRequest": "Contraer"
     },
     "catalog": {
       "title": "Servicios",

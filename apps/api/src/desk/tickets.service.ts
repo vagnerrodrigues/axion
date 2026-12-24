@@ -11,7 +11,7 @@ import { mapDbError, notFound } from "../common/errors.js";
 import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { resolveModules } from "../platform/modules.js";
-import { AttachmentStore } from "./attachment-store.js";
+import { AttachmentStore, imageType } from "./attachment-store.js";
 import { computeDueDates, type Calendar, type WeekHours } from "./sla.js";
 import type { CreateMessage, CreateTicket, CreateTimeEntry, ListTickets, UpdateTicket, UpdateTimeEntry } from "./tickets.schemas.js";
 
@@ -301,16 +301,8 @@ export class TicketsService {
       if (input.visibility === "public" && !t.firstRespondedAt) {
         await tx.update(tickets).set({ firstRespondedAt: msg!.createdAt, ...(t.status === "new" ? { status: "open" as const } : {}) }).where(eq(tickets.id, ticketId));
       }
-      const ids = [...new Set(input.attachmentIds ?? [])];
-      if (ids.length) {
-        // Só anexos deste chamado, enviados pela própria pessoa e ainda sem mensagem.
-        const linked = await tx.update(ticketAttachments).set({ messageId: msg!.id })
-          .where(and(inArray(ticketAttachments.id, ids), eq(ticketAttachments.ticketId, ticketId), isNull(ticketAttachments.messageId),
-            eq(ticketAttachments.uploadedById, ctx.identityId)))
-          .returning({ id: ticketAttachments.id });
-        if (linked.length !== ids.length) throw new BadRequestException({ code: "invalid_reference", field: "attachmentIds" });
-      }
-      await this.log(tx, ctx, "ticket.message_added", ticketId, { ...meta, messageId: msg!.id, visibility: input.visibility, attachments: ids.length || undefined });
+      const attached = await this.linkAttachments(tx, ctx, ticketId, msg!.id, input.attachmentIds);
+      await this.log(tx, ctx, "ticket.message_added", ticketId, { ...meta, messageId: msg!.id, visibility: input.visibility, attachments: attached || undefined });
       // Mesmo envio: o texto vira a descrição do apontamento (tudo ou nada).
       const timeEntry = input.timeEntry
         ? await this.addTimeInTx(tx, ctx, ticketId, { ...input.timeEntry, description: input.body.slice(0, 2000) }, msg!.id)
@@ -395,27 +387,46 @@ export class TicketsService {
     });
   }
 
+  /** Só anexos deste chamado, enviados pela própria pessoa e ainda sem mensagem. Devolve quantos foram ligados. */
+  async linkAttachments(tx: Tx, ctx: TenantCtx, ticketId: string, messageId: string, attachmentIds: string[] = []) {
+    const ids = [...new Set(attachmentIds)];
+    if (!ids.length) return 0;
+    const linked = await tx.update(ticketAttachments).set({ messageId })
+      .where(and(inArray(ticketAttachments.id, ids), eq(ticketAttachments.ticketId, ticketId), isNull(ticketAttachments.messageId),
+        eq(ticketAttachments.uploadedById, ctx.identityId)))
+      .returning({ id: ticketAttachments.id });
+    if (linked.length !== ids.length) throw new BadRequestException({ code: "invalid_reference", field: "attachmentIds" });
+    return ids.length;
+  }
+
   /** Anexo enviado antes da mensagem; vira parte dela ao enviar (attachmentIds). */
-  async upload(ctx: TenantCtx, ticketId: string, fileName: string, contentType: string, data: Buffer) {
-    if (!data.length) throw new BadRequestException({ code: "empty_file" });
-    const id = randomUUID();
-    const key = `${ctx.tenantId}/${ticketId}/${id}`;
+  upload(ctx: TenantCtx, ticketId: string, fileName: string, contentType: string, data: Buffer) {
     return this.tx(ctx, async (tx) => {
       const [t] = await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
       if (!t) throw notFound("ticket");
-      const sha256 = await this.files.put(key, data);
-      try {
-        const [row] = await tx.insert(ticketAttachments).values({
-          id, tenantId: ctx.tenantId, ticketId, fileName, contentType: contentType || "application/octet-stream", sizeBytes: data.length,
-          storageKey: key, sha256, uploadedByType: "user", uploadedById: ctx.identityId,
-        }).returning({ id: ticketAttachments.id, fileName: ticketAttachments.fileName, contentType: ticketAttachments.contentType, sizeBytes: ticketAttachments.sizeBytes });
-        await this.log(tx, ctx, "ticket.attachment_uploaded", ticketId, { attachmentId: id, fileName, sizeBytes: data.length });
-        return row!;
-      } catch (e) {
-        await this.files.remove(key);
-        throw e;
-      }
+      return this.uploadInTx(tx, ctx, ticketId, fileName, contentType, data);
     });
+  }
+
+  /** Quem chama já conferiu que a pessoa alcança o chamado. */
+  async uploadInTx(tx: Tx, ctx: TenantCtx, ticketId: string, fileName: string, declaredType: string, data: Buffer, meta?: Record<string, unknown>) {
+    if (!data.length) throw new BadRequestException({ code: "empty_file" });
+    const id = randomUUID();
+    const key = `${ctx.tenantId}/${ticketId}/${id}`;
+    // "image/*" só quando os bytes confirmam: é o que a tela usa para decidir pela miniatura.
+    const contentType = imageType(data) ?? (declaredType.startsWith("image/") ? "application/octet-stream" : declaredType);
+    const sha256 = await this.files.put(key, data);
+    try {
+      const [row] = await tx.insert(ticketAttachments).values({
+        id, tenantId: ctx.tenantId, ticketId, fileName, contentType, sizeBytes: data.length,
+        storageKey: key, sha256, uploadedByType: "user", uploadedById: ctx.identityId,
+      }).returning({ id: ticketAttachments.id, fileName: ticketAttachments.fileName, contentType: ticketAttachments.contentType, sizeBytes: ticketAttachments.sizeBytes });
+      await this.log(tx, ctx, "ticket.attachment_uploaded", ticketId, { ...meta, attachmentId: id, fileName, sizeBytes: data.length });
+      return row!;
+    } catch (e) {
+      await this.files.remove(key);
+      throw e;
+    }
   }
 
   download(ctx: TenantCtx, ticketId: string, attachmentId: string) {
@@ -423,7 +434,11 @@ export class TicketsService {
       const [a] = await tx.select().from(ticketAttachments)
         .where(and(eq(ticketAttachments.id, attachmentId), eq(ticketAttachments.ticketId, ticketId))).limit(1);
       if (!a) throw notFound("attachment");
-      return { fileName: a.fileName, contentType: a.contentType, data: await this.files.get(a.storageKey) };
+      return this.readFile(a);
     });
+  }
+
+  async readFile(a: { fileName: string; storageKey: string }) {
+    return { fileName: a.fileName, data: await this.files.get(a.storageKey) };
   }
 }

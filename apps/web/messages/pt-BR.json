@@ -900,7 +900,8 @@
         "editHint": "A mensagem não muda; a alteração fica registrada no histórico.",
         "noPermission": "Só quem apontou ou um gestor pode alterar.",
         "activity": "<b>{name}</b> registrou horas sem mensagem",
-        "customer": "Cliente"
+        "customer": "Cliente",
+        "openImage": "Abrir {name}"
       },
       "details": {
         "title": "Detalhes do chamado",
@@ -2058,7 +2059,18 @@
       "assistant": "Assistente AXION",
       "today": "Hoje",
       "yesterday": "Ontem",
-      "shortcut": "Ctrl + Enter para enviar"
+      "shortcut": "Ctrl + Enter para enviar",
+      "attach": "Anexar arquivo",
+      "dropHint": "Solte para anexar",
+      "removeFile": "Remover {name}",
+      "tooLarge": "maior que 15 MB",
+      "tooMany": "Até {n} anexos por mensagem.",
+      "uploadError": "falhou",
+      "dailyLimit": "limite de arquivos de hoje atingido",
+      "failedKept": "Mensagem enviada, mas os arquivos marcados não foram. Tente anexar de novo.",
+      "pasteHint": "Cole um print com Ctrl + V",
+      "showRequest": "Ver detalhes",
+      "hideRequest": "Recolher"
     },
     "catalog": {
       "title": "Serviços",

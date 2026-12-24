@@ -1,20 +1,25 @@
-import { Body, ConflictException, Controller, Get, Injectable, Module, Param, ParseUUIDPipe, Post } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, notInArray, or, type SQL } from "drizzle-orm";
+import { Body, ConflictException, Controller, Get, Headers, HttpException, Injectable, Module, Param, ParseUUIDPipe, Post, Query, Req, Res } from "@nestjs/common";
+import { and, asc, desc, eq, ilike, notInArray, or, sql, type SQL } from "drizzle-orm";
+import type { Request, Response } from "express";
 import { z } from "zod";
-import { catalogItems, clientContacts, clientOrgs, identities, ticketMessages, ticketReads, tickets, withContext, type Db, type Tx } from "@axion/db";
+import { catalogItems, clientContacts, clientOrgs, identities, ticketAttachments, ticketMessages, ticketReads, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthModule } from "../auth/auth.module.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import { Ctx, Tenant, TenantGuard, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import { InjectDb } from "../db/db.module.js";
+import { readUpload, sendDownload, sendImage } from "../desk/attachment-http.js";
 import { DeskModule } from "../desk/desk.module.js";
+import { uploadNameSchema } from "../desk/tickets.schemas.js";
 import { TicketsService } from "../desk/tickets.service.js";
 import { CatalogService, requestSchema } from "../itsm/catalog.js";
 import { KbModule, KbService } from "../kb/kb.js";
 import { ItsmModule } from "../itsm/itsm.module.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
+/** Teto de arquivos por solicitante em 24 h: a conta do portal é de fora da organização. */
+const DAY_BYTES = 200 * 1024 * 1024;
 
 export const portalTicketSchema = z.object({
   subject: z.string().trim().min(3).max(300),
@@ -22,9 +27,14 @@ export const portalTicketSchema = z.object({
   priority: z.enum(["high", "medium", "low"]).default("medium"),
 });
 export const portalMessageSchema = z.object({ body: z.string().trim().min(1).max(50_000) });
+/** Pela tela, a mensagem também pode ser só o anexo (um print colado, por exemplo). */
+export const portalReplySchema = z.object({
+  body: z.string().trim().max(50_000).default(""),
+  attachmentIds: z.array(z.uuid()).max(10).optional(),
+}).refine((m) => m.body || m.attachmentIds?.length, { path: ["body"], message: "required" });
 export const portalRequestSchema = requestSchema.pick({ answers: true, details: true });
 export type PortalTicket = z.infer<typeof portalTicketSchema>;
-export type PortalMessage = z.infer<typeof portalMessageSchema>;
+export type PortalMessage = z.infer<typeof portalReplySchema>;
 type PortalRequest = z.infer<typeof portalRequestSchema>;
 
 /**
@@ -85,6 +95,10 @@ export class PortalService {
       const messages = await tx.select({ id: ticketMessages.id, body: ticketMessages.body, authorId: ticketMessages.authorId, authorType: ticketMessages.authorType,
         authorName: identities.name, createdAt: ticketMessages.createdAt })
         .from(ticketMessages).leftJoin(identities, eq(identities.id, ticketMessages.authorId)).where(and(eq(ticketMessages.ticketId, id), eq(ticketMessages.visibility, "public"))).orderBy(asc(ticketMessages.createdAt));
+      const files = await tx.select({ id: ticketAttachments.id, messageId: ticketAttachments.messageId, fileName: ticketAttachments.fileName,
+        contentType: ticketAttachments.contentType, sizeBytes: ticketAttachments.sizeBytes })
+        .from(ticketAttachments).innerJoin(ticketMessages, eq(ticketMessages.id, ticketAttachments.messageId))
+        .where(and(eq(ticketAttachments.ticketId, id), eq(ticketMessages.visibility, "public"))).orderBy(asc(ticketAttachments.createdAt));
       const [item] = t.catalogItemId
         ? await tx.select({ name: catalogItems.name, fields: catalogItems.fields }).from(catalogItems).where(eq(catalogItems.id, t.catalogItemId)).limit(1)
         : [];
@@ -96,6 +110,7 @@ export class PortalService {
         messages: messages.map((m) => ({
           id: m.id, body: m.body, createdAt: m.createdAt, mine: m.authorId === ctx.identityId,
           author: m.authorId === ctx.identityId ? null : m.authorType === "user" ? m.authorName ?? null : null, authorType: m.authorType,
+          attachments: files.filter((f) => f.messageId === m.id).map(({ messageId: _m, ...f }) => f),
         })),
       };
     });
@@ -119,18 +134,47 @@ export class PortalService {
     return this.tx(ctx, (tx) => this.replyInTx(tx, ctx, id, input));
   }
 
-  async replyInTx(tx: Tx, ctx: TenantCtx, id: string, input: PortalMessage) {
+  private async openTicket(tx: Tx, ctx: TenantCtx, id: string) {
     const [t] = await tx.select({ id: tickets.id, status: tickets.status }).from(tickets).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1);
     if (!t) throw notFound("ticket");
     if (t.status === "closed" || t.status === "cancelled") throw new ConflictException({ code: "ticket_closed" });
+    return t;
+  }
+
+  /** Arquivo do cliente, enviado antes da mensagem que vai levá-lo (attachmentIds). */
+  upload(ctx: TenantCtx, id: string, name: string, contentType: string, data: Buffer) {
+    return this.tx(ctx, async (tx) => {
+      await this.openTicket(tx, ctx, id);
+      const [{ used }] = await tx.select({ used: sql<string>`coalesce(sum(${ticketAttachments.sizeBytes}), 0)` }).from(ticketAttachments)
+        .where(and(eq(ticketAttachments.uploadedById, ctx.identityId), sql`${ticketAttachments.createdAt} > now() - interval '1 day'`)) as [{ used: string }];
+      if (Number(used) + data.length > DAY_BYTES) throw new HttpException({ code: "daily_limit" }, 429);
+      return this.tickets.uploadInTx(tx, ctx, id, name, contentType, data, { via: "portal" });
+    });
+  }
+
+  /** Só arquivo de mensagem pública em chamado da própria pessoa: anexo de nota interna responde 404. */
+  file(ctx: TenantCtx, id: string, attachmentId: string) {
+    return this.tx(ctx, async (tx) => {
+      const [a] = await tx.select({ fileName: ticketAttachments.fileName, storageKey: ticketAttachments.storageKey }).from(ticketAttachments)
+        .innerJoin(tickets, eq(tickets.id, ticketAttachments.ticketId))
+        .innerJoin(ticketMessages, eq(ticketMessages.id, ticketAttachments.messageId))
+        .where(and(eq(ticketAttachments.id, attachmentId), eq(ticketAttachments.ticketId, id), eq(ticketMessages.visibility, "public"), await this.mine(tx, ctx))).limit(1);
+      if (!a) throw notFound("attachment");
+      return this.tickets.readFile(a);
+    });
+  }
+
+  async replyInTx(tx: Tx, ctx: TenantCtx, id: string, input: PortalMessage) {
+    const t = await this.openTicket(tx, ctx, id);
     const [msg] = await tx.insert(ticketMessages).values({
       tenantId: ctx.tenantId, ticketId: id, visibility: "public", authorType: "user", authorId: ctx.identityId, body: input.body,
     }).returning({ id: ticketMessages.id, createdAt: ticketMessages.createdAt });
+    const attached = await this.tickets.linkAttachments(tx, ctx, id, msg!.id, input.attachmentIds);
     if (t.status === "pending_customer" || t.status === "resolved") {
       await tx.update(tickets).set({ status: "open", resolvedAt: null }).where(eq(tickets.id, id));
     }
     await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ticket.message_added",
-      targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, visibility: "public", via: "portal", reopened: t.status === "resolved" || undefined }, ip: ctx.ip });
+      targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, visibility: "public", via: "portal", attachments: attached || undefined, reopened: t.status === "resolved" || undefined }, ip: ctx.ip });
     return msg!;
   }
 
@@ -162,7 +206,17 @@ export class PortalController {
   @Get("tickets") list(@Ctx() c: TenantCtx) { return this.svc.list(c); }
   @Post("tickets") create(@Ctx() c: TenantCtx, @Body(new ZodPipe(portalTicketSchema)) b: PortalTicket) { return this.svc.create(c, b); }
   @Get("tickets/:id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.get(c, id); }
-  @Post("tickets/:id/messages") reply(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(portalMessageSchema)) b: PortalMessage) { return this.svc.reply(c, id, b); }
+  @Post("tickets/:id/messages") reply(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(portalReplySchema)) b: PortalMessage) { return this.svc.reply(c, id, b); }
+  /** Corpo bruto (application/octet-stream), nome do arquivo em ?name=. */
+  @Post("tickets/:id/attachments")
+  upload(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Query(new ZodPipe(uploadNameSchema)) q: { name: string }, @Headers("x-file-type") fileType: string | undefined, @Req() req: Request) {
+    const f = readUpload(req, fileType);
+    return this.svc.upload(c, id, q.name, f.contentType, f.data);
+  }
+  @Get("tickets/:id/attachments/:attachmentId")
+  async download(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Param("attachmentId", uuid) aid: string, @Res({ passthrough: true }) res: Response) { return sendDownload(res, await this.svc.file(c, id, aid)); }
+  @Get("tickets/:id/attachments/:attachmentId/preview")
+  async preview(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Param("attachmentId", uuid) aid: string, @Res({ passthrough: true }) res: Response) { return sendImage(res, await this.svc.file(c, id, aid)); }
   @Get("catalog") catalog(@Ctx() c: TenantCtx) { return this.svc.catalogItems(c); }
   @Post("catalog/:id/requests") request(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(portalRequestSchema)) b: PortalRequest) { return this.svc.request(c, id, b); }
 }
