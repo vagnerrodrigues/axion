@@ -90,6 +90,12 @@ export function useTook() {
   };
 }
 
+/** Duração em segundos, na maior unidade que faz sentido. */
+export function useDuration() {
+  const took = useTook();
+  return (seconds: number) => took(new Date(0).toISOString(), new Date(seconds * 1000).toISOString());
+}
+
 export function IssueText({ i }: { i: FlowIssue }) {
   const t = useTranslations("flow.issues");
   return <>{t.has(i.code as "other") ? t(i.code as "other", { detail: i.detail ?? "" }) : t("other", { detail: i.detail ?? i.code })}</>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ClipboardPen, Pause, PencilRuler, Play, Rocket, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ChartNoAxesColumn, ClipboardPen, Pause, PencilRuler, Play, Rocket, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { useMe } from "@/components/desk/AppShell";
@@ -8,7 +8,7 @@ import { btn, card, ghostBtn, input, Page } from "@/components/desk/ui";
 import { Toasts, useToasts } from "@/components/desk/ticket/parts";
 import { Link, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
-import { canManageFlows, flowBase, type Flow, type FlowIssue } from "@/lib/flow";
+import { canManageFlows, canSeeInsights, flowBase, type Flow, type FlowIssue } from "@/lib/flow";
 import { FlowDiagram } from "./FlowDiagram";
 import { HookPanel } from "./HookPanel";
 import { FlowStatusPill, Pending, useActionError, useResource, useTriggerLabel } from "./common";
@@ -43,7 +43,7 @@ export function FlowDetail({ id }: { id: string }) {
   const canPublish = f.issues.length === 0 && (f.status === "draft" || f.hasUnpublishedChanges);
   return (
     <Page title={<span className="flex flex-wrap items-center gap-3">{f.name}<FlowStatusPill s={f.status} /></span>}
-      actions={<>{process && f.status === "active" && !me.support && <Link href={`/processes/${id}/start`} className={`${btn} inline-flex items-center gap-2`}><ClipboardPen aria-hidden className="size-4" />{t("start")}</Link>}{manage && <>
+      actions={<>{process && f.status === "active" && !me.support && <Link href={`/processes/${id}/start`} className={`${btn} inline-flex items-center gap-2`}><ClipboardPen aria-hidden className="size-4" />{t("start")}</Link>}{process && f.status !== "draft" && canSeeInsights(me.role) && <Link href={`/flows/runs?view=panel&flowId=${id}`} className={`${ghostBtn} inline-flex items-center gap-2`}><ChartNoAxesColumn aria-hidden className="size-4" />{t("insights")}</Link>}{manage && <>
         <Link href={`${base}/${id}/edit`} className={`${ghostBtn} inline-flex items-center gap-2`}><PencilRuler aria-hidden className="size-4" />{t(process ? "editProcess" : "edit")}</Link>
         {f.status === "active" && <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} disabled={busy} onClick={() => act(() => api.post(`flows/${id}/pause`, {}), t("paused"))}><Pause aria-hidden className="size-4" />{t("pause")}</button>}
         {f.status === "paused" && <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} disabled={busy} onClick={() => act(() => api.post(`flows/${id}/resume`, {}), t("resumed"))}><Play aria-hidden className="size-4" />{t("resume")}</button>}

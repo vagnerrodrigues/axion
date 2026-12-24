@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnprocessableEntityException } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
@@ -38,6 +38,8 @@ export const startSchema = z.object({ data: formData.default({}) });
 export const runSchema = z.object({ ticketId: z.uuid() });
 export const instancesSchema = z.object({
   kind: z.enum(FLOW_KINDS).optional(), flowId: z.uuid().optional(), ticketId: z.uuid().optional(), status: z.enum(["running", "completed", "failed", "cancelled"]).optional(),
+  /** Número, título ou quem iniciou. */
+  q: z.string().trim().max(100).optional(), late: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
   before: z.uuid().optional(), limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 export const tasksSchema = z.object({ scope: z.enum(["mine", "all", "done"]).default("mine"), instanceId: z.uuid().optional(), ticketId: z.uuid().optional() });
@@ -308,11 +310,19 @@ export class FlowService extends ItsmBase {
       if (f.flowId) w.push(eq(flowInstances.flowId, f.flowId));
       if (f.ticketId) w.push(eq(flowInstances.ticketId, f.ticketId));
       if (f.status) w.push(eq(flowInstances.status, f.status));
+      if (f.late) w.push(sql`EXISTS (SELECT 1 FROM flow_jobs j WHERE j.tenant_id = ${flowInstances.tenantId} AND j.instance_id = ${flowInstances.id} AND j.kind = 'task' AND j.status = 'waiting' AND j.due_at < now())`);
+      if (f.q) {
+        const number = /^#?(\d{1,9})$/.exec(f.q)?.[1];
+        const like = `%${f.q.replace(/[\\%_]/g, "\\$&")}%`;
+        w.push(or(number ? eq(flowInstances.number, Number(number)) : undefined, ilike(flowInstances.title, like), ilike(identities.name, like)));
+      }
       if (f.before) w.push(lt(flowInstances.id, f.before));
       const items = await tx.select({
         id: flowInstances.id, kind: flows.kind, number: flowInstances.number, title: flowInstances.title, startedBy: identities.name, flowId: flowInstances.flowId, flowName: flows.name, version: flowVersions.version, status: flowInstances.status, triggerType: flowInstances.triggerType,
         ticketId: flowInstances.ticketId, ticketNumber: tickets.number, ticketSubject: tickets.subject, error: flowInstances.error, startedAt: flowInstances.startedAt, finishedAt: flowInstances.finishedAt,
-        waitingOn: sql<{ name: string | null; kind: string; nodeId: string }[] | null>`(SELECT jsonb_agg(jsonb_build_object('name', j.node_name, 'kind', j.kind, 'nodeId', j.node_id) ORDER BY j.id) FROM flow_jobs j
+        waitingOn: sql<{ name: string | null; kind: string; nodeId: string; since: string; dueAt: string | null; owner: string | null; role: Role | null }[] | null>`(SELECT jsonb_agg(jsonb_build_object('name', j.node_name, 'kind', j.kind, 'nodeId', j.node_id,
+            'since', j.created_at, 'dueAt', j.due_at, 'owner', coalesce(p.name, g.name), 'role', j.assignee_role) ORDER BY j.id)
+          FROM flow_jobs j LEFT JOIN identities p ON p.id = j.assignee_id LEFT JOIN teams g ON g.tenant_id = j.tenant_id AND g.id = j.assignee_team_id
           WHERE j.tenant_id = flow_instances.tenant_id AND j.instance_id = flow_instances.id AND j.status IN ('queued', 'running', 'waiting', 'failed'))`,
       }).from(flowInstances).innerJoin(flows, eq(flows.id, flowInstances.flowId)).innerJoin(flowVersions, eq(flowVersions.id, flowInstances.versionId))
         .leftJoin(tickets, eq(tickets.id, flowInstances.ticketId)).leftJoin(identities, eq(identities.id, flowInstances.startedBy)).where(and(...w)).orderBy(desc(flowInstances.id)).limit(f.limit);
@@ -333,7 +343,7 @@ export class FlowService extends ItsmBase {
       const steps = await tx.select({ id: flowSteps.id, nodeId: flowSteps.nodeId, nodeName: flowSteps.nodeName, nodeType: flowSteps.nodeType, event: flowSteps.event, detail: flowSteps.detail, actorName: identities.name, createdAt: flowSteps.createdAt })
         .from(flowSteps).leftJoin(identities, eq(identities.id, flowSteps.actorId)).where(eq(flowSteps.instanceId, id)).orderBy(asc(flowSteps.seq)).limit(2000);
       const jobs = await tx.select({ id: flowJobs.id, nodeId: flowJobs.nodeId, nodeName: flowJobs.nodeName, kind: flowJobs.kind, taskType: flowJobs.taskType, status: flowJobs.status, attempts: flowJobs.attempts,
-        runAfter: flowJobs.runAfter, dueAt: flowJobs.dueAt, overdueAt: flowJobs.overdueAt, assigneeRole: flowJobs.assigneeRole, assigneeName: sql<string | null>`coalesce(${identities.name}, ${teams.name})`, messageName: flowJobs.messageName, approvalId: flowJobs.approvalId, error: flowJobs.error })
+        runAfter: flowJobs.runAfter, dueAt: flowJobs.dueAt, overdueAt: flowJobs.overdueAt, assigneeRole: flowJobs.assigneeRole, assigneeName: sql<string | null>`coalesce(${identities.name}, ${teams.name})`, messageName: flowJobs.messageName, approvalId: flowJobs.approvalId, error: flowJobs.error, createdAt: flowJobs.createdAt })
         .from(flowJobs).leftJoin(identities, eq(identities.id, flowJobs.assigneeId)).leftJoin(teams, eq(teams.id, flowJobs.assigneeTeamId)).where(and(eq(flowJobs.instanceId, id), inArray(flowJobs.status, ["queued", "running", "waiting", "failed"]))).orderBy(asc(flowJobs.id));
       const { state, versionId, ...rest } = i;
       const vars = (state as InstanceState).variables;

@@ -236,3 +236,47 @@ describe("raias, repasse e arquivos", () => {
     await request(server).post("/v1/flows/files?name=x").set(A.auth).send({ a: 1 }).expect(400);
   });
 });
+
+describe("acompanhamento e gargalos", () => {
+  it("mostra etapa, dono e atraso, busca casos e aponta a etapa que segura o processo", async () => {
+    const A = await signup("Painel A"), B = await signup("Painel B");
+    const tech = await member(A, "technician");
+    const id = await publish(A, { template: "purchase_request" });
+    const open = async (assunto: string) => (await post(tech.auth, `flows/${id}/start`, { data: { ...order(100), assunto } }).expect(201)).body.instanceId as string;
+    const [done, late, fresh] = [await open("Cadeira 100%"), await open("Monitor"), await open("Teclado")];
+    // O primeiro levou 2 dias na aprovação e meia hora na compra; o segundo está 3 horas atrasado.
+    await post(A.auth, `flows/tasks/${(await task(A, done)).id}/complete`, { outcome: "approved" }).expect(200);
+    await drain();
+    await post(A.auth, `flows/tasks/${(await task(A, done)).id}/complete`, { data: { fornecedor: "X", numero_pedido: "1" } }).expect(200);
+    await drain();
+    await owner`UPDATE flow_jobs SET created_at = finished_at - interval '2 days', due_at = finished_at - interval '1 day' WHERE instance_id = ${done} AND node_name = 'Aprovação do gestor'`;
+    await owner`UPDATE flow_jobs SET created_at = finished_at - interval '30 minutes' WHERE instance_id = ${done} AND node_name = 'Fazer a compra'`;
+    await owner`UPDATE flow_instances SET started_at = finished_at - interval '2 days' WHERE id = ${done}`;
+    await owner`UPDATE flow_jobs SET created_at = now() - interval '11 hours', due_at = now() - interval '3 hours' WHERE instance_id = ${late}`;
+
+    const list = (q: string, p: Person = A) => get(p.auth, `flows/instances?kind=process&${q}`).then((r) => r.items.map((x: { id: string }) => x.id));
+    const row = (await get(A.auth, "flows/instances?kind=process&late=true")).items;
+    expect(row).toMatchObject([{ id: late, waitingOn: [{ name: "Aprovação do gestor", role: "manager", owner: null }] }]);
+    expect(Date.parse(row[0].waitingOn[0].dueAt)).toBeLessThan(Date.now());
+    expect(await list("q=%23" + 3)).toEqual([fresh]);
+    expect(await list("q=100%25")).toEqual([done]); // o % é texto, não curinga
+    expect(await list("q=pessoa%20tech")).toEqual([fresh, late, done]);
+    expect(await list("q=nada")).toEqual([]);
+
+    const p = await get(A.auth, `flows/${id}/insights?days=7`);
+    expect(p).toMatchObject({ open: 2, late: 1, failed: 0, started: 3, completed: 1, avg: 172800, prevCompleted: 0, slowest: { name: "Aprovação do gestor", open: 2 } });
+    expect(p.xml).toContain("bpmn");
+    const step = (n: string) => p.steps.find((s: { name: string }) => s.name === n);
+    expect(step("Aprovação do gestor")).toMatchObject({ kind: "task", open: 2, late: 1, done: 1, doneLate: 1, avg: 172800 });
+    expect(step("Fazer a compra")).toMatchObject({ open: 0, late: 0, done: 1, doneLate: 0, avg: 1800, oldest: null });
+    expect(p.steps.reduce((n: number, s: { share: number }) => n + s.share, 0)).toBeCloseTo(1);
+    expect(p.owners).toMatchObject([{ name: null, role: "manager", team: false, open: 2, late: 1 }]);
+    expect((await get(A.auth, "flows/insights")).items).toMatchObject([{ id, open: 2, late: 1, completed: 1, slowest: { name: "Aprovação do gestor" } }]);
+
+    // Só quem distribui o trabalho vê, e só da própria organização.
+    await request(server).get("/v1/flows/insights").set(tech.auth).expect(403);
+    await request(server).get(`/v1/flows/${id}/insights`).set(tech.auth).expect(403);
+    await request(server).get(`/v1/flows/${id}/insights`).set(B.auth).expect(404);
+    expect((await get(B.auth, "flows/insights")).items).toEqual([]);
+  });
+});

@@ -10,6 +10,7 @@ import {
   completeSchema, createFlowSchema, FlowService, instancesSchema, listSchema, startSchema, publishSchema, reassignSchema, runSchema, tasksSchema, updateFlowSchema, validateSchema,
   type CompleteTask, type CreateFlow, type InstancesFilter, type ReassignTask, type TasksFilter, type UpdateFlow,
 } from "./flow.service.js";
+import { FlowInsights, insightsSchema } from "./flow.insights.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
 const localeSchema = z.object({ locale: z.enum(FLOW_LOCALES).default("pt-BR"), kind: z.enum(FLOW_KINDS).optional() });
@@ -20,10 +21,15 @@ const fileSchema = z.object({ name: z.string().trim().min(1).max(300) });
 @Controller("flows")
 @Tenant(...STAFF)
 export class FlowController {
-  constructor(private readonly svc: FlowService) {}
+  constructor(private readonly svc: FlowService, private readonly insights: FlowInsights) {}
 
   @ApiScope("flows:read", "List flows") @Get() list(@Ctx() c: TenantCtx, @Query(new ZodPipe(listSchema)) q: { kind?: FlowKind }) { return this.svc.list(c, q.kind); }
   @Get("templates") templates(@Query(new ZodPipe(localeSchema)) q: { locale: FlowLocale; kind?: FlowKind }) { return this.svc.templates(q.locale, q.kind); }
+  /** Tempos e gargalos dos processos. Mostra quem está com o quê, então é de quem distribui o trabalho. */
+  @ApiScope("flows:read", "Process times and bottlenecks") @Get("insights") @Roles("admin", "manager", "coordinator")
+  overview(@Ctx() c: TenantCtx, @Query(new ZodPipe(insightsSchema)) q: { days: number }) { return this.insights.overview(c, q.days); }
+  @ApiScope("flows:read", "Times and bottlenecks of one process") @Get(":id/insights") @Roles("admin", "manager", "coordinator")
+  processInsights(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Query(new ZodPipe(insightsSchema)) q: { days: number }) { return this.insights.detail(c, id, q.days); }
   @ApiScope("flows:read", "List runs") @Get("instances") instances(@Ctx() c: TenantCtx, @Query(new ZodPipe(instancesSchema)) q: InstancesFilter) { return this.svc.instances(c, q); }
   @ApiScope("flows:read", "Get a run with its steps") @Get("instances/:id") instance(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.instance(c, id); }
   @ApiScope("flows:read", "List open flow tasks") @Get("tasks") tasks(@Ctx() c: TenantCtx, @Query(new ZodPipe(tasksSchema)) q: TasksFilter) { return this.svc.tasks(c, q); }

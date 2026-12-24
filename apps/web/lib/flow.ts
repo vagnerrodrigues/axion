@@ -27,10 +27,12 @@ export interface Flow extends Omit<FlowRow, "running" | "failed" | "completed" |
 export interface FlowTemplate { key: string; name: string; description: string }
 
 export type WaitKind = "action" | "timer" | "task" | "message" | "approval";
+/** Onde o caso está: etapa, com quem, desde quando e até quando. */
+export interface Waiting { name: string | null; kind: WaitKind; nodeId: string; since: string; dueAt: string | null; owner: string | null; role: Role | null }
 export interface RunRow {
   id: string; kind: FlowKind; number: number | null; title: string | null; startedBy: string | null; flowId: string; flowName: string; version: number; status: RunStatus; triggerType: string;
   ticketId: string | null; ticketNumber: number | null; ticketSubject: string | null; error: string | null; startedAt: string; finishedAt: string | null;
-  waitingOn: { name: string | null; kind: WaitKind; nodeId: string }[] | null;
+  waitingOn: Waiting[] | null;
 }
 export interface RunStep {
   id: string; nodeId: string | null; nodeName: string | null; nodeType: string | null; event: "entered" | "completed" | "failed" | "retried" | "overdue" | "cancelled" | "reassigned";
@@ -38,7 +40,7 @@ export interface RunStep {
 }
 export interface RunJob {
   id: string; nodeId: string; nodeName: string | null; kind: WaitKind; taskType: string | null; status: "queued" | "running" | "waiting" | "failed"; attempts: number;
-  runAfter: string | null; dueAt: string | null; overdueAt: string | null; assigneeRole: Role | null; assigneeName: string | null; messageName: string | null; error: string | null;
+  runAfter: string | null; dueAt: string | null; overdueAt: string | null; assigneeRole: Role | null; assigneeName: string | null; messageName: string | null; error: string | null; createdAt: string;
 }
 /** Pessoa e empresa guardam o nome da época em que foram escolhidas. */
 export type CaseData = Record<string, unknown>;
@@ -58,6 +60,14 @@ export interface FlowTask {
 /** Arquivo de um campo, já enviado. */
 export interface CaseFile { id: string; name: string; size: number }
 export interface TaskDetail extends FlowTask, Collected { form: FormField[]; startedAt: string; startedBy: string | null; notes: { id: string; task: string | null; answer: string | null; comment: string; by: string | null; at: string }[] }
+
+/** Tempos em segundos corridos; `share` é a parte do tempo total do processo gasta na etapa. */
+export interface StepStat { nodeId: string; name: string | null; kind: WaitKind; open: number; late: number; oldest: string | null; done: number; doneLate: number; avg: number | null; p90: number | null; share: number }
+export interface ProcessStat {
+  id: string; name: string; status: FlowStatus; open: number; late: number; failed: number; started: number; completed: number; avg: number | null; prevCompleted: number; prevAvg: number | null;
+  slowest: { nodeId: string; name: string | null; share: number; open: number } | null;
+}
+export interface ProcessInsights extends ProcessStat { version: number; xml: string; steps: StepStat[]; owners: { name: string | null; role: Role | null; team: boolean; open: number; late: number; oldest: string }[] }
 
 /** Proposta de uma etapa de IA, esperando (ou já com) a decisão de uma pessoa. */
 export interface FlowProposal {
@@ -83,6 +93,8 @@ export interface Notices { items: Notice[]; unread: number }
 
 export const isTrigger = (s: string | null): s is Trigger => (TRIGGERS as readonly string[]).includes(s ?? "");
 export const canManageFlows = (role: Role | null | undefined) => role === "admin" || role === "manager";
+/** Quem distribui o trabalho vê os tempos e com quem está cada etapa. */
+export const canSeeInsights = (role: Role | null | undefined) => canManageFlows(role) || role === "coordinator";
 export const errorCode = (e: unknown) => (e instanceof ApiError ? e.code : "error");
 
 export const flowApi = {
