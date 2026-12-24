@@ -241,6 +241,31 @@ describe("esperas e SLA", () => {
     expect(full.steps.at(-1).nodeId).toBe("EndReply");
   });
 
+  it("fechamento automático: fecha o resolvido depois do prazo, só do cliente escolhido, e não fecha o que foi reaberto", async () => {
+    const A = await signup("Flow fechamento");
+    const client = async (name: string) => (await post(A.auth, "clients", { name }).expect(201)).body.id as string;
+    const [sul, norte] = [await client("Sul"), await client("Norte")];
+    const { xml } = (await get(A.auth, "flows/templates?locale=pt-BR")).find((t: { key: string }) => t.key === "auto_close");
+    await publish(A, { name: "Fechar Sul", xml: xml.replace("&quot;to&quot;", `&quot;filter&quot;:{&quot;clientOrgId&quot;:[&quot;${sul}&quot;]},&quot;to&quot;`) });
+    const [stays, reopened, other] = [await open(A, { clientOrgId: sul }), await open(A, { clientOrgId: sul }), await open(A, { clientOrgId: norte })];
+    for (const t of [stays, reopened, other]) await patch(A, t.id, { status: "resolved" });
+    await drain();
+    expect(await runs(A, `ticketId=${other.id}`)).toHaveLength(0);
+    await patch(A, reopened.id, { status: "open" });
+    await drain();
+    expect((await runs(A, `ticketId=${reopened.id}`))[0]!.status).toBe("completed");
+    // resolvido de novo: conta um prazo novo
+    await patch(A, reopened.id, { status: "resolved" });
+    await drain();
+    expect((await runs(A, `ticketId=${reopened.id}`)).map((r) => r.status).sort()).toEqual(["completed", "running"]);
+    await patch(A, reopened.id, { status: "open" });
+    await elapse(A); await drain();
+    const status = async (t: { id: string }) => (await get(A.auth, `tickets/${t.id}`)).status;
+    expect([await status(stays), await status(reopened), await status(other)]).toEqual(["closed", "open", "resolved"]);
+    expect((await get(A.auth, `tickets/${stays.id}`)).closedAt).toEqual(expect.any(String));
+    expect((await get(A.auth, `tickets/${stays.id}/history`))[0]).toMatchObject({ actorType: "system", metadata: { via: "flow", flowName: "Fechar Sul", changes: { status: { from: "resolved", to: "closed" } } } });
+  });
+
   it("SLA perto do prazo inicia o escalonamento uma vez; estourou, sobe a prioridade e pede contato", async () => {
     const A = await signup("Flow SLA");
     const id = await publish(A, { template: "sla_escalation" });
