@@ -28,3 +28,8 @@
 .ax-canvas .ax-count { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--ax-info); color: #0b0d10; font-size: 13px; font-weight: 700; }
 .ax-canvas .ax-count.ax-late { background: var(--ax-danger); }
 .ax-canvas .ax-time { display: block; margin-top: 8px; padding: 1px 7px; border: 1px solid var(--ax-border); border-radius: 8px; background: var(--ax-bg); color: var(--ax-text); font-size: 12px; white-space: nowrap; }
+/* Caminho do caso. */
+.ax-canvas .ax-path .djs-visual > path { stroke-width: 3px !important; }
+.ax-canvas .ax-now .djs-visual > path { stroke-width: 3px !important; stroke-dasharray: 7 6 !important; }
+.ax-canvas .ax-run { fill: none; stroke: var(--ax-accent); stroke-width: 3px; stroke-linejoin: round; }
+.ax-canvas .ax-dot { fill: var(--ax-accent); stroke: var(--ax-bg); stroke-width: 1.5px; }

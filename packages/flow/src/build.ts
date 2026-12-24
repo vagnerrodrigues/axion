@@ -3,7 +3,7 @@ import { ACTIONS, type ActionType, type TriggerType } from "./catalog.js";
 /** Monta um BPMN 2.0 com diagrama (posições), a partir de uma descrição curta. Usado pelos modelos prontos. */
 export interface BuildNode {
   id: string;
-  kind: "start" | "end" | "task" | "action" | "xor" | "and" | "timer" | "message";
+  kind: "start" | "end" | "task" | "action" | "call" | "xor" | "and" | "timer" | "message";
   name?: string;
   /** Coluna e linha na grade do diagrama. */
   at: [col: number, row: number];
@@ -19,8 +19,8 @@ export interface BuildFlow { from: string; to: string; name?: string; when?: str
 /** Raia: ocupa `rows` linhas da grade, na ordem em que aparece. */
 export interface BuildLane { id: string; name: string; rows: number; assignee: string }
 
-const TAG = { start: "startEvent", end: "endEvent", task: "userTask", action: "serviceTask", xor: "exclusiveGateway", and: "parallelGateway", timer: "intermediateCatchEvent", message: "intermediateCatchEvent" } as const;
-const SIZE = { start: [36, 36], end: [36, 36], timer: [36, 36], message: [36, 36], xor: [50, 50], and: [50, 50], task: [130, 80], action: [130, 80] } as const;
+const TAG = { start: "startEvent", end: "endEvent", task: "userTask", action: "serviceTask", call: "callActivity", xor: "exclusiveGateway", and: "parallelGateway", timer: "intermediateCatchEvent", message: "intermediateCatchEvent" } as const;
+const SIZE = { start: [36, 36], end: [36, 36], timer: [36, 36], message: [36, 36], xor: [50, 50], and: [50, 50], task: [130, 80], action: [130, 80], call: [130, 80] } as const;
 const COL = 190, ROW = 140, X0 = 160, Y0 = 120;
 
 export const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -56,7 +56,7 @@ export function buildBpmn(p: { id: string; name: string; nodes: BuildNode[]; flo
   const shapes = p.nodes.map((n) => {
     const [cx, cy] = center(n);
     const [w, h] = SIZE[n.kind];
-    const label = !["task", "action"].includes(n.kind) && n.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${p.flows.some((f) => f.from === n.id && jumps(f)) ? cx - 118 : cx - 55}" y="${n.kind === "xor" ? cy - h / 2 - 22 : cy + h / 2 + 6}" width="110" height="28" /></bpmndi:BPMNLabel>` : "";
+    const label = !["task", "action", "call"].includes(n.kind) && n.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${p.flows.some((f) => f.from === n.id && (jumps(f) || (n.kind === "xor" && !f.side && byId.get(f.to)!.at[1] < n.at[1]))) ? cx - 118 : cx - 55}" y="${n.kind === "xor" ? cy - h / 2 - 22 : cy + h / 2 + 6}" width="110" height="28" /></bpmndi:BPMNLabel>` : "";
     return `      <bpmndi:BPMNShape id="${n.id}_di" bpmnElement="${n.id}"${n.kind === "xor" ? ' isMarkerVisible="true"' : ""}><dc:Bounds x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" />${label}</bpmndi:BPMNShape>`;
   });
   const edges = p.flows.map((f, i) => {

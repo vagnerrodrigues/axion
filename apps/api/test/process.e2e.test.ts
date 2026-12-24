@@ -146,7 +146,7 @@ describe("processo com formulário, sem chamado", () => {
     expect((await post(A.auth, `flows/${wrong.id}/publish`, { rev: 1 }).expect(422)).body.issues).toEqual([{ code: "wrong_trigger", nodeId: "Start" }]);
     await post(A.auth, `flows/${id}/pause`).expect(200);
     expect((await post(A.auth, `flows/${id}/start`, { data: { assunto: "x" } }).expect(409)).body.code).toBe("flow_not_active");
-    expect((await get(A.auth, "flows/templates?kind=process")).map((t: { key: string }) => t.key)).toEqual(["process_blank", "purchase_request"]);
+    expect((await get(A.auth, "flows/templates?kind=process")).map((t: { key: string }) => t.key)).toEqual(["process_blank", "purchase_request", "client_onboarding", "proposal_approval", "sap_b1_golive"]);
   });
 });
 

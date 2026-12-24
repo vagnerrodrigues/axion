@@ -9,7 +9,7 @@ test("listas do editor são as mesmas que o motor aceita", () => {
   assert.deepEqual([...ed.RECIPIENTS], [...flow.RECIPIENTS]);
   assert.deepEqual([...ed.TASK_ROLES], [...flow.TASK_ROLES]);
   assert.deepEqual([...ed.EVENTS], [...flow.MESSAGES]);
-  assert.equal(new Set(ed.PALETTE.flatMap((g) => g.items)).size, ed.ITEM_KEYS.length);
+  assert.equal(new Set([...ed.PALETTE, ...ed.PROCESS_PALETTE].flatMap((g) => g.items)).size, ed.ITEM_KEYS.length);
   assert.deepEqual([...ed.FIELD_TYPES], [...flow.FIELD_TYPES]);
   assert.deepEqual([...ed.FIELD_FORMATS], [...flow.FIELD_FORMATS]);
   assert.deepEqual([...ed.COLUMN_TYPES], [...flow.COLUMN_TYPES]);
@@ -65,4 +65,9 @@ test("campo do editor de formulários sai no formato do motor", () => {
   assert.equal(ed.fieldProblem({ key: "a", label: "A", type: "number", min: 3, max: 1 }), "range");
   assert.equal(ed.fieldProblem({ key: "a", label: "", type: "text" }), "label");
   assert.equal(ed.fieldProblem({ key: "a", label: "A", type: "record" }), "registry");
+});
+
+test("dado de um campo serve em outro com a mesma regra do motor", () => {
+  const all = [...ed.FIELD_TYPES.filter((x) => x !== "table").map((type) => ({ key: "a", label: "A", type })), { key: "a", label: "A", type: "record" as const, formId: "x" }, { key: "a", label: "A", type: "table" as const, columns: [{ key: "c", label: "C", type: "money" as const }] }];
+  for (const a of all) for (const b of all) assert.equal(ed.fits(a, b), flow.fits(a as flow.FormField, b as flow.FormField), `${a.type} em ${b.type}`);
 });

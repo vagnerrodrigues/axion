@@ -308,3 +308,13 @@ describe("pedidos de fora: portal e link (migração 0027)", () => {
     expect(await track(hash)).toEqual([]);
   });
 });
+
+describe("subprocessos (migração 0028)", () => {
+  it("caso aberto por uma etapa: só da própria organização", async () => {
+    const [job] = await as(A, (tx) => tx.insert(flowJobs).values({ tenantId: A.tenantId, instanceId: A.instanceId, tokenId: "call-1", nodeId: "C", kind: "call", status: "waiting" }).returning());
+    const child = (s: S) => as(s, (tx) => tx.insert(flowInstances).values({ tenantId: s.tenantId, flowId: s.flowId, versionId: s.versionId, triggerType: "form.submitted", state: {}, parentJobId: job!.id }).returning());
+    expect((await child(A))[0]).toMatchObject({ parentJobId: job!.id });
+    expect(await pgError(child(B))).toMatch(/foreign key/);
+    expect(await as(B, (tx) => tx.select().from(flowInstances).where(eq(flowInstances.parentJobId, job!.id)))).toEqual([]);
+  });
+});

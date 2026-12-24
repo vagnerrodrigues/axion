@@ -20,6 +20,7 @@ const SUPPORTED: Record<string, NodeType | "intermediateCatchEvent"> = {
   endEvent: "endEvent",
   userTask: "userTask",
   serviceTask: "serviceTask",
+  callActivity: "callActivity",
   exclusiveGateway: "exclusiveGateway",
   parallelGateway: "parallelGateway",
   intermediateCatchEvent: "intermediateCatchEvent",
@@ -70,7 +71,7 @@ export function parseBpmn(xml: string, processId?: string): ProcessModel {
 
   const problems: FlowIssue[] = [];
   // Uma piscina por fluxo. As de fora (cliente, fornecedor) podem aparecer no desenho desde que sejam só a moldura.
-  if (!processId && processes.slice(1).some((p) => p["startEvent"] || p["userTask"] || p["serviceTask"])) problems.push({ code: "one_pool" });
+  if (!processId && processes.slice(1).some((p) => p["startEvent"] || p["userTask"] || p["serviceTask"] || p["callActivity"])) problems.push({ code: "one_pool" });
   // <message id="M1" name="customer.replied">: o evento aponta para o id, o motor espera pelo nome.
   const messages = new Map(asArray(definitions["message"] as XmlNode | XmlNode[]).map((m) => [String(m["@id"] ?? ""), m["@name"] as string | undefined]));
   const nodes: Record<string, FlowNode> = {};

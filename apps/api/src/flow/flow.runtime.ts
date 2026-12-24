@@ -1,11 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { HttpException, Injectable, Logger } from "@nestjs/common";
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
-  BpmnValidationError, checkFlow, completeToken, FlowEngineError, messagesFor, ownerOf, parseBpmn, parseDuration, processFields, render, startInstance, TASK_ROLES, teamOf, triggerMatches,
-  type ActionConfig, type ActionType, type Effect, type InstanceState, type ProcessModel, type StepResult, type TaskConfig, type Variables,
+  BpmnValidationError, checkFlow, completeToken, FlowEngineError, formOf, mergeForm, messagesFor, ownerOf, parseBpmn, parseDuration, processFields, render, startInstance, TASK_ROLES, teamOf, triggerMatches, validateForm,
+  type ActionConfig, type ActionType, type CallConfig, type Effect, type FormField, type InstanceState, type ProcessModel, type StepResult, type TaskConfig, type Variables,
 } from "@axion/flow";
 import {
-  aiApprovals, clientContacts, clientOrgs, flowEvents, flowInstances, flowJobs, flowSteps, flows, flowVersions, identities, memberships, serviceCategories, teamMembers, teams,
+  aiApprovals, clientContacts, clientOrgs, flowEvents, flowFiles, flowInstances, flowJobs, flowSteps, flows, flowVersions, identities, memberships, serviceCategories, teamMembers, teams,
   ticketMessages, tickets, withContext, type Db, type Tx,
 } from "@axion/db";
 import { AiService } from "../ai/ai.service.js";
@@ -13,6 +14,7 @@ import { AuditService } from "../audit/audit.service.js";
 import type { Role, TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { addBusinessMinutes } from "../desk/sla.js";
+import { AttachmentStore } from "../desk/attachment-store.js";
 import { TicketsService } from "../desk/tickets.service.js";
 import { tenantLimits } from "../platform/modules.js";
 import { NotificationsService } from "./notifications.js";
@@ -58,7 +60,7 @@ export class FlowRuntime {
 
   constructor(
     @InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly tickets: TicketsService, private readonly ai: AiService,
-    private readonly notices: NotificationsService, private readonly hooks: WebhookService, private readonly records: RecordStore,
+    private readonly notices: NotificationsService, private readonly hooks: WebhookService, private readonly records: RecordStore, private readonly files: AttachmentStore,
   ) {}
 
   private sys<T>(tenantId: string, fn: (tx: Tx) => Promise<T>) { return withContext(this.db, { tenantId }, fn); }
@@ -132,17 +134,18 @@ export class FlowRuntime {
 
   /** Inicia uma execução. Devolve null quando já há uma em andamento para o mesmo chamado. */
   async start(tx: Tx, tenantId: string, flow: Flow, versionId: string,
-    o: { ticketId?: string; title?: string; triggerType: string; eventId?: string; depth?: number; startedBy?: string; recordId?: string; from?: Requester; vars: Variables; ip?: string | null }): Promise<string | null> {
+    o: { ticketId?: string; title?: string; triggerType: string; eventId?: string; depth?: number; startedBy?: string; recordId?: string; from?: Requester; /** Subprocesso: a etapa que o abriu e quem pediu o caso de origem. */ parent?: { jobId: string; name: string | null; email: string | null; company: string | null }; vars: Variables; ip?: string | null }): Promise<string | null> {
     const model = await this.model(tx, versionId);
     const r = startInstance(model, { ...o.vars, steps: {} });
     const [inst] = await tx.insert(flowInstances).values({
       tenantId, flowId: flow.id, versionId, ticketId: o.ticketId, recordId: o.recordId, title: o.title, eventId: o.eventId, triggerType: o.triggerType, startedBy: o.startedBy, depth: o.depth ?? 0, state: r.state,
       ...(o.from ? { origin: o.from.origin, requesterName: o.from.name, requesterEmail: o.from.email, requesterCompany: o.from.company, trackHash: o.from.trackHash } : {}),
+      ...(o.parent ? { parentJobId: o.parent.jobId, requesterName: o.parent.name, requesterEmail: o.parent.email, requesterCompany: o.parent.company } : {}),
     }).onConflictDoNothing().returning();
     if (!inst) return null;
     if (inst.number) r.state.variables.case = { number: inst.number, title: inst.title };
     await this.audit.record(tx, { tenantId, actorType: o.startedBy ? "user" : "system", actorId: o.startedBy, action: "flow.started", targetType: o.ticketId ? "ticket" : "flow", targetId: o.ticketId ?? flow.id,
-      metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, ...(inst.number ? { case: inst.number } : {}), trigger: o.triggerType, ...(o.from ? { origin: o.from.origin } : {}) }, ip: o.ip });
+      metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, ...(inst.number ? { case: inst.number } : {}), trigger: o.triggerType, ...(o.from ? { origin: o.from.origin } : {}), ...(o.parent ? { parentJobId: o.parent.jobId } : {}) }, ip: o.ip });
     await this.apply(tx, inst, flow, model, r);
     return inst.id;
   }
@@ -152,19 +155,26 @@ export class FlowRuntime {
     const { tenantId } = inst;
     if (r.state.history.length) await tx.insert(flowSteps).values(r.state.history.map((h) => {
       const n = model.nodes[h.nodeId]!;
-      return { tenantId, instanceId: inst.id, nodeId: n.id, nodeName: n.name ?? null, nodeType: n.type, event: "entered" as const };
+      return { tenantId, instanceId: inst.id, nodeId: n.id, nodeName: n.name ?? null, nodeType: n.type, event: "entered" as const, ...(h.via ? { detail: { via: h.via } } : {}) };
     }));
     // O histórico mora em flow_steps; no estado só o que o motor precisa para continuar.
     const state: InstanceState = { ...r.state, history: [] };
     const done = r.state.status === "completed";
     await tx.update(flowInstances).set({ state, ...(done ? { status: "completed" as const, finishedAt: new Date() } : {}) }).where(eq(flowInstances.id, inst.id));
     for (const e of r.effects) if (e.kind !== "completed") await this.createJob(tx, inst, flow, model, e, state.variables);
+    // Terminou um subprocesso: a etapa que esperava por ele volta para a fila com o resultado.
+    if (done && inst.parentJobId) {
+      const end = r.state.history.map((h) => model.nodes[h.nodeId]!).findLast((n) => n.type === "endEvent");
+      await tx.update(flowJobs).set({ status: "queued", runAfter: new Date(), attempts: 0, output: { outcome: end?.id ?? "done", label: end?.name ?? null, instanceId: inst.id, number: inst.number, title: inst.title } })
+        .where(and(eq(flowJobs.id, inst.parentJobId), eq(flowJobs.kind, "call"), eq(flowJobs.status, "waiting")));
+    }
   }
 
   private async createJob(tx: Tx, inst: Instance, flow: Flow, model: ProcessModel, e: Exclude<Effect, { kind: "completed" }>, vars: Variables) {
     const node = model.nodes[e.nodeId]!;
     const base = { tenantId: inst.tenantId, instanceId: inst.id, ticketId: inst.ticketId, tokenId: e.tokenId, nodeId: e.nodeId, nodeName: node.name ?? null };
     if (e.kind === "serviceTask") await tx.insert(flowJobs).values({ ...base, kind: "action", taskType: e.taskType, status: "queued", runAfter: new Date() });
+    else if (e.kind === "call") await tx.insert(flowJobs).values({ ...base, kind: "call", status: "queued", runAfter: new Date() });
     else if (e.kind === "timer") await tx.insert(flowJobs).values({ ...base, kind: "timer", status: "queued", runAfter: new Date(e.dueAt) });
     else if (e.kind === "awaitMessage") await tx.insert(flowJobs).values({ ...base, kind: "message", status: "waiting", messageName: e.messageName, runAfter: e.timeoutAt ? new Date(e.timeoutAt) : null });
     else {
@@ -254,6 +264,7 @@ export class FlowRuntime {
         if (job.kind === "timer") { await this.complete(tx, inst, flow, job, {}); return null; }
         if (job.kind === "message") { await this.complete(tx, inst, flow, job, job.output ?? { timedOut: true }); return null; }
         if (job.kind === "approval") { await this.complete(tx, inst, flow, job, job.output ?? { decision: "expired" }, (job.output?.by as string | null) ?? undefined); return null; }
+        if (job.kind === "call") { await this.call(tx, inst, flow, job); return null; }
         const node = (await this.model(tx, inst.versionId)).nodes[job.nodeId]!;
         const vars = { ...(inst.state as InstanceState).variables, ...(inst.ticketId ? { ticket: await this.ticketVars(tx, inst.ticketId) } : {}) } as Variables;
         if (!inst.ticketId && NEEDS_TICKET.includes(job.taskType!)) throw new ActionError("ticket_required");
@@ -278,6 +289,70 @@ export class FlowRuntime {
     } catch (e) {
       await this.fail(tenantId, jobId, attempts, describe(e));
     }
+  }
+
+  // ---------- Subprocesso ----------
+  /** Primeira passagem: abre o caso do outro processo e espera. Segunda, com o resultado: traz os campos e segue. */
+  private async call(tx: Tx, inst: Instance, flow: Flow, job: Job) {
+    const { tenantId } = inst;
+    const c = (await this.model(tx, inst.versionId)).nodes[job.nodeId]!.config as unknown as CallConfig;
+    const vars = (inst.state as InstanceState).variables;
+    if (job.output?.cancelled) throw new ActionError("subprocess_cancelled");
+    if (job.output) {
+      const [child] = await tx.select({ state: flowInstances.state }).from(flowInstances).where(eq(flowInstances.id, job.output.instanceId as string)).limit(1);
+      const theirs = ((child?.state as InstanceState | undefined)?.variables.data ?? {}) as Record<string, unknown>;
+      const back = (c.form ?? []).filter((f) => Object.hasOwn(theirs, f.key)); // etapa por onde o caso não passou não traz nada
+      const data = await this.carry(tx, tenantId, back.map((f) => [f, theirs[f.key]]), inst.id);
+      return this.complete(tx, inst, flow, job, job.output, undefined, back.length ? { raw: data, data: mergeForm(vars, back, data) } : undefined);
+    }
+    if (inst.depth + 1 >= MAX_DEPTH) throw new ActionError("chain_limit"); // processo que chama a si mesmo, direto ou por outro
+    const [f] = await tx.select().from(flows).where(eq(flows.id, c.flowId)).limit(1);
+    if (!f || f.status !== "active" || f.kind !== "process" || f.formId) throw new ActionError("subprocess_unavailable");
+    const model = await this.model(tx, f.activeVersionId!);
+    const start = model.nodes[model.startId]!;
+    const form = formOf(start);
+    const mine = (vars.data ?? {}) as Record<string, unknown>;
+    const given = form.flatMap((x): [FormField, unknown][] => { const from = c.map[x.key]; return x.type !== "info" && from && Object.hasOwn(mine, from) ? [[x, mine[from]]] : []; });
+    // O formulário dele pode ter mudado depois que este desenho foi publicado.
+    if (validateForm(form, Object.fromEntries(given.map(([x, v]) => [x.key, v]))).errors.length) throw new ActionError("subprocess_data");
+    const id = await this.startChild(tx, inst, job, f, start.config, form, given);
+    await this.audit.record(tx, { tenantId, actorType: "system", action: "flow.subprocess_started", targetType: "flow", targetId: f.id, metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, nodeId: job.nodeId, childId: id } });
+  }
+
+  private async startChild(tx: Tx, inst: Instance, job: Job, f: Flow & { activeVersionId: string | null }, start: Record<string, unknown> | undefined, form: FormField[], given: [FormField, unknown][]) {
+    const vars = (inst.state as InstanceState).variables;
+    const empty = Object.fromEntries(form.filter((x) => x.type !== "info").map((x) => [x.key, x.type === "boolean" ? false : ["multiselect", "file", "table"].includes(x.type) ? [] : null]));
+    const data = await this.carry(tx, inst.tenantId, given, null);
+    const first: Variables = { event: { type: "form.submitted", origin: "team" }, starter: vars.starter, parent: vars.case, ...mergeForm({}, form, { ...empty, ...data }) };
+    const title = render(String(start?.title ?? ""), first).trim().slice(0, 300) || inst.title || f.name;
+    // Espera antes de iniciar: um processo sem nenhuma espera termina dentro do próprio início.
+    await tx.update(flowJobs).set({ status: "waiting", runAfter: null }).where(eq(flowJobs.id, job.id));
+    // Cliente não é da equipe: o subprocesso guarda o nome dele, mas não é um pedido dele.
+    const id = (await this.start(tx, inst.tenantId, f, f.activeVersionId!, { title, triggerType: "form.submitted", depth: inst.depth + 1, startedBy: inst.origin === "team" ? inst.startedBy ?? undefined : undefined,
+      parent: { jobId: job.id, name: inst.requesterName, email: inst.requesterEmail, company: inst.requesterCompany }, vars: first }))!;
+    const files = given.flatMap(([x]) => (x.type === "file" ? (data[x.key] as { id: string }[]).map((y) => y.id) : []));
+    if (files.length) await tx.update(flowFiles).set({ instanceId: id }).where(inArray(flowFiles.id, files));
+    return id;
+  }
+
+  /** Valores que passam de um caso para outro. Arquivo vai como cópia: cada caso controla quem vê o seu. */
+  private async carry(tx: Tx, tenantId: string, values: [FormField, unknown][], instanceId: string | null) {
+    const out: Record<string, unknown> = {};
+    for (const [f, v] of values) {
+      if (f.type !== "file") { out[f.key] = v; continue; }
+      const ids = ((v ?? []) as { id: string }[]).map((x) => x.id);
+      const rows = ids.length ? await tx.select().from(flowFiles).where(inArray(flowFiles.id, ids)) : [];
+      const copies: { id: string; name: string; size: number }[] = [];
+      for (const x of rows) {
+        const id = randomUUID();
+        const storageKey = `${tenantId}/flow/${id}`;
+        await this.files.put(storageKey, await this.files.get(x.storageKey));
+        await tx.insert(flowFiles).values({ id, tenantId, instanceId, fileName: x.fileName, contentType: x.contentType, sizeBytes: x.sizeBytes, storageKey, sha256: x.sha256, uploadedBy: x.uploadedBy });
+        copies.push({ id, name: x.fileName, size: x.sizeBytes });
+      }
+      out[f.key] = copies;
+    }
+    return out;
   }
 
   private finish(tenantId: string, jobId: string, output: Record<string, unknown>) {

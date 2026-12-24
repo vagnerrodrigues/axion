@@ -2576,7 +2576,8 @@
       "cases": "Recent cases",
       "insights": "Times and bottlenecks",
       "managedByForm": "This process is kept by a form with approval and changes along with it.",
-      "openForm": "Open the form"
+      "openForm": "Open the form",
+      "usedBy": "Also started by:"
     },
     "runs": {
       "flow": "Automation",
@@ -2615,7 +2616,8 @@
         "timer": "Timed wait",
         "task": "Task for a person",
         "message": "Waiting for a ticket event",
-        "approval": "AI proposal to approve"
+        "approval": "AI proposal to approve",
+        "call": "Another process in progress"
       },
       "node": {
         "startEvent": "Start",
@@ -2625,7 +2627,8 @@
         "exclusiveGateway": "Decision",
         "parallelGateway": "Parallel paths",
         "timerEvent": "Wait",
-        "messageEvent": "Event wait"
+        "messageEvent": "Event wait",
+        "callActivity": "Another process"
       },
       "event": {
         "entered": "started",
@@ -2658,7 +2661,9 @@
         "recordCreated": "record #{n} created",
         "recordUpdated": "record #{n} updated",
         "toldRequester": "Shown to the requester",
-        "byRequester": "by the requester"
+        "byRequester": "by the requester",
+        "childEnded": "Case #{n} finished",
+        "childEndedAs": "Case #{n} ended as \"{name}\""
       },
       "process": "Process",
       "data": "Case data",
@@ -2687,7 +2692,15 @@
       },
       "newTrack": "Create a new tracking link",
       "newTrackConfirm": "The link the person has today will stop working. Create another?",
-      "newTrackReady": "New tracking address. Copy it now and send it to the person: it is not shown again."
+      "newTrackReady": "New tracking address. Copy it now and send it to the person: it is not shown again.",
+      "inCase": "case #{n}",
+      "parent": "Part of",
+      "children": "Cases started by this one",
+      "openCase": "Open {name}",
+      "trail": {
+        "done": "Where the case has been",
+        "now": "Where it is waiting now"
+      }
     },
     "tasks": {
       "scope": "Which tasks",
@@ -2815,7 +2828,7 @@
       "trigger_required": "Choose what starts the flow.",
       "unknown_trigger": "Unknown trigger ({detail}).",
       "action_required": "Choose what this action does.",
-      "unknown_reference": "Points to a record that no longer exists or is disabled.",
+      "unknown_reference": "Points to a record or process that no longer exists or is disabled.",
       "other": "Problem in the diagram ({detail}).",
       "ticket_required": "This step needs a ticket. Put \"Open ticket\" before it, or link the start to an existing ticket.",
       "wrong_trigger": "A process starts from a form and an automation from an event. Change the start.",
@@ -2831,7 +2844,12 @@
       "unknown_approver": "The approver left the team or no longer exists. Choose someone else.",
       "record_field_missing": "The registry requires \"{detail}\", and no step fills in that field.",
       "record_field_type": "The field \"{detail}\" has another type in the registry.",
-      "external_field": "The field \"{detail}\" shows internal data (people, companies or registries), and customers fill in this process. Use another field type."
+      "external_field": "The field \"{detail}\" shows internal data (people, companies or registries), and customers fill in this process. Use another field type.",
+      "self_call": "A process cannot start itself.",
+      "process_only": "Only processes can start another process.",
+      "call_field_required": "The other process requires \"{detail}\" to start. Choose where that value comes from.",
+      "call_field_type": "The value linked to \"{detail}\" is of a type the other process does not accept.",
+      "call_return_missing": "The other process no longer has \"{detail}\" to bring back. Clear it or choose another field."
     },
     "failures": {
       "http": "The destination system refused the delivery (HTTP {detail}).",
@@ -2857,7 +2875,11 @@
       "ticket_required": "The step needs a ticket and the flow does not have one yet.",
       "empty_subject": "The ticket subject came out empty with the data received.",
       "form_missing": "The registry no longer exists or is archived.",
-      "duplicate_record": "A record with the same value already exists in the field that cannot repeat."
+      "duplicate_record": "A record with the same value already exists in the field that cannot repeat.",
+      "subprocess_cancelled": "The case started by this step was cancelled. Retrying opens another one.",
+      "subprocess_unavailable": "The process this step starts is paused or no longer exists.",
+      "subprocess_data": "The other process rejected the data sent ({detail}).",
+      "chain_limit": "Too many processes calling each other in a row. Check whether two of them call each other."
     },
     "errors": {
       "generic": "That didn't work. Try again.",
@@ -2899,7 +2921,8 @@
       "not_your_record": "Only its creator, coordinators or managers can change this record.",
       "link_off": "Turn on the public link before changing the address.",
       "flow_not_published": "Publish the process first.",
-      "daily_limit": "Too many uploads today. Try tomorrow."
+      "daily_limit": "Too many uploads today. Try tomorrow.",
+      "flow_in_use": "Other processes start this one. Remove it from them before archiving."
     },
     "editor": {
       "title": "Flow editor",
@@ -3026,6 +3049,10 @@
         "record": {
           "name": "Save to registry",
           "hint": "Creates or updates a record with the case data."
+        },
+        "call": {
+          "name": "Start process",
+          "hint": "Opens a case of another process and waits for it to finish."
         }
       },
       "kinds": {
@@ -3040,7 +3067,8 @@
         "flow": "Path",
         "other": "Unsupported item",
         "lane": "Lane",
-        "pool": "Process"
+        "pool": "Process",
+        "call": "Start process"
       },
       "kindHints": {
         "start": "When the flow runs, and for which tickets.",
@@ -3055,7 +3083,8 @@
         "other": "AXION cannot run this item. Replace it with one from the sidebar.",
         "processStart": "Whoever starts it fills in this form, and the case begins.",
         "lane": "Who is responsible for the steps drawn here.",
-        "pool": "The frame around the lanes. Drag its edge to make it bigger."
+        "pool": "The frame around the lanes. Drag its edge to make it bigger.",
+        "call": "Opens a case of another process, waits for it to finish and brings back the result."
       },
       "start": {
         "when": "Starts when",
@@ -3248,7 +3277,8 @@
           "lte": "at most"
         },
         "nothing": "Nothing to compare yet. Create a form or decision options in the previous steps.",
-        "tableTotal": "{table}: total {column}"
+        "tableTotal": "{table}: total {column}",
+        "ended": "How \"{name}\" ended"
       },
       "received": "Received data",
       "receivedField": "field",
@@ -3271,6 +3301,23 @@
         "ownerHint": "Gets every step in the lane that has no owner of its own.",
         "ownTasks": "{n, plural, one {# step has its} other {# steps have their}} own owner: {names}.",
         "useForAll": "Use the lane owner"
+      },
+      "call": {
+        "which": "Which process",
+        "whichHint": "It always uses the version published when the step starts.",
+        "none": "No other published process. Publish one to use it here.",
+        "gone": "This process is paused, archived or unpublished. Choose another or resume it.",
+        "open": "Open the process in another tab",
+        "send": "What to send",
+        "sendHint": "Each field on its start form receives a value from this process.",
+        "sendNothing": "It starts without asking for any data.",
+        "match": "{n, plural, one {Match # identical field} other {Match # identical fields}}",
+        "leaveEmpty": "Leave empty",
+        "noField": "No field in this process fits here.",
+        "bring": "What to bring back",
+        "bringHint": "The selected fields become available in this process when the other one finishes.",
+        "bringNothing": "It does not collect any data to bring back.",
+        "endsHint": "It can end in more than one way: {list}. To follow different paths, add a Decision after this step."
       }
     },
     "screens": {

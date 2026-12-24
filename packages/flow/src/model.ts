@@ -4,6 +4,8 @@ export type NodeType =
   | "endEvent"
   | "userTask"
   | "serviceTask"
+  /** Inicia outro processo e espera ele terminar. */
+  | "callActivity"
   | "exclusiveGateway"
   | "parallelGateway"
   | "timerEvent"
@@ -69,7 +71,7 @@ export interface InstanceState {
   /** Fluxos que já chegaram em cada join paralelo. */
   joins: Record<string, string[]>;
   /** Histórico de nós visitados, para auditoria. */
-  history: { nodeId: string; at: string }[];
+  history: { nodeId: string; at: string; via?: string }[];
   seq: number;
 }
 
@@ -77,6 +79,7 @@ export interface InstanceState {
 export type Effect =
   | { kind: "userTask"; tokenId: string; nodeId: string; name?: string; assignee?: string }
   | { kind: "serviceTask"; tokenId: string; nodeId: string; name?: string; taskType: string }
+  | { kind: "call"; tokenId: string; nodeId: string; name?: string }
   | { kind: "timer"; tokenId: string; nodeId: string; dueAt: string }
   | { kind: "awaitMessage"; tokenId: string; nodeId: string; messageName: string; timeoutAt?: string }
   | { kind: "completed" };

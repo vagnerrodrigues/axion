@@ -25,15 +25,24 @@ export interface FlowRow {
 export interface FlowVersion { id: string; version: number; publishedAt: string; publishedBy: string | null }
 export interface Flow extends Omit<FlowRow, "running" | "failed" | "completed" | "lastRunAt"> {
   draftXml: string; hasUnpublishedChanges: boolean; versions: FlowVersion[]; issues: FlowIssue[];
+  /** Processos que iniciam este por uma etapa. */
+  usedBy: { id: string; name: string }[];
 }
+/** O que um processo pede para começar, os dados que junta e como pode terminar. */
+export interface Contract { id: string; name: string; start: FormField[]; fields: FormField[]; ends: { id: string; name: string | null }[] }
 export interface FlowTemplate { key: string; name: string; description: string }
+
+/** Caminho do caso no desenho: setas já percorridas, as que levam aonde ele está, etapas visitadas e as que esperam. */
+export interface Trail { done: string[]; now: string[]; nodes: string[]; at: string[] }
 
 /** De onde veio o pedido: a equipe, o portal do cliente ou um link público. */
 export type Origin = "team" | "portal" | "link";
 export interface FlowAccess { portal: boolean; link: boolean; linkKey: string | null; showSteps: boolean; message: string | null; active: boolean; issues: FlowIssue[] }
-export type WaitKind = "action" | "timer" | "task" | "message" | "approval";
+export type WaitKind = "action" | "timer" | "task" | "message" | "approval" | "call";
 /** Onde o caso está: etapa, com quem, desde quando e até quando. */
-export interface Waiting { name: string | null; kind: WaitKind; nodeId: string; since: string; dueAt: string | null; owner: string | null; role: Role | null; external: boolean }
+export interface Waiting { name: string | null; kind: WaitKind; nodeId: string; since: string; dueAt: string | null; owner: string | null; role: Role | null; external: boolean; /** Número do caso aberto por esta etapa. */ child: number | null }
+/** Caso ligado a outro: o que ele iniciou ou o que iniciou ele. */
+export interface CaseLink { id: string; number: number | null; title: string | null; flowName: string; status: RunStatus; startedAt: string; finishedAt: string | null }
 export interface RunRow {
   id: string; kind: FlowKind; number: number | null; title: string | null; startedBy: string | null; origin: Origin; requesterCompany: string | null; flowId: string; flowName: string; version: number; status: RunStatus; triggerType: string;
   ticketId: string | null; ticketNumber: number | null; ticketSubject: string | null; error: string | null; startedAt: string; finishedAt: string | null;
@@ -55,7 +64,7 @@ export interface FormError { field: string; code: "required" | "invalid" | "min"
 /** Registro que o caso criou ou propõe mudar; `changes` enquanto a mudança espera. */
 export type Changes = Record<string, [unknown, unknown]>;
 export interface CaseRecord { id: string; formId: string; number: number; title: string; change: boolean; changes: Changes | null }
-export interface Run extends Omit<RunRow, "waitingOn">, Collected { requesterEmail: string | null; record: CaseRecord | null; xml: string; steps: RunStep[]; jobs: RunJob[] }
+export interface Run extends Omit<RunRow, "waitingOn">, Collected { requesterEmail: string | null; record: CaseRecord | null; xml: string; trail: Trail; steps: RunStep[]; jobs: RunJob[]; parent: CaseLink | null; children: (CaseLink & { jobId: string })[] }
 export interface Runs { items: RunRow[]; nextBefore: string | null }
 
 export interface FlowTask {
@@ -67,7 +76,7 @@ export interface FlowTask {
 }
 /** Arquivo de um campo, já enviado. */
 export interface CaseFile { id: string; name: string; size: number }
-export interface TaskDetail extends FlowTask, Collected { record: CaseRecord | null; form: FormField[]; startedAt: string; startedBy: string | null; notes: { id: string; task: string | null; answer: string | null; comment: string; by: string | null; at: string }[] }
+export interface TaskDetail extends FlowTask, Collected { record: CaseRecord | null; xml: string; trail: Trail; form: FormField[]; startedAt: string; startedBy: string | null; notes: { id: string; task: string | null; answer: string | null; comment: string; by: string | null; at: string }[] }
 
 /** Tempos em segundos corridos; `share` é a parte do tempo total do processo gasta na etapa. */
 export interface StepStat { nodeId: string; name: string | null; kind: WaitKind; open: number; late: number; oldest: string | null; done: number; doneLate: number; avg: number | null; p90: number | null; share: number }

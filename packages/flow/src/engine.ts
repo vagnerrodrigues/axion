@@ -32,7 +32,7 @@ function enter(ctx: Ctx, nodeId: string, viaFlow: string | null): void {
   if (++ctx.steps > MAX_STEPS) throw new FlowEngineError("limite de passos excedido: laço sem ponto de espera?");
   const node = ctx.model.nodes[nodeId];
   if (!node) throw new FlowEngineError(`nó inexistente: ${nodeId}`);
-  ctx.state.history.push({ nodeId, at: ctx.now.toISOString() });
+  ctx.state.history.push({ nodeId, at: ctx.now.toISOString(), ...(viaFlow ? { via: viaFlow } : {}) });
 
   switch (node.type) {
     case "startEvent":
@@ -41,6 +41,7 @@ function enter(ctx: Ctx, nodeId: string, viaFlow: string | null): void {
       return;
     case "userTask":
     case "serviceTask":
+    case "callActivity":
     case "timerEvent":
     case "messageEvent":
       return wait(ctx, node);
@@ -76,6 +77,7 @@ function wait(ctx: Ctx, node: FlowNode): void {
   const base = { tokenId: token.id, nodeId: node.id };
   if (node.type === "userTask") ctx.effects.push({ kind: "userTask", ...base, name: node.name, assignee: node.assignee });
   else if (node.type === "serviceTask") ctx.effects.push({ kind: "serviceTask", ...base, name: node.name, taskType: node.taskType ?? "noop" });
+  else if (node.type === "callActivity") ctx.effects.push({ kind: "call", ...base, name: node.name });
   else if (node.type === "timerEvent") {
     const dueAt = new Date(ctx.now.getTime() + parseDuration(node.timerDuration!)).toISOString();
     ctx.effects.push({ kind: "timer", ...base, dueAt });
