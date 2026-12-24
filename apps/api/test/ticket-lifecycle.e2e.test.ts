@@ -51,6 +51,7 @@ describe("Atendimento de ponta a ponta", () => {
   const files: Record<string, string> = {};
   const get = async (who: Auth, url: string) => (await request(http).get(url).set(who).expect(200)).body;
   const status = async (s: string, ticket = id) => {
+    await request(http).post(`/v1/tickets/${ticket}/assume`).set(tech); // sem responsável a equipe não mexe (ADR-032)
     const cur = await get(A.auth, `/v1/tickets/${ticket}`);
     return (await request(http).patch(`/v1/tickets/${ticket}`).set(tech).send({ version: cur.version, status: s }).expect(200)).body;
   };

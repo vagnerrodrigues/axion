@@ -1017,6 +1017,17 @@
         "legend": "Destacado: el tiempo en horario de atención.",
         "legendPlain": "Tiempo corrido: no hay horario de atención registrado.",
         "error": "No se pudieron cargar los tiempos."
+      },
+      "owner": {
+        "question": "¿Usted será el responsable de este ticket?",
+        "body": "Aún no tiene responsable. Para responder, registrar horas o cambiar el ticket, alguien del equipo debe asumirlo.",
+        "yes": "Sí, asumir",
+        "no": "No",
+        "readOnly": "Solo lectura: este ticket no tiene responsable.",
+        "take": "Asumir para interactuar",
+        "done": "Ahora usted es el responsable de este ticket.",
+        "taken": "{name} asumió este ticket antes. Usted puede interactuar normalmente.",
+        "error": "No se pudo asumir el ticket. Intente de nuevo."
       }
     }
   },
@@ -2229,7 +2240,8 @@
       },
       "openedThanks": "¡Gracias! El equipo ya lo recibió y responderá en el propio ticket.",
       "follow": "Seguir el ticket",
-      "another": "Abrir otro ticket"
+      "another": "Abrir otro ticket",
+      "assigneeRequired": "El ticket no tiene responsable. Asúmalo o asígnelo antes de cambiarlo."
     },
     "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
     "emptyTitlePortal": "¿Cómo puedo ayudar?",

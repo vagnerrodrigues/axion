@@ -26,6 +26,7 @@ export class TicketsController {
   @ApiScope("tickets:read", "Time spent in each status") @Get(":id/status-time") timeInStatus(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.statusTime.ofTicket(c, id); }
   @ApiScope("tickets:read", "Get a ticket with messages and time entries") @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.get(c, id); }
   @ApiScope("tickets:write", "Change a ticket (version is required, 409 if it is stale)") @Patch(":id") update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateTicketSchema)) b: UpdateTicket) { return this.svc.update(c, id, b); }
+  @ApiScope("tickets:write", "Become the assignee of an unassigned ticket (409 already_assigned if someone else has it)") @Post(":id/assume") @HttpCode(200) assume(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.assume(c, id); }
   @ApiScope("tickets:write", "Reply or add an internal note") @Post(":id/messages") message(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(createMessageSchema)) b: CreateMessage) { return this.svc.addMessage(c, id, b); }
   @ApiScope("tickets:write", "Log time") @Post(":id/time-entries") time(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(createTimeEntrySchema)) b: CreateTimeEntry) { return this.svc.addTime(c, id, b); }
   @Patch(":id/time-entries/:entryId")

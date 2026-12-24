@@ -64,6 +64,7 @@ describe("Empresas > Pessoas", () => {
     await request(http).patch(`/v1/contacts/${ana}`).set(A).send({ clientOrgId: randomUUID() }).expect(400);
     const r = await request(http).patch(`/v1/contacts/${ana}`).set(A).send({ clientOrgId: beta, phone: "+55 11 99999-0000" }).expect(200);
     expect(r.body.clientOrgId).toBe(beta);
+    await request(http).post(`/v1/tickets/${ticketId}/assume`).set(A).expect(200);
     const old = await request(http).get(`/v1/tickets/${ticketId}`).set(A).expect(200);
     expect(old.body.clientOrgId).toBe(acme);
     // trocar a pessoa do chamado leva a empresa junto

@@ -28,9 +28,11 @@ describe("Cockpit", () => {
     await request(http).post("/v1/clients").set(A.auth).send({ name: "Cliente Dois" }).expect(201);
     const t1 = await request(http).post("/v1/tickets").set(A.auth).send({ subject: "Um", clientOrgId: c.body.id, priority: "critical" }).expect(201);
     const t2 = await request(http).post("/v1/tickets").set(A.auth).send({ subject: "Dois", priority: "low" }).expect(201);
+    for (const t of [t1, t2]) await request(http).post(`/v1/tickets/${t.body.id}/assume`).set(A.auth).expect(200);
     await request(http).post(`/v1/tickets/${t1.body.id}/time-entries`).set(A.auth).send({ minutes: 90 }).expect(201);
     await request(http).post(`/v1/tickets/${t1.body.id}/time-entries`).set(A.auth).send({ minutes: 30, billable: false }).expect(201);
-    await request(http).patch(`/v1/tickets/${t2.body.id}`).set(A.auth).send({ version: t2.body.version, status: "resolved" }).expect(200);
+    await request(http).patch(`/v1/tickets/${t2.body.id}`).set(A.auth).send({ version: t2.body.version + 1, status: "resolved" }).expect(200);
+    await request(http).patch(`/v1/tickets/${t1.body.id}`).set(A.auth).send({ version: t1.body.version + 1, assigneeId: null }).expect(200);
 
     const r = await request(http).get("/v1/insights/cockpit").set(A.auth).expect(200);
     expect(r.body.tickets).toMatchObject({ open: 1, openedToday: 2, closedToday: 1, unassigned: 1, total: 2 });

@@ -46,7 +46,9 @@ const oneAction = (trigger: BuildNode["trigger"], config: object, action: BuildN
   { id: "A", kind: "action", at: [1, 0], action, config: ac as Record<string, unknown>, name: "Ação" }, { id: "E", kind: "end", at: [2, 0] },
 ], [{ from: "S", to: "A" }, { from: "A", to: "E" }], name);
 const open = async (o: { auth: Auth }, body: object = {}) => (await post(o.auth, "tickets", { subject: "Chamado", ...body }).expect(201)).body as { id: string; number: number; version: number };
-const patch = async (o: { auth: Auth }, id: string, body: object) => {
+/** Sem responsável a equipe não mexe no chamado (ADR-032). Direto no banco, para a atribuição não virar mais um evento do fluxo. */
+const patch = async (o: Org, id: string, body: object) => {
+  await owner`UPDATE tickets SET assignee_id = (SELECT identity_id FROM memberships WHERE tenant_id = ${o.tenantId} AND role = 'admin') WHERE id = ${id} AND assignee_id IS NULL`;
   const { version } = await get(o.auth, `tickets/${id}`);
   return request(server).patch(`/v1/tickets/${id}`).set(o.auth).send({ version, ...body }).expect(200);
 };

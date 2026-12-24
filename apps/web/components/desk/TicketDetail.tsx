@@ -13,7 +13,7 @@ import { api, ApiError, PRIORITIES, type Contact, type Contract, type Person, ty
 import { AiPanel } from "./AiPanel";
 import { TicketFlows } from "@/components/flow/TicketFlows";
 import { useMe } from "./AppShell";
-import { formatLeft, Menu, PRIORITY_DOT, PRIORITY_PILL, secondaryBtn, statusTone, Toasts, useToasts } from "./ticket/parts";
+import { formatLeft, Menu, PRIORITY_DOT, PRIORITY_PILL, primaryBtn, secondaryBtn, statusTone, Toasts, useToasts } from "./ticket/parts";
 import { Composer, type ComposerHandle } from "./ticket/Composer";
 import { Conversation } from "./ticket/Conversation";
 import { ItsmPanels } from "./ticket/ItsmPanels";
@@ -49,6 +49,8 @@ export function TicketDetail({ id }: { id: string }) {
   const [drawer, setDrawer] = useState(false);
   const { toasts, push } = useToasts();
   const composer = useRef<ComposerHandle>(null);
+  /** Pergunta aberta: resolve com sim ou não. */
+  const [asking, setAsking] = useState<((yes: boolean) => void) | null>(null);
   const contactFor = useRef<string | null>(null);
 
   const togglePanel = () => {
@@ -87,17 +89,36 @@ export function TicketDetail({ id }: { id: string }) {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); removeEventListener(DATA_CHANGED, tick); };
   }, [id, apply]);
 
+  /** Sem responsável, pergunta se a pessoa assume. Devolve o chamado pronto para interagir, ou null se ela não quis. */
+  const ensureOwner = useCallback(async (): Promise<T | null> => {
+    if (!ticket || ticket.assigneeId) return ticket;
+    const yes = await new Promise<boolean>((resolve) => setAsking(() => resolve));
+    setAsking(null);
+    if (!yes) return null;
+    try {
+      await api.post(`tickets/${id}/assume`, {});
+      push("success", t("owner.done"));
+    } catch (e) {
+      if (!(e instanceof ApiError && e.code === "already_assigned")) { push("error", t("owner.error")); return null; }
+      push("success", t("owner.taken", { name: (e.body as { assigneeName: string | null }).assigneeName ?? "—" }));
+    }
+    try { const fresh = await api.get<T>(`tickets/${id}`); apply(fresh); return fresh; }
+    catch { return null; }
+  }, [ticket, id, push, t, apply]);
+
   /** Alteração com trava otimista; em conflito recarrega e avisa. */
   const patch = useCallback(async (change: Record<string, unknown>, key: string) => {
-    if (!ticket) return;
+    // Encaminhar para alguém ou para uma equipe não exige responsável antes.
+    const cur = Object.keys(change).every((k) => k === "assigneeId" || k === "teamId") ? ticket : await ensureOwner();
+    if (!cur) return;
     try {
-      await api.patch(`tickets/${id}`, { version: ticket.version, ...change });
+      await api.patch(`tickets/${id}`, { version: cur.version, ...change });
       push("success", t(`saved.${key as "status"}`));
     } catch (e) {
       push("error", e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : e instanceof ApiError && e.code === "approval_pending" ? t("approvalPending") : e instanceof ApiError && e.code === "ticket_closed" ? t("ticketClosed") : t("saveError"));
     }
     await load();
-  }, [ticket, id, push, t, load]);
+  }, [ticket, id, push, t, load, ensureOwner]);
 
   if (error) return (
     <main className="mx-auto max-w-3xl px-4 py-16 text-center">
@@ -108,6 +129,7 @@ export function TicketDetail({ id }: { id: string }) {
   if (!ticket) return <LoadingState />;
 
   const canManage = MANAGERS.includes(me.role ?? "");
+  const locked = readOnly || !ticket.assigneeId;
   const files = ticket.messages.reduce((n, m) => n + (m.attachments?.length ?? 0), 0);
   const tabs: { v: Tab; icon: typeof Timer; count?: number }[] = [
     { v: "chat", icon: MessagesSquare, count: ticket.messages.length + (ticket.description ? 1 : 0) },
@@ -123,7 +145,7 @@ export function TicketDetail({ id }: { id: string }) {
       <StatusTimePanel ticketId={id} refreshKey={ticket.version} />
       <TicketFlows ticketId={id} onChanged={load} notify={push} />
       <AiPanel ticketId={id} readOnly={readOnly} current={{ priority: ticket.priority, type: ticket.type }} onApplied={load}
-        onUseDraft={(text) => { setTab("chat"); setDrawer(false); composer.current?.applyDraft(text); push("success", t("draftApplied")); }} />
+        onUseDraft={(text) => { setTab("chat"); setDrawer(false); void ensureOwner().then((ok) => { if (ok) setTimeout(() => { composer.current?.applyDraft(text); push("success", t("draftApplied")); }, 50); }); }} />
       <ItsmPanels ticket={ticket} onDone={load} />
       <RelationPanel ticket={ticket} contacts={contacts} contracts={contracts} usage={usage} readOnly={readOnly} onPatch={patch} />
       <AssigneePanel ticket={ticket} people={people} teams={teams} meId={me.identity.id} readOnly={readOnly} onPatch={patch} />
@@ -136,7 +158,7 @@ export function TicketDetail({ id }: { id: string }) {
     <main className="flex h-[calc(100dvh-3.5rem)] min-h-[560px] flex-col md:h-dvh">
       <Header ticket={ticket} people={people} teams={teams} meId={me.identity.id} readOnly={readOnly} panelOpen={panel}
         onPatch={patch} onReload={load} notify={push} onTogglePanel={togglePanel}
-        onNote={() => { setTab("chat"); composer.current?.focusNote(); }} />
+        onNote={() => { setTab("chat"); void ensureOwner().then((ok) => { if (ok) setTimeout(() => composer.current?.focusNote(), 50); }); }} />
       <Summary ticket={ticket} />
 
       <div className="flex min-h-0 flex-1">
@@ -154,8 +176,8 @@ export function TicketDetail({ id }: { id: string }) {
 
           {/* A conversa e o editor ficam montados para não perder o rascunho ao trocar de aba. */}
           <div className={tab === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-            <Conversation ticket={ticket} meId={me.identity.id} canManage={canManage} readOnly={readOnly} notify={push} onChanged={load} />
-            <Composer ref={composer} ticketId={id} status={ticket.status} people={people} readOnly={readOnly} notify={push}
+            <Conversation ticket={ticket} meId={me.identity.id} canManage={canManage} readOnly={locked} notify={push} onChanged={load} />
+            {!readOnly && !ticket.assigneeId ? <TakeBar onTake={() => { void ensureOwner(); }} /> : <Composer ref={composer} ticketId={id} status={ticket.status} people={people} readOnly={readOnly} notify={push}
               onDone={async (then) => {
                 if (then === "keep") return load();
                 // versão nova: a primeira resposta pública pode ter mudado o chamado
@@ -163,11 +185,11 @@ export function TicketDetail({ id }: { id: string }) {
                 try { await api.patch(`tickets/${id}`, { version: fresh.version, status: then }); push("success", t("saved.status")); }
                 catch { push("error", t("saveError")); }
                 await load();
-              }} />
+              }} />}
           </div>
           {tab !== "chat" && (
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 [scrollbar-width:thin] sm:px-5 xl:px-8">
-              {tab === "activity" && <ActivityTab ticket={ticket} meId={me.identity.id} canManage={canManage} readOnly={readOnly} notify={push} onChanged={load} />}
+              {tab === "activity" && <ActivityTab ticket={ticket} meId={me.identity.id} canManage={canManage} readOnly={locked} notify={push} onChanged={load} />}
               {tab === "files" && <FilesTab ticket={ticket} meId={me.identity.id} />}
               {tab === "history" && <HistoryTab ticketId={id} refreshKey={`${ticket.version}-${ticket.messages.length}-${ticket.timeEntries.length}`} />}
             </div>
@@ -194,6 +216,7 @@ export function TicketDetail({ id }: { id: string }) {
           </aside>
         </div>
       )}
+      {asking && <OwnerDialog onAnswer={asking} />}
       <Toasts toasts={toasts} />
     </main>
   );
@@ -218,6 +241,36 @@ function useSla(ticket: T): SlaState {
   if (ticket.slaPausedAt) return { key: "paused", tone: "text-ax-info", pct, bar: "bg-ax-info", left };
   if (pct > 75 || left < 3_600_000) return { key: "risk", tone: "text-ax-warning", pct, bar: "bg-ax-warning", left };
   return { key: "ok", tone: "text-ax-success", pct, bar: "bg-ax-accent", left };
+}
+
+/** No lugar da caixa de resposta enquanto ninguém assume. */
+function TakeBar({ onTake }: { onTake: () => void }) {
+  const t = useTranslations("desk.workspace.owner");
+  return (
+    <div className="flex-none border-t border-ax-border bg-ax-surface/95 px-3 py-4 sm:px-5 xl:px-8">
+      <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-3">
+        <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ax-muted"><Lock aria-hidden className="size-4 flex-none" />{t("readOnly")}</p>
+        <button type="button" className={primaryBtn} onClick={onTake}><UserCheck aria-hidden className="size-4" />{t("take")}</button>
+      </div>
+    </div>
+  );
+}
+
+function OwnerDialog({ onAnswer }: { onAnswer: (yes: boolean) => void }) {
+  const t = useTranslations("desk.workspace.owner");
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} aria-labelledby="owner-question" onCancel={(e) => { e.preventDefault(); onAnswer(false); }}
+      className="m-auto w-[min(92vw,460px)] rounded-ax-xl border border-ax-border bg-ax-surface p-6 text-ax-text shadow-ax-pop backdrop:bg-black/60">
+      <h2 id="owner-question" className="text-lg font-semibold">{t("question")}</h2>
+      <p className="mt-2 text-sm text-ax-muted">{t("body")}</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className={secondaryBtn} onClick={() => onAnswer(false)}>{t("no")}</button>
+        <button type="button" autoFocus className={primaryBtn} onClick={() => onAnswer(true)}>{t("yes")}</button>
+      </div>
+    </dialog>
+  );
 }
 
 function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onReload, notify, onTogglePanel, onNote }: {

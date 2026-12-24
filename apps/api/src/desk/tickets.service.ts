@@ -267,8 +267,37 @@ export class TicketsService {
     });
   }
 
+  /**
+   * Para interagir, o chamado precisa ter responsável (ADR-032); não precisa ser quem está interagindo.
+   * Vale para gente da equipe: fluxo, IA e aprovação não passam por aqui.
+   */
+  async requireOwner(tx: Tx, id: string) {
+    const [t] = await tx.select({ assigneeId: tickets.assigneeId }).from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
+    if (!t) throw notFound("ticket");
+    if (!t.assigneeId) throw new ConflictException({ code: "assignee_required" });
+  }
+
+  /** "Você se torna o responsável?": sim. Se duas pessoas aceitam juntas, fica com a primeira e a outra é avisada. */
+  assume(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const [t] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
+      if (!t) throw notFound("ticket");
+      if (t.assigneeId && t.assigneeId !== ctx.identityId) {
+        const [who] = await tx.select({ name: identities.name }).from(identities).where(eq(identities.id, t.assigneeId)).limit(1);
+        throw new ConflictException({ code: "already_assigned", assigneeId: t.assigneeId, assigneeName: who?.name ?? null });
+      }
+      if (!t.assigneeId) await this.updateInTx(tx, ctx, id, { version: t.version, assigneeId: ctx.identityId }, { assumed: true });
+      return { id, assigneeId: ctx.identityId };
+    });
+  }
+
   update(ctx: TenantCtx, id: string, input: UpdateTicket) {
-    return this.tx(ctx, (tx) => this.updateInTx(tx, ctx, id, input));
+    return this.tx(ctx, async (tx) => {
+      // Encaminhar (pessoa ou fila) é o que dá dono ao chamado: não exige um antes.
+      const { version: _v, assigneeId, teamId: _t, ...rest } = input;
+      if (!assigneeId && Object.keys(rest).length) await this.requireOwner(tx, id);
+      return this.updateInTx(tx, ctx, id, input);
+    });
   }
 
   /** Mesma regra de update, dentro de uma transação já aberta (ex.: aprovar sugestão da IA). */
@@ -314,7 +343,7 @@ export class TicketsService {
   }
 
   addMessage(ctx: TenantCtx, ticketId: string, input: CreateMessage) {
-    return this.tx(ctx, (tx) => this.addMessageInTx(tx, ctx, ticketId, input));
+    return this.tx(ctx, async (tx) => { await this.requireOwner(tx, ticketId); return this.addMessageInTx(tx, ctx, ticketId, input); });
   }
 
   async addMessageInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateMessage, meta?: Record<string, unknown>) {
@@ -343,7 +372,7 @@ export class TicketsService {
   }
 
   addTime(ctx: TenantCtx, ticketId: string, input: CreateTimeEntry) {
-    return this.tx(ctx, (tx) => this.addTimeInTx(tx, ctx, ticketId, input));
+    return this.tx(ctx, async (tx) => { await this.requireOwner(tx, ticketId); return this.addTimeInTx(tx, ctx, ticketId, input); });
   }
 
   private async addTimeInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateTimeEntry, messageId?: string) {
@@ -384,6 +413,7 @@ export class TicketsService {
 
   updateTime(ctx: TenantCtx, ticketId: string, entryId: string, input: UpdateTimeEntry) {
     return this.tx(ctx, async (tx) => {
+      await this.requireOwner(tx, ticketId);
       const cur = await this.ownEntry(tx, ctx, ticketId, entryId);
       const [row] = await tx.update(timeEntries).set(input).where(eq(timeEntries.id, entryId)).returning();
       await this.log(tx, ctx, "time_entry.updated", ticketId, {
@@ -396,6 +426,7 @@ export class TicketsService {
 
   deleteTime(ctx: TenantCtx, ticketId: string, entryId: string) {
     return this.tx(ctx, async (tx) => {
+      await this.requireOwner(tx, ticketId);
       const cur = await this.ownEntry(tx, ctx, ticketId, entryId);
       await tx.delete(timeEntries).where(eq(timeEntries.id, entryId));
       await this.log(tx, ctx, "time_entry.deleted", ticketId, {
@@ -433,8 +464,7 @@ export class TicketsService {
   /** Anexo enviado antes da mensagem; vira parte dela ao enviar (attachmentIds). */
   upload(ctx: TenantCtx, ticketId: string, fileName: string, contentType: string, data: Buffer) {
     return this.tx(ctx, async (tx) => {
-      const [t] = await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
-      if (!t) throw notFound("ticket");
+      await this.requireOwner(tx, ticketId);
       return this.uploadInTx(tx, ctx, ticketId, fileName, contentType, data);
     });
   }

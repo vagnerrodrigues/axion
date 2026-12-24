@@ -60,6 +60,7 @@ beforeAll(async () => {
   mine = (await post(ana, "portal/tickets", { subject: "Impressora da Ana", description: "Sem tinta 100%" }).expect(201)).body.id;
   closed = (await post(ana, "portal/tickets", { subject: "Antigo da Ana" }).expect(201)).body.id;
   await post(bruno, "portal/tickets", { subject: "Impressora do Bruno" }).expect(201);
+  await post(staff, `tickets/${mine}/assume`).expect(200);
   await post(staff, `tickets/${mine}/messages`, { body: "NOTA-SECRETA cliente devendo", visibility: "internal" }).expect(201);
   await post(staff, `tickets/${mine}/messages`, { body: "Estamos verificando" }).expect(201);
   await owner`UPDATE tickets SET status = 'closed' WHERE id = ${closed}`;

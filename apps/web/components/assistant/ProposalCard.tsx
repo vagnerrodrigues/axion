@@ -30,7 +30,7 @@ export function ProposalCard({ proposal: p, audience, onDecided, onNew }: { prop
       onDecided({ ...p, status: r.approval.status, result: r.approval.result });
       if (action === "approve") dispatchEvent(new Event(DATA_CHANGED));
     } catch (e) {
-      setError(t(e instanceof ApiError && e.code === "proposal_stale" ? "stale" : e instanceof ApiError && e.code === "approval_pending" ? "approvalPending" : e instanceof ApiError && e.code === "ticket_closed" ? "ticketClosed" : "error"));
+      setError(t(e instanceof ApiError && e.code === "proposal_stale" ? "stale" : e instanceof ApiError && e.code === "approval_pending" ? "approvalPending" : e instanceof ApiError && e.code === "ticket_closed" ? "ticketClosed" : e instanceof ApiError && e.code === "assignee_required" ? "assigneeRequired" : "error"));
     }
     setBusy(false);
   }

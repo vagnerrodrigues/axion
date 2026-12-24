@@ -171,6 +171,7 @@ describe("eventos de saída", () => {
     const ep = (await post(A.auth, "webhook-endpoints", { name: "BI", url: `http://127.0.0.1:${(target.address() as AddressInfo).port}/`, events: ["ticket.created", "ticket.created"] }).expect(201)).body;
     expect(ep.events).toEqual(["ticket.created"]);
     const t = (await post(A.auth, "tickets", { subject: "Novo" }).expect(201)).body;
+    await post(A.auth, `tickets/${t.id}/assume`).expect(200);
     await post(A.auth, `tickets/${t.id}/messages`, { body: "oi" }).expect(201); // não assinado
     await drain();
     expect(hits).toHaveLength(1);

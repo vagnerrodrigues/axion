@@ -1017,6 +1017,17 @@
         "legend": "Highlighted: time within business hours.",
         "legendPlain": "Elapsed time: no business hours are set up.",
         "error": "Could not load the times."
+      },
+      "owner": {
+        "question": "Will you become the assignee of this ticket?",
+        "body": "It has no assignee yet. To reply, log time or change the ticket, someone on the team has to take it.",
+        "yes": "Yes, take it",
+        "no": "No",
+        "readOnly": "Read only: this ticket has no assignee.",
+        "take": "Take it to interact",
+        "done": "You are now the assignee of this ticket.",
+        "taken": "{name} took this ticket first. You can still interact with it.",
+        "error": "Could not take the ticket. Try again."
       }
     }
   },
@@ -2229,7 +2240,8 @@
       },
       "openedThanks": "Thank you! The team has received it and will reply in the ticket.",
       "follow": "Follow the ticket",
-      "another": "Open another ticket"
+      "another": "Open another ticket",
+      "assigneeRequired": "The ticket has no assignee. Take it or assign it before changing it."
     },
     "demoPortal": "Demo mode: only simple requests are recognized.",
     "emptyTitlePortal": "How can I help?",

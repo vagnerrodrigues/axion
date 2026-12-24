@@ -1017,6 +1017,17 @@
         "legend": "Em destaque, o tempo em horário de atendimento.",
         "legendPlain": "Tempo corrido: não há horário de atendimento cadastrado.",
         "error": "Não foi possível carregar os tempos."
+      },
+      "owner": {
+        "question": "Você se torna o responsável por este chamado?",
+        "body": "Ele ainda não tem responsável. Para responder, apontar horas ou mudar o chamado, alguém da equipe precisa assumir.",
+        "yes": "Sim, assumir",
+        "no": "Não",
+        "readOnly": "Somente leitura: este chamado não tem responsável.",
+        "take": "Assumir para interagir",
+        "done": "Você agora é o responsável por este chamado.",
+        "taken": "{name} assumiu este chamado antes. Você pode interagir normalmente.",
+        "error": "Não foi possível assumir o chamado. Tente de novo."
       }
     }
   },
@@ -2229,7 +2240,8 @@
       },
       "openedThanks": "Obrigado! A equipe já recebeu e responde pelo próprio chamado.",
       "follow": "Acompanhar chamado",
-      "another": "Abrir outro chamado"
+      "another": "Abrir outro chamado",
+      "assigneeRequired": "O chamado não tem responsável. Assuma ou encaminhe antes de alterar."
     },
     "demoPortal": "Modo de demonstração: só pedidos simples são reconhecidos.",
     "emptyTitlePortal": "Como posso ajudar?",
