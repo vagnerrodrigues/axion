@@ -23,6 +23,9 @@ export function drawTrail(v: Modeler, trail: Trail, shown: Set<string>) {
     el.di.set("bioc:stroke", color);
     redraw.update("connection", el, g);
     svc(v, "canvas").addMarker(id, now.has(id) ? "ax-now" : "ax-path");
+    // Setas que chegam juntas dividem o último trecho: a percorrida fica por cima.
+    const layer = g.closest(".djs-group");
+    layer?.parentNode?.append(layer);
     const line = g.querySelector<SVGPathElement>(".djs-visual > path");
     if (now.has(id) && line && !still) {
       const dot = make("circle", { r: "7", class: "ax-dot" });
