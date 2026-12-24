@@ -23,7 +23,7 @@ export function TicketFlows({ ticketId, onChanged, notify }: { ticketId: string;
   const runs = useResource<Runs>(`flows/instances?ticketId=${ticketId}&limit=5`, 20_000);
   const tasks = useResource<FlowTask[]>(`flows/tasks?scope=all&ticketId=${ticketId}`, 20_000);
   const ai = useResource<{ flowProposals: FlowProposal[] }>(`tickets/${ticketId}/ai`, 20_000);
-  const flows = useResource<FlowRow[]>("flows");
+  const flows = useResource<FlowRow[]>("flows?kind=automation");
   const refresh = () => Promise.all([runs.reload(), tasks.reload(), ai.reload(), onChanged()]);
   if (!runs.data || !flows.data) return null;
 

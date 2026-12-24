@@ -1,5 +1,5 @@
 import type Modeler from "bpmn-js/lib/Modeler";
-import { clean, ITEMS, readConfig, type Config, type ItemKey } from "@/lib/flow-editor";
+import { clean, itemOf, readConfig, type Config, type ItemKey } from "@/lib/flow-editor";
 
 /**
  * Ligação com o bpmn-js: só o que o motor do AXION executa. A barra lateral padrão sai (a nossa tem nome em
@@ -26,6 +26,8 @@ interface Services {
 }
 export const svc = <K extends keyof Services>(m: Modeler, k: K) => m.get(k) as Services[K];
 export type Labels = Record<ItemKey, string> & { yes: string; no: string; append: string; connect: string; remove: string };
+/** Cada tela de edição tem um modelador; ele lembra se o desenho é de processo. */
+const processes = new WeakSet<Modeler>();
 
 const AXION = {
   name: "AXION", prefix: "axion", uri: "https://axion.dev/bpmn", xml: { tagAlias: "lowerCase" }, associations: [],
@@ -48,7 +50,7 @@ function messageRef(m: Modeler, name: string) {
 }
 
 export function makeShape(m: Modeler, key: ItemKey, labels: Labels): El {
-  const it = ITEMS[key];
+  const it = itemOf(key, processes.has(m));
   const f = svc(m, "bpmnFactory");
   const config = key === "approval" ? { ...it.config, outcomes: [{ key: "approved", label: labels.yes }, { key: "rejected", label: labels.no }] } : it.config;
   const businessObject = f.create(it.type, { name: labels[key], ...(it.taskType && { taskType: it.taskType }), ...(it.trigger && { trigger: it.trigger }), ...(config && { config: JSON.stringify(config) }) });
@@ -78,7 +80,7 @@ export function addItem(m: Modeler, key: ItemKey, labels: Labels) {
 
 const NEXT: [ItemKey, string][] = [["notify", "bpmn-icon-service-task"], ["task", "bpmn-icon-user-task"], ["xor", "bpmn-icon-gateway-xor"], ["timer", "bpmn-icon-intermediate-event-catch-timer"], ["end", "bpmn-icon-end-event-none"]];
 
-export async function createModeler(container: HTMLElement, labels: Labels): Promise<Modeler> {
+export async function createModeler(container: HTMLElement, labels: Labels, process: boolean): Promise<Modeler> {
   const { default: Ctor } = await import("bpmn-js/lib/Modeler");
   let m: Modeler | null = null;
   function NoPalette() { /* a barra lateral é da tela, não do bpmn-js */ }
@@ -106,6 +108,7 @@ export async function createModeler(container: HTMLElement, labels: Labels): Pro
     container, ...theme(), moddleExtensions: { axion: AXION },
     additionalModules: [{ paletteProvider: ["type", NoPalette], contextPadProvider: ["type", Pad] }],
   } as ConstructorParameters<typeof Ctor>[0]);
+  if (process) processes.add(m);
   return m;
 }
 

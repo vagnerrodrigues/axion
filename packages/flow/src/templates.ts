@@ -1,8 +1,10 @@
+import type { FlowKind } from "./catalog.js";
+import type { FormField } from "./form.js";
 import { buildBpmn, type BuildFlow, type BuildNode } from "./build.js";
 
 export const FLOW_LOCALES = ["pt-BR", "en", "es"] as const;
 export type FlowLocale = (typeof FLOW_LOCALES)[number];
-export const TEMPLATE_KEYS = ["blank", "sla_escalation", "critical_alert", "ai_first_reply", "customer_silence", "resolution_check", "monitoring_alert"] as const;
+export const TEMPLATE_KEYS = ["blank", "sla_escalation", "critical_alert", "ai_first_reply", "customer_silence", "resolution_check", "monitoring_alert", "process_blank", "purchase_request"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 /** Textos em três idiomas, na ordem de FLOW_LOCALES. O fluxo nasce no idioma de quem cria e vira dado da organização. */
@@ -13,7 +15,7 @@ const END: T3 = ["Fim", "End", "Fin"];
 const YES: T3 = ["Sim", "Yes", "Sí"];
 const NO: T3 = ["Não", "No", "No"];
 
-interface Template { name: T3; description: T3; build: (t: Tr) => { nodes: BuildNode[]; flows: BuildFlow[] } }
+interface Template { kind?: FlowKind; name: T3; description: T3; build: (t: Tr) => { nodes: BuildNode[]; flows: BuildFlow[] } }
 
 const TEMPLATES: Record<TemplateKey, Template> = {
   blank: {
@@ -173,13 +175,81 @@ const TEMPLATES: Record<TemplateKey, Template> = {
       flows: [{ from: "Start", to: "Open" }, { from: "Open", to: "Tell" }, { from: "Tell", to: "End" }],
     }),
   },
+  process_blank: {
+    kind: "process",
+    name: ["Processo em branco", "Blank process", "Proceso en blanco"],
+    description: ["Um formulário de início e uma tarefa. Ponto de partida para desenhar o seu processo.",
+      "A start form and one task. A starting point to design your own process.",
+      "Un formulario de inicio y una tarea. Punto de partida para diseñar su proceso."],
+    build: (t) => ({
+      nodes: [
+        { id: "Start", kind: "start", at: [0, 0], trigger: "form.submitted", name: t(["Solicitação", "Request", "Solicitud"]),
+          config: { title: "{{data.assunto}}", form: [
+            { key: "assunto", label: t(["Assunto", "Subject", "Asunto"]), type: "text", required: true },
+            { key: "detalhes", label: t(["Detalhes", "Details", "Detalles"]), type: "textarea" }] } },
+        { id: "Do", kind: "task", at: [1, 0], name: t(["Atender a solicitação", "Handle the request", "Atender la solicitud"]), config: { assignee: "coordinator" } },
+        { id: "End", kind: "end", at: [2, 0], name: t(END) },
+      ],
+      flows: [{ from: "Start", to: "Do" }, { from: "Do", to: "End" }],
+    }),
+  },
+  purchase_request: {
+    kind: "process",
+    name: ["Solicitação de compra", "Purchase request", "Solicitud de compra"],
+    description: ["Pedido com itens, aprovação do gestor, segunda aprovação acima de 5.000, devolução para correção e registro da compra.",
+      "Request with items, manager approval, second approval above 5,000, return for correction and purchase record.",
+      "Pedido con ítems, aprobación del gestor, segunda aprobación por encima de 5.000, devolución para corregir y registro de la compra."],
+    build: (t) => {
+      const ask: FormField[] = [
+        { key: "assunto", label: t(["O que você precisa comprar?", "What do you need to buy?", "¿Qué necesita comprar?"]), type: "text", required: true },
+        { key: "itens", label: t(["Itens", "Items", "Ítems"]), type: "table", required: true, columns: [
+          { key: "descricao", label: t(["Descrição", "Description", "Descripción"]), type: "text", required: true },
+          { key: "quantidade", label: t(["Quantidade", "Quantity", "Cantidad"]), type: "number", required: true },
+          { key: "valor", label: t(["Valor total", "Total amount", "Importe total"]), type: "money", required: true }] },
+        { key: "para_quando", label: t(["Para quando?", "Needed by", "¿Para cuándo?"]), type: "date" },
+        { key: "justificativa", label: t(["Justificativa", "Reason", "Justificación"]), type: "textarea", required: true },
+      ];
+      const decide = [{ key: "approved", label: t(["Aprovar", "Approve", "Aprobar"]) }, { key: "fix", label: t(["Devolver para correção", "Return for correction", "Devolver para corregir"]) }, { key: "rejected", label: t(["Reprovar", "Reject", "Rechazar"]) }];
+      return {
+        nodes: [
+          { id: "Start", kind: "start", at: [0, 0], trigger: "form.submitted", name: t(["Pedido de compra", "Purchase request", "Pedido de compra"]), config: { title: "{{data.assunto}}", form: ask } },
+          { id: "Manager", kind: "task", at: [1, 0], name: t(["Aprovação do gestor", "Manager approval", "Aprobación del gestor"]), config: { assignee: "manager", dueIn: "PT8H", outcomes: decide } },
+          { id: "Decision", kind: "xor", at: [2, 0], name: t(["Aprovado?", "Approved?", "¿Aprobado?"]) },
+          { id: "Fix", kind: "task", at: [1, 1], name: t(["Corrigir o pedido", "Fix the request", "Corregir el pedido"]), config: { assignee: "starter", form: ask } },
+          { id: "Limit", kind: "xor", at: [3, 0], name: t(["Acima de 5.000?", "Above 5,000?", "¿Más de 5.000?"]) },
+          { id: "Board", kind: "task", at: [4, 0], name: t(["Aprovação da diretoria", "Director approval", "Aprobación de dirección"]), config: { assignee: "admin", dueIn: "PT16H", outcomes: decide.filter((o) => o.key !== "fix") } },
+          { id: "BoardOk", kind: "xor", at: [5, 0], name: t(["Autorizado?", "Authorized?", "¿Autorizado?"]) },
+          { id: "Buy", kind: "task", at: [6, 0], name: t(["Fazer a compra", "Place the order", "Realizar la compra"]), config: { assignee: "coordinator", form: [
+            { key: "fornecedor", label: t(["Fornecedor", "Supplier", "Proveedor"]), type: "text", required: true },
+            { key: "numero_pedido", label: t(["Número do pedido", "Order number", "Número de pedido"]), type: "text", required: true },
+            { key: "previsao_entrega", label: t(["Previsão de entrega", "Expected delivery", "Entrega prevista"]), type: "date" }] } },
+          { id: "TellOk", kind: "action", at: [7, 0], action: "notify", name: t(["Avisar solicitante", "Notify requester", "Avisar al solicitante"]),
+            config: { to: ["starter"], title: t(["Compra feita: {{data.assunto}}", "Purchase placed: {{data.assunto}}", "Compra realizada: {{data.assunto}}"]), body: "{{data.fornecedor}} · {{data.numero_pedido}}" } },
+          { id: "End", kind: "end", at: [8, 0], name: t(["Comprado", "Purchased", "Comprado"]) },
+          { id: "TellNo", kind: "action", at: [5, 1], action: "notify", name: t(["Avisar reprovação", "Notify rejection", "Avisar el rechazo"]),
+            config: { to: ["starter"], title: t(["Compra não aprovada: {{data.assunto}}", "Purchase not approved: {{data.assunto}}", "Compra no aprobada: {{data.assunto}}"]) } },
+          { id: "EndNo", kind: "end", at: [6, 1], name: t(["Não aprovado", "Not approved", "No aprobado"]) },
+        ],
+        flows: [
+          { from: "Start", to: "Manager" }, { from: "Manager", to: "Decision" },
+          { from: "Decision", to: "Limit", name: t(YES), when: 'steps.Manager.outcome == "approved"' },
+          { from: "Decision", to: "Fix", name: t(["Corrigir", "Fix", "Corregir"]), when: 'steps.Manager.outcome == "fix"' },
+          { from: "Decision", to: "TellNo", name: t(NO), default: true },
+          { from: "Fix", to: "Manager" },
+          { from: "Limit", to: "Board", name: t(YES), when: "totals.itens.valor > 5000" }, { from: "Limit", to: "Buy", name: t(NO), default: true },
+          { from: "Board", to: "BoardOk" }, { from: "BoardOk", to: "Buy", name: t(YES), when: 'steps.Board.outcome == "approved"' }, { from: "BoardOk", to: "TellNo", name: t(NO), default: true },
+          { from: "Buy", to: "TellOk" }, { from: "TellOk", to: "End" }, { from: "TellNo", to: "EndNo" },
+        ],
+      };
+    },
+  },
 };
 
 const pick = (locale: FlowLocale): Tr => { const i = Math.max(0, FLOW_LOCALES.indexOf(locale)); return (t) => t[i]!; };
 
 export function listTemplates(locale: FlowLocale) {
   const t = pick(locale);
-  return TEMPLATE_KEYS.map((key) => ({ key, name: t(TEMPLATES[key].name), description: t(TEMPLATES[key].description), xml: templateXml(key, locale) }));
+  return TEMPLATE_KEYS.map((key) => ({ key, kind: TEMPLATES[key].kind ?? ("automation" as FlowKind), name: t(TEMPLATES[key].name), description: t(TEMPLATES[key].description), xml: templateXml(key, locale) }));
 }
 export function templateXml(key: TemplateKey, locale: FlowLocale): string {
   const t = pick(locale);

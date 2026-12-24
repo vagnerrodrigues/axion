@@ -68,6 +68,12 @@ export class TicketsService {
     return this.loadCalendar(tx, t?.calendarId);
   }
 
+  /** Horário de atendimento da política padrão, para prazo de etapa que não é de um chamado. */
+  async defaultCalendar(tx: Tx): Promise<Calendar | null> {
+    const [p] = await tx.select({ calendarId: slaPolicies.calendarId }).from(slaPolicies).where(eq(slaPolicies.isDefault, true)).limit(1);
+    return this.loadCalendar(tx, p?.calendarId);
+  }
+
   /** Empresa da pessoa solicitante (Empresas > Pessoas). */
   private async contactOrg(tx: Tx, contactId: string) {
     const [c] = await tx.select({ clientOrgId: clientContacts.clientOrgId }).from(clientContacts).where(eq(clientContacts.id, contactId)).limit(1);

@@ -261,10 +261,11 @@
       "observability": "Observabilidade",
       "aiCenter": "Central da IA",
       "knowledge": "Conhecimento",
-      "flows": "Fluxos",
+      "flows": "Automações",
       "flowTasks": "Tarefas",
-      "flowRuns": "Execuções",
-      "flowWebhooks": "Webhooks"
+      "flowRuns": "Acompanhamento",
+      "flowWebhooks": "Webhooks",
+      "processes": "Processos"
     },
     "priority": {
       "critical": "Crítica",
@@ -2518,13 +2519,14 @@
       "ticket_message_added": "Mensagem no chamado",
       "sla_warning": "SLA perto de estourar",
       "sla_breached": "SLA estourado",
-      "webhook_received": "Outro sistema chamou (webhook)"
+      "webhook_received": "Outro sistema chamou (webhook)",
+      "form_submitted": "Formulário de início"
     },
     "list": {
-      "new": "Novo fluxo",
-      "empty": "Nenhum fluxo ainda",
-      "emptyManager": "Crie o primeiro a partir de um modelo pronto. Ele só começa a rodar quando você publicar.",
-      "emptyStaff": "Quando a gestão publicar um fluxo, ele aparece aqui.",
+      "new": "Nova automação",
+      "empty": "Nenhuma automação ainda",
+      "emptyManager": "Crie a primeira a partir de um modelo pronto. Ela só começa a rodar quando você publicar.",
+      "emptyStaff": "Quando a gestão publicar uma automação, ela aparece aqui.",
       "neverPublished": "Ainda não publicado",
       "version": "versão {n}",
       "running": "Em andamento",
@@ -2534,11 +2536,12 @@
       "noRuns": "Nunca rodou",
       "pick": "Escolha um ponto de partida",
       "pickLead": "O fluxo é criado como rascunho. Nada roda até você publicar.",
-      "close": "Fechar"
+      "close": "Fechar",
+      "pickLeadProcess": "Nasce como rascunho. Ninguém inicia até você publicar."
     },
     "detail": {
       "title": "Fluxo",
-      "back": "Todos os fluxos",
+      "back": "Todas as automações",
       "draftHint": "Rascunho: ainda não roda. Publique para ligar.",
       "pausedHint": "Pausado: não inicia novas execuções. As que já estavam em andamento continuam.",
       "runsWhen": "Roda quando: {trigger}. Versão {n} no ar.",
@@ -2562,25 +2565,30 @@
       "current": "no ar",
       "restore": "Copiar para o rascunho",
       "restored": "Versão {n} copiada para o rascunho. Publique para ela valer.",
-      "edit": "Editar fluxo",
+      "edit": "Editar automação",
       "drawing": "Desenho",
-      "drawingLabel": "Desenho do fluxo {name}"
+      "drawingLabel": "Desenho do fluxo {name}",
+      "start": "Iniciar",
+      "editProcess": "Editar processo",
+      "backProcesses": "Todos os processos",
+      "startedByPerson": "A equipe inicia pelo formulário. Versão {n} no ar.",
+      "cases": "Casos recentes"
     },
     "runs": {
-      "flow": "Fluxo",
+      "flow": "Automação",
       "status": "Situação",
       "all": "Todos",
       "empty": "Nenhuma execução ainda.",
-      "noMatch": "Nenhuma execução por aqui.",
+      "noMatch": "Nada por aqui ainda.",
       "more": "Mostrar mais",
       "moreError": "Não deu para carregar mais. Tente de novo.",
       "waitingOn": "Esperando: {list}",
       "detailTitle": "Execução",
-      "back": "Todas as execuções",
+      "back": "Acompanhamento",
       "ticket": "Chamado",
       "startedBy": "Iniciado por",
       "person": "{name}",
-      "version": "Versão do fluxo",
+      "version": "Versão",
       "versionN": "Versão {n}",
       "started": "Início",
       "took": "durou {time}",
@@ -2641,6 +2649,14 @@
         },
         "outcome": "Resposta: {value}",
         "by": "por {name}"
+      },
+      "process": "Processo",
+      "data": "Dados do caso",
+      "openTask": "Abrir tarefa",
+      "kindLabel": "Tipo",
+      "kinds": {
+        "process": "Processos",
+        "automation": "Automações"
       }
     },
     "tasks": {
@@ -2654,7 +2670,9 @@
       "comment": "Comentário (opcional)",
       "done": "Concluir",
       "completed": "Tarefa concluída.",
-      "notYours": "Esta tarefa é de outra pessoa."
+      "notYours": "Esta tarefa é de outra pessoa.",
+      "open": "Abrir tarefa",
+      "view": "Ver tarefa"
     },
     "ticket": {
       "title": "Fluxos",
@@ -2748,7 +2766,10 @@
       "action_required": "Escolha o que esta ação faz.",
       "unknown_reference": "Aponta para um cadastro que não existe mais ou está desativado.",
       "other": "Problema no desenho ({detail}).",
-      "ticket_required": "Esta etapa precisa de um chamado. Coloque \"Abrir chamado\" antes dela ou ligue o início a um chamado existente."
+      "ticket_required": "Esta etapa precisa de um chamado. Coloque \"Abrir chamado\" antes dela ou ligue o início a um chamado existente.",
+      "wrong_trigger": "Processo começa por formulário, e automação por um evento. Troque o início.",
+      "field_conflict": "O campo \"{detail}\" tem outro tipo em outra etapa. Remova um deles.",
+      "unknown_field": "Usa um campo que não existe mais nos formulários ({detail})."
     },
     "failures": {
       "http": "O sistema de destino recusou o envio (HTTP {detail}).",
@@ -2791,7 +2812,9 @@
       "approval_pending": "O chamado espera aprovação e não pode mudar agora.",
       "encryption_unavailable": "O servidor está sem a chave de criptografia (APP_ENCRYPTION_KEY).",
       "validation_failed": "Confira os campos e tente de novo.",
-      "webhook_only": "Este fluxo só começa pelo webhook."
+      "webhook_only": "Este fluxo só começa pelo webhook.",
+      "form_only": "Processo começa pelo formulário.",
+      "form_invalid": "Confira os campos do formulário."
     },
     "editor": {
       "title": "Editor do fluxo",
@@ -2831,7 +2854,7 @@
       "readyLead": "Selecione um item do desenho para configurar.",
       "choose": "Escolha",
       "gone": "Cadastro removido",
-      "insert": "Inserir dado do chamado",
+      "insert": "Inserir dado",
       "unit": "Unidade",
       "units": {
         "M": "minutos",
@@ -2938,7 +2961,8 @@
         "timer": "O relógio corre direto, inclusive fora do expediente.",
         "event": "Sempre do mesmo chamado.",
         "flow": "Liga um passo ao próximo.",
-        "other": "O AXION não executa este item. Troque por um da barra lateral."
+        "other": "O AXION não executa este item. Troque por um da barra lateral.",
+        "processStart": "Quem inicia preenche este formulário, e o caso começa."
       },
       "start": {
         "when": "Começa quando",
@@ -2956,7 +2980,9 @@
         "webhookHint": "O endereço para o outro sistema chamar fica na página do fluxo. O JSON enviado entra nos textos como event.body.campo, entre chaves duplas.",
         "ticketNumber": "Ligar a um chamado existente (opcional)",
         "ticketNumberHint": "Campo do JSON que traz o número do chamado. Em branco, o fluxo começa sem chamado.",
-        "onlyIf": "Só iniciar quando"
+        "onlyIf": "Só iniciar quando",
+        "caseTitle": "Título do caso",
+        "caseTitleHint": "Aparece nas listas e nos avisos. Use um dado do formulário para diferenciar os casos."
       },
       "from": {
         "customer": "Cliente",
@@ -3011,7 +3037,9 @@
         "businessHours": "Contar só o horário de atendimento",
         "onOverdue": "Se atrasar",
         "overdueNotify": "Avisar a pessoa e a gestão",
-        "overdueEscalate": "Avisar e passar para a gestão"
+        "overdueEscalate": "Avisar e passar para a gestão",
+        "starter": "Quem iniciou o processo",
+        "optionalForm": "Não exige o formulário completo"
       },
       "actions": {
         "ticket_update": "Alterar o chamado",
@@ -3051,7 +3079,8 @@
         "assignee": "Responsável pelo chamado",
         "team": "Equipe do chamado",
         "coordinators": "Coordenadores",
-        "managers": "Gestão"
+        "managers": "Gestão",
+        "starter": "Quem iniciou"
       },
       "aiFields": {
         "reply": "Resposta ao cliente",
@@ -3092,8 +3121,6 @@
         "field": "Campo",
         "operator": "Comparação",
         "value": "Valor",
-        "is": "é",
-        "isNot": "não é",
         "add": "Adicionar condição",
         "remove": "Remover condição",
         "answer": "Resposta de \"{name}\"",
@@ -3102,27 +3129,46 @@
         "timedOut": "passou do tempo",
         "arrived": "aconteceu",
         "receivedName": "Nome do campo no JSON",
-        "receivedHint": "Campo dentro de outro: alerta.nivel"
+        "receivedHint": "Campo dentro de outro: alerta.nivel",
+        "ops": {
+          "eq": "é",
+          "ne": "não é",
+          "gt": "maior que",
+          "gte": "maior ou igual a",
+          "lt": "menor que",
+          "lte": "menor ou igual a"
+        },
+        "nothing": "Ainda não há o que comparar. Crie um formulário ou opções de decisão nas etapas anteriores.",
+        "tableTotal": "{table}: total de {column}"
       },
       "received": "Dado recebido",
-      "receivedField": "campo"
+      "receivedField": "campo",
+      "caseTokens": {
+        "title": "Título do caso",
+        "number": "Número do caso",
+        "starter": "Quem iniciou"
+      }
     },
     "screens": {
       "flows": {
-        "title": "Fluxos",
+        "title": "Automações",
         "lead": "Automatize o atendimento: o que acontece sozinho quando um chamado abre, muda, recebe resposta ou se aproxima do prazo."
       },
       "runs": {
-        "title": "Execuções",
-        "lead": "O que cada fluxo fez, em que passo está e onde parou."
+        "title": "Acompanhamento",
+        "lead": "Casos dos processos e execuções das automações: onde cada um está, o que já foi feito e o que falta."
       },
       "tasks": {
         "title": "Tarefas",
-        "lead": "Etapas de fluxo que esperam você ou a sua equipe."
+        "lead": "Etapas de processos e automações que esperam você ou a sua equipe."
       },
       "webhooks": {
         "title": "Webhooks",
         "lead": "Outros sistemas que o AXION avisa ou que os fluxos chamam. Cada envio vai assinado com o segredo do destino, para o outro lado conferir que veio do AXION."
+      },
+      "processes": {
+        "title": "Processos",
+        "lead": "Desenhe os processos da empresa com etapas, responsáveis e formulários. Cada solicitação vira um caso, com número e histórico."
       }
     },
     "hook": {
@@ -3144,6 +3190,126 @@
       "copy": "Copiar",
       "copied": "Copiado",
       "copyError": "Não deu para copiar. Selecione o texto e copie."
+    },
+    "designer": {
+      "form": "Formulário",
+      "title": "Formulário: {name}",
+      "lead": "Arraste um campo para o formulário ou clique para adicionar.",
+      "noStartForm": "O que a pessoa preenche para iniciar o processo.",
+      "noTaskForm": "Sem campos: a pessoa só conclui ou decide.",
+      "moreFields": "mais {n}",
+      "create": "Criar formulário",
+      "edit": "Editar formulário",
+      "discard": "Descartar as mudanças neste formulário?",
+      "apply": "Aplicar",
+      "close": "Fechar",
+      "fixField": "Falta completar: {name}",
+      "noLabel": "campo sem nome",
+      "palette": "Tipos de campo",
+      "newField": "Campo novo",
+      "fromStep": "De \"{name}\"",
+      "useAll": "Usar todos",
+      "reuseHint": "Mostra o que já foi preenchido, para corrigir",
+      "preview": "Formulário",
+      "empty": "Arraste um campo para cá.",
+      "select": "Selecionar {name}",
+      "up": "Subir",
+      "down": "Descer",
+      "duplicate": "Duplicar",
+      "remove": "Remover",
+      "properties": "Propriedades do campo",
+      "pickField": "Selecione um campo para ajustar.",
+      "types": {
+        "text": "Texto curto",
+        "textarea": "Texto longo",
+        "number": "Número",
+        "money": "Valor",
+        "date": "Data",
+        "select": "Lista (uma opção)",
+        "multiselect": "Várias opções",
+        "boolean": "Caixa de marcar",
+        "person": "Pessoa da equipe",
+        "client": "Empresa",
+        "table": "Tabela de itens",
+        "info": "Texto de orientação"
+      },
+      "newInfo": "Escreva aqui uma orientação para quem preenche.",
+      "option": "Opção {n}",
+      "columnDescription": "Descrição",
+      "columnAmount": "Valor",
+      "label": "Nome do campo",
+      "infoText": "Texto",
+      "required": "Obrigatório",
+      "mustCheck": "Precisa estar marcada",
+      "format": "Formato",
+      "anyText": "Qualquer texto",
+      "formats": {
+        "email": "E-mail",
+        "url": "Endereço web",
+        "phone": "Telefone",
+        "cpf": "CPF",
+        "cnpj": "CNPJ"
+      },
+      "min": "Mínimo",
+      "max": "Máximo",
+      "help": "Ajuda (opcional)",
+      "keyHint": "Para usar em textos:",
+      "options": "Opções",
+      "optionsHint": "Uma por linha. Dá para colar uma lista.",
+      "columns": "Colunas",
+      "columnName": "Nome da coluna {n}",
+      "columnType": "Tipo da coluna {name}",
+      "removeColumn": "Remover coluna {name}",
+      "newColumn": "Coluna {n}",
+      "addColumn": "Adicionar coluna",
+      "columnsHint": "Colunas de valor são somadas, e o total pode ser usado numa decisão.",
+      "problems": {
+        "label": "Dê um nome ao campo.",
+        "options": "Informe pelo menos uma opção.",
+        "range": "O mínimo está maior que o máximo.",
+        "columns": "Toda coluna precisa de nome, e as de lista, de opções."
+      }
+    },
+    "form": {
+      "choose": "Escolha",
+      "row": "item {n}",
+      "removeRow": "Remover item {n}",
+      "addRow": "Adicionar item",
+      "total": "Soma de {name}:",
+      "sum": "Total",
+      "yes": "Sim",
+      "no": "Não",
+      "noData": "Nada preenchido ainda.",
+      "errors": {
+        "required": "Preencha este campo.",
+        "invalid": "Valor inválido.",
+        "min": "O mínimo é {detail}.",
+        "max": "O máximo é {detail}.",
+        "too_long": "Máximo de {detail} caracteres.",
+        "unknown": "Este campo não faz parte do formulário."
+      }
+    },
+    "process": {
+      "title": "Processo",
+      "new": "Novo processo",
+      "empty": "Nenhum processo ainda",
+      "emptyManager": "Desenhe o primeiro: etapas, responsáveis e formulários. Ele só fica disponível quando você publicar.",
+      "emptyStaff": "Quando a gestão publicar um processo, você inicia por aqui.",
+      "startOne": "Iniciar um processo",
+      "start": "Iniciar",
+      "manage": "Desenhar e gerenciar",
+      "back": "Todos os processos",
+      "notActive": "Este processo não está aberto para novas solicitações.",
+      "noForm": "Este processo não pede nenhum dado para começar.",
+      "send": "Enviar",
+      "cancel": "Cancelar",
+      "checkFields": "Confira os campos marcados.",
+      "task": "Tarefa",
+      "backTasks": "Todas as tarefas",
+      "taskClosed": "Esta tarefa já foi concluída ou não está disponível para você.",
+      "with": "Com {name}",
+      "due": "prazo {when}",
+      "seeCase": "Ver o andamento do caso"
     }
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Pause, PencilRuler, Play, Rocket, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ClipboardPen, Pause, PencilRuler, Play, Rocket, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { useMe } from "@/components/desk/AppShell";
@@ -8,7 +8,7 @@ import { btn, card, ghostBtn, input, Page } from "@/components/desk/ui";
 import { Toasts, useToasts } from "@/components/desk/ticket/parts";
 import { Link, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
-import { canManageFlows, type Flow, type FlowIssue } from "@/lib/flow";
+import { canManageFlows, flowBase, type Flow, type FlowIssue } from "@/lib/flow";
 import { FlowDiagram } from "./FlowDiagram";
 import { HookPanel } from "./HookPanel";
 import { FlowStatusPill, Pending, useActionError, useResource, useTriggerLabel } from "./common";
@@ -24,6 +24,8 @@ export function FlowDetail({ id }: { id: string }) {
   const { toasts, push } = useToasts();
   const [busy, setBusy] = useState(false);
   if (!f) return <Page title={t("title")}><Pending error={error} /></Page>;
+  const base = flowBase(f.kind);
+  const process = f.kind === "process";
   const manage = canManageFlows(me.role) && !me.support && f.status !== "archived";
 
   /** Toda ação relê o fluxo: outra pessoa pode ter mexido, e a API confere a revisão. */
@@ -36,27 +38,27 @@ export function FlowDetail({ id }: { id: string }) {
   }
   async function archive() {
     if (!confirm(t("archiveConfirm", { name: f!.name }))) return;
-    if (await act(() => api.del(`flows/${id}`), t("archived"))) router.push("/flows");
+    if (await act(() => api.del(`flows/${id}`), t("archived"))) router.push(base);
   }
   const canPublish = f.issues.length === 0 && (f.status === "draft" || f.hasUnpublishedChanges);
   return (
     <Page title={<span className="flex flex-wrap items-center gap-3">{f.name}<FlowStatusPill s={f.status} /></span>}
-      actions={manage && <>
-        <Link href={`/flows/${id}/edit`} className={`${ghostBtn} inline-flex items-center gap-2`}><PencilRuler aria-hidden className="size-4" />{t("edit")}</Link>
+      actions={<>{process && f.status === "active" && !me.support && <Link href={`/processes/${id}/start`} className={`${btn} inline-flex items-center gap-2`}><ClipboardPen aria-hidden className="size-4" />{t("start")}</Link>}{manage && <>
+        <Link href={`${base}/${id}/edit`} className={`${ghostBtn} inline-flex items-center gap-2`}><PencilRuler aria-hidden className="size-4" />{t(process ? "editProcess" : "edit")}</Link>
         {f.status === "active" && <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} disabled={busy} onClick={() => act(() => api.post(`flows/${id}/pause`, {}), t("paused"))}><Pause aria-hidden className="size-4" />{t("pause")}</button>}
         {f.status === "paused" && <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} disabled={busy} onClick={() => act(() => api.post(`flows/${id}/resume`, {}), t("resumed"))}><Play aria-hidden className="size-4" />{t("resume")}</button>}
         {(f.status === "draft" || f.hasUnpublishedChanges) && <button type="button" className={`${btn} inline-flex items-center gap-2`} disabled={busy || !canPublish} onClick={() => act(() => api.post(`flows/${id}/publish`, { rev: f.rev }), t("published"))}><Rocket aria-hidden className="size-4" />{t("publish")}</button>}
-      </>}>
-      <Link href="/flows" className="-mt-3 mb-5 inline-flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text"><ArrowLeft aria-hidden className="size-4" />{t("back")}</Link>
+      </>}</>}>
+      <Link href={base} className="-mt-3 mb-5 inline-flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text"><ArrowLeft aria-hidden className="size-4" />{t(process ? "backProcesses" : "back")}</Link>
       <p className="mb-5 text-sm text-ax-muted">
-        {f.status === "draft" ? t("draftHint") : t(f.status === "paused" ? "pausedHint" : "runsWhen", { trigger: trigger(f.triggerType), n: f.version ?? 0 })}
+        {f.status === "draft" ? t("draftHint") : t(f.status === "paused" ? "pausedHint" : process ? "startedByPerson" : "runsWhen", { trigger: trigger(f.triggerType), n: f.version ?? 0 })}
         {f.status !== "draft" && f.hasUnpublishedChanges && ` ${t("unpublished")}`}
       </p>
       {f.issues.length > 0 && <Issues issues={f.issues} xml={f.draftXml} />}
       {canManageFlows(me.role) && f.draftXml.includes('axion:trigger="webhook.received"') && <HookPanel flowId={id} active={f.status === "active" && f.triggerType === "webhook.received"} readOnly={!manage} busy={busy} act={act} />}
       <section className={`${card} mb-6 p-3`}><FlowDiagram xml={f.draftXml} label={t("drawingLabel", { name: f.name })} /></section>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section><h2 className="mb-3 font-semibold">{t("runs")}</h2><RunList query={`flowId=${id}&limit=20`} hideFlow /></section>
+        <section><h2 className="mb-3 font-semibold">{t(process ? "cases" : "runs")}</h2><RunList query={`flowId=${id}&limit=20`} hideFlow /></section>
         <div className="grid gap-6">
           <About key={f.rev} f={f} manage={manage} busy={busy} onSave={(b) => act(() => api.patch(`flows/${id}`, { rev: f.rev, ...b }), t("saved"))} onArchive={archive} />
           <Versions f={f} manage={manage} busy={busy} onRestore={(v) => act(() => api.post(`flows/${id}/versions/${v}/restore`, {}), t("restored", { n: v }))} />

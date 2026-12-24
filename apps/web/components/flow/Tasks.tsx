@@ -1,6 +1,6 @@
 "use client";
 
-import { ListTodo } from "lucide-react";
+import { ArrowRight, ListTodo } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useMe } from "@/components/desk/AppShell";
@@ -52,10 +52,13 @@ export function TaskCard({ task, onDone, notify, inTicket }: { task: FlowTask; o
         <h3 className="font-medium">{task.name ?? task.flowName}</h3>
         {due && <time dateTime={task.dueAt!} title={format.dateTime(due, { dateStyle: "short", timeStyle: "short" })} className={`text-xs ${late ? "font-medium text-ax-danger" : "text-ax-muted"}`}>{t(late ? "late" : "due", { when: format.relativeTime(due, now) })}</time>}
       </div>
+      {task.caseNumber != null && <p className="mt-1 truncate">#{task.caseNumber} {task.caseTitle}</p>}
       {!inTicket && task.ticketId && <Link href={`/tickets/${task.ticketId}`} className="mt-1 block truncate text-ax-accent hover:underline">#{task.ticketNumber} {task.ticketSubject}</Link>}
       <p className="mt-1 text-xs text-ax-muted">{task.flowName} · {task.assigneeName ?? (task.assigneeRole ? tr(task.assigneeRole) : "—")}</p>
       {task.instructions && <p className="mt-2 whitespace-pre-wrap">{task.instructions}</p>}
-      {task.canComplete && !me.support ? (
+      {/* Com formulário ou dados do caso, a decisão acontece na página da tarefa, com tudo à vista. */}
+      {task.hasForm || task.kind === "process" ? <Link href={`/flows/tasks/${task.id}`} className={`${task.canComplete && !me.support ? btn : ghostBtn} mt-3 inline-flex items-center gap-2`}>{t(task.canComplete && !me.support ? "open" : "view")}<ArrowRight aria-hidden className="size-4" /></Link>
+        : task.canComplete && !me.support ? (
         <div className="mt-3 grid gap-2">
           <textarea className={`${input} min-h-16`} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} placeholder={t("comment")} aria-label={t("comment")} />
           <div className="flex flex-wrap gap-2">{options.map((o, i) => <button key={o.key} type="button" className={i ? ghostBtn : btn} disabled={busy} onClick={() => finish(o.key)}>{o.label}</button>)}</div>

@@ -155,18 +155,21 @@ retomar: admin e gestor.
 
 | Método | Rota | O quê |
 |---|---|---|
-| GET | /v1/flows/templates?locale= | Modelos prontos com o XML no idioma pedido |
-| GET / POST | /v1/flows | Lista com contagem de execuções / cria de `template` ou `xml` |
+| GET | /v1/flows/templates?locale=&kind= | Modelos prontos com o XML no idioma pedido |
+| GET / POST | /v1/flows | Lista com contagem de execuções; `?kind=process\|automation` filtra / cria de `template` ou `xml` (com `kind`) |
 | GET / PATCH / DELETE | /v1/flows/:id | Detalhe com versões e problemas / salva rascunho (`rev` obrigatório, 409 `version_conflict`) / arquiva |
-| POST | /v1/flows/validate | `{ xml }` → `{ issues: [{ code, nodeId, detail }] }` |
+| POST | /v1/flows/validate | `{ xml, kind }` → `{ issues: [{ code, nodeId, detail }] }` |
 | POST | /v1/flows/:id/publish | `{ rev }`. Congela a versão e liga. 422 `flow_invalid` com `issues` |
 | POST | /v1/flows/:id/pause · /resume · /versions/:n/restore | Pausar não interrompe o que já está rodando. Restaurar copia a versão para o rascunho |
-| POST | /v1/flows/:id/run | `{ ticketId }`. Gatilho manual: equipe; os outros: gestão. 409 `already_running` |
-| GET | /v1/flows/instances?flowId=&ticketId=&status=&before= | Execuções, mais recentes primeiro |
-| GET | /v1/flows/instances/:id | XML da versão, histórico de etapas e o que está em espera |
+| POST | /v1/flows/:id/run | `{ ticketId }`. Gatilho manual: equipe; os outros: gestão. 409 `already_running`, 409 `form_only` em processo |
+| GET | /v1/flows/:id/start | Formulário de início do processo publicado: `{ name, description, form, currency }` |
+| POST | /v1/flows/:id/start | `{ data }` → `{ instanceId, number, title }`. 422 `form_invalid`, 409 `flow_not_active` |
+| GET | /v1/flows/instances?kind=&flowId=&ticketId=&status=&before= | Execuções e casos (`number`, `title`), mais recentes primeiro |
+| GET | /v1/flows/instances/:id | XML da versão, histórico de etapas, o que está em espera e os dados do caso (`data`, `totals`, `fields`) |
 | POST | /v1/flows/instances/:id/cancel · /retry | Cancelar expira a proposta da IA pendente. Retomar repete a etapa que falhou |
 | GET | /v1/flows/tasks?scope=mine\|all&ticketId= | Tarefas abertas, por prazo |
-| POST | /v1/flows/tasks/:id/complete | `{ outcome, comment }`. 403 `not_your_task`, 400 `invalid_outcome`, 409 `already_done` |
+| GET | /v1/flows/tasks/:id | A tarefa com `form` e os dados já preenchidos |
+| POST | /v1/flows/tasks/:id/complete | `{ outcome, comment, data }`. 422 `form_invalid`, 403 `not_your_task`, 400 `invalid_outcome`, 409 `already_done` |
 | GET / POST | /v1/notifications · /v1/notifications/read | Avisos da própria pessoa / marca como lidos (`ids`, ou todos) |
 | GET / POST / PATCH / DELETE | /v1/webhook-endpoints | Destinos de saída. `events` escolhe o que recebem. O segredo aparece só ao criar ou com `rotateSecret` |
 | GET | /v1/webhook-endpoints/:id/deliveries?before=&limit= | Envios de eventos, mais recentes primeiro |
@@ -174,6 +177,14 @@ retomar: admin e gestor.
 | GET / POST / DELETE | /v1/flows/:id/hook | Endereço de entrada: `{ hook }` / cria ou troca, devolve `path` uma vez / remove |
 
 Proposta de IA de um fluxo é decidida em `POST /v1/ai/approvals/:id/approve` (`reply` opcional com o texto revisado) ou `/reject`.
+
+### Formulários de processo (migração 0024, ADR-022)
+
+`data` é um objeto por chave de campo. Tipos: `text`, `textarea`, `number`, `money`, `date` (`AAAA-MM-DD`), `select`,
+`multiselect` (lista), `boolean`, `person` e `client` (id), `table` (lista de linhas) e `info` (só texto na tela).
+O erro 422 traz `errors: [{ field, code, detail }]`, com `field` como `itens.0.valor` e `code` entre `required`, `invalid`,
+`min`, `max`, `too_long` e `unknown`. Condições e textos leem `data.<campo>`, `totals.<tabela>.<coluna>`, `case.number`,
+`case.title` e `starter.name`.
 
 ### Webhook de saída
 `POST` JSON com `X-Axion-Delivery` (igual nas novas tentativas) e `X-Axion-Signature: t=<epoch>,v1=<hex>`, onde `v1` é o

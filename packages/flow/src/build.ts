@@ -29,6 +29,12 @@ export function buildBpmn(p: { id: string; name: string; nodes: BuildNode[]; flo
   const msgs = [...new Set(p.nodes.filter((n) => n.message).map((n) => n.message!))];
   const center = (n: BuildNode) => [X0 + n.at[0] * COL, Y0 + n.at[1] * ROW] as const;
 
+  // Há etapas entre as duas na mesma linha: a seta passa por cima em vez de atravessá-las.
+  const jumps = (f: BuildFlow) => {
+    const [a, b] = [byId.get(f.from)!.at, byId.get(f.to)!.at];
+    return a[1] === b[1] && p.nodes.some((n) => n.at[1] === a[1] && n.at[0] > Math.min(a[0], b[0]) && n.at[0] < Math.max(a[0], b[0]));
+  };
+
   const nodes = p.nodes.map((n) => {
     if (n.action && !ACTIONS[n.action]) throw new Error(`ação desconhecida: ${n.action}`);
     const def = p.flows.findIndex((f) => f.from === n.id && f.default);
@@ -47,18 +53,21 @@ export function buildBpmn(p: { id: string; name: string; nodes: BuildNode[]; flo
   const shapes = p.nodes.map((n) => {
     const [cx, cy] = center(n);
     const [w, h] = SIZE[n.kind];
-    const label = !["task", "action"].includes(n.kind) && n.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${cx - 55}" y="${n.kind === "xor" ? cy - h / 2 - 22 : cy + h / 2 + 6}" width="110" height="28" /></bpmndi:BPMNLabel>` : "";
+    const label = !["task", "action"].includes(n.kind) && n.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${p.flows.some((f) => f.from === n.id && jumps(f)) ? cx - 118 : cx - 55}" y="${n.kind === "xor" ? cy - h / 2 - 22 : cy + h / 2 + 6}" width="110" height="28" /></bpmndi:BPMNLabel>` : "";
     return `      <bpmndi:BPMNShape id="${n.id}_di" bpmnElement="${n.id}"${n.kind === "xor" ? ' isMarkerVisible="true"' : ""}><dc:Bounds x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" />${label}</bpmndi:BPMNShape>`;
   });
   const edges = p.flows.map((f, i) => {
     const a = byId.get(f.from)!, b = byId.get(f.to)!;
     const [ax, ay] = center(a), [bx, by] = center(b);
     const [aw, ah] = SIZE[a.kind], [bw, bh] = SIZE[b.kind];
-    const pts = ay === by ? [[ax + aw / 2, ay], [bx - bw / 2, by]]
+    const over = jumps(f);
+    const pts = over ? [[ax, ay - ah / 2], [ax, ay - 85], [bx, ay - 85], [bx, by - bh / 2]]
+      : ay === by ? [[ax + aw / 2, ay], [bx - bw / 2, by]]
       // Mudança de linha: gateway desce/sobe antes; tarefa anda e entra por cima/baixo do destino.
-      : a.kind === "xor" || a.kind === "and" ? [[ax, ay + (by > ay ? ah / 2 : -ah / 2)], [ax, by], [bx - bw / 2, by]]
+      : ax === bx ? [[ax, ay + (by > ay ? ah / 2 : -ah / 2)], [bx, by + (ay > by ? bh / 2 : -bh / 2)]]
+      : a.kind === "xor" || a.kind === "and" ? [[ax, ay + (by > ay ? ah / 2 : -ah / 2)], [ax, by], [bx + (bx < ax ? bw / 2 : -bw / 2), by]]
       : [[ax + aw / 2, ay], [bx, ay], [bx, by + (ay > by ? bh / 2 : -bh / 2)]];
-    const label = f.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${pts[0]![0]! + 8}" y="${ay === by ? ay - 22 : (ay + by) / 2 - 10}" width="90" height="14" /></bpmndi:BPMNLabel>` : "";
+    const label = f.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${ax !== bx && bx < ax && pts.length > 2 ? ax - 98 : pts[0]![0]! + 8}" y="${over ? ay - 103 : ay === by ? ay - 22 : ax === bx || pts[1]![1] !== by ? (ay + by) / 2 - 10 : by - 22}" width="90" height="14" /></bpmndi:BPMNLabel>` : "";
     return `      <bpmndi:BPMNEdge id="${fid(i)}_di" bpmnElement="${fid(i)}">${pts.map(([x, y]) => `<di:waypoint x="${x}" y="${y}" />`).join("")}${label}</bpmndi:BPMNEdge>`;
   });
   return `<?xml version="1.0" encoding="UTF-8"?>

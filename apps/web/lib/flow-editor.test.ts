@@ -10,6 +10,9 @@ test("listas do editor são as mesmas que o motor aceita", () => {
   assert.deepEqual([...ed.TASK_ROLES], [...flow.TASK_ROLES]);
   assert.deepEqual([...ed.EVENTS], [...flow.MESSAGES]);
   assert.equal(new Set(ed.PALETTE.flatMap((g) => g.items)).size, ed.ITEM_KEYS.length);
+  assert.deepEqual([...ed.FIELD_TYPES], [...flow.FIELD_TYPES]);
+  assert.deepEqual([...ed.FIELD_FORMATS], [...flow.FIELD_FORMATS]);
+  assert.deepEqual([...ed.COLUMN_TYPES], [...flow.COLUMN_TYPES]);
 });
 
 test("condição: vai e volta, e o motor avalia igual", () => {
@@ -20,7 +23,8 @@ test("condição: vai e volta, e o motor avalia igual", () => {
   assert.equal(flow.evaluate(ed.formatCondition(c)!, { steps: { Wait: { timedOut: true } }, ticket: { status: "open" } }), true);
   assert.deepEqual(ed.parseCondition('ticket.subject == "a && b"')!.clauses, [{ path: "ticket.subject", op: "==", value: "a && b" }]);
   assert.equal(ed.parseCondition("a == true && b == true || c == true"), null);
-  assert.equal(ed.parseCondition("ticket.number > 3"), null);
+  assert.deepEqual(ed.parseCondition("totals.itens.valor > 5000")!.clauses, [{ path: "totals.itens.valor", op: ">", value: 5000 }]);
+  assert.equal(ed.parseCondition("ticket.number > other"), null);
   assert.deepEqual(ed.parseCondition("event.body.level == 5")!.clauses, [{ path: "event.body.level", op: "==", value: 5 }]);
   assert.deepEqual(["5", "05", "true", "alta", "-1.5"].map(ed.typedValue), [5, "05", true, "alta", -1.5]);
   assert.equal(flow.evaluate(ed.formatCondition({ join: "&&", clauses: [{ path: "event.body.level", op: "==", value: ed.typedValue("5") }] })!, { event: { body: { level: 5 } } }), true);
@@ -48,4 +52,16 @@ test("configuração vazia some e chave de opção é única", () => {
   assert.equal(ed.outcomeKey("Sim", ["sim"]), "sim_2");
   assert.equal(ed.outcomeKey("123", []), "opcao");
   assert.ok(flow.taskSchema.safeParse({ assignee: "manager", outcomes: [{ key: ed.outcomeKey("¿Aprobar?", []), label: "¿Aprobar?" }] }).success);
+});
+
+test("campo do editor de formulários sai no formato do motor", () => {
+  const full = { key: "a", label: " A ", help: " ", required: false, format: "email" as const, min: 1, max: 2, options: ["x", "x ", ""], columns: [{ key: "c", label: "C", type: "select" as const, options: ["y", "y"] }] };
+  for (const type of ed.FIELD_TYPES) {
+    const f = ed.tidyField({ ...full, type });
+    assert.equal(ed.fieldProblem(f), null, type);
+    assert.ok(flow.formSchema.safeParse([f]).success, `${type}: ${JSON.stringify(f)}`);
+  }
+  assert.equal(ed.fieldProblem({ key: "a", label: "A", type: "select", options: [" "] }), "options");
+  assert.equal(ed.fieldProblem({ key: "a", label: "A", type: "number", min: 3, max: 1 }), "range");
+  assert.equal(ed.fieldProblem({ key: "a", label: "", type: "text" }), "label");
 });

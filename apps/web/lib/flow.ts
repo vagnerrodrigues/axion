@@ -1,17 +1,22 @@
+import type { FormField } from "./flow-editor";
 import { ApiError, api, type Priority, type Role } from "@/lib/desk/api";
 
 export { splitError, took } from "./flow-format";
 
 /** Tipos e chamadas do AXION Flow. Contrato em docs/api.md. */
-export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached", "webhook.received"] as const;
+export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached", "form.submitted", "webhook.received"] as const;
 export type Trigger = (typeof TRIGGERS)[number];
+/** Processo começa por formulário e vive sem chamado; automação reage ao Desk ou a outro sistema. */
+export type FlowKind = "process" | "automation";
+/** Telas de desenho de cada tipo, cada um na sua área do menu. */
+export const flowBase = (kind: FlowKind) => (kind === "process" ? "/processes" : "/flows");
 export type FlowStatus = "draft" | "active" | "paused" | "archived";
 export const RUN_STATUSES = ["running", "completed", "failed", "cancelled"] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 
 export interface FlowIssue { code: string; nodeId?: string; detail?: string }
 export interface FlowRow {
-  id: string; name: string; description: string | null; status: FlowStatus; triggerType: Trigger | null; triggerConfig: Record<string, unknown> | null;
+  id: string; kind: FlowKind; name: string; description: string | null; status: FlowStatus; triggerType: Trigger | null; triggerConfig: Record<string, unknown> | null;
   rev: number; version: number | null; publishedAt: string | null; createdAt: string; updatedAt: string;
   running: number; failed: number; completed: number; lastRunAt: string | null;
 }
@@ -23,7 +28,7 @@ export interface FlowTemplate { key: string; name: string; description: string }
 
 export type WaitKind = "action" | "timer" | "task" | "message" | "approval";
 export interface RunRow {
-  id: string; flowId: string; flowName: string; version: number; status: RunStatus; triggerType: string;
+  id: string; kind: FlowKind; number: number | null; title: string | null; startedBy: string | null; flowId: string; flowName: string; version: number; status: RunStatus; triggerType: string;
   ticketId: string | null; ticketNumber: number | null; ticketSubject: string | null; error: string | null; startedAt: string; finishedAt: string | null;
   waitingOn: { name: string | null; kind: WaitKind; nodeId: string }[] | null;
 }
@@ -35,14 +40,20 @@ export interface RunJob {
   id: string; nodeId: string; nodeName: string | null; kind: WaitKind; taskType: string | null; status: "queued" | "running" | "waiting" | "failed"; attempts: number;
   runAfter: string | null; dueAt: string | null; overdueAt: string | null; assigneeRole: Role | null; assigneeName: string | null; messageName: string | null; error: string | null;
 }
-export interface Run extends Omit<RunRow, "waitingOn"> { xml: string; startedBy: string | null; steps: RunStep[]; jobs: RunJob[] }
+/** Pessoa e empresa guardam o nome da época em que foram escolhidas. */
+export type CaseData = Record<string, unknown>;
+export interface Collected { data: CaseData; totals: Record<string, Record<string, number>>; fields: FormField[]; currency: string }
+export interface StartForm { id: string; name: string; description: string | null; form: FormField[]; currency: string }
+export interface FormError { field: string; code: "required" | "invalid" | "min" | "max" | "too_long" | "unknown"; detail?: string | number }
+export interface Run extends Omit<RunRow, "waitingOn">, Collected { xml: string; steps: RunStep[]; jobs: RunJob[] }
 export interface Runs { items: RunRow[]; nextBefore: string | null }
 
 export interface FlowTask {
-  id: string; instanceId: string; flowId: string; flowName: string; name: string | null; instructions: string | null; outcomes: { key: string; label: string }[] | null;
+  id: string; kind: FlowKind; caseNumber: number | null; caseTitle: string | null; hasForm: boolean; instanceId: string; flowId: string; flowName: string; name: string | null; instructions: string | null; outcomes: { key: string; label: string }[] | null;
   assigneeName: string | null; assigneeRole: Role | null; dueAt: string | null; overdueAt: string | null; createdAt: string;
   ticketId: string | null; ticketNumber: number | null; ticketSubject: string | null; canComplete: boolean;
 }
+export interface TaskDetail extends FlowTask, Collected { form: FormField[]; startedAt: string; startedBy: string | null }
 
 /** Proposta de uma etapa de IA, esperando (ou já com) a decisão de uma pessoa. */
 export interface FlowProposal {
@@ -62,7 +73,7 @@ export interface WebhookEndpoint { id: string; name: string; url: string; enable
 
 export interface Notice {
   id: string; kind: string; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string;
-  data: { flowName?: string; ticketNumber?: number; error?: string; escalated?: boolean };
+  data: { flowName?: string; ticketNumber?: number; caseNumber?: number; error?: string; escalated?: boolean };
 }
 export interface Notices { items: Notice[]; unread: number }
 
@@ -71,6 +82,7 @@ export const canManageFlows = (role: Role | null | undefined) => role === "admin
 export const errorCode = (e: unknown) => (e instanceof ApiError ? e.code : "error");
 
 export const flowApi = {
-  complete: (id: string, outcome: string | undefined, comment: string) => api.post(`flows/tasks/${id}/complete`, { outcome, comment: comment.trim() || undefined }),
+  complete: (id: string, outcome: string | undefined, comment: string, data?: CaseData) => api.post(`flows/tasks/${id}/complete`, { outcome, comment: comment.trim() || undefined, data }),
+  start: (id: string, data: CaseData) => api.post<{ instanceId: string; number: number; title: string }>(`flows/${id}/start`, { data }),
   run: (id: string, ticketId: string) => api.post<{ instanceId: string }>(`flows/${id}/run`, { ticketId }),
 };

@@ -124,15 +124,16 @@ export class FlowRuntime {
 
   /** Inicia uma execução. Devolve null quando já há uma em andamento para o mesmo chamado. */
   async start(tx: Tx, tenantId: string, flow: Flow, versionId: string,
-    o: { ticketId?: string; triggerType: string; eventId?: string; depth?: number; startedBy?: string; vars: Variables; ip?: string | null }): Promise<string | null> {
+    o: { ticketId?: string; title?: string; triggerType: string; eventId?: string; depth?: number; startedBy?: string; vars: Variables; ip?: string | null }): Promise<string | null> {
     const model = await this.model(tx, versionId);
     const r = startInstance(model, { ...o.vars, steps: {} });
     const [inst] = await tx.insert(flowInstances).values({
-      tenantId, flowId: flow.id, versionId, ticketId: o.ticketId, eventId: o.eventId, triggerType: o.triggerType, startedBy: o.startedBy, depth: o.depth ?? 0, state: r.state,
+      tenantId, flowId: flow.id, versionId, ticketId: o.ticketId, title: o.title, eventId: o.eventId, triggerType: o.triggerType, startedBy: o.startedBy, depth: o.depth ?? 0, state: r.state,
     }).onConflictDoNothing().returning();
     if (!inst) return null;
+    if (inst.number) r.state.variables.case = { number: inst.number, title: inst.title };
     await this.audit.record(tx, { tenantId, actorType: o.startedBy ? "user" : "system", actorId: o.startedBy, action: "flow.started", targetType: o.ticketId ? "ticket" : "flow", targetId: o.ticketId ?? flow.id,
-      metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, trigger: o.triggerType }, ip: o.ip });
+      metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, ...(inst.number ? { case: inst.number } : {}), trigger: o.triggerType }, ip: o.ip });
     await this.apply(tx, inst, flow, model, r);
     return inst.id;
   }
@@ -164,7 +165,7 @@ export class FlowRuntime {
       let assigneeRole: Role | null = null;
       if (["admin", "manager", "coordinator", "technician"].includes(c.assignee)) assigneeRole = c.assignee as Role;
       else {
-        assigneeId = c.assignee === "ticket_assignee" ? ticket?.assigneeId ?? null : c.assignee;
+        assigneeId = c.assignee === "ticket_assignee" ? ticket?.assigneeId ?? null : c.assignee === "starter" ? inst.startedBy : c.assignee;
         const [m] = assigneeId ? await tx.select({ off: memberships.deactivatedAt }).from(memberships).where(and(eq(memberships.tenantId, inst.tenantId), eq(memberships.identityId, assigneeId))).limit(1) : [];
         // Chamado sem responsável, ou pessoa que saiu: a tarefa vai para a coordenação em vez de ficar sem dono.
         if (!m || m.off) { assigneeId = null; assigneeRole = "coordinator"; }
@@ -172,16 +173,19 @@ export class FlowRuntime {
       const dueAt = c.dueIn ? await this.stepDue(tx, inst.ticketId, parseDuration(c.dueIn), c.businessHours) : null;
       const [job] = await tx.insert(flowJobs).values({ ...base, kind: "task", status: "waiting", assigneeId, assigneeRole, dueAt,
         instructions: c.instructions ? render(c.instructions, vars) : null, outcomes: c.outcomes?.length ? c.outcomes : null }).returning({ id: flowJobs.id });
-      await this.tellOwner(tx, inst.tenantId, { assigneeId, assigneeRole }, { kind: "flow.task", title: node.name ?? flow.name, link: inst.ticketId ? `/tickets/${inst.ticketId}` : null,
-        data: { flowName: flow.name, ticketNumber: ticket?.number, jobId: job!.id, dueAt } });
+      await this.tellOwner(tx, inst.tenantId, { assigneeId, assigneeRole }, { kind: "flow.task", title: node.name ?? flow.name, body: inst.title, link: this.taskLink(inst, job!.id),
+        data: { caseNumber: inst.number ?? undefined, flowName: flow.name, ticketNumber: ticket?.number, jobId: job!.id, dueAt } });
     }
   }
 
-  /** SLA da etapa. Em horário de atendimento, usa o calendário da política do chamado. */
+  /** Caso de processo abre a tarefa com o formulário; automação de chamado abre o chamado. */
+  private taskLink(inst: Instance, jobId: string) { return inst.ticketId && !inst.number ? `/tickets/${inst.ticketId}` : `/flows/tasks/${jobId}`; }
+
+  /** SLA da etapa. Em horário de atendimento, usa o calendário da política do chamado ou, sem chamado, o da política padrão. */
   private async stepDue(tx: Tx, ticketId: string | null, ms: number, business: boolean) {
     const now = new Date();
-    if (!business || !ticketId) return new Date(now.getTime() + ms);
-    try { return addBusinessMinutes(now, Math.round(ms / 60_000), await this.tickets.calendarOf(tx, ticketId)); }
+    if (!business) return new Date(now.getTime() + ms);
+    try { return addBusinessMinutes(now, Math.round(ms / 60_000), ticketId ? await this.tickets.calendarOf(tx, ticketId) : await this.tickets.defaultCalendar(tx)); }
     catch { return new Date(now.getTime() + ms); } // calendário sem nenhum horário cadastrado
   }
 
@@ -192,14 +196,14 @@ export class FlowRuntime {
   }
 
   /** Conclui um ponto de espera e avança. Chamar com a execução já travada (lock) nesta transação. */
-  async complete(tx: Tx, inst: Instance, flow: Flow, job: Job, output: Record<string, unknown>, by?: string) {
+  async complete(tx: Tx, inst: Instance, flow: Flow, job: Job, output: Record<string, unknown>, by?: string, form?: { data: Variables; raw: Record<string, unknown> }) {
     const model = await this.model(tx, inst.versionId);
     const state = inst.state as InstanceState;
     const steps = { ...(state.variables.steps as Record<string, unknown> | undefined), [job.nodeId]: output };
-    const vars: Variables = { steps, ...(inst.ticketId ? { ticket: await this.ticketVars(tx, inst.ticketId) } : {}) };
+    const vars: Variables = { steps, ...(inst.ticketId ? { ticket: await this.ticketVars(tx, inst.ticketId) } : {}), ...form?.data };
     const r = completeToken(model, state, job.tokenId, vars);
     await tx.update(flowJobs).set({ status: "done", output, error: null, runAfter: null, finishedAt: new Date(), completedBy: by ?? null }).where(eq(flowJobs.id, job.id));
-    await tx.insert(flowSteps).values({ tenantId: inst.tenantId, instanceId: inst.id, nodeId: job.nodeId, nodeName: job.nodeName, nodeType: model.nodes[job.nodeId]!.type, event: "completed", detail: output, actorId: by ?? null });
+    await tx.insert(flowSteps).values({ tenantId: inst.tenantId, instanceId: inst.id, nodeId: job.nodeId, nodeName: job.nodeName, nodeType: model.nodes[job.nodeId]!.type, event: "completed", detail: form ? { ...output, data: form.raw } : output, actorId: by ?? null });
     await this.apply(tx, inst, flow, model, r);
   }
 
@@ -246,7 +250,8 @@ export class FlowRuntime {
       if (external.type === "webhook") {
         const { l, vars, target } = external;
         const res = await this.hooks.deliver(target, l.job.id, {
-          id: l.job.id, type: "flow.action", sentAt: new Date().toISOString(), flow: l.flow, instanceId: l.inst.id, step: { id: l.job.nodeId, name: l.job.nodeName }, ticket: vars.ticket ?? null, steps: vars.steps ?? {} });
+          id: l.job.id, type: "flow.action", sentAt: new Date().toISOString(), flow: l.flow, instanceId: l.inst.id, step: { id: l.job.nodeId, name: l.job.nodeName }, ticket: vars.ticket ?? null, steps: vars.steps ?? {},
+          ...(l.inst.number ? { case: vars.case, data: vars.data ?? {}, totals: vars.totals ?? {} } : {}) });
         await this.finish(tenantId, jobId, { endpoint: target.name, ...res });
       } else await this.askAi(tenantId, external.l, external.config, external.vars);
     } catch (e) {
@@ -355,9 +360,9 @@ export class FlowRuntime {
         const c = config as ActionConfig<"notify">;
         const t = vars.ticket as { assigneeId: string | null; teamId: string | null } | undefined;
         const team = c.to.includes("team") && t?.teamId ? (await tx.select({ id: teamMembers.identityId }).from(teamMembers).where(eq(teamMembers.teamId, t.teamId))).map((m) => m.id) : [];
-        const notice = { kind: "flow.notify", title: render(c.title, vars) || flow.name, body: c.body ? render(c.body, vars).trim() || null : null, link: inst.ticketId ? `/tickets/${inst.ticketId}` : `/flows/runs/${inst.id}`, data: { flowName: flow.name } };
+        const notice = { kind: "flow.notify", title: render(c.title, vars) || flow.name, body: c.body ? render(c.body, vars).trim() || null : null, link: inst.ticketId && !inst.number ? `/tickets/${inst.ticketId}` : `/flows/runs/${inst.id}`, data: { flowName: flow.name, caseNumber: inst.number ?? undefined } };
         const recipients = await this.notices.send(tx, tenantId, {
-          identityIds: [...c.to.filter((x) => x.length === 36), ...(c.to.includes("assignee") ? [t?.assigneeId] : []), ...team],
+          identityIds: [...c.to.filter((x) => x.length === 36), ...(c.to.includes("starter") ? [inst.startedBy] : []), ...(c.to.includes("assignee") ? [t?.assigneeId] : []), ...team],
           roles: [...(c.to.includes("coordinators") ? ["coordinator" as const] : []), ...(c.to.includes("managers") ? LEADS : [])],
         }, notice);
         // Chamado sem responsável, equipe vazia: o aviso não some, vai para a gestão.
@@ -379,8 +384,8 @@ export class FlowRuntime {
       await this.audit.record(tx, { tenantId, actorType: "system", action: "flow.task_overdue", targetType: "ticket", targetId: inst.ticketId ?? undefined,
         metadata: { flowId: flow.id, flowName: flow.name, instanceId: inst.id, nodeId: job.nodeId, task: job.nodeName, escalated: escalate } });
       const [t] = inst.ticketId ? await tx.select({ number: tickets.number }).from(tickets).where(eq(tickets.id, inst.ticketId)).limit(1) : [];
-      await this.tellOwner(tx, tenantId, job, { kind: "flow.task_overdue", title: job.nodeName ?? flow.name, link: inst.ticketId ? `/tickets/${inst.ticketId}` : null,
-        data: { flowName: flow.name, ticketNumber: t?.number, jobId, escalated: escalate } }, true);
+      await this.tellOwner(tx, tenantId, job, { kind: "flow.task_overdue", title: job.nodeName ?? flow.name, body: inst.title, link: this.taskLink(inst, jobId),
+        data: { caseNumber: inst.number ?? undefined, flowName: flow.name, ticketNumber: t?.number, jobId, escalated: escalate } }, true);
     });
   }
 }

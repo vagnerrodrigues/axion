@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseDuration } from "./duration.js";
 import { evaluate } from "./expression.js";
+import { checkForms, formSchema } from "./form.js";
 import type { FlowIssue } from "./parse.js";
 import type { FlowNode, ProcessModel } from "./model.js";
 
@@ -34,13 +35,20 @@ export const TRIGGERS = {
   "sla.warning": z.strictObject({ ...base, kind: SLA_KIND.default("resolution"), minutesBefore: z.number().int().min(5).max(10_080) }),
   "sla.breached": z.strictObject({ ...base, kind: z.enum(["resolution", "first_response", "any"]).default("any") }),
   /** Outro sistema chamou o endereço do fluxo. O corpo fica em event.body; `ticketNumber` liga a um chamado existente. */
+  /** Uma pessoa preencheu o formulário de início de um processo. `title` dá nome ao caso. */
+  "form.submitted": z.strictObject({ form: formSchema.optional(), title: z.string().trim().max(200).optional() }),
   "webhook.received": z.strictObject({ condition, ticketNumber: z.string().trim().max(200).optional() }),
 } as const;
 export type TriggerType = keyof typeof TRIGGERS;
 
+/** Processo: começa por formulário e vive sem chamado. Automação: reage ao Desk ou a outro sistema. */
+export const FLOW_KINDS = ["process", "automation"] as const;
+export type FlowKind = (typeof FLOW_KINDS)[number];
+export const kindOfTrigger = (t: TriggerType): FlowKind => (t === "form.submitted" ? "process" : "automation");
+
 const text = (max: number) => z.string().trim().min(1).max(max);
 /** Quem recebe o aviso. Pessoa específica vai como uuid. */
-export const RECIPIENTS = ["assignee", "team", "coordinators", "managers"] as const;
+export const RECIPIENTS = ["starter", "assignee", "team", "coordinators", "managers"] as const;
 
 export const ACTIONS = {
   /** Abre um chamado. Em fluxo que começou sem chamado, as etapas seguintes passam a trabalhar nele. */
@@ -68,11 +76,15 @@ export type ActionConfig<K extends ActionType> = z.output<(typeof ACTIONS)[K]>;
 
 export const TASK_ROLES = ["admin", "manager", "coordinator", "technician"] as const;
 export const taskSchema = z.strictObject({
-  /** Papel, "ticket_assignee" (responsável pelo chamado) ou uuid da pessoa. */
-  assignee: z.union([z.enum(TASK_ROLES), z.literal("ticket_assignee"), z.uuid()]),
+  /** Papel, "ticket_assignee" (responsável pelo chamado), "starter" (quem iniciou) ou uuid da pessoa. */
+  assignee: z.union([z.enum(TASK_ROLES), z.literal("ticket_assignee"), z.literal("starter"), z.uuid()]),
   instructions: z.string().trim().max(2000).optional(),
   /** Opções de decisão. A escolhida fica em steps.<nó>.outcome. Vazio = só concluir ("done"). */
-  outcomes: z.array(z.strictObject({ key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), label: text(60) })).max(6).optional(),
+  outcomes: z.array(z.strictObject({ key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), label: text(60),
+    /** Recusar ou devolver não exige o formulário completo. */
+    optionalForm: z.boolean().optional() })).max(6).optional(),
+  /** Campos que a pessoa preenche para concluir. */
+  form: formSchema.optional(),
   /** SLA da etapa, em ISO 8601 (PT4H). */
   dueIn: z.string().optional(),
   /** Conta o SLA da etapa só no horário de atendimento da política do chamado. */
@@ -113,7 +125,7 @@ export function triggerMatches(type: string, config: Record<string, unknown>, va
 }
 
 /** Confere gatilho e configuração de cada nó. Devolve o modelo com os padrões preenchidos ou a lista de problemas. */
-export function checkFlow(model: ProcessModel): { issues: FlowIssue[]; trigger: { type: TriggerType; config: Record<string, unknown> } | null } {
+export function checkFlow(model: ProcessModel, kind?: FlowKind): { issues: FlowIssue[]; trigger: { type: TriggerType; config: Record<string, unknown> } | null } {
   const issues: FlowIssue[] = [];
   const check = (n: FlowNode, schema: z.ZodType) => {
     const r = schema.safeParse(n.config ?? {});
@@ -142,7 +154,9 @@ export function checkFlow(model: ProcessModel): { issues: FlowIssue[]; trigger: 
       issues.push({ code: "unknown_message", nodeId: n.id, detail: n.messageName });
     }
   }
-  if (trigger?.type === "webhook.received" && !trigger.config.ticketNumber) issues.push(...withoutTicket(model));
+  if (trigger && kind && kindOfTrigger(trigger.type) !== kind) issues.push({ code: "wrong_trigger", nodeId: model.startId });
+  issues.push(...checkForms(model));
+  if (trigger?.type === "form.submitted" || (trigger?.type === "webhook.received" && !trigger.config.ticketNumber)) issues.push(...withoutTicket(model));
   return { issues, trigger };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BookOpen, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, Webhook, Workflow, type LucideIcon,
+  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, Webhook, Workflow, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -13,7 +13,7 @@ import { AxionLogo } from "./AxionLogo";
 import { NoticesButton, type NoticesState } from "./Notices";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
-  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
+  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "processes" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
 export interface NavGroup { key: "start" | "manage" | "flow" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
@@ -37,9 +37,10 @@ export function navFor(me: Me): NavGroup[] {
     // Módulo à parte; some do menu quando a organização não o tem ligado.
     ...(me.tenant.modules?.flow === false ? [] : [{
       key: "flow" as const, items: [
-        { href: "/flows", key: "flows" as const, icon: Workflow },
+        { href: "/processes", key: "processes" as const, icon: Workflow },
         { href: "/flows/tasks", key: "flowTasks" as const, icon: ListChecks },
         { href: "/flows/runs", key: "flowRuns" as const, icon: History },
+        { href: "/flows", key: "flows" as const, icon: Zap },
         ...(managers ? [{ href: "/flows/webhooks", key: "flowWebhooks" as const, icon: Webhook }] : []),
       ],
     }]),
@@ -73,7 +74,7 @@ export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen,
   const ta = useTranslations("app");
   const pathname = usePathname();
   const groups = navFor(me);
-  // Vale o endereço mais específico: em /flows/runs acende "Execuções", não "Fluxos".
+  // Vale o endereço mais específico: em /flows/runs acende "Acompanhamento", não "Automações".
   const current = groups.flatMap((g) => g.items.map((i) => i.href)).filter((h) => isActive(pathname, h)).sort((a, b) => b.length - a.length)[0];
   const role = me.role ? ta(`roles.${me.role}`) : t("master");
 
