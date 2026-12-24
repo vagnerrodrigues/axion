@@ -2108,15 +2108,14 @@
       "dailyLimit": "límite de archivos de hoy alcanzado",
       "failedKept": "Mensaje enviado, pero los archivos marcados no. Intente adjuntarlos de nuevo.",
       "pasteHint": "Pegue una captura con Ctrl + V",
-      "showRequest": "Ver detalles",
-      "hideRequest": "Contraer",
       "cancelled": "Este ticket fue cancelado y ya no recibe mensajes. Si lo necesita, abra uno nuevo.",
       "closedReopen": "Este ticket fue cerrado y ya no recibe mensajes. Si el problema continúa, puede reabrirlo hasta el {date}.",
       "reopen": "Reabrir ticket",
       "reopenReason": "¿Qué falta resolver?",
       "reopenExpired": "El plazo para reabrir terminó. Abra un ticket nuevo.",
       "newTicket": "Abrir un ticket nuevo",
-      "older": "{n, plural, one {# mensaje anterior} other {# mensajes anteriores}}"
+      "latest": "Último mensaje",
+      "newMessage": "Mensaje nuevo"
     },
     "catalog": {
       "title": "Servicios",

@@ -2108,15 +2108,14 @@
       "dailyLimit": "today's file limit reached",
       "failedKept": "Message sent, but the marked files were not. Try attaching them again.",
       "pasteHint": "Paste a screenshot with Ctrl + V",
-      "showRequest": "Show details",
-      "hideRequest": "Collapse",
       "cancelled": "This ticket was cancelled and no longer accepts messages. Open a new one if you need to.",
       "closedReopen": "This ticket is closed and no longer accepts messages. If the problem persists, you can reopen it until {date}.",
       "reopen": "Reopen ticket",
       "reopenReason": "What is still not solved?",
       "reopenExpired": "The time to reopen has passed. Open a new ticket.",
       "newTicket": "Open a new ticket",
-      "older": "{n, plural, one {# earlier message} other {# earlier messages}}"
+      "latest": "Latest message",
+      "newMessage": "New message"
     },
     "catalog": {
       "title": "Services",
