@@ -227,7 +227,7 @@ export class FlowRuntime {
         const { inst, job, flow } = l;
         if (job.kind === "timer") { await this.complete(tx, inst, flow, job, {}); return null; }
         if (job.kind === "message") { await this.complete(tx, inst, flow, job, job.output ?? { timedOut: true }); return null; }
-        if (job.kind === "approval") { await this.complete(tx, inst, flow, job, job.output ?? { decision: "expired" }); return null; }
+        if (job.kind === "approval") { await this.complete(tx, inst, flow, job, job.output ?? { decision: "expired" }, (job.output?.by as string | null) ?? undefined); return null; }
         const node = (await this.model(tx, inst.versionId)).nodes[job.nodeId]!;
         const vars = { ...(inst.state as InstanceState).variables, ticket: await this.ticketVars(tx, inst.ticketId!) };
         // Chamada para fora do banco não segura transação nem trava.
@@ -342,7 +342,7 @@ export class FlowRuntime {
         const c = config as ActionConfig<"notify">;
         const t = vars.ticket as { assigneeId: string | null; teamId: string | null };
         const team = c.to.includes("team") && t.teamId ? (await tx.select({ id: teamMembers.identityId }).from(teamMembers).where(eq(teamMembers.teamId, t.teamId))).map((m) => m.id) : [];
-        const notice = { kind: "flow.notify", title: render(c.title, vars) || flow.name, body: c.body ? render(c.body, vars) : null, link: `/tickets/${ticketId}`, data: { flowName: flow.name } };
+        const notice = { kind: "flow.notify", title: render(c.title, vars) || flow.name, body: c.body ? render(c.body, vars).trim() || null : null, link: `/tickets/${ticketId}`, data: { flowName: flow.name } };
         const recipients = await this.notices.send(tx, tenantId, {
           identityIds: [...c.to.filter((x) => x.length === 36), ...(c.to.includes("assignee") ? [t.assigneeId] : []), ...team],
           roles: [...(c.to.includes("coordinators") ? ["coordinator" as const] : []), ...(c.to.includes("managers") ? LEADS : [])],

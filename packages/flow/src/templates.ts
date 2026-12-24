@@ -40,7 +40,7 @@ const TEMPLATES: Record<TemplateKey, Template> = {
       nodes: [
         { id: "Start", kind: "start", at: [0, 0], trigger: "sla.warning", config: { kind: "resolution", minutesBefore: 60 }, name: t(["60 min para o prazo", "60 min to deadline", "60 min para el plazo"]) },
         { id: "Warn", kind: "action", at: [1, 0], action: "notify", name: t(["Avisar responsável e coordenação", "Notify assignee and coordinators", "Avisar a responsable y coordinación"]),
-          config: { to: ["assignee", "coordinators"], title: t(["SLA do #{{ticket.number}} vence em 1 hora", "SLA for #{{ticket.number}} is due in 1 hour", "El SLA del #{{ticket.number}} vence en 1 hora"]), body: "{{ticket.clientName}}: {{ticket.subject}}" } },
+          config: { to: ["assignee", "coordinators"], title: t(["SLA do #{{ticket.number}} vence em 1 hora", "SLA for #{{ticket.number}} is due in 1 hour", "El SLA del #{{ticket.number}} vence en 1 hora"]), body: "{{ticket.subject}}\n{{ticket.clientName}}" } },
         { id: "WaitResolved", kind: "message", at: [2, 0], message: "ticket.resolved", timeout: "PT1H", name: t(["Resolvido ou 1 h", "Resolved or 1 h", "Resuelto o 1 h"]) },
         { id: "Late", kind: "xor", at: [3, 0], name: t(["Prazo passou?", "Past deadline?", "¿Plazo vencido?"]) },
         { id: "Raise", kind: "action", at: [4, 0], action: "ticket.update", config: { priority: "critical", addTags: ["sla"] }, name: t(["Subir prioridade", "Raise priority", "Subir prioridad"]) },
@@ -66,7 +66,7 @@ const TEMPLATES: Record<TemplateKey, Template> = {
       nodes: [
         { id: "Start", kind: "start", at: [0, 0], trigger: "ticket.created", config: { filter: { priority: ["critical"] } }, name: t(["Chamado crítico aberto", "Critical ticket opened", "Ticket crítico abierto"]) },
         { id: "Alert", kind: "action", at: [1, 0], action: "notify", name: t(["Avisar a gestão", "Notify management", "Avisar a la gestión"]),
-          config: { to: ["managers", "coordinators"], title: t(["Chamado crítico #{{ticket.number}}", "Critical ticket #{{ticket.number}}", "Ticket crítico #{{ticket.number}}"]), body: "{{ticket.clientName}}: {{ticket.subject}}" } },
+          config: { to: ["managers", "coordinators"], title: t(["Chamado crítico #{{ticket.number}}", "Critical ticket #{{ticket.number}}", "Ticket crítico #{{ticket.number}}"]), body: "{{ticket.subject}}\n{{ticket.clientName}}" } },
         { id: "Own", kind: "task", at: [2, 0], name: t(["Assumir o atendimento", "Take ownership", "Asumir la atención"]),
           config: { assignee: "coordinator", dueIn: "PT15M", businessHours: false, onOverdue: "escalate" } },
         { id: "End", kind: "end", at: [3, 0], name: t(END) },
