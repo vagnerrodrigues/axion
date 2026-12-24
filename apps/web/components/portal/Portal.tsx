@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, LayoutGrid, LogOut, ChevronDown, Lock, MessagesSquare, Paperclip, Plus, X, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { ArrowLeft, LayoutGrid, LogOut, Lock, MessagesSquare, Paperclip, Plus, X, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
@@ -19,7 +19,7 @@ import { formatBytes, iconBtn } from "@/components/desk/ticket/parts";
 import { MAX_BYTES, MAX_FILES } from "@/components/desk/ticket/useUploads";
 import { pastedFiles } from "@/lib/desk/paste";
 import { TicketComposer } from "./TicketComposer";
-import { useCovered } from "./useCovered";
+import { useLatest } from "./useLatest";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { DATA_CHANGED } from "@/lib/assistant/api";
 import type { Me } from "@/lib/auth/adapter";
@@ -35,8 +35,6 @@ interface PortalTicket extends PortalRow {
   messages: { id: string; body: string; createdAt: string; mine: boolean; author: string | null; authorType: string; attachments: Attachment[] }[];
 }
 interface PortalItem { id: string; name: string; description: string | null; fields: CatalogField[]; requiresApproval: boolean }
-/** Altura do cabeçalho fixo do portal, com folga (px). */
-const HEADER = 110;
 const CLOSED: Status[] = ["resolved", "closed", "cancelled"];
 
 /** Moldura do portal do cliente: barra superior simples, sem a navegação da equipe. */
@@ -247,18 +245,8 @@ export function PortalTicketView({ id }: { id: string }) {
   const now = useNow({ updateInterval: 60_000 });
   const [tk, setTk] = useState<PortalTicket | null>(null);
   const [missing, setMissing] = useState(false);
-  /** Pedido aberto ou recolhido; null segue o padrão: recolhe quando a conversa começa. */
-  const [expanded, setExpanded] = useState<boolean | null>(null);
-  const talk = useRef<HTMLHeadingElement>(null);
-  const list = useRef<HTMLOListElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const newest = tk?.messages.at(-1)?.id ?? "";
-  const older = useCovered(list, box, `${newest} ${tk?.status}`);
-  // Tela baixa: se a mais recente não cabe acima da caixa, a tela já abre (ou desce) na conversa.
-  useEffect(() => {
-    const li = list.current?.querySelector("li:not([role=separator])"), top = talk.current?.getBoundingClientRect().top ?? 0;
-    if (li && box.current && top > HEADER && li.getBoundingClientRect().bottom > box.current.getBoundingClientRect().top) talk.current?.scrollIntoView({ block: "start" });
-  }, [newest]);
+  const page = useRef<HTMLDivElement>(null);
+  const { away, unseen, jump } = useLatest(page, tk?.messages.at(-1)?.id ?? "");
   const load = useCallback(() => api.get<PortalTicket>(`portal/tickets/${id}`).then(setTk, () => setMissing(true)), [id]);
   useEffect(() => {
     let a = true;
@@ -268,12 +256,8 @@ export function PortalTicketView({ id }: { id: string }) {
     const timer = setInterval(() => { if (document.visibilityState === "visible") api.get<PortalTicket>(`portal/tickets/${id}`).then((r) => a && setTk(r), () => {}); }, 20_000);
     return () => { a = false; clearInterval(timer); removeEventListener(DATA_CHANGED, load); };
   }, [id, load]);
-  // Quem envia vê a própria mensagem: a mais recente fica no alto da conversa.
-  async function sent() {
-    await load();
-    const el = talk.current;
-    if (el && el.getBoundingClientRect().top < HEADER) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  // Quem envia vê a própria mensagem, mesmo que estivesse relendo o começo.
+  async function sent() { await load(); jump(); }
   if (!tk) return <Empty>{missing ? t("ticket.notFound") : t("loading")}</Empty>;
   const when = (d: string) => format.dateTime(new Date(d), { dateStyle: "short", timeStyle: "short" });
   const time = (d: string) => format.dateTime(new Date(d), { timeStyle: "short" });
@@ -287,11 +271,10 @@ export function PortalTicketView({ id }: { id: string }) {
   const canReply = tk.status !== "closed" && tk.status !== "cancelled";
   const intake = parseIntake(tk.description);
   const teamName = (m: PortalTicket["messages"][number]) => m.authorType === "agent" ? t("ticket.assistant") : m.author ?? t("ticket.team");
-  const messages = [...tk.messages].reverse(); // a mais recente primeiro
-  const open = expanded ?? messages.length === 0;
+  const messages = tk.messages; // em ordem de envio: a mais nova fica junto da caixa
   return (
     // Ocupa a altura da tela (menos cabeçalho e margens) para a caixa de mensagem ficar sempre no rodapé.
-    <div className="mx-auto -mb-8 flex min-h-[calc(100dvh-6rem)] max-w-4xl flex-col">
+    <div ref={page} className="mx-auto -mb-8 flex min-h-[calc(100dvh-6rem)] max-w-4xl flex-col">
       <Link href="/portal" className="mb-4 inline-flex items-center gap-1.5 self-start text-sm text-ax-muted hover:text-ax-text"><ArrowLeft className="size-4" aria-hidden />{t("ticket.back")}</Link>
       <Title actions={<div className="flex items-center gap-2"><PriorityBadge p={tk.priority} /><StatusBadge s={tk.status} /></div>}>
         <span className="text-ax-muted">#{tk.number}</span> {tk.subject}
@@ -301,19 +284,12 @@ export function PortalTicketView({ id }: { id: string }) {
       {tk.approvalStatus === "rejected" && <p className="mb-4 rounded-ax bg-ax-danger/10 px-3 py-2 text-sm text-ax-danger">{t("ticket.rejected")}</p>}
 
       {/* O que o cliente pediu: destacado, com a borda laranja do lado de quem escreveu. */}
-      <section aria-label={t("ticket.yourRequest")} className={`${card} border-l-4 border-l-ax-accent ${open ? "p-5" : "px-5 py-3"}`}>
+      <section aria-label={t("ticket.yourRequest")} className={`${card} border-l-4 border-l-ax-accent p-5`}>
         <header className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-wider text-ax-accent"><UserRound aria-hidden className="size-3.5" />{t("ticket.yourRequest")}</span>
-          <span className="flex items-center gap-3">
-            <time className="text-ax-muted" dateTime={tk.createdAt}>{when(tk.createdAt)}</time>
-            {messages.length > 0 && (
-              <button type="button" aria-expanded={open} aria-controls="portal-request" onClick={() => setExpanded(!open)} className="inline-flex items-center gap-1 text-ax-muted hover:text-ax-text">
-                {t(open ? "ticket.hideRequest" : "ticket.showRequest")}<ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
-              </button>
-            )}
-          </span>
+          <time className="text-ax-muted" dateTime={tk.createdAt}>{when(tk.createdAt)}</time>
         </header>
-        <div id="portal-request" hidden={!open} className="mt-3">
+        <div className="mt-3">
           {tk.catalog && (
             <dl className="mb-3 grid gap-3 text-sm sm:grid-cols-2">
               <div className="font-semibold sm:col-span-2">{t("ticket.request", { name: tk.catalog.name })}</div>
@@ -324,11 +300,11 @@ export function PortalTicketView({ id }: { id: string }) {
         </div>
       </section>
 
-      <h2 ref={talk} className="mb-3 mt-6 flex scroll-mt-36 sm:scroll-mt-28 items-center gap-2 text-sm font-semibold text-ax-muted"><MessagesSquare aria-hidden className="size-4" />{t("ticket.conversation")}</h2>
+      <h2 className="mb-3 mt-6 flex items-center gap-2 text-sm font-semibold text-ax-muted"><MessagesSquare aria-hidden className="size-4" />{t("ticket.conversation")}</h2>
       {messages.length === 0 ? (
         <p className="rounded-ax-lg border border-dashed border-ax-border px-4 py-6 text-center text-sm text-ax-muted">{t("ticket.noReplies")}</p>
       ) : (
-        <ol ref={list} aria-live="polite" className="flex flex-col gap-4 *:transition-opacity *:duration-150 *:data-covered:not-focus-within:opacity-0">
+        <ol className="flex flex-col gap-4" aria-live="polite">
           {messages.map((m, i) => {
             const sep = i === 0 || new Date(messages[i - 1]!.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
             return (
@@ -370,7 +346,7 @@ export function PortalTicketView({ id }: { id: string }) {
       )}
 
       {canReply
-        ? <TicketComposer ticketId={id} resolved={tk.status === "resolved"} onSent={sent} box={box} older={older} />
+        ? <TicketComposer ticketId={id} resolved={tk.status === "resolved"} onSent={sent} latest={away ? { unseen, jump } : null} />
         : <ClosedNotice id={id} ticket={tk} onReopened={sent} />}
     </div>
   );

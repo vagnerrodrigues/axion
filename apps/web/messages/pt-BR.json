@@ -2108,15 +2108,14 @@
       "dailyLimit": "limite de arquivos de hoje atingido",
       "failedKept": "Mensagem enviada, mas os arquivos marcados não foram. Tente anexar de novo.",
       "pasteHint": "Cole um print com Ctrl + V",
-      "showRequest": "Ver detalhes",
-      "hideRequest": "Recolher",
       "cancelled": "Este chamado foi cancelado e não recebe mais mensagens. Se precisar, abra um novo.",
       "closedReopen": "Este chamado foi fechado e não recebe mais mensagens. Se o problema continua, você pode reabrir até {date}.",
       "reopen": "Reabrir chamado",
       "reopenReason": "O que ainda não foi resolvido?",
       "reopenExpired": "O prazo para reabrir terminou. Abra um chamado novo.",
       "newTicket": "Abrir um chamado novo",
-      "older": "{n, plural, one {# mensagem anterior} other {# mensagens anteriores}}"
+      "latest": "Última mensagem",
+      "newMessage": "Nova mensagem"
     },
     "catalog": {
       "title": "Serviços",
