@@ -16,8 +16,8 @@ import { Empty, Page } from "@/components/desk/ui";
 import { iconBtn, Menu, primaryBtn, secondaryBtn, Toasts, useToasts } from "@/components/desk/ticket/parts";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError } from "@/lib/desk/api";
-import { canManageFlows, type Flow, type FlowIssue } from "@/lib/flow";
-import { ITEM_KEYS, PALETTE, type ItemKey } from "@/lib/flow-editor";
+import { canManageFlows, flowBase, type Flow, type FlowIssue } from "@/lib/flow";
+import { ITEM_KEYS, PALETTE, PROCESS_PALETTE, type ItemKey } from "@/lib/flow-editor";
 import { FlowStatusPill, IssueText, Pending, useActionError, useResource } from "../common";
 import { addItem, createModeler, fit, makeShape, svc, type El, type Labels } from "./modeler";
 import { Properties, useDirectory } from "./Properties";
@@ -61,7 +61,7 @@ function Editor({ flow }: { flow: Flow }) {
     let alive = true;
     let m: Modeler | null = null;
     (async () => {
-      m = await createModeler(box.current!, labels);
+      m = await createModeler(box.current!, labels, flow.kind === "process");
       if (!alive) return m.destroy();
       await m.importXML(flow.draftXml);
       if (!alive) return;
@@ -73,7 +73,7 @@ function Editor({ flow }: { flow: Flow }) {
       setModeler(m);
     })().catch(() => alive && setFailed(true));
     return () => { alive = false; setModeler(null); m?.destroy(); };
-  }, [flow.draftXml, labels]);
+  }, [flow.draftXml, flow.kind, labels]);
 
   // Confere o desenho pouco depois da última mudança, com as mesmas regras da publicação.
   useEffect(() => {
@@ -82,12 +82,12 @@ function Editor({ flow }: { flow: Flow }) {
     const timer = setTimeout(async () => {
       try {
         const { xml } = await modeler.saveXML();
-        const r = await api.post<{ issues: FlowIssue[] }>("flows/validate", { xml });
+        const r = await api.post<{ issues: FlowIssue[] }>("flows/validate", { xml, kind: flow.kind });
         if (alive) setIssues(r.issues);
       } catch { /* sem conexão: a próxima mudança tenta de novo e o salvar avisa */ }
     }, 600);
     return () => { alive = false; clearTimeout(timer); };
-  }, [modeler, change]);
+  }, [modeler, change, flow.kind]);
 
   useEffect(() => {
     if (!modeler) return;
@@ -169,7 +169,7 @@ function Editor({ flow }: { flow: Flow }) {
   return (
     <main className="flex h-[calc(100dvh-3.5rem)] min-h-[560px] flex-col md:h-dvh">
       <header className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-ax-border bg-ax-surface/60 px-3 py-2.5 sm:px-5">
-        <Link href={`/flows/${flow.id}`} aria-label={t("back")} title={t("back")} onNavigate={(e) => { if (dirty && !confirm(t("leaveConfirm"))) e.preventDefault(); }} className={iconBtn}><ArrowLeft aria-hidden className="size-4" /></Link>
+        <Link href={`${flowBase(flow.kind)}/${flow.id}`} aria-label={t("back")} title={t("back")} onNavigate={(e) => { if (dirty && !confirm(t("leaveConfirm"))) e.preventDefault(); }} className={iconBtn}><ArrowLeft aria-hidden className="size-4" /></Link>
         <h1 className="min-w-0 truncate font-semibold">{flow.name}</h1><FlowStatusPill s={saved.status} />
         <span role="status" className="text-xs text-ax-muted">{t(dirty ? "unsaved" : saved.pending ? "draftSaved" : "live")}</span>
         <div className="ml-auto flex items-center gap-1.5">
@@ -184,14 +184,14 @@ function Editor({ flow }: { flow: Flow }) {
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <Palette disabled={!modeler} onDrag={(e, k) => svc(modeler!, "create").start(e, makeShape(modeler!, k, labels))} onAdd={(k) => addItem(modeler!, k, labels)} />
+        <Palette groups={flow.kind === "process" ? PROCESS_PALETTE : PALETTE} disabled={!modeler} onDrag={(e, k) => svc(modeler!, "create").start(e, makeShape(modeler!, k, labels))} onAdd={(k) => addItem(modeler!, k, labels)} />
         <div className="relative min-h-0 min-w-0 flex-1">
           <div ref={box} className="ax-canvas absolute inset-0" aria-label={t("canvas")} />
           {failed && <div className="absolute inset-0 grid place-items-center p-6"><Empty>{t("drawError")}</Empty></div>}
         </div>
         <aside aria-label={t("properties")} className="max-h-[45%] flex-none overflow-y-auto border-t border-ax-border bg-ax-surface/60 p-4 lg:max-h-none lg:w-[340px] lg:border-l lg:border-t-0">
           {modeler && selected
-            ? <Properties key={selected.id} modeler={modeler} el={selected} dir={dir} issues={issues.filter((i) => i.nodeId === selected.id)} onFocus={focusNode} />
+            ? <Properties key={selected.id} modeler={modeler} kind={flow.kind} el={selected} dir={dir} issues={issues.filter((i) => i.nodeId === selected.id)} onFocus={focusNode} />
             : <Overview issues={issues} nameOf={nameOf} onFocus={focusNode} />}
         </aside>
       </div>
@@ -201,7 +201,7 @@ function Editor({ flow }: { flow: Flow }) {
 }
 
 /** Itens para arrastar até o desenho. Clicar (ou Enter) também adiciona, para quem não usa o mouse. */
-function Palette({ disabled, onDrag, onAdd }: { disabled: boolean; onDrag: (e: Event, k: ItemKey) => void; onAdd: (k: ItemKey) => void }) {
+function Palette({ groups, disabled, onDrag, onAdd }: { groups: typeof PALETTE; disabled: boolean; onDrag: (e: Event, k: ItemKey) => void; onAdd: (k: ItemKey) => void }) {
   const t = useTranslations("flow.editor");
   const box = useRef<HTMLElement>(null);
   const latest = useRef(onDrag);
@@ -219,7 +219,7 @@ function Palette({ disabled, onDrag, onAdd }: { disabled: boolean; onDrag: (e: E
   return (
     <aside ref={box} aria-label={t("palette")} className="flex flex-none gap-4 overflow-x-auto border-b border-ax-border bg-ax-surface/60 p-3 [scrollbar-width:thin] lg:w-56 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:border-b-0 lg:border-r">
       <p className="hidden text-xs text-ax-muted lg:block">{t("paletteHint")}</p>
-      {PALETTE.map((g) => (
+      {groups.map((g) => (
         <section key={g.key} className="flex-none">
           <h2 className="mb-1.5 text-xs font-medium text-ax-muted">{t(`groups.${g.key}`)}</h2>
           <ul className="flex gap-1.5 lg:grid">

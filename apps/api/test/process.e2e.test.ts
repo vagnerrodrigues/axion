@@ -1,0 +1,149 @@
+import { randomUUID } from "node:crypto";
+import postgres from "postgres";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { INestApplication } from "@nestjs/common";
+import { buildBpmn } from "@axion/flow";
+
+let app: INestApplication;
+let server: ReturnType<INestApplication["getHttpServer"]>;
+let worker: { runOnce(): Promise<number> };
+const owner = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+
+type Auth = { Authorization: string };
+interface Person { auth: Auth; id: string }
+interface Org extends Person { tenantId: string }
+const me = async (auth: Auth) => (await request(server).get("/v1/auth/me").set(auth).expect(200)).body.identity.id as string;
+async function signup(name: string): Promise<Org> {
+  const r = await request(server).post("/v1/auth/signup").send({ tenantName: name, name: "Admin", email: `pr-${randomUUID()}@test.axion`, password: "senha-muito-segura-123" }).expect(201);
+  const auth = { Authorization: `Bearer ${r.body.token}` };
+  return { tenantId: r.body.tenantId, auth, id: await me(auth) };
+}
+async function member(o: Org, role: string): Promise<Person> {
+  const inv = await request(server).post("/v1/team/invitations").set(o.auth).send({ email: `m-${randomUUID()}@test.axion`, role }).expect(201);
+  const r = await request(server).post(`/v1/auth/invitations/${inv.body.token}/accept`).send({ name: `Pessoa ${role}`, password: "outra-senha-segura-123" });
+  const auth = { Authorization: `Bearer ${r.body.token}` };
+  return { auth, id: await me(auth) };
+}
+const get = async (a: Auth, path: string) => (await request(server).get(`/v1/${path}`).set(a).expect(200)).body;
+const post = (a: Auth, path: string, body: object = {}) => request(server).post(`/v1/${path}`).set(a).send(body);
+const drain = async () => { for (let i = 0; i < 50 && (await worker.runOnce()); i++); };
+async function publish(o: Org, body: object) {
+  const f = (await post(o.auth, "flows", body).expect(201)).body;
+  const p = await post(o.auth, `flows/${f.id}/publish`, { rev: f.rev });
+  expect(p.body, JSON.stringify(p.body)).toMatchObject({ status: "active" });
+  return f.id as string;
+}
+const task = async (p: Person, instanceId: string) => (await get(p.auth, `flows/tasks?instanceId=${instanceId}&scope=all`))[0];
+const order = (valor: number) => ({ assunto: "Notebook", justificativa: "Equipe nova", itens: [{ descricao: "Notebook", quantidade: 2, valor }] });
+
+beforeAll(async () => {
+  const { createApp } = await import("../dist/app.factory.js");
+  const { FlowWorker } = await import("../dist/flow/flow.worker.js");
+  app = await createApp(); await app.init();
+  server = app.getHttpServer();
+  worker = app.get(FlowWorker, { strict: false });
+});
+afterAll(async () => { await app?.close(); await owner.end(); });
+
+describe("processo com formulário, sem chamado", () => {
+  it("solicitação de compra de ponta a ponta: pede, devolve, corrige, aprova em dois níveis e compra", async () => {
+    const A = await signup("Processo A");
+    const tech = await member(A, "technician");
+    const id = await publish(A, { template: "purchase_request" });
+    expect((await get(tech.auth, "flows?kind=process")).map((f: { id: string }) => f.id)).toEqual([id]);
+    expect(await get(tech.auth, "flows?kind=automation")).toEqual([]);
+    expect((await get(tech.auth, `flows/${id}/start`)).form.map((f: { key: string }) => f.key)).toEqual(["assunto", "itens", "para_quando", "justificativa"]);
+
+    const bad = (await post(tech.auth, `flows/${id}/start`, { data: { assunto: "x", itens: [{ descricao: "y", valor: "caro" }], hacker: 1 } }).expect(422)).body;
+    expect(bad.code).toBe("form_invalid");
+    expect(bad.errors.map((e: { field: string; code: string }) => `${e.field}:${e.code}`)).toEqual(["hacker:unknown", "itens.0.quantidade:required", "itens.0.valor:invalid", "justificativa:required"]);
+    expect((await get(A.auth, "flows/instances")).items).toEqual([]);
+
+    const c = (await post(tech.auth, `flows/${id}/start`, { data: order(100) }).expect(201)).body;
+    expect(c).toMatchObject({ number: 1, title: "Notebook" });
+    let t = await task(A, c.instanceId);
+    expect(t).toMatchObject({ name: "Aprovação do gestor", hasForm: false, caseNumber: 1, caseTitle: "Notebook", ticketId: null });
+    await post(tech.auth, `flows/tasks/${t.id}/complete`, { outcome: "approved" }).expect(403);
+    await post(A.auth, `flows/tasks/${t.id}/complete`, { outcome: "fix", comment: "Falta um item" }).expect(200);
+
+    // Volta para quem pediu, com o que já estava preenchido.
+    t = await task(tech, c.instanceId);
+    expect(t).toMatchObject({ name: "Corrigir o pedido", assigneeId: tech.id, hasForm: true });
+    const open = await get(tech.auth, `flows/tasks/${t.id}`);
+    expect(open).toMatchObject({ data: { assunto: "Notebook" }, totals: { itens: { valor: 100 } } });
+    expect(open.form).toHaveLength(4);
+    await post(tech.auth, `flows/tasks/${t.id}/complete`, { data: {} }).expect(422);
+    await post(tech.auth, `flows/tasks/${t.id}/complete`, { data: order(9000) }).expect(200);
+
+    await post(A.auth, `flows/tasks/${(await task(A, c.instanceId)).id}/complete`, { outcome: "approved" }).expect(200);
+    t = await task(A, c.instanceId);
+    expect(t.name).toBe("Aprovação da diretoria"); // o total corrigido passou da alçada
+    await post(A.auth, `flows/tasks/${t.id}/complete`, { outcome: "approved", data: { x: 1 } }).expect(422);
+    await post(A.auth, `flows/tasks/${t.id}/complete`, { outcome: "approved" }).expect(200);
+    t = await task(A, c.instanceId);
+    await post(A.auth, `flows/tasks/${t.id}/complete`, { data: { fornecedor: "Loja", numero_pedido: "PO-1" } }).expect(200);
+    await drain();
+
+    const done = await get(tech.auth, `flows/instances/${c.instanceId}`);
+    expect(done).toMatchObject({ status: "completed", kind: "process", number: 1, ticketId: null, data: { fornecedor: "Loja", numero_pedido: "PO-1" } });
+    expect(done.fields.map((f: { key: string }) => f.key)).toContain("previsao_entrega");
+    expect(done.steps.filter((s: { event: string; nodeId: string }) => s.event === "completed" && s.nodeId === "Fix")[0].detail.data.itens[0].valor).toBe(9000);
+    const notes = (await get(tech.auth, "notifications")).items as { title: string; link: string }[];
+    expect(notes.find((n) => n.title === "Compra feita: Notebook")!.link).toBe(`/flows/runs/${c.instanceId}`);
+    expect(notes.find((n) => n.title === "Corrigir o pedido")!.link).toMatch(/^\/flows\/tasks\//);
+    const [audit] = await owner`SELECT metadata FROM audit_events WHERE tenant_id = ${A.tenantId} AND action = 'flow.started'`;
+    expect(audit!.metadata).toMatchObject({ case: 1 });
+    expect(JSON.stringify(audit!.metadata)).not.toContain("Equipe nova"); // auditoria não copia o conteúdo do formulário
+  });
+
+  it("caso só aparece para quem participa ou para a gestão, e nunca para outra organização", async () => {
+    const A = await signup("Processo vis A"), B = await signup("Processo vis B");
+    const [t1, t2, coord] = [await member(A, "technician"), await member(A, "technician"), await member(A, "coordinator")];
+    const id = await publish(A, { template: "purchase_request" });
+    const c = (await post(t1.auth, `flows/${id}/start`, { data: order(10) }).expect(201)).body;
+    for (const p of [t1, coord, A]) expect((await get(p.auth, "flows/instances?kind=process")).items).toHaveLength(1);
+    expect((await get(t2.auth, "flows/instances")).items).toEqual([]);
+    expect(await get(t2.auth, "flows/tasks?scope=all")).toEqual([]);
+    await request(server).get(`/v1/flows/instances/${c.instanceId}`).set(t2.auth).expect(404);
+    const t = await task(A, c.instanceId);
+    await request(server).get(`/v1/flows/tasks/${t.id}`).set(t2.auth).expect(404);
+    for (const path of [`flows/instances/${c.instanceId}`, `flows/tasks/${t.id}`, `flows/${id}/start`]) await request(server).get(`/v1/${path}`).set(B.auth).expect(404);
+    await post(B.auth, `flows/${id}/start`, { data: order(10) }).expect(404);
+    // Numeração é de cada organização.
+    const other = await publish(B, { template: "purchase_request" });
+    expect((await post(B.auth, `flows/${other}/start`, { data: order(10) }).expect(201)).body.number).toBe(1);
+  });
+
+  it("pessoa e empresa são da organização, e recusar dispensa o formulário", async () => {
+    const A = await signup("Processo ref A"), B = await signup("Processo ref B");
+    const client = (await post(A.auth, "clients", { name: "Cliente X" }).expect(201)).body;
+    const xml = buildBpmn({ id: "p", name: "P", nodes: [
+      { id: "S", kind: "start", at: [0, 0], trigger: "form.submitted", config: { title: "{{data.empresa.name}}", form: [{ key: "quem", label: "Quem", type: "person" }, { key: "empresa", label: "Empresa", type: "client", required: true }] } },
+      { id: "T", kind: "task", at: [1, 0], config: { assignee: "starter", form: [{ key: "obs", label: "Obs", type: "text", required: true }], outcomes: [{ key: "ok", label: "Ok" }, { key: "no", label: "Recusar", optionalForm: true }] } },
+      { id: "E", kind: "end", at: [2, 0] }], flows: [{ from: "S", to: "T" }, { from: "T", to: "E" }] });
+    const id = await publish(A, { name: "Ref", xml, kind: "process" });
+    expect((await post(A.auth, `flows/${id}/start`, { data: { quem: B.id, empresa: client.id } }).expect(422)).body.errors).toEqual([{ field: "quem", code: "invalid" }]);
+    const c = (await post(A.auth, `flows/${id}/start`, { data: { quem: A.id, empresa: client.id } }).expect(201)).body;
+    expect(c.title).toBe("Cliente X");
+    const t = await task(A, c.instanceId);
+    expect((await get(A.auth, `flows/tasks/${t.id}`)).data).toEqual({ quem: { id: A.id, name: "Admin" }, empresa: { id: client.id, name: "Cliente X" } });
+    await post(A.auth, `flows/tasks/${t.id}/complete`, { outcome: "ok" }).expect(422);
+    await post(A.auth, `flows/tasks/${t.id}/complete`, { outcome: "no" }).expect(200);
+    expect(await get(A.auth, `flows/instances/${c.instanceId}`)).toMatchObject({ status: "completed" });
+  });
+
+  it("processo não roda como automação, e vice-versa; pausado não inicia", async () => {
+    const A = await signup("Processo tipo");
+    const id = await publish(A, { template: "process_blank" });
+    const ticket = (await post(A.auth, "tickets", { subject: "x" }).expect(201)).body;
+    expect((await post(A.auth, `flows/${id}/run`, { ticketId: ticket.id }).expect(409)).body.code).toBe("form_only");
+    const auto = await publish(A, { template: "blank" });
+    await post(A.auth, `flows/${auto}/start`, { data: {} }).expect(404);
+    const wrong = (await post(A.auth, "flows", { name: "x", kind: "automation", xml: (await get(A.auth, `flows/${id}`)).draftXml }).expect(201)).body;
+    expect((await post(A.auth, `flows/${wrong.id}/publish`, { rev: 1 }).expect(422)).body.issues).toEqual([{ code: "wrong_trigger", nodeId: "Start" }]);
+    await post(A.auth, `flows/${id}/pause`).expect(200);
+    expect((await post(A.auth, `flows/${id}/start`, { data: { assunto: "x" } }).expect(409)).body.code).toBe("flow_not_active");
+    expect((await get(A.auth, "flows/templates?kind=process")).map((t: { key: string }) => t.key)).toEqual(["process_blank", "purchase_request"]);
+  });
+});

@@ -203,3 +203,12 @@ describe("Integrações", () => {
     expect([...x, ...y]).toHaveLength(1);
   });
 });
+
+describe("casos de processo (migração 0024)", () => {
+  it("numera por organização, sem numerar automação, e o tipo é restrito", async () => {
+    const add = (s: S, triggerType: string) => as(s, async (tx) => (await tx.insert(flowInstances).values({ tenantId: s.tenantId, flowId: s.flowId, versionId: s.versionId, triggerType, title: "Caso", state: {} }).returning({ n: flowInstances.number }))[0]!.n);
+    expect([await add(A, "form.submitted"), await add(A, "form.submitted"), await add(B, "form.submitted"), await add(A, "manual")]).toEqual([1, 2, 1, null]);
+    expect(await as(B, (tx) => tx.select({ id: flowInstances.id }).from(flowInstances).where(eq(flowInstances.tenantId, A.tenantId)))).toEqual([]);
+    expect(await pgError(as(A, (tx) => tx.update(flows).set({ kind: "outro" as never }).where(eq(flows.id, A.flowId))))).toMatch(/flows_kind_check/);
+  });
+});

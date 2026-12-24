@@ -2,9 +2,9 @@
  * Partes puras do editor de fluxos: itens da barra lateral, durações e condições. O que o motor aceita está em
  * packages/flow (catálogo); o teste deste arquivo confere que as duas pontas continuam iguais.
  */
-export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached", "webhook.received"] as const;
+export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached", "form.submitted", "webhook.received"] as const;
 export const ACTIONS = ["ticket.create", "ticket.update", "ticket.assign", "ticket.comment", "notify", "ai.propose", "webhook"] as const;
-export const RECIPIENTS = ["assignee", "team", "coordinators", "managers"] as const;
+export const RECIPIENTS = ["starter", "assignee", "team", "coordinators", "managers"] as const;
 export const TASK_ROLES = ["admin", "manager", "coordinator", "technician"] as const;
 export const EVENTS = ["customer.replied", "ticket.resolved", "ticket.status_changed", "ticket.updated"] as const;
 export const TICKET_TYPES = ["incident", "service_request", "problem", "change", "question"] as const;
@@ -47,6 +47,21 @@ export const PALETTE: { key: "events" | "people" | "actions" | "paths" | "waits"
   { key: "actions", items: ["notify", "create", "update", "assign", "comment", "ai", "webhook"] },
 ];
 
+/** Processo não parte de chamado: sem eventos do Desk na barra, e as etapas nascem ligadas a quem iniciou. */
+export const PROCESS_PALETTE: typeof PALETTE = [
+  { key: "events", items: ["start", "end"] },
+  { key: "people", items: ["task", "approval"] },
+  { key: "paths", items: ["xor", "and"] },
+  { key: "waits", items: ["timer"] },
+  { key: "actions", items: ["notify", "create", "webhook"] },
+];
+const PROCESS_ITEMS: Partial<Record<ItemKey, Partial<Item>>> = {
+  start: { trigger: "form.submitted", config: { form: [] } },
+  task: { config: { assignee: "coordinator" } },
+  notify: { config: { to: ["starter"], title: "{{case.title}}" } },
+};
+export const itemOf = (key: ItemKey, process: boolean): Item => ({ ...ITEMS[key], ...(process ? PROCESS_ITEMS[key] : undefined) });
+
 /** Tira o que está vazio: o esquema do motor distingue "ausente" de "em branco". */
 export function clean(c: Config): Config {
   return Object.fromEntries(Object.entries(c).flatMap(([k, v]) => {
@@ -77,7 +92,9 @@ export function fromIso(iso: string | undefined): { n: number; unit: Unit } | nu
 }
 
 // ---------- Condição: "campo é valor", ligadas por E ou OU ----------
-export interface Clause { path: string; op: "==" | "!="; value: string | number | boolean | null }
+export const OPS = ["==", "!=", ">", ">=", "<", "<="] as const;
+export type Op = (typeof OPS)[number];
+export interface Clause { path: string; op: Op; value: string | number | boolean | null }
 export interface Condition { join: "&&" | "||"; clauses: Clause[] }
 const PATH = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/;
 
@@ -110,18 +127,54 @@ export function parseCondition(src: string | undefined): Condition | null {
   if (joins.size > 1 || quote) return null;
   const clauses: Clause[] = [];
   for (const p of parts) {
-    const m = /^\s*([\w.]+)\s*(==|!=)\s*("[^"]*"|'[^']*'|true|false|null|-?\d+(?:\.\d+)?)\s*$/.exec(p);
+    const m = /^\s*([\w.]+)\s*(==|!=|>=|<=|>|<)\s*("[^"]*"|'[^']*'|true|false|null|-?\d+(?:\.\d+)?)\s*$/.exec(p);
     if (!m || !PATH.test(m[1]!)) return null;
     const v = m[3]!;
-    clauses.push({ path: m[1]!, op: m[2] as "==", value: v === "true" ? true : v === "false" ? false : v === "null" ? null : /^[-\d]/.test(v) ? Number(v) : v.slice(1, -1) });
+    clauses.push({ path: m[1]!, op: m[2] as Op, value: v === "true" ? true : v === "false" ? false : v === "null" ? null : /^[-\d]/.test(v) ? Number(v) : v.slice(1, -1) });
   }
   return { join: joins.has("||") ? "||" : "&&", clauses };
 }
 
 /** Chave estável a partir do rótulo ("Solução confere" vira "solucao_confere"), sem repetir as que já existem. */
-export function outcomeKey(label: string, taken: string[]): string {
-  const base = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 36) || "opcao";
+export function outcomeKey(label: string, taken: string[], fallback = "opcao"): string {
+  const base = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 36) || fallback;
   let key = base;
   for (let n = 2; taken.includes(key); n++) key = `${base}_${n}`;
   return key;
 }
+
+// ---------- Formulários ----------
+export const FIELD_TYPES = ["text", "textarea", "number", "money", "date", "select", "multiselect", "boolean", "person", "client", "table", "info"] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+export const FIELD_FORMATS = ["email", "url", "phone", "cpf", "cnpj"] as const;
+export const COLUMN_TYPES = ["text", "number", "money", "date", "select"] as const;
+export interface FormColumn { key: string; label: string; type: (typeof COLUMN_TYPES)[number]; required?: boolean; options?: string[] }
+export interface FormField {
+  key: string; label: string; type: FieldType; help?: string; required?: boolean; format?: (typeof FIELD_FORMATS)[number];
+  min?: number; max?: number; options?: string[]; columns?: FormColumn[];
+}
+
+/** Campo no formato exato que o motor aceita: só as propriedades do tipo, sem vazios nem opções repetidas. */
+export function tidyField(f: FormField): FormField {
+  const list = (o: string[] | undefined) => [...new Set((o ?? []).map((x) => x.trim()).filter(Boolean))];
+  const out: FormField = { key: f.key, label: f.label.trim(), type: f.type };
+  if (f.type === "info") return out;
+  if (f.help?.trim()) out.help = f.help.trim();
+  if (f.required) out.required = true;
+  if (f.type === "text" && f.format) out.format = f.format;
+  if (f.type === "number" || f.type === "money") { if (f.min !== undefined) out.min = f.min; if (f.max !== undefined) out.max = f.max; }
+  if (f.type === "select" || f.type === "multiselect") out.options = list(f.options);
+  if (f.type === "table") out.columns = (f.columns ?? []).map((c) => ({ key: c.key, label: c.label.trim(), type: c.type, ...(c.required ? { required: true } : {}), ...(c.type === "select" ? { options: list(c.options) } : {}) }));
+  return out;
+}
+
+/** O que falta no campo para ele poder ser salvo. */
+export function fieldProblem(f: FormField): "label" | "options" | "range" | "columns" | null {
+  const x = tidyField(f);
+  if (!x.label) return "label";
+  if (x.options && !x.options.length) return "options";
+  if (x.min !== undefined && x.max !== undefined && x.min > x.max) return "range";
+  if (x.type === "table" && (!x.columns!.length || x.columns!.some((c) => !c.label || (c.options && !c.options.length)))) return "columns";
+  return null;
+}
+export const formOf = (c: Config): FormField[] => (Array.isArray(c.form) ? (c.form as FormField[]) : []);

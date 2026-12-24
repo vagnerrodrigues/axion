@@ -817,6 +817,7 @@ export const flows = pgTable("flows", {
   tenantId: uuid("tenant_id").notNull(),
   name: text("name").notNull(),
   description: text("description"),
+  kind: text("kind").$type<"process" | "automation">().notNull().default("automation"),
   status: text("status").$type<FlowStatus>().notNull().default("draft"),
   draftXml: text("draft_xml").notNull(),
   triggerType: text("trigger_type"),
@@ -869,6 +870,9 @@ export const flowInstances = pgTable("flow_instances", {
   eventId: uuid("event_id"),
   triggerType: text("trigger_type").notNull(),
   startedBy: uuid("started_by"),
+  /** Caso de processo: número por organização (o banco atribui) e título. */
+  number: bigint("number", { mode: "number" }),
+  title: text("title"),
   status: text("status").$type<FlowInstanceStatus>().notNull().default("running"),
   /** InstanceState do motor (@axion/flow). */
   state: jsonb("state").$type<unknown>().notNull(),
@@ -896,7 +900,7 @@ export const flowJobs = pgTable("flow_jobs", {
   assigneeRole: memberRole("assignee_role"),
   assigneeId: uuid("assignee_id"),
   instructions: text("instructions"),
-  outcomes: jsonb("outcomes").$type<{ key: string; label: string }[]>(),
+  outcomes: jsonb("outcomes").$type<{ key: string; label: string; optionalForm?: boolean }[]>(),
   dueAt: tsNull("due_at"),
   overdueAt: tsNull("overdue_at"),
   approvalId: uuid("approval_id"),

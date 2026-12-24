@@ -1,17 +1,20 @@
 "use client";
 
 import type Modeler from "bpmn-js/lib/Modeler";
-import { Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ClipboardList, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { createContext, use, useState } from "react";
 import { iconBtn, secondaryBtn } from "@/components/desk/ticket/parts";
 import { PRIORITIES, STATUSES, type Category, type Client, type Person, type Team } from "@/lib/desk/api";
-import type { FlowIssue, WebhookEndpoint } from "@/lib/flow";
-import { ACTIONS, AI_FIELDS, EVENTS, outcomeKey, RECIPIENTS, TASK_ROLES, TICKET_FIELDS, TICKET_TYPES, TRIGGERS, type Config } from "@/lib/flow-editor";
+import type { FlowIssue, FlowKind, WebhookEndpoint } from "@/lib/flow";
+import { ACTIONS, AI_FIELDS, EVENTS, formOf, itemOf, outcomeKey, type FormField, type ItemKey, RECIPIENTS, TASK_ROLES, TICKET_FIELDS, TICKET_TYPES, TRIGGERS, type Config } from "@/lib/flow-editor";
 import { IssueText, useResource } from "../common";
-import { Check, Checks, ConditionField, Duration, FromWebhook, Select, Text, type Option, type Source } from "./fields";
+import { FormDesigner, type StepForm } from "../form/FormDesigner";
+import { CaseTokens, Check, Checks, ConditionField, Duration, FromWebhook, Select, Text, type Option, type Source } from "./fields";
 import { configOf, setCondition, setConfig, setDefault, setDuration, setMessage, setProps, svc, type Bo, type El } from "./modeler";
 
-interface Outcome { key: string; label: string }
+interface Outcome { key: string; label: string; optionalForm?: boolean }
+const IsProcess = createContext(false);
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const slug = (s: string) => s.replace(".", "_");
@@ -32,14 +35,18 @@ export function useDirectory() {
 export type Directory = ReturnType<typeof useDirectory>;
 
 /** Formulário da etapa selecionada. Tudo grava direto no desenho e entra no desfazer. */
-export function Properties({ modeler: m, el, dir, issues, onFocus }: { modeler: Modeler; el: El; dir: Directory; issues: FlowIssue[]; onFocus: (id: string) => void }) {
+export function Properties({ modeler: m, el, kind: flowKind, dir, issues, onFocus }: { modeler: Modeler; kind: FlowKind; el: El; dir: Directory; issues: FlowIssue[]; onFocus: (id: string) => void }) {
   const t = useTranslations("flow.editor");
   const bo = el.businessObject;
   const kind = kindOf(bo);
   const fromWebhook = svc(m, "elementRegistry").filter((e) => e.businessObject.$type === "bpmn:StartEvent" && e.businessObject.trigger === "webhook.received").length > 0;
+  const process = flowKind === "process";
+  // Dados do caso para inserir em textos, com o caminho que o motor lê.
+  const tokens = process ? [{ path: "case.title", label: t("caseTokens.title") }, { path: "case.number", label: t("caseTokens.number") }, { path: "starter.name", label: t("caseTokens.starter") },
+    ...allFields(m).filter((f) => f.type !== "table").map((f) => ({ path: `data.${f.key}${f.type === "person" || f.type === "client" ? ".name" : ""}`, label: f.label }))] : null;
   return (
-    <FromWebhook value={fromWebhook}><div className="grid gap-4">
-      <div><h2 className="font-semibold">{t(`kinds.${kind}`)}</h2><p className="mt-1 text-sm text-ax-muted">{t(`kindHints.${kind}`)}</p></div>
+    <IsProcess value={process}><CaseTokens value={tokens}><FromWebhook value={fromWebhook}><div className="grid gap-4">
+      <div><h2 className="font-semibold">{t(`kinds.${kind}`)}</h2><p className="mt-1 text-sm text-ax-muted">{t(`kindHints.${process && kind === "start" ? "processStart" : kind}`)}</p></div>
       {issues.length > 0 && <ul className="space-y-1 rounded-ax-sm border border-ax-warning/40 bg-ax-warning/10 px-3 py-2 text-sm">{issues.map((i, n) => <li key={n} className="flex gap-2"><TriangleAlert aria-hidden className="mt-0.5 size-4 flex-none text-ax-warning" /><span><IssueText i={i} /></span></li>)}</ul>}
       <Text label={t(kind === "flow" ? "pathName" : "name")} value={bo.name ?? ""} onCommit={(v) => setProps(m, el, { name: v || undefined })} />
       {kind === "start" && <StartForm m={m} el={el} dir={dir} />}
@@ -49,7 +56,35 @@ export function Properties({ modeler: m, el, dir, issues, onFocus }: { modeler: 
       {kind === "event" && <EventForm m={m} el={el} />}
       {kind === "xor" && <GatewayForm m={m} el={el} dir={dir} onFocus={onFocus} />}
       {kind === "flow" && bo.sourceRef?.$type === "bpmn:ExclusiveGateway" && <PathForm m={m} el={el} dir={dir} />}
-    </div></FromWebhook>
+    </div></FromWebhook></CaseTokens></IsProcess>
+  );
+}
+
+/** Formulários de todas as etapas, na ordem em que foram desenhadas. */
+function stepForms(m: Modeler, unnamed: string): StepForm[] {
+  return svc(m, "elementRegistry").filter((e) => !e.labelTarget && ["bpmn:StartEvent", "bpmn:UserTask"].includes(e.businessObject.$type))
+    .map((e) => ({ id: e.id, name: e.businessObject.name || unnamed, fields: formOf(configOf(e)) }));
+}
+/** Campos do processo, uma vez cada: a mesma chave em duas etapas é o mesmo dado. */
+function allFields(m: Modeler): FormField[] {
+  return [...new Map(stepForms(m, "").flatMap((s) => s.fields).filter((f) => f.type !== "info").map((f) => [f.key, f])).values()];
+}
+
+/** Resumo do formulário da etapa e o botão que abre o editor. */
+function StepFormField({ m, el }: { m: Modeler; el: El }) {
+  const t = useTranslations("flow.designer");
+  const te = useTranslations("flow.editor");
+  const [open, setOpen] = useState(false);
+  const fields = formOf(configOf(el));
+  const name = el.businessObject.name || te("unnamed");
+  return (
+    <section className="rounded-ax border border-ax-border bg-ax-bg p-3 text-sm">
+      <h3 className="flex items-center gap-2 font-medium"><ClipboardList aria-hidden className="size-4 text-ax-accent" />{t("form")}</h3>
+      {fields.length ? <ul className="mt-2 grid gap-1 text-ax-muted">{fields.slice(0, 8).map((f) => <li key={f.key} className="flex justify-between gap-3"><span className="truncate">{f.label}{f.required && <span className="text-ax-accent"> *</span>}</span><span className="flex-none text-xs">{t(`types.${f.type}`)}</span></li>)}{fields.length > 8 && <li className="text-xs">{t("moreFields", { n: fields.length - 8 })}</li>}</ul>
+        : <p className="mt-1 text-xs text-ax-muted">{t(el.businessObject.$type === "bpmn:StartEvent" ? "noStartForm" : "noTaskForm")}</p>}
+      <button type="button" className={`${secondaryBtn} mt-3 w-full px-2.5 py-1.5 text-xs`} onClick={() => setOpen(true)}>{t(fields.length ? "edit" : "create")}</button>
+      {open && <FormDesigner title={t("title", { name })} initial={fields} others={stepForms(m, te("unnamed")).filter((s) => s.id !== el.id)} onSave={(form) => setConfig(m, el, { form })} onClose={() => setOpen(false)} />}
+    </section>
   );
 }
 
@@ -86,15 +121,17 @@ function StartForm({ m, el, dir }: FormProps) {
   const e = useEnums();
   const ticket = useTicketSources(dir);
   const trigger = el.businessObject.trigger ?? "";
+  const process = use(IsProcess);
   const c = configOf(el);
   const f = (c.filter ?? {}) as Config;
   const set = (p: Config) => setConfig(m, el, p);
+  if (process) return <><StepFormField m={m} el={el} /><Text label={t("start.caseTitle")} hint={t("start.caseTitleHint")} value={str(c.title)} max={200} tokens onCommit={(v) => set({ title: v })} /></>;
   const filter = (k: string, label: string, options: Option[]) => <Checks label={label} options={options} value={list(f[k])} onChange={(v) => set({ filter: { ...((configOf(el).filter ?? {}) as Config), [k]: v } })} />;
   /** Trocar de gatilho mantém o filtro, que é comum, e larga o que era só do anterior. */
   const change = (v: string) => setProps(m, el, { trigger: v, config: JSON.stringify(v === "manual" || v === "webhook.received" || trigger === "webhook.received" ? {} : { ...(c.filter ? { filter: c.filter } : {}), ...(c.condition ? { condition: c.condition } : {}), ...(v === "sla.warning" ? { minutesBefore: 60 } : {}) }) });
   return (
     <>
-      <Select label={t("start.when")} value={trigger} empty={trigger ? undefined : t("choose")} options={TRIGGERS.map((k) => ({ value: k, label: tr(slug(k) as "manual") }))} onChange={change} />
+      <Select label={t("start.when")} value={trigger} empty={trigger ? undefined : t("choose")} options={TRIGGERS.filter((k) => k !== "form.submitted").map((k) => ({ value: k, label: tr(slug(k) as "manual") }))} onChange={change} />
       {trigger === "ticket.status_changed" && <><Checks label={t("start.from")} hint={t("anyHint")} options={e.statuses} value={list(c.from)} onChange={(v) => set({ from: v })} /><Checks label={t("start.to")} options={e.statuses} value={list(c.to)} onChange={(v) => set({ to: v })} /></>}
       {trigger === "ticket.updated" && <Checks label={t("start.fields")} hint={t("anyHint")} options={TICKET_FIELDS.map((k) => ({ value: k, label: t(`ticketFields.${k}`) }))} value={list(c.fields)} onChange={(v) => set({ fields: v })} />}
       {trigger === "ticket.message_added" && <>
@@ -124,6 +161,8 @@ function StartForm({ m, el, dir }: FormProps) {
 
 function PersonForm({ m, el, dir }: FormProps) {
   const t = useTranslations("flow.editor");
+  const process = use(IsProcess);
+  const hasForm = formOf(configOf(el)).length > 0;
   const tr = useTranslations("app.roles");
   const c = configOf(el);
   const set = (p: Config) => setConfig(m, el, p);
@@ -132,15 +171,17 @@ function PersonForm({ m, el, dir }: FormProps) {
   return (
     <>
       <Select label={t("person.who")} value={str(c.assignee)} empty={c.assignee ? undefined : t("choose")} onChange={(v) => set({ assignee: v })}
-        options={[{ value: "ticket_assignee", label: t("person.ticketAssignee") }, ...TASK_ROLES.map((r) => ({ value: r, label: t("person.anyRole", { role: tr(r) }) })), ...dir.people]} />
+        options={[process ? { value: "starter", label: t("person.starter") } : { value: "ticket_assignee", label: t("person.ticketAssignee") }, ...TASK_ROLES.map((r) => ({ value: r, label: t("person.anyRole", { role: tr(r) }) })), ...dir.people]} />
+      <StepFormField m={m} el={el} />
       <Text label={t("person.instructions")} value={str(c.instructions)} multiline max={2000} tokens onCommit={(v) => set({ instructions: v })} />
       <fieldset className="text-sm">
         <legend className="mb-1 font-medium">{t("person.outcomes")}</legend>
         <p className="mb-2 text-xs text-ax-muted">{t("person.outcomesHint")}</p>
         <ul className="space-y-1.5">{outcomes.map((o, i) => (
-          <li key={o.key} className="flex items-end gap-1.5"><div className="flex-1"><Text label={t("person.option", { n: i + 1 })} value={o.label} max={60}
+          <li key={o.key} className="flex flex-wrap items-end gap-1.5"><div className="flex-1"><Text label={t("person.option", { n: i + 1 })} value={o.label} max={60}
             onCommit={(v) => { const cur = (configOf(el).outcomes ?? []) as Outcome[]; setOutcomes(cur.map((x) => (x.key === o.key ? { ...x, label: v || x.label } : x))); }} /></div>
-            <button type="button" className={iconBtn} aria-label={t("person.removeOption", { name: o.label })} title={t("person.removeOption", { name: o.label })} onClick={() => setOutcomes(outcomes.filter((x) => x.key !== o.key))}><Trash2 aria-hidden className="size-4" /></button></li>
+            <button type="button" className={iconBtn} aria-label={t("person.removeOption", { name: o.label })} title={t("person.removeOption", { name: o.label })} onClick={() => setOutcomes(outcomes.filter((x) => x.key !== o.key))}><Trash2 aria-hidden className="size-4" /></button>
+            {hasForm && <div className="w-full text-xs"><Check label={t("person.optionalForm")} checked={!!o.optionalForm} onChange={(v) => setOutcomes(outcomes.map((x) => (x.key === o.key ? { key: x.key, label: x.label, ...(v ? { optionalForm: true } : {}) } : x)))} /></div>}</li>
         ))}</ul>
         {outcomes.length < 6 && <button type="button" className={`${secondaryBtn} mt-2 px-2.5 py-1.5 text-xs`} onClick={() => { const label = t("person.newOption", { n: outcomes.length + 1 }); setOutcomes([...outcomes, { key: outcomeKey(label, outcomes.map((o) => o.key)), label }]); }}><Plus aria-hidden className="size-3.5" />{t("person.addOption")}</button>}
       </fieldset>
@@ -165,10 +206,14 @@ function ActionForm({ m, el, dir }: FormProps) {
   const set = (p: Config) => setConfig(m, el, p);
   const none = t("keep");
   const to = list(c.to);
+  const process = use(IsProcess);
+  const hasTicket = useHasTicket(m);
+  // Sem chamado no processo, ações sobre chamado não têm em que agir.
+  const actions = ACTIONS.filter((k) => !process || hasTicket || k === action || ["notify", "ticket.create", "webhook"].includes(k));
   return (
     <>
-      <Select label={t("action.what")} value={action} empty={action ? undefined : t("choose")} options={ACTIONS.map((k) => ({ value: k, label: t(`actions.${slug(k) as "notify"}`) }))}
-        onChange={(v) => setProps(m, el, { taskType: v, config: JSON.stringify(FRESH[v as "notify"]) })} />
+      <Select label={t("action.what")} value={action} empty={action ? undefined : t("choose")} options={actions.map((k) => ({ value: k, label: t(`actions.${slug(k) as "notify"}`) }))}
+        onChange={(v) => setProps(m, el, { taskType: v, config: JSON.stringify(process && v === "notify" ? itemOf("notify" as ItemKey, true).config : FRESH[v as "notify"]) })} />
       {action === "ticket.create" && <>
         <Text label={t("action.subject")} value={str(c.subject)} max={300} tokens onCommit={(v) => set({ subject: v })} />
         <Text label={t("action.description")} value={str(c.description)} multiline max={5000} tokens onCommit={(v) => set({ description: v })} />
@@ -193,7 +238,7 @@ function ActionForm({ m, el, dir }: FormProps) {
         <Select label={t("action.commentTo")} value={str(c.visibility) || "internal"} options={[{ value: "internal", label: t("visibility.internal") }, { value: "public", label: t("visibility.public") }]} onChange={(v) => set({ visibility: v })} />
         <Text label={t("action.body")} value={str(c.body)} multiline max={5000} tokens onCommit={(v) => set({ body: v })} /></>}
       {action === "notify" && <>
-        <Checks label={t("action.to")} value={to} onChange={(v) => set({ to: v })} options={[...RECIPIENTS.map((r) => ({ value: r, label: t(`recipients.${r}`) })), ...dir.people]} />
+        <Checks label={t("action.to")} value={to} onChange={(v) => set({ to: v })} options={[...RECIPIENTS.filter((r) => !process || hasTicket || !["assignee", "team"].includes(r) || to.includes(r)).map((r) => ({ value: r, label: t(`recipients.${r}`) })), ...dir.people]} />
         <Text label={t("action.title")} value={str(c.title)} tokens onCommit={(v) => set({ title: v })} />
         <Text label={t("action.bodyOptional")} value={str(c.body)} multiline max={1000} tokens onCommit={(v) => set({ body: v })} /></>}
       {action === "ai.propose" && <>
@@ -216,7 +261,29 @@ function EventForm({ m, el }: { m: Modeler; el: El }) {
   );
 }
 
+/** O processo abre um chamado em alguma etapa. */
+const useHasTicket = (m: Modeler) => svc(m, "elementRegistry").filter((e) => e.businessObject.taskType === "ticket.create").length > 0;
+
 // ---------- Decisão ----------
+/** Campos dos formulários e totais das tabelas, cada um com o tipo de valor que aceita. */
+function useCaseSources(m: Modeler, dir: Directory): Source[] {
+  const t = useTranslations("flow.editor");
+  return allFields(m).flatMap((f): Source[] => {
+    const s = { path: `data.${f.key}`, label: f.label, values: [] };
+    switch (f.type) {
+      case "number": case "money": return [{ ...s, input: "number" }];
+      case "date": return [{ ...s, input: "date" }];
+      case "text": case "textarea": return [{ ...s, input: "text" }];
+      case "select": return [{ ...s, values: (f.options ?? []).map((o) => ({ value: o, label: o })) }];
+      case "boolean": return [{ ...s, values: [{ value: true, label: t("yes") }, { value: false, label: t("no") }] }];
+      case "person": return [{ ...s, path: `${s.path}.id`, values: dir.people }].filter((x) => x.values.length);
+      case "client": return [{ ...s, path: `${s.path}.id`, values: dir.clients }].filter((x) => x.values.length);
+      case "table": return (f.columns ?? []).filter((c) => c.type === "money").map((c) => ({ path: `totals.${f.key}.${c.key}`, label: t("condition.tableTotal", { table: f.label, column: c.label }), values: [], input: "number" as const }));
+      default: return [];
+    }
+  });
+}
+
 function useTicketSources(dir: Directory): Source[] {
   const t = useTranslations("flow.editor");
   const e = useEnums();
@@ -236,6 +303,9 @@ function useTicketSources(dir: Directory): Source[] {
 function useSources(m: Modeler, gateway: Bo, dir: Directory): Source[] {
   const t = useTranslations("flow.editor");
   const ticket = useTicketSources(dir);
+  const fields = useCaseSources(m, dir);
+  const process = use(IsProcess);
+  const hasTicket = useHasTicket(m);
   const seen = new Set<string>([gateway.id]);
   const before: Bo[] = [];
   for (let layer = [gateway]; layer.length;) {
@@ -255,7 +325,7 @@ function useSources(m: Modeler, gateway: Bo, dir: Directory): Source[] {
     if (n.eventDefinitions?.[0]?.$type === "bpmn:MessageEventDefinition") return [{ path: `steps.${n.id}.timedOut`, label: t("condition.wait", { name }), values: [{ value: true, label: t("condition.timedOut") }, { value: false, label: t("condition.arrived") }] }];
     return [];
   });
-  return [...steps, ...ticket];
+  return [...steps, ...fields, ...(process && !hasTicket ? [] : ticket)];
 }
 
 function GatewayForm({ m, el, dir, onFocus }: FormProps & { onFocus: (id: string) => void }) {

@@ -6,3 +6,4 @@ export { startInstance, completeToken, deliverMessage, FlowEngineError, type Ste
 export * from "./catalog.js";
 export { buildBpmn, type BuildNode, type BuildFlow } from "./build.js";
 export { listTemplates, templateXml, TEMPLATE_KEYS, FLOW_LOCALES, type TemplateKey, type FlowLocale } from "./templates.js";
+export * from "./form.js";

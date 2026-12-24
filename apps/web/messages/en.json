@@ -261,10 +261,11 @@
       "observability": "Observability",
       "aiCenter": "AI Center",
       "knowledge": "Knowledge",
-      "flows": "Flows",
+      "flows": "Automations",
       "flowTasks": "Tasks",
-      "flowRuns": "Runs",
-      "flowWebhooks": "Webhooks"
+      "flowRuns": "Tracking",
+      "flowWebhooks": "Webhooks",
+      "processes": "Processes"
     },
     "priority": {
       "critical": "Critical",
@@ -2518,13 +2519,14 @@
       "ticket_message_added": "Message on the ticket",
       "sla_warning": "SLA about to breach",
       "sla_breached": "SLA breached",
-      "webhook_received": "Another system called (webhook)"
+      "webhook_received": "Another system called (webhook)",
+      "form_submitted": "Start form"
     },
     "list": {
-      "new": "New flow",
-      "empty": "No flows yet",
+      "new": "New automation",
+      "empty": "No automations yet",
       "emptyManager": "Create the first one from a template. It only starts running once you publish it.",
-      "emptyStaff": "Flows published by your managers will show up here.",
+      "emptyStaff": "Automations published by your managers will show up here.",
       "neverPublished": "Not published yet",
       "version": "version {n}",
       "running": "Running",
@@ -2534,11 +2536,12 @@
       "noRuns": "Never ran",
       "pick": "Choose a starting point",
       "pickLead": "The flow is created as a draft. Nothing runs until you publish it.",
-      "close": "Close"
+      "close": "Close",
+      "pickLeadProcess": "Created as a draft. Nobody can start it until you publish."
     },
     "detail": {
       "title": "Flow",
-      "back": "All flows",
+      "back": "All automations",
       "draftHint": "Draft: not running yet. Publish to turn it on.",
       "pausedHint": "Paused: no new runs will start. Runs already in progress continue.",
       "runsWhen": "Runs when: {trigger}. Version {n} is live.",
@@ -2562,25 +2565,30 @@
       "current": "live",
       "restore": "Copy to draft",
       "restored": "Version {n} copied to the draft. Publish to make it live.",
-      "edit": "Edit flow",
+      "edit": "Edit automation",
       "drawing": "Diagram",
-      "drawingLabel": "Diagram of the flow {name}"
+      "drawingLabel": "Diagram of the flow {name}",
+      "start": "Start",
+      "editProcess": "Edit process",
+      "backProcesses": "All processes",
+      "startedByPerson": "Your team starts it from the form. Version {n} is live.",
+      "cases": "Recent cases"
     },
     "runs": {
-      "flow": "Flow",
+      "flow": "Automation",
       "status": "Status",
       "all": "All",
       "empty": "No runs yet.",
-      "noMatch": "No runs here.",
+      "noMatch": "Nothing here yet.",
       "more": "Show more",
       "moreError": "Could not load more. Try again.",
       "waitingOn": "Waiting on: {list}",
       "detailTitle": "Run",
-      "back": "All runs",
+      "back": "Tracking",
       "ticket": "Ticket",
       "startedBy": "Started by",
       "person": "{name}",
-      "version": "Flow version",
+      "version": "Version",
       "versionN": "Version {n}",
       "started": "Started",
       "took": "took {time}",
@@ -2641,6 +2649,14 @@
         },
         "outcome": "Outcome: {value}",
         "by": "by {name}"
+      },
+      "process": "Process",
+      "data": "Case data",
+      "openTask": "Open task",
+      "kindLabel": "Type",
+      "kinds": {
+        "process": "Processes",
+        "automation": "Automations"
       }
     },
     "tasks": {
@@ -2654,7 +2670,9 @@
       "comment": "Comment (optional)",
       "done": "Complete",
       "completed": "Task completed.",
-      "notYours": "This task belongs to someone else."
+      "notYours": "This task belongs to someone else.",
+      "open": "Open task",
+      "view": "View task"
     },
     "ticket": {
       "title": "Flows",
@@ -2748,7 +2766,10 @@
       "action_required": "Choose what this action does.",
       "unknown_reference": "Points to a record that no longer exists or is disabled.",
       "other": "Problem in the diagram ({detail}).",
-      "ticket_required": "This step needs a ticket. Put \"Open ticket\" before it, or link the start to an existing ticket."
+      "ticket_required": "This step needs a ticket. Put \"Open ticket\" before it, or link the start to an existing ticket.",
+      "wrong_trigger": "A process starts from a form and an automation from an event. Change the start.",
+      "field_conflict": "The field \"{detail}\" has another type in another step. Remove one of them.",
+      "unknown_field": "It uses a field that no longer exists in the forms ({detail})."
     },
     "failures": {
       "http": "The destination system refused the delivery (HTTP {detail}).",
@@ -2791,7 +2812,9 @@
       "approval_pending": "The ticket is awaiting approval and cannot change now.",
       "encryption_unavailable": "The server has no encryption key (APP_ENCRYPTION_KEY).",
       "validation_failed": "Check the fields and try again.",
-      "webhook_only": "This flow only starts from its webhook."
+      "webhook_only": "This flow only starts from its webhook.",
+      "form_only": "A process starts from its form.",
+      "form_invalid": "Check the form fields."
     },
     "editor": {
       "title": "Flow editor",
@@ -2831,7 +2854,7 @@
       "readyLead": "Select an item in the diagram to set it up.",
       "choose": "Choose",
       "gone": "Record removed",
-      "insert": "Insert ticket data",
+      "insert": "Insert data",
       "unit": "Unit",
       "units": {
         "M": "minutes",
@@ -2938,7 +2961,8 @@
         "timer": "The clock runs continuously, even outside business hours.",
         "event": "Always on the same ticket.",
         "flow": "Connects one step to the next.",
-        "other": "AXION cannot run this item. Replace it with one from the sidebar."
+        "other": "AXION cannot run this item. Replace it with one from the sidebar.",
+        "processStart": "Whoever starts it fills in this form, and the case begins."
       },
       "start": {
         "when": "Starts when",
@@ -2956,7 +2980,9 @@
         "webhookHint": "The address for the other system is on the flow's page. The JSON sent is available in texts as event.body.field, in double braces.",
         "ticketNumber": "Link to an existing ticket (optional)",
         "ticketNumberHint": "JSON field with the ticket number. If blank, the flow starts without a ticket.",
-        "onlyIf": "Only start when"
+        "onlyIf": "Only start when",
+        "caseTitle": "Case title",
+        "caseTitleHint": "Shown in lists and notifications. Use a form field to tell cases apart."
       },
       "from": {
         "customer": "Customer",
@@ -3011,7 +3037,9 @@
         "businessHours": "Count business hours only",
         "onOverdue": "If overdue",
         "overdueNotify": "Notify the person and managers",
-        "overdueEscalate": "Notify and hand over to managers"
+        "overdueEscalate": "Notify and hand over to managers",
+        "starter": "Whoever started the process",
+        "optionalForm": "Does not require the full form"
       },
       "actions": {
         "ticket_update": "Change the ticket",
@@ -3051,7 +3079,8 @@
         "assignee": "The ticket's assignee",
         "team": "The ticket's team",
         "coordinators": "Coordinators",
-        "managers": "Managers"
+        "managers": "Managers",
+        "starter": "Whoever started it"
       },
       "aiFields": {
         "reply": "Reply to the customer",
@@ -3092,8 +3121,6 @@
         "field": "Field",
         "operator": "Comparison",
         "value": "Value",
-        "is": "is",
-        "isNot": "is not",
         "add": "Add condition",
         "remove": "Remove condition",
         "answer": "Answer to \"{name}\"",
@@ -3102,27 +3129,46 @@
         "timedOut": "timed out",
         "arrived": "happened",
         "receivedName": "Field name in the JSON",
-        "receivedHint": "Nested field: alert.level"
+        "receivedHint": "Nested field: alert.level",
+        "ops": {
+          "eq": "is",
+          "ne": "is not",
+          "gt": "greater than",
+          "gte": "at least",
+          "lt": "less than",
+          "lte": "at most"
+        },
+        "nothing": "Nothing to compare yet. Create a form or decision options in the previous steps.",
+        "tableTotal": "{table}: total {column}"
       },
       "received": "Received data",
-      "receivedField": "field"
+      "receivedField": "field",
+      "caseTokens": {
+        "title": "Case title",
+        "number": "Case number",
+        "starter": "Who started it"
+      }
     },
     "screens": {
       "flows": {
-        "title": "Flows",
+        "title": "Automations",
         "lead": "Automate support: what happens on its own when a ticket opens, changes, gets a reply or nears its deadline."
       },
       "runs": {
-        "title": "Runs",
-        "lead": "What each flow did, which step it is on and where it stopped."
+        "title": "Tracking",
+        "lead": "Process cases and automation runs: where each one is, what is done and what is left."
       },
       "tasks": {
         "title": "Tasks",
-        "lead": "Flow steps waiting for you or your team."
+        "lead": "Process and automation steps waiting for you or your team."
       },
       "webhooks": {
         "title": "Webhooks",
         "lead": "Other systems AXION notifies or your flows call. Each delivery is signed with the endpoint's secret, so the other side can check it came from AXION."
+      },
+      "processes": {
+        "title": "Processes",
+        "lead": "Design your company's processes with steps, owners and forms. Each request becomes a case with its own number and history."
       }
     },
     "hook": {
@@ -3144,6 +3190,126 @@
       "copy": "Copy",
       "copied": "Copied",
       "copyError": "Could not copy. Select the text and copy it."
+    },
+    "designer": {
+      "form": "Form",
+      "title": "Form: {name}",
+      "lead": "Drag a field onto the form, or click to add it.",
+      "noStartForm": "What the person fills in to start the process.",
+      "noTaskForm": "No fields: the person just completes or decides.",
+      "moreFields": "{n} more",
+      "create": "Create form",
+      "edit": "Edit form",
+      "discard": "Discard the changes to this form?",
+      "apply": "Apply",
+      "close": "Close",
+      "fixField": "Needs attention: {name}",
+      "noLabel": "unnamed field",
+      "palette": "Field types",
+      "newField": "New field",
+      "fromStep": "From \"{name}\"",
+      "useAll": "Use all",
+      "reuseHint": "Shows what was already filled in, to correct it",
+      "preview": "Form",
+      "empty": "Drag a field here.",
+      "select": "Select {name}",
+      "up": "Move up",
+      "down": "Move down",
+      "duplicate": "Duplicate",
+      "remove": "Remove",
+      "properties": "Field properties",
+      "pickField": "Select a field to adjust it.",
+      "types": {
+        "text": "Short text",
+        "textarea": "Long text",
+        "number": "Number",
+        "money": "Amount",
+        "date": "Date",
+        "select": "List (one option)",
+        "multiselect": "Multiple options",
+        "boolean": "Checkbox",
+        "person": "Team member",
+        "client": "Company",
+        "table": "Item table",
+        "info": "Guidance text"
+      },
+      "newInfo": "Write guidance for whoever fills this in.",
+      "option": "Option {n}",
+      "columnDescription": "Description",
+      "columnAmount": "Amount",
+      "label": "Field name",
+      "infoText": "Text",
+      "required": "Required",
+      "mustCheck": "Must be checked",
+      "format": "Format",
+      "anyText": "Any text",
+      "formats": {
+        "email": "Email",
+        "url": "Web address",
+        "phone": "Phone",
+        "cpf": "CPF (Brazil)",
+        "cnpj": "CNPJ (Brazil)"
+      },
+      "min": "Minimum",
+      "max": "Maximum",
+      "help": "Help text (optional)",
+      "keyHint": "To use in texts:",
+      "options": "Options",
+      "optionsHint": "One per line. You can paste a list.",
+      "columns": "Columns",
+      "columnName": "Name of column {n}",
+      "columnType": "Type of column {name}",
+      "removeColumn": "Remove column {name}",
+      "newColumn": "Column {n}",
+      "addColumn": "Add column",
+      "columnsHint": "Amount columns are summed, and the total can be used in a decision.",
+      "problems": {
+        "label": "Name the field.",
+        "options": "Enter at least one option.",
+        "range": "The minimum is above the maximum.",
+        "columns": "Every column needs a name, and list columns need options."
+      }
+    },
+    "form": {
+      "choose": "Choose",
+      "row": "item {n}",
+      "removeRow": "Remove item {n}",
+      "addRow": "Add item",
+      "total": "{name}, sum:",
+      "sum": "Total",
+      "yes": "Yes",
+      "no": "No",
+      "noData": "Nothing filled in yet.",
+      "errors": {
+        "required": "Fill in this field.",
+        "invalid": "Invalid value.",
+        "min": "The minimum is {detail}.",
+        "max": "The maximum is {detail}.",
+        "too_long": "Up to {detail} characters.",
+        "unknown": "This field is not part of the form."
+      }
+    },
+    "process": {
+      "title": "Process",
+      "new": "New process",
+      "empty": "No processes yet",
+      "emptyManager": "Design the first one: steps, owners and forms. It becomes available once you publish it.",
+      "emptyStaff": "Once management publishes a process, you can start it here.",
+      "startOne": "Start a process",
+      "start": "Start",
+      "manage": "Design and manage",
+      "back": "All processes",
+      "notActive": "This process is not open for new requests.",
+      "noForm": "This process needs no information to start.",
+      "send": "Submit",
+      "cancel": "Cancel",
+      "checkFields": "Check the highlighted fields.",
+      "task": "Task",
+      "backTasks": "All tasks",
+      "taskClosed": "This task is already done or not available to you.",
+      "with": "With {name}",
+      "due": "due {when}",
+      "seeCase": "See the case progress"
     }
   }
 }

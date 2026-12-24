@@ -73,7 +73,7 @@ function Item({ x, onOpen }: { x: Notice; onOpen: () => void }) {
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const K = KINDS[x.kind] ?? KINDS["flow.notify"]!;
-  const where = [x.data.ticketNumber != null ? `#${x.data.ticketNumber}` : null, x.data.flowName !== x.title ? x.data.flowName : null].filter(Boolean).join(" · ");
+  const where = [x.data.caseNumber != null ? `#${x.data.caseNumber}` : x.data.ticketNumber != null ? `#${x.data.ticketNumber}` : null, x.data.flowName !== x.title ? x.data.flowName : null].filter(Boolean).join(" · ");
   const body = x.kind === "flow.failed" ? [x.body, x.data.error && failure(x.data.error)].filter(Boolean).join(": ") : x.body;
   return (
     <button type="button" onClick={onOpen} className={`flex w-full gap-3 rounded-ax-sm px-3 py-2.5 text-left hover:bg-ax-surface-2 ${x.readAt ? "opacity-65" : ""}`}>

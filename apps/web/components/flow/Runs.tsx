@@ -6,10 +6,11 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useMe } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
-import { Toasts, useToasts } from "@/components/desk/ticket/parts";
+import { Segmented, Toasts, useToasts } from "@/components/desk/ticket/parts";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
-import { canManageFlows, RUN_STATUSES, type FlowRow, type Run, type RunJob, type RunRow, type Runs, type RunStatus, type RunStep } from "@/lib/flow";
+import { canManageFlows, flowBase, RUN_STATUSES, type FlowKind, type FlowRow, type Run, type RunJob, type RunRow, type Runs, type RunStatus, type RunStep } from "@/lib/flow";
+import { DataView } from "./form/FormFields";
 import { FlowDiagram, type Marks } from "./FlowDiagram";
 import { Pending, RunStatusPill, Shell, useActionError, useFailure, useResource, useTook, useTriggerLabel } from "./common";
 
@@ -22,8 +23,9 @@ export function RunsPage() {
   const raw = params.get("status") ?? "";
   const status = (RUN_STATUSES as readonly string[]).includes(raw) ? raw : "";
   const flowId = params.get("flowId") ?? "";
-  const { data: flows } = useResource<FlowRow[]>("flows");
-  const query = new URLSearchParams({ ...(status && { status }), ...(flowId && { flowId }) }).toString();
+  const kind: FlowKind = params.get("kind") === "automation" ? "automation" : "process";
+  const { data: flows } = useResource<FlowRow[]>(`flows?kind=${kind}`);
+  const query = new URLSearchParams({ kind, ...(status && { status }), ...(flowId && { flowId }) }).toString();
   const set = (key: "status" | "flowId", value: string) => {
     const next = new URLSearchParams(query);
     if (value) next.set(key, value); else next.delete(key);
@@ -31,8 +33,9 @@ export function RunsPage() {
   };
   return (
     <Shell>
-      <div className="mb-4 flex flex-wrap gap-3">
-        <label className="grid gap-1 text-xs text-ax-muted">{t("flow")}
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <Segmented label={t("kindLabel")} value={kind} onChange={(k) => router.replace(`${pathname}?kind=${k}`, { scroll: false })} options={[{ value: "process", label: t("kinds.process") }, { value: "automation", label: t("kinds.automation") }]} />
+        <label className="grid gap-1 text-xs text-ax-muted">{t(kind === "process" ? "process" : "flow")}
           <select className={`${input} text-ax-text`} value={flowId} onChange={(e) => set("flowId", e.target.value)}>
             <option value="">{t("all")}</option>{flows?.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
@@ -87,9 +90,10 @@ export function RunItem({ r, hideFlow, hideTicket }: { r: RunRow; hideFlow?: boo
     <li>
       <Link href={`/flows/runs/${r.id}`} className="block px-5 py-3.5 transition-colors hover:bg-ax-surface-2">
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="font-medium">{hideFlow ? trigger(r.triggerType) : r.flowName}</span><RunStatusPill s={r.status} />
+          <span className="font-medium">{r.number != null ? `#${r.number} ${r.title ?? r.flowName}` : hideFlow ? trigger(r.triggerType) : r.flowName}</span><RunStatusPill s={r.status} />
           <time dateTime={r.startedAt} className="ml-auto text-xs text-ax-muted">{format.dateTime(new Date(r.startedAt), { dateStyle: "short", timeStyle: "short" })}</time>
         </span>
+        {r.number != null && <span className="mt-1 block truncate text-sm text-ax-muted">{[hideFlow ? null : r.flowName, r.startedBy].filter(Boolean).join(" · ")}</span>}
         {!hideTicket && r.ticketNumber != null && <span className="mt-1 block truncate text-sm text-ax-muted">#{r.ticketNumber} {r.ticketSubject}</span>}
         {r.status === "failed" && <span className="mt-1 block text-sm text-ax-danger">{failure(r.error)}</span>}
         {r.status === "running" && !!r.waitingOn?.length && (
@@ -126,24 +130,26 @@ export function RunDetail({ id }: { id: string }) {
     await reload(); setBusy(false);
   }
   return (
-    <Page title={<span className="flex flex-wrap items-center gap-3">{r.flowName}<RunStatusPill s={r.status} /></span>}
+    <Page title={<span className="flex flex-wrap items-center gap-3">{r.number != null ? `#${r.number} ${r.title ?? r.flowName}` : r.flowName}<RunStatusPill s={r.status} /></span>}
       actions={manage && (r.status === "running" || r.status === "failed") && <>
         {r.status === "failed" && <button type="button" className={`${btn} inline-flex items-center gap-2`} disabled={busy} onClick={() => act("retry")}><RotateCcw aria-hidden className="size-4" />{t("retry")}</button>}
         <button type="button" className={ghostBtn} disabled={busy} onClick={() => act("cancel")}>{t("cancel")}</button>
       </>}>
-      <Link href="/flows/runs" className="-mt-3 mb-5 inline-flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text"><ArrowLeft aria-hidden className="size-4" />{t("back")}</Link>
+      <Link href={`/flows/runs?kind=${r.kind}`} className="-mt-3 mb-5 inline-flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text"><ArrowLeft aria-hidden className="size-4" />{t("back")}</Link>
       <dl className={`${card} mb-6 grid gap-x-8 gap-y-4 p-5 text-sm sm:grid-cols-2 lg:grid-cols-4`}>
-        <Fact label={t("ticket")}>{r.ticketId ? <Link className="text-ax-accent hover:underline" href={`/tickets/${r.ticketId}`}>#{r.ticketNumber} {r.ticketSubject}</Link> : "—"}</Fact>
+        {r.kind === "process" && <Fact label={t("process")}><Link className="hover:text-ax-accent" href={`/processes/${r.flowId}`}>{r.flowName}</Link></Fact>}
+        {(r.kind === "automation" || r.ticketId) && <Fact label={t("ticket")}>{r.ticketId ? <Link className="text-ax-accent hover:underline" href={`/tickets/${r.ticketId}`}>#{r.ticketNumber} {r.ticketSubject}</Link> : "—"}</Fact>}
         <Fact label={t("startedBy")}>{r.startedBy ? t("person", { name: r.startedBy }) : trigger(r.triggerType)}</Fact>
-        <Fact label={t("version")}><Link className="hover:text-ax-accent" href={`/flows/${r.flowId}`}>{t("versionN", { n: r.version })}</Link></Fact>
+        <Fact label={t("version")}><Link className="hover:text-ax-accent" href={`${flowBase(r.kind)}/${r.flowId}`}>{t("versionN", { n: r.version })}</Link></Fact>
         <Fact label={t("started")}>{format.dateTime(new Date(r.startedAt), { dateStyle: "short", timeStyle: "medium" })}{r.finishedAt && <span className="text-ax-muted"> · {t("took", { time: took(r.startedAt, r.finishedAt) })}</span>}</Fact>
       </dl>
       <section className={`${card} mb-6 p-3`}><FlowDiagram xml={r.xml} marks={marks} label={r.flowName} /></section>
       {r.status === "failed" && <p role="alert" className="mb-6 rounded-ax border border-ax-danger/40 bg-ax-danger/10 px-4 py-3 text-sm">{failure(r.error)}</p>}
       {r.status === "running" && r.jobs.length > 0 && (
         <section className="mb-6"><h2 className="mb-3 font-semibold">{t("now")}</h2>
-          <ul className={`${card} divide-y divide-ax-border`}>{r.jobs.map((j) => <JobItem key={j.id} j={j} ticketId={r.ticketId} />)}</ul></section>
+          <ul className={`${card} divide-y divide-ax-border`}>{r.jobs.map((j) => <JobItem key={j.id} j={j} ticketId={r.ticketId} process={r.kind === "process"} />)}</ul></section>
       )}
+      {r.fields.length > 0 && <section className="mb-6"><h2 className="mb-3 font-semibold">{t("data")}</h2><div className={`${card} p-5`}><DataView fields={r.fields} data={r.data} currency={r.currency} /></div></section>}
       <h2 className="mb-3 font-semibold">{t("timeline")}</h2>
       <ol className={`${card} p-5`}>{r.steps.map((s, i) => <StepItem key={s.id} s={s} last={i === r.steps.length - 1} />)}</ol>
       <Toasts toasts={toasts} />
@@ -155,7 +161,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return <div className="min-w-0"><dt className="text-xs text-ax-muted">{label}</dt><dd className="mt-0.5 break-words">{children}</dd></div>;
 }
 
-function JobItem({ j, ticketId }: { j: RunJob; ticketId: string | null }) {
+function JobItem({ j, ticketId, process }: { j: RunJob; ticketId: string | null; process: boolean }) {
   const t = useTranslations("flow.runs");
   const tr = useTranslations("app.roles");
   const failure = useFailure();
@@ -169,6 +175,7 @@ function JobItem({ j, ticketId }: { j: RunJob; ticketId: string | null }) {
       {j.dueAt && <p className={`mt-1 ${j.overdueAt ? "text-ax-danger" : "text-ax-muted"}`}>{t(j.overdueAt ? "overdueSince" : "dueAt", { when: at(j.dueAt) })}</p>}
       {(j.kind === "timer" || j.kind === "message") && j.runAfter && <p className="mt-1 text-ax-muted">{t("until", { when: at(j.runAfter) })}</p>}
       {j.kind === "action" && j.error && j.runAfter && <p className="mt-1 text-ax-warning">{t("retrying", { reason: failure(j.error), when: at(j.runAfter) })}</p>}
+      {j.kind === "task" && process && <Link href={`/flows/tasks/${j.id}`} className="mt-1 inline-block text-ax-accent hover:underline">{t("openTask")}</Link>}
       {j.kind === "approval" && ticketId && <Link href={`/tickets/${ticketId}`} className="mt-1 inline-block text-ax-accent hover:underline">{t("decideOnTicket")}</Link>}
     </li>
   );
@@ -219,7 +226,7 @@ function StepDetail({ s }: { s: RunStep }) {
     if (typeof d.status === "number") lines.push(t("delivered", { endpoint: str("endpoint"), status: d.status }));
     const decision = str("decision");
     if (["approved", "rejected", "expired", "no_change"].includes(decision)) lines.push(t(`decision.${decision as "approved"}`));
-    if (str("outcome") && str("outcome") !== "done") lines.push(t("outcome", { value: str("outcome") }));
+    if (str("outcome") && str("outcome") !== "done") lines.push(t("outcome", { value: str("label") || str("outcome") }));
   }
   if (s.actorName) lines.push(t("by", { name: s.actorName }));
   return <>
