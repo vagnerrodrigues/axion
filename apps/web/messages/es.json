@@ -3714,7 +3714,9 @@
       "inactive": "El proceso está en pausa: nadie puede solicitar hasta que lo reanude.",
       "message": "Mensaje después del envío por el enlace",
       "messagePlaceholder": "Ej.: Respondemos en 1 día hábil.",
-      "saveMessage": "Guardar mensaje"
+      "saveMessage": "Guardar mensaje",
+      "copyLink": "Copiar enlace público",
+      "linkCopied": "Enlace copiado"
     }
   },
   "requests": {

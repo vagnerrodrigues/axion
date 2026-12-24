@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
+import { copyText } from "@/lib/copy";
 import { api, ApiError, type Client, type Contact, type ContactDetail } from "@/lib/desk/api";
 import { useMe } from "./AppShell";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, StatusBadge } from "./ui";
@@ -277,7 +278,7 @@ function PortalAccess({ p, onChange }: { p: ContactDetail; onChange: () => Promi
   }
   async function copy() {
     if (!link) return;
-    await navigator.clipboard.writeText(link).then(() => setCopied(true), () => {});
+    if (await copyText(link)) setCopied(true); // senão o link continua visível para copiar à mão
   }
 
   const s = p.portal.status;

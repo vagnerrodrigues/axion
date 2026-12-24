@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { btn, card, ghostBtn } from "@/components/desk/ui";
 import { API_URL } from "@/lib/auth/adapter";
+import { copyText } from "@/lib/copy";
 import { api } from "@/lib/desk/api";
 import type { FlowHook } from "@/lib/flow";
 import { useResource } from "./common";
@@ -60,7 +61,7 @@ export function CopyLine({ value }: { value: string }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <code className="min-w-0 flex-1 break-all rounded-ax-sm bg-ax-bg px-3 py-2">{value}</code>
-      <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} onClick={() => navigator.clipboard?.writeText(value).then(() => setState("copied"), () => setState("failed")) ?? setState("failed")}><Copy aria-hidden className="size-4" />{t(state === "copied" ? "copied" : "copy")}</button>
+      <button type="button" className={`${ghostBtn} inline-flex items-center gap-2`} onClick={async () => setState((await copyText(value)) ? "copied" : "failed")}><Copy aria-hidden className="size-4" />{t(state === "copied" ? "copied" : "copy")}</button>
       {state === "failed" && <p role="alert" className="w-full text-xs text-ax-warning">{t("copyError")}</p>}
     </div>
   );

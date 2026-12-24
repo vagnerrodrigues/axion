@@ -3714,7 +3714,9 @@
       "inactive": "O processo está pausado: ninguém consegue pedir até você retomar.",
       "message": "Recado depois do envio pelo link",
       "messagePlaceholder": "Ex.: Respondemos em até 1 dia útil.",
-      "saveMessage": "Salvar recado"
+      "saveMessage": "Salvar recado",
+      "copyLink": "Copiar link público",
+      "linkCopied": "Link copiado"
     }
   },
   "requests": {

@@ -156,7 +156,7 @@ retomar: admin e gestor.
 | Método | Rota | O quê |
 |---|---|---|
 | GET | /v1/flows/templates?locale=&kind= | Modelos prontos com o XML no idioma pedido |
-| GET / POST | /v1/flows | Lista com contagem de execuções; `?kind=process\|automation` filtra / cria de `template`, de `xml` (com `kind`) ou de `formId` (processo que começa por um formulário publicado) |
+| GET / POST | /v1/flows | Lista com contagem de execuções e, para a gestão, `linkKey` do link público ligado; `?kind=process\|automation` filtra / cria de `template`, de `xml` (com `kind`) ou de `formId` (processo que começa por um formulário publicado) |
 | GET / PATCH / DELETE | /v1/flows/:id | Detalhe com versões e problemas / salva rascunho (`rev` obrigatório, 409 `version_conflict`) / arquiva |
 | POST | /v1/flows/validate | `{ xml, kind }` → `{ issues: [{ code, nodeId, detail }] }` |
 | POST | /v1/flows/:id/publish | `{ rev }`. Congela a versão e liga. 422 `flow_invalid` com `issues` |

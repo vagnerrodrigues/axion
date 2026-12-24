@@ -101,6 +101,10 @@ describe("abrir o processo para fora", () => {
     // Depois de aberto, uma versão nova com esse tipo de campo não publica.
     const a = (await open(A, id, { link: true, message: "Respondemos em até 1 dia." }).expect(200)).body;
     expect(a.linkKey).toMatch(/^[\w-]{22}$/);
+    // A lista e o detalhe levam a chave para a gestão copiar; o resto da equipe não recebe.
+    const seen = async (p: Person) => [(await get(p.auth, "flows?kind=process")).find((x: { id: string }) => x.id === id).linkKey, (await get(p.auth, `flows/${id}`)).linkKey];
+    expect(await seen(A)).toEqual([a.linkKey, a.linkKey]);
+    expect(await seen(tech)).toEqual([null, null]);
     const f = await get(A.auth, `flows/${id}`);
     const u = (await request(server).patch(`/v1/flows/${id}`).set(A.auth).send({ rev: f.rev, xml: xml([...ask, field("quem", "person")]) }).expect(200)).body;
     expect(u.issues[0]).toMatchObject({ code: "external_field" });

@@ -17,6 +17,8 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
 export interface FlowIssue { code: string; nodeId?: string; detail?: string }
 export interface FlowRow {
   id: string; kind: FlowKind; name: string; description: string | null; status: FlowStatus; triggerType: Trigger | null; triggerConfig: Record<string, unknown> | null;
+  /** Chave do link público, se estiver ligado; só a gestão recebe. */
+  linkKey: string | null;
   /** Processo mantido por um formulário com aprovação. */
   formId: string | null;
   rev: number; version: number | null; publishedAt: string | null; createdAt: string; updatedAt: string;

@@ -7,6 +7,7 @@ import { useMe } from "@/components/desk/AppShell";
 import { ApiTokens } from "./ApiTokens";
 import { Privacy } from "./Privacy";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
+import { copyText } from "@/lib/copy";
 import {
   api, ApiError, PRIORITIES, ROLES,
   TRIAGE_MODES, type Category, type Invitation, type Member, type Person, type Role, type Team, type TenantInfo,
@@ -332,7 +333,7 @@ function Members() {
   }
   async function copy() {
     if (!link) return;
-    try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* o link continua visível para copiar à mão */ }
+    if (await copyText(link)) setCopied(true); // senão o link continua visível para copiar à mão
   }
 
   const assignable = me.role === "admin" ? ROLES : ROLES.filter((r) => r !== "admin");

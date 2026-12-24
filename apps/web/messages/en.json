@@ -3714,7 +3714,9 @@
       "inactive": "The process is paused: nobody can send requests until you resume it.",
       "message": "Message after sending through the link",
       "messagePlaceholder": "E.g.: We reply within 1 business day.",
-      "saveMessage": "Save message"
+      "saveMessage": "Save message",
+      "copyLink": "Copy public link",
+      "linkCopied": "Link copied"
     }
   },
   "requests": {
