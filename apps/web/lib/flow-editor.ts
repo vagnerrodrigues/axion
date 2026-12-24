@@ -2,8 +2,8 @@
  * Partes puras do editor de fluxos: itens da barra lateral, durações e condições. O que o motor aceita está em
  * packages/flow (catálogo); o teste deste arquivo confere que as duas pontas continuam iguais.
  */
-export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached"] as const;
-export const ACTIONS = ["ticket.update", "ticket.assign", "ticket.comment", "notify", "ai.propose", "webhook"] as const;
+export const TRIGGERS = ["manual", "ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.warning", "sla.breached", "webhook.received"] as const;
+export const ACTIONS = ["ticket.create", "ticket.update", "ticket.assign", "ticket.comment", "notify", "ai.propose", "webhook"] as const;
 export const RECIPIENTS = ["assignee", "team", "coordinators", "managers"] as const;
 export const TASK_ROLES = ["admin", "manager", "coordinator", "technician"] as const;
 export const EVENTS = ["customer.replied", "ticket.resolved", "ticket.status_changed", "ticket.updated"] as const;
@@ -13,8 +13,11 @@ export const AI_FIELDS = ["reply", "priority", "type", "category"] as const;
 /** Dados do chamado que podem entrar em textos. */
 export const TOKENS = ["number", "subject", "clientName", "contactName", "assigneeName", "teamName", "categoryName", "priority", "status"] as const;
 
+/** Dado que chegou no webhook de entrada: event.body.<campo>. */
+export const RECEIVED = "event.body.";
+
 export type Config = Record<string, unknown>;
-export const ITEM_KEYS = ["start", "end", "task", "approval", "update", "assign", "comment", "notify", "ai", "webhook", "xor", "and", "timer", "event"] as const;
+export const ITEM_KEYS = ["start", "end", "task", "approval", "create", "update", "assign", "comment", "notify", "ai", "webhook", "xor", "and", "timer", "event"] as const;
 export type ItemKey = (typeof ITEM_KEYS)[number];
 export interface Item { type: string; def?: string; taskType?: (typeof ACTIONS)[number]; trigger?: (typeof TRIGGERS)[number]; config?: Config; duration?: string; message?: (typeof EVENTS)[number] }
 
@@ -24,6 +27,7 @@ export const ITEMS: Record<ItemKey, Item> = {
   end: { type: "bpmn:EndEvent" },
   task: { type: "bpmn:UserTask", config: { assignee: "ticket_assignee" } },
   approval: { type: "bpmn:UserTask", config: { assignee: "manager" } }, // as opções entram no idioma de quem desenha
+  create: { type: "bpmn:ServiceTask", taskType: "ticket.create", config: { type: "incident", priority: "medium" } },
   update: { type: "bpmn:ServiceTask", taskType: "ticket.update", config: { priority: "high" } },
   assign: { type: "bpmn:ServiceTask", taskType: "ticket.assign", config: { mode: "least_busy" } },
   comment: { type: "bpmn:ServiceTask", taskType: "ticket.comment", config: { visibility: "internal" } },
@@ -40,7 +44,7 @@ export const PALETTE: { key: "events" | "people" | "actions" | "paths" | "waits"
   { key: "people", items: ["task", "approval"] },
   { key: "paths", items: ["xor", "and"] },
   { key: "waits", items: ["timer", "event"] },
-  { key: "actions", items: ["notify", "update", "assign", "comment", "ai", "webhook"] },
+  { key: "actions", items: ["notify", "create", "update", "assign", "comment", "ai", "webhook"] },
 ];
 
 /** Tira o que está vazio: o esquema do motor distingue "ausente" de "em branco". */
@@ -73,12 +77,19 @@ export function fromIso(iso: string | undefined): { n: number; unit: Unit } | nu
 }
 
 // ---------- Condição: "campo é valor", ligadas por E ou OU ----------
-export interface Clause { path: string; op: "==" | "!="; value: string | boolean | null }
+export interface Clause { path: string; op: "==" | "!="; value: string | number | boolean | null }
 export interface Condition { join: "&&" | "||"; clauses: Clause[] }
 const PATH = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/;
 
 const literal = (v: Clause["value"]) => (typeof v === "string" ? `"${v.replace(/"/g, "")}"` : String(v));
 export const formatCondition = (c: Condition) => (c.clauses.length ? `\${${c.clauses.map((x) => `${x.path} ${x.op} ${literal(x.value)}`).join(` ${c.join} `)}}` : undefined);
+
+/** Texto digitado vira o tipo que viria no JSON: 5 é número, true é lógico, o resto é texto. */
+export function typedValue(raw: string): Clause["value"] {
+  const v = raw.trim();
+  if (v === "true" || v === "false") return v === "true";
+  return /^-?\d{1,15}(\.\d+)?$/.test(v) && String(Number(v)) === v ? Number(v) : v;
+}
 
 /** null = expressão que os campos simples não representam; a tela mostra o texto. */
 export function parseCondition(src: string | undefined): Condition | null {
@@ -99,10 +110,10 @@ export function parseCondition(src: string | undefined): Condition | null {
   if (joins.size > 1 || quote) return null;
   const clauses: Clause[] = [];
   for (const p of parts) {
-    const m = /^\s*([\w.]+)\s*(==|!=)\s*("[^"]*"|'[^']*'|true|false|null)\s*$/.exec(p);
+    const m = /^\s*([\w.]+)\s*(==|!=)\s*("[^"]*"|'[^']*'|true|false|null|-?\d+(?:\.\d+)?)\s*$/.exec(p);
     if (!m || !PATH.test(m[1]!)) return null;
     const v = m[3]!;
-    clauses.push({ path: m[1]!, op: m[2] as "==", value: v === "true" ? true : v === "false" ? false : v === "null" ? null : v.slice(1, -1) });
+    clauses.push({ path: m[1]!, op: m[2] as "==", value: v === "true" ? true : v === "false" ? false : v === "null" ? null : /^[-\d]/.test(v) ? Number(v) : v.slice(1, -1) });
   }
   return { join: joins.has("||") ? "||" : "&&", clauses };
 }

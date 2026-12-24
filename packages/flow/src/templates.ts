@@ -2,7 +2,7 @@ import { buildBpmn, type BuildFlow, type BuildNode } from "./build.js";
 
 export const FLOW_LOCALES = ["pt-BR", "en", "es"] as const;
 export type FlowLocale = (typeof FLOW_LOCALES)[number];
-export const TEMPLATE_KEYS = ["blank", "sla_escalation", "critical_alert", "ai_first_reply", "customer_silence", "resolution_check"] as const;
+export const TEMPLATE_KEYS = ["blank", "sla_escalation", "critical_alert", "ai_first_reply", "customer_silence", "resolution_check", "monitoring_alert"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 /** Textos em três idiomas, na ordem de FLOW_LOCALES. O fluxo nasce no idioma de quem cria e vira dado da organização. */
@@ -154,6 +154,23 @@ const TEMPLATES: Record<TemplateKey, Template> = {
         { from: "Join", to: "Ok" }, { from: "Ok", to: "Reopen", name: t(YES), when: 'steps.Review.outcome == "reopen"' }, { from: "Ok", to: "End", name: t(NO), default: true },
         { from: "Reopen", to: "EndReopen" },
       ],
+    }),
+  },
+  monitoring_alert: {
+    name: ["Alerta de monitoramento vira chamado", "Monitoring alert opens a ticket", "Alerta de monitoreo abre un ticket"],
+    description: ["Outro sistema (Zabbix, Grafana, ERP) chama o endereço do fluxo: abre o chamado com os campos title e message do JSON e avisa a coordenação.",
+      "Another system (Zabbix, Grafana, ERP) calls the flow's address: opens a ticket with the title and message fields of the JSON and notifies coordinators.",
+      "Otro sistema (Zabbix, Grafana, ERP) llama a la dirección del flujo: abre el ticket con los campos title y message del JSON y avisa a coordinación."],
+    build: (t) => ({
+      nodes: [
+        { id: "Start", kind: "start", at: [0, 0], trigger: "webhook.received", config: {}, name: t(["Alerta recebido", "Alert received", "Alerta recibida"]) },
+        { id: "Open", kind: "action", at: [1, 0], action: "ticket.create", name: t(["Abrir chamado", "Open ticket", "Abrir ticket"]),
+          config: { subject: "{{event.body.title}}", description: "{{event.body.message}}", type: "incident", priority: "high" } },
+        { id: "Tell", kind: "action", at: [2, 0], action: "notify", name: t(["Avisar a coordenação", "Notify coordinators", "Avisar a coordinación"]),
+          config: { to: ["coordinators"], title: t(["Alerta virou o chamado #{{ticket.number}}", "Alert became ticket #{{ticket.number}}", "La alerta abrió el ticket #{{ticket.number}}"]), body: "{{ticket.subject}}" } },
+        { id: "End", kind: "end", at: [3, 0], name: t(END) },
+      ],
+      flows: [{ from: "Start", to: "Open" }, { from: "Open", to: "Tell" }, { from: "Tell", to: "End" }],
     }),
   },
 };

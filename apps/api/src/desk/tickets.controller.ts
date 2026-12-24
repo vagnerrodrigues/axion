@@ -2,6 +2,7 @@ import {
   BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res, StreamableFile,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
+import { ApiScope } from "../auth/api-scope.js";
 import { Ctx, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import { MAX_ATTACHMENT_BYTES } from "./attachment-store.js";
@@ -18,13 +19,13 @@ const uuid = new ParseUUIDPipe();
 export class TicketsController {
   constructor(private readonly svc: TicketsService) {}
 
-  @Get() list(@Ctx() c: TenantCtx, @Query(new ZodPipe(listTicketsSchema)) q: ListTickets) { return this.svc.list(c, q); }
-  @Post() create(@Ctx() c: TenantCtx, @Body(new ZodPipe(createTicketSchema)) b: CreateTicket) { return this.svc.create(c, b); }
-  @Get(":id/history") history(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.history(c, id); }
-  @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.get(c, id); }
-  @Patch(":id") update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateTicketSchema)) b: UpdateTicket) { return this.svc.update(c, id, b); }
-  @Post(":id/messages") message(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(createMessageSchema)) b: CreateMessage) { return this.svc.addMessage(c, id, b); }
-  @Post(":id/time-entries") time(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(createTimeEntrySchema)) b: CreateTimeEntry) { return this.svc.addTime(c, id, b); }
+  @ApiScope("tickets:read", "List tickets") @Get() list(@Ctx() c: TenantCtx, @Query(new ZodPipe(listTicketsSchema)) q: ListTickets) { return this.svc.list(c, q); }
+  @ApiScope("tickets:write", "Open a ticket") @Post() create(@Ctx() c: TenantCtx, @Body(new ZodPipe(createTicketSchema)) b: CreateTicket) { return this.svc.create(c, c.apiToken ? { ...b, channel: "api" } : b); }
+  @ApiScope("tickets:read", "Ticket history") @Get(":id/history") history(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.history(c, id); }
+  @ApiScope("tickets:read", "Get a ticket with messages and time entries") @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.get(c, id); }
+  @ApiScope("tickets:write", "Change a ticket (version is required, 409 if it is stale)") @Patch(":id") update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateTicketSchema)) b: UpdateTicket) { return this.svc.update(c, id, b); }
+  @ApiScope("tickets:write", "Reply or add an internal note") @Post(":id/messages") message(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(createMessageSchema)) b: CreateMessage) { return this.svc.addMessage(c, id, b); }
+  @ApiScope("tickets:write", "Log time") @Post(":id/time-entries") time(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(createTimeEntrySchema)) b: CreateTimeEntry) { return this.svc.addTime(c, id, b); }
   @Patch(":id/time-entries/:entryId")
   updateTime(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Param("entryId", uuid) entryId: string, @Body(new ZodPipe(updateTimeEntrySchema)) b: UpdateTimeEntry) {
     return this.svc.updateTime(c, id, entryId, b);

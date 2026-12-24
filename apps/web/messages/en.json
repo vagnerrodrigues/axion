@@ -1003,7 +1003,8 @@
       "members": "People",
       "teams": "Teams",
       "categories": "Categories",
-      "privacy": "Support and data"
+      "privacy": "Support and data",
+      "api": "API"
     },
     "profile": {
       "title": "My profile",
@@ -1184,6 +1185,35 @@
         "exporting": "Generating…",
         "deletion": "To delete the organization and all its data, contact AXION support. Deletion happens after a 7-day grace period and cannot be undone."
       }
+    },
+    "api": {
+      "title": "API tokens",
+      "lead": "So another system can open and read tickets through the API. The token acts as you, only for what is checked.",
+      "docs": "Documentation (OpenAPI)",
+      "name": "Name",
+      "namePlaceholder": "E.g. Zabbix monitoring",
+      "validity": "Validity",
+      "days": "{n} days",
+      "never": "Never expires",
+      "scopes": "What it can do",
+      "scopeNames": {
+        "tickets_read": "Read tickets",
+        "tickets_write": "Open and change tickets",
+        "clients_read": "Read companies and people",
+        "flows_read": "Read flows and runs",
+        "flows_run": "Run flows and complete tasks"
+      },
+      "create": "Create token",
+      "copyNow": "Token for {name}. Copy it now: it is not shown again.",
+      "error": "That did not work. Try again.",
+      "empty": "No tokens yet.",
+      "by": "Created by {name} on {when}",
+      "lastUsed": "used {when}",
+      "neverUsed": "never used",
+      "expires": "valid until {when}",
+      "expired": "expired on {when}",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke \"{name}\"? The system using this token loses access right away."
     }
   },
   "platform": {
@@ -2487,7 +2517,8 @@
       "ticket_updated": "Ticket field changed",
       "ticket_message_added": "Message on the ticket",
       "sla_warning": "SLA about to breach",
-      "sla_breached": "SLA breached"
+      "sla_breached": "SLA breached",
+      "webhook_received": "Another system called (webhook)"
     },
     "list": {
       "new": "New flow",
@@ -2652,7 +2683,7 @@
       "add": "Add",
       "created": "Endpoint created.",
       "empty": "No endpoints yet",
-      "emptyBody": "Add a URL to use the webhook action in flows.",
+      "emptyBody": "Add an address to receive AXION events or to use in flows.",
       "enabled": "Enabled",
       "saved": "Change saved.",
       "rotate": "Rotate secret",
@@ -2665,9 +2696,29 @@
       "secretTitle": "Secret for {name}",
       "secretLead": "Copy it now: it won't be shown again.",
       "secretDone": "I've copied it",
-      "copy": "Copy",
-      "copied": "Copied.",
-      "copyError": "Could not copy. Select the text and copy it."
+      "events": "Receive events",
+      "eventsHint": "Sent straight to this address, no flow needed. With none checked, only flows call it.",
+      "eventNames": {
+        "ticket_created": "Ticket opened",
+        "ticket_status_changed": "Status changed",
+        "ticket_updated": "Field changed",
+        "ticket_message_added": "New message",
+        "sla_breached": "SLA breached",
+        "ping": "Test"
+      },
+      "details": "{n, plural, =0 {Events} one {# event} other {# events}}",
+      "deliveries": "Recent deliveries",
+      "noDeliveries": "Nothing sent yet.",
+      "ping": "Send test",
+      "pingSent": "Test queued. The result appears below.",
+      "resend": "Resend",
+      "requeued": "Delivery queued again.",
+      "willRetry": "It will try again.",
+      "status": {
+        "queued": "Queued",
+        "delivered": "Delivered",
+        "failed": "Failed"
+      }
     },
     "issues": {
       "title": "{n, plural, one {# problem prevents} other {# problems prevent}} publishing",
@@ -2696,7 +2747,8 @@
       "unknown_trigger": "Unknown trigger ({detail}).",
       "action_required": "Choose what this action does.",
       "unknown_reference": "Points to a record that no longer exists or is disabled.",
-      "other": "Problem in the diagram ({detail})."
+      "other": "Problem in the diagram ({detail}).",
+      "ticket_required": "This step needs a ticket. Put \"Open ticket\" before it, or link the start to an existing ticket."
     },
     "failures": {
       "http": "The destination system refused the delivery (HTTP {detail}).",
@@ -2718,7 +2770,9 @@
       "ai_disabled": "AI is not configured on this server.",
       "ai_failed": "The AI did not respond ({detail}).",
       "module_disabled": "The AI module is turned off for the organization.",
-      "other": "Unexpected failure ({detail})."
+      "other": "Unexpected failure ({detail}).",
+      "ticket_required": "The step needs a ticket and the flow does not have one yet.",
+      "empty_subject": "The ticket subject came out empty with the data received."
     },
     "errors": {
       "generic": "That didn't work. Try again.",
@@ -2736,7 +2790,8 @@
       "module_disabled": "The module is turned off for this organization.",
       "approval_pending": "The ticket is awaiting approval and cannot change now.",
       "encryption_unavailable": "The server has no encryption key (APP_ENCRYPTION_KEY).",
-      "validation_failed": "Check the fields and try again."
+      "validation_failed": "Check the fields and try again.",
+      "webhook_only": "This flow only starts from its webhook."
     },
     "editor": {
       "title": "Flow editor",
@@ -2855,6 +2910,10 @@
         "event": {
           "name": "Wait for event",
           "hint": "Waits for the customer to reply or the ticket to change, with a time limit."
+        },
+        "create": {
+          "name": "Open ticket",
+          "hint": "Opens a ticket, for example with data from a webhook."
         }
       },
       "kinds": {
@@ -2893,7 +2952,11 @@
         "minutesHint": "From 5 to 10,080 (7 days).",
         "filter": "Only for some tickets",
         "filterHint": "With nothing checked, it applies to all.",
-        "condition": "Extra condition"
+        "condition": "Extra condition",
+        "webhookHint": "The address for the other system is on the flow's page. The JSON sent is available in texts as event.body.field, in double braces.",
+        "ticketNumber": "Link to an existing ticket (optional)",
+        "ticketNumberHint": "JSON field with the ticket number. If blank, the flow starts without a ticket.",
+        "onlyIf": "Only start when"
       },
       "from": {
         "customer": "Customer",
@@ -2956,7 +3019,8 @@
         "ticket_comment": "Comment on the ticket",
         "notify": "Notify people",
         "ai_propose": "Ask the AI for a proposal",
-        "webhook": "Call another system (webhook)"
+        "webhook": "Call another system (webhook)",
+        "ticket_create": "Open a ticket"
       },
       "action": {
         "what": "What to do",
@@ -2978,7 +3042,10 @@
         "aiApproval": "Nothing applies until a person approves on the ticket. Add a decision after this step to handle rejection.",
         "endpoint": "Destination system",
         "endpointHint": "Receives the ticket data and the results of previous steps.",
-        "noEndpoints": "Add an endpoint in Flows > Webhooks."
+        "noEndpoints": "Add an endpoint in Flows > Webhooks.",
+        "subject": "Subject",
+        "description": "Description",
+        "createHint": "If the flow has no ticket yet, the next steps work on this one."
       },
       "recipients": {
         "assignee": "The ticket's assignee",
@@ -3033,8 +3100,12 @@
         "aiDecision": "Proposal from \"{name}\"",
         "wait": "Wait \"{name}\"",
         "timedOut": "timed out",
-        "arrived": "happened"
-      }
+        "arrived": "happened",
+        "receivedName": "Field name in the JSON",
+        "receivedHint": "Nested field: alert.level"
+      },
+      "received": "Received data",
+      "receivedField": "field"
     },
     "screens": {
       "flows": {
@@ -3051,8 +3122,28 @@
       },
       "webhooks": {
         "title": "Webhooks",
-        "lead": "Systems your flows can call. Each delivery is signed with the endpoint's secret, so the other side can check it came from AXION."
+        "lead": "Other systems AXION notifies or your flows call. Each delivery is signed with the endpoint's secret, so the other side can check it came from AXION."
       }
+    },
+    "hook": {
+      "title": "Webhook address",
+      "lead": "Create the address the other system will call to start this flow. Anyone with the address can start it, so keep it like a password.",
+      "ends": "Address created, ending in {hint}.",
+      "lastUsed": "Last called on {when}.",
+      "neverUsed": "Not called yet.",
+      "inactive": "The flow is not active with this trigger: calls are refused until you publish.",
+      "create": "Create address",
+      "rotate": "Replace address",
+      "remove": "Remove",
+      "rotateConfirm": "Replace the address? The current one stops working right away.",
+      "removeConfirm": "Remove the address? No system will be able to start this flow.",
+      "created": "Address created.",
+      "removed": "Address removed.",
+      "copyNow": "Copy it now: the address is not shown again.",
+      "example": "Example call",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyError": "Could not copy. Select the text and copy it."
     }
   }
 }

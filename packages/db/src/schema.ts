@@ -762,9 +762,53 @@ export const webhookEndpoints = pgTable("webhook_endpoints", {
   url: text("url").notNull(),
   secretSealed: text("secret_sealed").notNull(),
   enabled: boolean("enabled").notNull().default(true),
+  /** Eventos do Desk que este destino recebe sem precisar de fluxo. */
+  events: text("events").array().$type<string[]>().notNull().default(sql`'{}'`),
   createdBy: uuid("created_by"),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
+});
+
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  endpointId: uuid("endpoint_id").notNull(),
+  event: text("event").notNull(),
+  ticketId: uuid("ticket_id"),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+  status: text("status").$type<"queued" | "delivered" | "failed">().notNull().default("queued"),
+  attempts: smallint("attempts").notNull().default(0),
+  runAfter: tsNull("run_after").default(sql`now()`),
+  responseStatus: integer("response_status"),
+  error: text("error"),
+  createdAt: ts("created_at"),
+  finishedAt: tsNull("finished_at"),
+});
+
+/** Token de API: age em nome de quem criou, limitado aos escopos. */
+export const apiTokens = pgTable("api_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  name: text("name").notNull(),
+  hint: text("hint").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  scopes: text("scopes").array().$type<string[]>().notNull(),
+  expiresAt: tsNull("expires_at"),
+  lastUsedAt: tsNull("last_used_at"),
+  revokedAt: tsNull("revoked_at"),
+  createdAt: ts("created_at"),
+});
+
+/** Endereço secreto que recebe o webhook de entrada de um fluxo. */
+export const flowHooks = pgTable("flow_hooks", {
+  flowId: uuid("flow_id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  hint: text("hint").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+  lastUsedAt: tsNull("last_used_at"),
 });
 
 export type FlowStatus = "draft" | "active" | "paused" | "archived";

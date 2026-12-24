@@ -168,7 +168,10 @@ retomar: admin e gestor.
 | GET | /v1/flows/tasks?scope=mine\|all&ticketId= | Tarefas abertas, por prazo |
 | POST | /v1/flows/tasks/:id/complete | `{ outcome, comment }`. 403 `not_your_task`, 400 `invalid_outcome`, 409 `already_done` |
 | GET / POST | /v1/notifications · /v1/notifications/read | Avisos da própria pessoa / marca como lidos (`ids`, ou todos) |
-| GET / POST / PATCH / DELETE | /v1/webhook-endpoints | Destinos de saída. O segredo aparece só ao criar ou com `rotateSecret` |
+| GET / POST / PATCH / DELETE | /v1/webhook-endpoints | Destinos de saída. `events` escolhe o que recebem. O segredo aparece só ao criar ou com `rotateSecret` |
+| GET | /v1/webhook-endpoints/:id/deliveries?before=&limit= | Envios de eventos, mais recentes primeiro |
+| POST | /v1/webhook-endpoints/:id/ping · /deliveries/:deliveryId/retry | Envia um teste / reenvia o que falhou (409 `not_failed`) |
+| GET / POST / DELETE | /v1/flows/:id/hook | Endereço de entrada: `{ hook }` / cria ou troca, devolve `path` uma vez / remove |
 
 Proposta de IA de um fluxo é decidida em `POST /v1/ai/approvals/:id/approve` (`reply` opcional com o texto revisado) ou `/reject`.
 
@@ -176,3 +179,22 @@ Proposta de IA de um fluxo é decidida em `POST /v1/ai/approvals/:id/approve` (`
 `POST` JSON com `X-Axion-Delivery` (igual nas novas tentativas) e `X-Axion-Signature: t=<epoch>,v1=<hex>`, onde `v1` é o
 HMAC-SHA256 de `<epoch>.<corpo>` com o segredo do destino. Responda 2xx em até 10 s. 408, 429 e 5xx são tentados de novo.
 A resposta JSON fica em `steps.<nó>.data` para as condições do fluxo.
+
+Eventos que um destino pode assinar: `ticket.created`, `ticket.status_changed`, `ticket.updated`, `ticket.message_added` e
+`sla.breached`. Corpo: `{ id, type, occurredAt, data, ticket }`.
+
+### Webhook de entrada
+`POST /v1/hooks/<token>`, público, com um objeto JSON de até 64 KB. Os campos ficam em `event.body` no fluxo. Resposta:
+`{ started, instanceId?, reason? }`, com `reason` = `condition`, `already_running` ou `duplicate` (mesma `Idempotency-Key`).
+Erros: 404 `unknown_hook`, 409 `flow_not_active`, 413 `body_too_large`, 422 `ticket_not_found` ou `flow_error`.
+
+## Tokens de API (migração 0023, ADR-021)
+
+| Método | Rota | Quem | O quê |
+|---|---|---|---|
+| GET / POST | /v1/api-tokens | admin | Lista / cria com `{ name, scopes, expiresInDays }` (1 a 730, ou null). O `token` só vem na criação |
+| DELETE | /v1/api-tokens/:id | admin | Revoga na hora |
+| GET | /v1/openapi.json | público | Rotas que aceitam token, com esquemas |
+
+Use `Authorization: Bearer axn_...`. Escopos: `tickets:read`, `tickets:write`, `clients:read`, `flows:read`, `flows:run`.
+Erros: 401 `invalid_token`, 403 `token_not_allowed` (rota fechada para tokens) ou `missing_scope`.

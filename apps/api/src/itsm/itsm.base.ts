@@ -1,7 +1,7 @@
 import { withContext, type Db, type Tx } from "@axion/db";
 import type { AuditService } from "../audit/audit.service.js";
 import { mapDbError } from "../common/errors.js";
-import type { TenantCtx } from "../common/tenant.guard.js";
+import { withToken, type TenantCtx } from "../common/tenant.guard.js";
 
 /** Transação no contexto da organização e auditoria na mesma transação (regras do repositório). */
 export abstract class ItsmBase {
@@ -12,7 +12,7 @@ export abstract class ItsmBase {
   }
 
   protected log(tx: Tx, ctx: TenantCtx, action: string, targetType: string, targetId: string, metadata?: Record<string, unknown>) {
-    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action, targetType, targetId, metadata, ip: ctx.ip });
+    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action, targetType, targetId, metadata: withToken(ctx, metadata), ip: ctx.ip });
   }
 }
 

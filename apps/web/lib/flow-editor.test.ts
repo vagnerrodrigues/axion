@@ -21,6 +21,9 @@ test("condição: vai e volta, e o motor avalia igual", () => {
   assert.deepEqual(ed.parseCondition('ticket.subject == "a && b"')!.clauses, [{ path: "ticket.subject", op: "==", value: "a && b" }]);
   assert.equal(ed.parseCondition("a == true && b == true || c == true"), null);
   assert.equal(ed.parseCondition("ticket.number > 3"), null);
+  assert.deepEqual(ed.parseCondition("event.body.level == 5")!.clauses, [{ path: "event.body.level", op: "==", value: 5 }]);
+  assert.deepEqual(["5", "05", "true", "alta", "-1.5"].map(ed.typedValue), [5, "05", true, "alta", -1.5]);
+  assert.equal(flow.evaluate(ed.formatCondition({ join: "&&", clauses: [{ path: "event.body.level", op: "==", value: ed.typedValue("5") }] })!, { event: { body: { level: 5 } } }), true);
   assert.equal(ed.formatCondition({ join: "&&", clauses: [] }), undefined);
 });
 

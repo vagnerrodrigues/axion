@@ -169,6 +169,7 @@ export class FlowService extends ItsmBase {
       const [f] = await tx.select().from(flows).where(eq(flows.id, id)).limit(1);
       if (!f || f.status === "archived") throw notFound("flow");
       if (f.status !== "active") throw new ConflictException({ code: "flow_not_active" });
+      if (f.triggerType === "webhook.received") throw new ConflictException({ code: "webhook_only" });
       if (f.triggerType !== "manual" && !MANAGERS.includes(ctx.role)) throw new ForbiddenException({ code: "forbidden_role" });
       const [t] = await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
       if (!t) throw notFound("ticket");
