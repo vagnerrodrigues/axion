@@ -67,7 +67,7 @@ function TemplatePicker({ onClose }: { onClose: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   async function create(key: string) {
     setBusy(key); setErr(null);
-    try { router.push(`/flows/${(await api.post<{ id: string }>("flows", { template: key, locale })).id}`); }
+    try { router.push(`/flows/${(await api.post<{ id: string }>("flows", { template: key, locale })).id}/edit`); }
     catch (e) { setErr(errorText(e)); setBusy(null); }
   }
   return (

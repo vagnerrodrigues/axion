@@ -249,7 +249,8 @@
         "governance": "Governança",
         "system": "Sistema",
         "itsm": "ITSM",
-        "ops": "Ops"
+        "ops": "Ops",
+        "flow": "AXION Flow"
       },
       "close": "Fechar menu",
       "catalog": "Catálogo",
@@ -260,7 +261,10 @@
       "observability": "Observabilidade",
       "aiCenter": "Central da IA",
       "knowledge": "Conhecimento",
-      "flows": "Fluxos"
+      "flows": "Fluxos",
+      "flowTasks": "Tarefas",
+      "flowRuns": "Execuções",
+      "flowWebhooks": "Webhooks"
     },
     "priority": {
       "critical": "Crítica",
@@ -2460,16 +2464,9 @@
   },
   "flow": {
     "title": "Fluxos",
-    "lead": "Automatize o atendimento: o que acontece sozinho quando um chamado abre, muda, recebe resposta ou se aproxima do prazo.",
     "moduleOff": "O módulo de fluxos está desligado para esta organização. Fale com o operador da plataforma para ligar.",
     "notFound": "Não encontrado. Pode ter sido removido.",
     "loadError": "Não deu para carregar. Verifique a conexão e atualize a página.",
-    "tabs": {
-      "flows": "Fluxos",
-      "runs": "Execuções",
-      "tasks": "Tarefas",
-      "webhooks": "Webhooks"
-    },
     "status": {
       "draft": "Rascunho",
       "active": "Ativo",
@@ -2533,7 +2530,10 @@
       "version": "Versão {n}",
       "current": "no ar",
       "restore": "Copiar para o rascunho",
-      "restored": "Versão {n} copiada para o rascunho. Publique para ela valer."
+      "restored": "Versão {n} copiada para o rascunho. Publique para ela valer.",
+      "edit": "Editar fluxo",
+      "drawing": "Desenho",
+      "drawingLabel": "Desenho do fluxo {name}"
     },
     "runs": {
       "flow": "Fluxo",
@@ -2645,7 +2645,6 @@
       "rejected": "Proposta recusada."
     },
     "webhooks": {
-      "lead": "Sistemas que os fluxos podem chamar. Cada envio vai assinado com o segredo do destino, para o outro lado conferir que veio do AXION.",
       "forbidden": "Só administrador e gestor configuram webhooks.",
       "name": "Nome",
       "namePlaceholder": "Ex.: ERP financeiro",
@@ -2738,6 +2737,322 @@
       "approval_pending": "O chamado espera aprovação e não pode mudar agora.",
       "encryption_unavailable": "O servidor está sem a chave de criptografia (APP_ENCRYPTION_KEY).",
       "validation_failed": "Confira os campos e tente de novo."
+    },
+    "editor": {
+      "title": "Editor do fluxo",
+      "forbidden": "Só administrador e gestor desenham fluxos.",
+      "drawError": "Não deu para abrir o desenho.",
+      "back": "Voltar ao fluxo",
+      "leaveConfirm": "Sair sem salvar as mudanças?",
+      "unsaved": "Mudanças não salvas",
+      "draftSaved": "Rascunho salvo, ainda não publicado",
+      "live": "Igual ao que está no ar",
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "fit": "Ver tudo",
+      "more": "Mais opções",
+      "import": "Importar BPMN",
+      "export": "Baixar BPMN",
+      "importError": "Este arquivo não abre como BPMN com diagrama.",
+      "save": "Salvar",
+      "saved": "Rascunho salvo.",
+      "publish": "Publicar",
+      "published": "Versão {n} publicada e ativa.",
+      "fixFirst": "Resolva o que falta antes de publicar",
+      "conflict": "Outra pessoa salvou este fluxo enquanto você editava. Baixe o seu BPMN, recarregue a página e importe de novo.",
+      "canvas": "Área do desenho",
+      "properties": "Propriedades",
+      "palette": "Itens do fluxo",
+      "paletteHint": "Arraste para o desenho ou clique para colocar depois do item selecionado.",
+      "append": "Próximo passo",
+      "connect": "Ligar a outro item",
+      "remove": "Excluir",
+      "approveOption": "Aprovar",
+      "rejectOption": "Recusar",
+      "unnamed": "Sem nome",
+      "missing": "Falta para publicar",
+      "missingLead": "Clique em um problema para ir até ele.",
+      "ready": "Pronto para publicar",
+      "readyLead": "Selecione um item do desenho para configurar.",
+      "choose": "Escolha",
+      "gone": "Cadastro removido",
+      "insert": "Inserir dado do chamado",
+      "unit": "Unidade",
+      "units": {
+        "M": "minutos",
+        "H": "horas",
+        "D": "dias"
+      },
+      "name": "Nome",
+      "pathName": "Nome do caminho",
+      "waitFor": "Esperar por",
+      "anyHint": "Nenhum marcado vale para qualquer um.",
+      "keep": "Não mudar",
+      "yes": "Sim",
+      "no": "Não",
+      "nobody": "Ninguém",
+      "none": "Nenhuma",
+      "groups": {
+        "events": "Início e fim",
+        "people": "Pessoas",
+        "paths": "Decisões e caminhos",
+        "waits": "Esperas",
+        "actions": "Ações automáticas"
+      },
+      "items": {
+        "start": {
+          "name": "Início",
+          "hint": "O que dispara o fluxo. Só um por desenho."
+        },
+        "end": {
+          "name": "Fim",
+          "hint": "Onde um caminho termina."
+        },
+        "task": {
+          "name": "Tarefa",
+          "hint": "Uma pessoa faz e conclui, com prazo se quiser."
+        },
+        "approval": {
+          "name": "Aprovação",
+          "hint": "Uma pessoa escolhe entre aprovar e recusar."
+        },
+        "update": {
+          "name": "Alterar chamado",
+          "hint": "Muda status, prioridade, equipe, categoria ou etiquetas."
+        },
+        "assign": {
+          "name": "Distribuir",
+          "hint": "Entrega o chamado a uma pessoa ou a quem tem menos carga."
+        },
+        "comment": {
+          "name": "Comentar",
+          "hint": "Escreve no chamado, para a equipe ou para o cliente."
+        },
+        "notify": {
+          "name": "Avisar",
+          "hint": "Manda um aviso para pessoas da equipe."
+        },
+        "ai": {
+          "name": "IA propõe",
+          "hint": "A IA sugere e uma pessoa aprova antes de valer."
+        },
+        "webhook": {
+          "name": "Chamar sistema",
+          "hint": "Envia os dados do chamado para outro sistema."
+        },
+        "xor": {
+          "name": "Decisão",
+          "hint": "Segue por um caminho só, conforme a condição."
+        },
+        "and": {
+          "name": "Em paralelo",
+          "hint": "Abre vários caminhos ao mesmo tempo, ou espera todos chegarem."
+        },
+        "timer": {
+          "name": "Esperar tempo",
+          "hint": "Para o fluxo por minutos, horas ou dias."
+        },
+        "event": {
+          "name": "Esperar evento",
+          "hint": "Espera o cliente responder ou o chamado mudar, com limite de tempo."
+        }
+      },
+      "kinds": {
+        "start": "Início",
+        "end": "Fim",
+        "person": "Tarefa de uma pessoa",
+        "action": "Ação automática",
+        "xor": "Decisão",
+        "and": "Caminhos em paralelo",
+        "timer": "Esperar tempo",
+        "event": "Esperar evento",
+        "flow": "Caminho",
+        "other": "Item não suportado"
+      },
+      "kindHints": {
+        "start": "Quando e para quais chamados o fluxo roda.",
+        "end": "O caminho termina aqui.",
+        "person": "O fluxo espera a pessoa concluir.",
+        "action": "Roda sozinha e segue adiante.",
+        "xor": "Segue pelo primeiro caminho cuja condição valer.",
+        "and": "Com várias saídas, abre todas. Com várias entradas, espera todas.",
+        "timer": "O relógio corre direto, inclusive fora do expediente.",
+        "event": "Sempre do mesmo chamado.",
+        "flow": "Liga um passo ao próximo.",
+        "other": "O AXION não executa este item. Troque por um da barra lateral."
+      },
+      "start": {
+        "when": "Começa quando",
+        "from": "Status anterior",
+        "to": "Novo status",
+        "fields": "Campos que contam",
+        "messageFrom": "Mensagem de",
+        "visibility": "Tipo de mensagem",
+        "sla": "Qual prazo",
+        "minutesBefore": "Minutos antes do prazo",
+        "minutesHint": "De 5 a 10.080 (7 dias).",
+        "filter": "Só para alguns chamados",
+        "filterHint": "Sem nada marcado, vale para todos.",
+        "condition": "Condição extra"
+      },
+      "from": {
+        "customer": "Cliente",
+        "staff": "Equipe",
+        "any": "Qualquer um"
+      },
+      "visibility": {
+        "public": "Pública, o cliente vê",
+        "internal": "Interna, só a equipe",
+        "any": "Qualquer uma"
+      },
+      "slaKind": {
+        "resolution": "Solução",
+        "first_response": "Primeira resposta",
+        "any": "Qualquer um"
+      },
+      "ticketFields": {
+        "status": "Status",
+        "priority": "Prioridade",
+        "type": "Tipo",
+        "assigneeId": "Responsável",
+        "teamId": "Equipe",
+        "categoryId": "Categoria",
+        "clientOrgId": "Empresa",
+        "vip": "Cliente VIP",
+        "breached": "SLA de solução estourado"
+      },
+      "tokens": {
+        "number": "Número",
+        "subject": "Assunto",
+        "clientName": "Empresa",
+        "contactName": "Solicitante",
+        "assigneeName": "Responsável",
+        "teamName": "Equipe",
+        "categoryName": "Categoria",
+        "priority": "Prioridade (código)",
+        "status": "Status (código)"
+      },
+      "person": {
+        "who": "Quem faz",
+        "ticketAssignee": "Responsável pelo chamado",
+        "anyRole": "Qualquer {role}",
+        "instructions": "Instruções",
+        "outcomes": "Opções de resposta",
+        "outcomesHint": "Viram botões para a pessoa e podem decidir o caminho seguinte. Sem opções, há só \"Concluir\".",
+        "option": "Opção {n}",
+        "newOption": "Opção {n}",
+        "addOption": "Adicionar opção",
+        "removeOption": "Remover {name}",
+        "due": "Prazo da tarefa",
+        "dueHint": "Em branco, sem prazo.",
+        "businessHours": "Contar só o horário de atendimento",
+        "onOverdue": "Se atrasar",
+        "overdueNotify": "Avisar a pessoa e a gestão",
+        "overdueEscalate": "Avisar e passar para a gestão"
+      },
+      "actions": {
+        "ticket_update": "Alterar o chamado",
+        "ticket_assign": "Distribuir o chamado",
+        "ticket_comment": "Comentar no chamado",
+        "notify": "Avisar pessoas",
+        "ai_propose": "Pedir proposta da IA",
+        "webhook": "Chamar outro sistema (webhook)"
+      },
+      "action": {
+        "what": "O que fazer",
+        "tags": "Adicionar etiquetas",
+        "tagsHint": "Separadas por vírgula.",
+        "assignHow": "Para quem",
+        "leastBusy": "Quem tem menos chamados na equipe",
+        "person": "Uma pessoa específica",
+        "who": "Pessoa",
+        "noTeams": "Cadastre uma equipe em Configurações para usar esta opção.",
+        "commentTo": "Quem vê",
+        "body": "Mensagem",
+        "to": "Quem recebe",
+        "title": "Título do aviso",
+        "bodyOptional": "Detalhe (opcional)",
+        "instruction": "O que a IA deve propor",
+        "instructionHint": "Ex.: escreva a primeira resposta e peça só o que faltar.",
+        "allow": "Ela pode propor",
+        "aiApproval": "Nada vale até uma pessoa aprovar no chamado. Use uma decisão depois desta etapa para tratar a recusa.",
+        "endpoint": "Sistema de destino",
+        "endpointHint": "Recebe os dados do chamado e o resultado das etapas anteriores.",
+        "noEndpoints": "Cadastre um destino em Fluxos > Webhooks."
+      },
+      "recipients": {
+        "assignee": "Responsável pelo chamado",
+        "team": "Equipe do chamado",
+        "coordinators": "Coordenadores",
+        "managers": "Gestão"
+      },
+      "aiFields": {
+        "reply": "Resposta ao cliente",
+        "priority": "Prioridade",
+        "type": "Tipo",
+        "category": "Categoria"
+      },
+      "aiDecisions": {
+        "approved": "Aprovada",
+        "rejected": "Recusada",
+        "no_change": "Nada a mudar",
+        "expired": "Sem validade"
+      },
+      "events": {
+        "customer_replied": "Cliente respondeu",
+        "ticket_resolved": "Chamado resolvido ou fechado",
+        "ticket_status_changed": "Status mudou",
+        "ticket_updated": "Outro campo mudou"
+      },
+      "event": {
+        "what": "Esperar até",
+        "timeout": "Desistir depois de",
+        "timeoutHint": "Depois desse tempo o fluxo segue mesmo assim. Em branco, espera sem limite."
+      },
+      "gateway": {
+        "needTwo": "Ligue esta decisão a dois ou mais passos para definir as condições.",
+        "hint": "Um dos caminhos precisa ser o padrão: é por ele que o fluxo segue quando nenhuma condição vale.",
+        "path": "{name} → {target}",
+        "default": "Caminho padrão",
+        "when": "Seguir por aqui quando"
+      },
+      "condition": {
+        "expression": "Condição",
+        "expressionHint": "Expressão avançada, editada como texto.",
+        "join": "Como combinar",
+        "all": "Todas precisam valer",
+        "any": "Basta uma valer",
+        "field": "Campo",
+        "operator": "Comparação",
+        "value": "Valor",
+        "is": "é",
+        "isNot": "não é",
+        "add": "Adicionar condição",
+        "remove": "Remover condição",
+        "answer": "Resposta de \"{name}\"",
+        "aiDecision": "Proposta de \"{name}\"",
+        "wait": "Espera \"{name}\"",
+        "timedOut": "passou do tempo",
+        "arrived": "aconteceu"
+      }
+    },
+    "screens": {
+      "flows": {
+        "title": "Fluxos",
+        "lead": "Automatize o atendimento: o que acontece sozinho quando um chamado abre, muda, recebe resposta ou se aproxima do prazo."
+      },
+      "runs": {
+        "title": "Execuções",
+        "lead": "O que cada fluxo fez, em que passo está e onde parou."
+      },
+      "tasks": {
+        "title": "Tarefas",
+        "lead": "Etapas de fluxo que esperam você ou a sua equipe."
+      },
+      "webhooks": {
+        "title": "Webhooks",
+        "lead": "Sistemas que os fluxos podem chamar. Cada envio vai assinado com o segredo do destino, para o outro lado conferir que veio do AXION."
+      }
     }
   }
 }

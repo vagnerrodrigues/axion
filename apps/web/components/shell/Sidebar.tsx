@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BookOpen, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, Workflow, type LucideIcon,
+  Activity, BookOpen, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, Webhook, Workflow, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -13,9 +13,9 @@ import { AxionLogo } from "./AxionLogo";
 import { NoticesButton, type NoticesState } from "./Notices";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
-  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "flows";
+  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
-export interface NavGroup { key: "start" | "manage" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
+export interface NavGroup { key: "start" | "manage" | "flow" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
 /**
  * Navegação por grupos. Business e Central da IA só para admin/gestor; Plataforma para operadores;
@@ -31,10 +31,18 @@ export function navFor(me: Me): NavGroup[] {
         { href: "/tickets", key: "tickets", icon: Headset },
         { href: "/clients", key: "clients", icon: Building2 },
         { href: "/contacts", key: "contacts", icon: Users },
-        { href: "/flows", key: "flows", icon: Workflow },
         ...(managers ? [{ href: "/business", key: "business" as const, icon: ChartPie }] : []),
       ],
     },
+    // Módulo à parte; some do menu quando a organização não o tem ligado.
+    ...(me.tenant.modules?.flow === false ? [] : [{
+      key: "flow" as const, items: [
+        { href: "/flows", key: "flows" as const, icon: Workflow },
+        { href: "/flows/tasks", key: "flowTasks" as const, icon: ListChecks },
+        { href: "/flows/runs", key: "flowRuns" as const, icon: History },
+        ...(managers ? [{ href: "/flows/webhooks", key: "flowWebhooks" as const, icon: Webhook }] : []),
+      ],
+    }]),
     {
       key: "itsm", items: [
         { href: "/catalog", key: "catalog", icon: LayoutGrid },
@@ -65,6 +73,8 @@ export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen,
   const ta = useTranslations("app");
   const pathname = usePathname();
   const groups = navFor(me);
+  // Vale o endereço mais específico: em /flows/runs acende "Execuções", não "Fluxos".
+  const current = groups.flatMap((g) => g.items.map((i) => i.href)).filter((h) => isActive(pathname, h)).sort((a, b) => b.length - a.length)[0];
   const role = me.role ? ta(`roles.${me.role}`) : t("master");
 
   return (
@@ -95,7 +105,7 @@ export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen,
             <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ax-subtle">{t(`groups.${g.key}`)}</p>
             <ul className="space-y-0.5">
               {g.items.map(({ href, key, icon: Icon }) => {
-                const active = isActive(pathname, href);
+                const active = href === current;
                 return (
                   <li key={href}>
                     <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}

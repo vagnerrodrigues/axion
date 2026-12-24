@@ -47,7 +47,7 @@ export function buildBpmn(p: { id: string; name: string; nodes: BuildNode[]; flo
   const shapes = p.nodes.map((n) => {
     const [cx, cy] = center(n);
     const [w, h] = SIZE[n.kind];
-    const label = !["task", "action"].includes(n.kind) && n.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${cx - 55}" y="${cy + h / 2 + 6}" width="110" height="28" /></bpmndi:BPMNLabel>` : "";
+    const label = !["task", "action"].includes(n.kind) && n.name ? `<bpmndi:BPMNLabel><dc:Bounds x="${cx - 55}" y="${n.kind === "xor" ? cy - h / 2 - 22 : cy + h / 2 + 6}" width="110" height="28" /></bpmndi:BPMNLabel>` : "";
     return `      <bpmndi:BPMNShape id="${n.id}_di" bpmnElement="${n.id}"${n.kind === "xor" ? ' isMarkerVisible="true"' : ""}><dc:Bounds x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" />${label}</bpmndi:BPMNShape>`;
   });
   const edges = p.flows.map((f, i) => {
