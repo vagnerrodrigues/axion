@@ -266,7 +266,8 @@
       "flowRuns": "Seguimiento",
       "flowWebhooks": "Webhooks",
       "processes": "Procesos",
-      "forms": "Formularios"
+      "forms": "Formularios",
+      "statusTime": "Tiempo por estado"
     },
     "priority": {
       "critical": "Crítica",
@@ -278,7 +279,7 @@
       "new": "Nuevo",
       "open": "En atención",
       "pending_customer": "Esperando al cliente",
-      "pending_vendor": "Esperando al proveedor",
+      "pending_vendor": "Esperando a terceros",
       "on_hold": "En espera",
       "resolved": "Resuelto",
       "closed": "Cerrado",
@@ -682,7 +683,8 @@
         "assignee": "Responsable actualizado.",
         "contact": "Persona del ticket actualizada.",
         "team": "Equipo actualizado.",
-        "category": "Categoría actualizada."
+        "category": "Categoría actualizada.",
+        "contract": "Contrato del ticket actualizado."
       },
       "actions": {
         "more": "Más acciones",
@@ -704,7 +706,9 @@
         "articleWorking": "Redactando el borrador del artículo…",
         "articleAiOff": "La IA no está activada para esta organización.",
         "articleQuota": "Se alcanzó el límite diario de la IA.",
-        "articleError": "No se pudo crear el artículo. Inténtelo de nuevo."
+        "articleError": "No se pudo crear el artículo. Inténtelo de nuevo.",
+        "close": "Cerrar ticket",
+        "vendor": "Esperar a terceros"
       },
       "history": {
         "role": {
@@ -776,7 +780,9 @@
           "warning": "Contrato por encima del 80% de las horas.",
           "exceeded": "Horas del contrato excedidas."
         },
-        "taxId": "RUC/CUIT {id}"
+        "taxId": "RUC/CUIT {id}",
+        "contractLabel": "Contrato",
+        "noContract": "Sin contrato: las horas no consumen saldo"
       },
       "approvalPending": "Solicitud pendiente de aprobación: aún no se puede resolver.",
       "composer": {
@@ -836,7 +842,9 @@
         "timeOptions": "Opciones de horas",
         "billingHint": "Haz clic para alternar entre facturable y no facturable",
         "send": "Enviar",
-        "sendOptions": "Enviar y cambiar el estado"
+        "sendOptions": "Enviar y cambiar el estado",
+        "closedPublic": "Ticket cerrado: la conversación con el cliente está bloqueada. Reábralo para responder. Las notas internas y las horas siguen disponibles.",
+        "ticketClosed": "El ticket fue cerrado: no se envió nada. Reábralo para responder al cliente."
       },
       "conversation": "Conversación del ticket",
       "openPanel": "Mostrar panel de contexto",
@@ -993,8 +1001,33 @@
           "flow_retried": "reanudó un flujo",
           "flow_task_completed": "completó una tarea del flujo",
           "flow_task_overdue": "registró un atraso en una tarea del flujo",
-          "ai_flow_proposal": "propuso una acción para un flujo"
+          "ai_flow_proposal": "propuso una acción para un flujo",
+          "ticket_reopened": "reabrió el ticket",
+          "ticket_approval_approved": "aprobó la solicitud",
+          "ticket_approval_rejected": "rechazó la solicitud"
         }
+      },
+      "ticketClosed": "El ticket ya fue cerrado. Reábralo para responder al cliente.",
+      "statusTime": {
+        "title": "Tiempo en cada estado",
+        "elapsed": "{time} corridas",
+        "current": "ahora",
+        "entries": "{n, plural, one {# vez} other {# veces}}",
+        "estimated": "hora aproximada",
+        "legend": "Destacado: el tiempo en horario de atención.",
+        "legendPlain": "Tiempo corrido: no hay horario de atención registrado.",
+        "error": "No se pudieron cargar los tiempos."
+      },
+      "owner": {
+        "question": "¿Usted será el responsable de este ticket?",
+        "body": "Aún no tiene responsable. Para responder, registrar horas o cambiar el ticket, alguien del equipo debe asumirlo.",
+        "yes": "Sí, asumir",
+        "no": "No",
+        "readOnly": "Solo lectura: este ticket no tiene responsable.",
+        "take": "Asumir para interactuar",
+        "done": "Ahora usted es el responsable de este ticket.",
+        "taken": "{name} asumió este ticket antes. Usted puede interactuar normalmente.",
+        "error": "No se pudo asumir el ticket. Intente de nuevo."
       }
     }
   },
@@ -2037,7 +2070,13 @@
       "send": "Abrir ticket",
       "manual": "Abrir manualmente",
       "chat": "Abrir conversando",
-      "chatLead": "Cuente qué ocurre. El asistente hace algunas preguntas, intenta resolverlo con usted y, si hace falta, prepara el ticket."
+      "chatLead": "Cuente qué ocurre. El asistente hace algunas preguntas, intenta resolverlo con usted y, si hace falta, prepara el ticket.",
+      "files": "Adjuntos",
+      "attach": "Adjuntar archivo",
+      "attachHint": "O pegue una captura con Ctrl + V. Hasta {n} archivos de 15 MB.",
+      "sending": "Enviando…",
+      "partial": "Se abrió el ticket #{number}, pero estos archivos no se subieron: {names}.",
+      "partialLink": "Abrir el ticket y adjuntarlos de nuevo"
     },
     "ticket": {
       "back": "Mis tickets",
@@ -2052,7 +2091,7 @@
       "replyPlaceholder": "Escriba su mensaje…",
       "reopenHint": "Responder reabre el ticket.",
       "send": "Enviar",
-      "closed": "Este ticket está cerrado. Abra uno nuevo si lo necesita.",
+      "closed": "Este ticket fue cerrado y ya no recibe mensajes. Si lo necesita, abra uno nuevo.",
       "yourRequest": "Su solicitud",
       "conversation": "Conversación con el equipo",
       "noReplies": "El equipo aún no respondió. Las respuestas aparecen aquí.",
@@ -2070,7 +2109,13 @@
       "failedKept": "Mensaje enviado, pero los archivos marcados no. Intente adjuntarlos de nuevo.",
       "pasteHint": "Pegue una captura con Ctrl + V",
       "showRequest": "Ver detalles",
-      "hideRequest": "Contraer"
+      "hideRequest": "Contraer",
+      "cancelled": "Este ticket fue cancelado y ya no recibe mensajes. Si lo necesita, abra uno nuevo.",
+      "closedReopen": "Este ticket fue cerrado y ya no recibe mensajes. Si el problema continúa, puede reabrirlo hasta el {date}.",
+      "reopen": "Reabrir ticket",
+      "reopenReason": "¿Qué falta resolver?",
+      "reopenExpired": "El plazo para reabrir terminó. Abra un ticket nuevo.",
+      "newTicket": "Abrir un ticket nuevo"
     },
     "catalog": {
       "title": "Servicios",
@@ -2195,7 +2240,8 @@
       },
       "openedThanks": "¡Gracias! El equipo ya lo recibió y responderá en el propio ticket.",
       "follow": "Seguir el ticket",
-      "another": "Abrir otro ticket"
+      "another": "Abrir otro ticket",
+      "assigneeRequired": "El ticket no tiene responsable. Asúmalo o asígnelo antes de cambiarlo."
     },
     "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
     "emptyTitlePortal": "¿Cómo puedo ayudar?",
@@ -3809,6 +3855,38 @@
     "trail": {
       "done": "Por dónde pasó la solicitud",
       "now": "Dónde está ahora"
+    }
+  },
+  "reports": {
+    "statusTime": {
+      "title": "Tiempo por estado",
+      "lead": "Cuánto tiempo estuvieron los tickets en cada estado dentro del período. Los resueltos, cerrados y cancelados no cuentan.",
+      "from": "Desde",
+      "to": "Hasta",
+      "team": "Cola",
+      "assignee": "Responsable",
+      "client": "Empresa",
+      "all": "Todos",
+      "allTeams": "Todas",
+      "noTeam": "Sin cola",
+      "noAssignee": "Sin responsable",
+      "unit": "Tiempo",
+      "business": "Horario de atención",
+      "elapsed": "Corrido",
+      "measure": "Mostrar",
+      "avg": "Promedio por ticket",
+      "total": "Total",
+      "status": "Estado",
+      "tickets": "Tickets",
+      "byTeam": "Por cola",
+      "byAssignee": "Por responsable",
+      "empty": "Ningún ticket en curso en este período.",
+      "error": "No se pudo cargar el informe.",
+      "invalid": "Período inválido: use hasta un año, con la fecha final después de la inicial.",
+      "forbidden": "Este informe es de la gestión y la coordinación.",
+      "ticketsCount": "{n, plural, one {# ticket en el período} other {# tickets en el período}}",
+      "ticketsN": "{n, plural, one {# ticket} other {# tickets}}",
+      "ownerNote": "El tiempo cuenta para quien tenía el ticket en ese momento. Antes de esta versión, cuenta para la cola y el responsable actuales."
     }
   }
 }

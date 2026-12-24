@@ -266,7 +266,8 @@
       "flowRuns": "Acompanhamento",
       "flowWebhooks": "Webhooks",
       "processes": "Processos",
-      "forms": "Formulários"
+      "forms": "Formulários",
+      "statusTime": "Tempo por status"
     },
     "priority": {
       "critical": "Crítica",
@@ -278,7 +279,7 @@
       "new": "Novo",
       "open": "Em atendimento",
       "pending_customer": "Aguardando cliente",
-      "pending_vendor": "Aguardando fornecedor",
+      "pending_vendor": "Aguardando terceiros",
       "on_hold": "Em espera",
       "resolved": "Resolvido",
       "closed": "Fechado",
@@ -682,7 +683,8 @@
         "assignee": "Responsável atualizado.",
         "contact": "Pessoa do chamado atualizada.",
         "team": "Equipe atualizada.",
-        "category": "Categoria atualizada."
+        "category": "Categoria atualizada.",
+        "contract": "Contrato do chamado atualizado."
       },
       "actions": {
         "more": "Mais ações",
@@ -704,7 +706,9 @@
         "articleWorking": "Escrevendo o rascunho do artigo…",
         "articleAiOff": "A IA não está ligada para esta organização.",
         "articleQuota": "O limite diário da IA foi atingido.",
-        "articleError": "Não foi possível criar o artigo. Tente de novo."
+        "articleError": "Não foi possível criar o artigo. Tente de novo.",
+        "close": "Fechar chamado",
+        "vendor": "Aguardar terceiros"
       },
       "history": {
         "role": {
@@ -776,7 +780,9 @@
           "warning": "Contrato acima de 80% das horas.",
           "exceeded": "Horas do contrato excedidas."
         },
-        "taxId": "CNPJ {id}"
+        "taxId": "CNPJ {id}",
+        "contractLabel": "Contrato",
+        "noContract": "Sem contrato: as horas não consomem saldo"
       },
       "approvalPending": "Requisição aguardando aprovação: ainda não pode ser resolvida.",
       "composer": {
@@ -836,7 +842,9 @@
         "timeOptions": "Opções de apontamento",
         "billingHint": "Clique para alternar entre faturável e não faturável",
         "send": "Enviar",
-        "sendOptions": "Enviar e mudar o status"
+        "sendOptions": "Enviar e mudar o status",
+        "closedPublic": "Chamado encerrado: a conversa com o cliente está travada. Reabra para responder. Nota interna e apontamento continuam liberados.",
+        "ticketClosed": "O chamado foi encerrado: nada foi enviado. Reabra para responder ao cliente."
       },
       "conversation": "Conversa do chamado",
       "openPanel": "Mostrar painel de contexto",
@@ -993,8 +1001,33 @@
           "flow_retried": "retomou um fluxo",
           "flow_task_completed": "concluiu uma tarefa do fluxo",
           "flow_task_overdue": "registrou atraso numa tarefa do fluxo",
-          "ai_flow_proposal": "propôs uma ação para um fluxo"
+          "ai_flow_proposal": "propôs uma ação para um fluxo",
+          "ticket_reopened": "reabriu o chamado",
+          "ticket_approval_approved": "aprovou a requisição",
+          "ticket_approval_rejected": "recusou a requisição"
         }
+      },
+      "ticketClosed": "O chamado já foi fechado. Reabra para responder ao cliente.",
+      "statusTime": {
+        "title": "Tempo em cada status",
+        "elapsed": "{time} corridas",
+        "current": "agora",
+        "entries": "{n, plural, one {# vez} other {# vezes}}",
+        "estimated": "horário aproximado",
+        "legend": "Em destaque, o tempo em horário de atendimento.",
+        "legendPlain": "Tempo corrido: não há horário de atendimento cadastrado.",
+        "error": "Não foi possível carregar os tempos."
+      },
+      "owner": {
+        "question": "Você se torna o responsável por este chamado?",
+        "body": "Ele ainda não tem responsável. Para responder, apontar horas ou mudar o chamado, alguém da equipe precisa assumir.",
+        "yes": "Sim, assumir",
+        "no": "Não",
+        "readOnly": "Somente leitura: este chamado não tem responsável.",
+        "take": "Assumir para interagir",
+        "done": "Você agora é o responsável por este chamado.",
+        "taken": "{name} assumiu este chamado antes. Você pode interagir normalmente.",
+        "error": "Não foi possível assumir o chamado. Tente de novo."
       }
     }
   },
@@ -2037,7 +2070,13 @@
       "send": "Abrir chamado",
       "manual": "Abrir manualmente",
       "chat": "Abrir conversando",
-      "chatLead": "Conte o que está acontecendo. O assistente faz algumas perguntas, tenta resolver com você e, se precisar, prepara o chamado."
+      "chatLead": "Conte o que está acontecendo. O assistente faz algumas perguntas, tenta resolver com você e, se precisar, prepara o chamado.",
+      "files": "Anexos",
+      "attach": "Anexar arquivo",
+      "attachHint": "Ou cole um print com Ctrl + V. Até {n} arquivos de 15 MB.",
+      "sending": "Enviando…",
+      "partial": "O chamado #{number} foi aberto, mas estes arquivos não subiram: {names}.",
+      "partialLink": "Abrir o chamado e anexar de novo"
     },
     "ticket": {
       "back": "Meus chamados",
@@ -2052,7 +2091,7 @@
       "replyPlaceholder": "Escreva sua mensagem…",
       "reopenHint": "Responder reabre o chamado.",
       "send": "Enviar",
-      "closed": "Este chamado está encerrado. Abra um novo se precisar.",
+      "closed": "Este chamado foi fechado e não recebe mais mensagens. Se precisar, abra um novo.",
       "yourRequest": "Sua solicitação",
       "conversation": "Conversa com a equipe",
       "noReplies": "A equipe ainda não respondeu. As respostas aparecem aqui.",
@@ -2070,7 +2109,13 @@
       "failedKept": "Mensagem enviada, mas os arquivos marcados não foram. Tente anexar de novo.",
       "pasteHint": "Cole um print com Ctrl + V",
       "showRequest": "Ver detalhes",
-      "hideRequest": "Recolher"
+      "hideRequest": "Recolher",
+      "cancelled": "Este chamado foi cancelado e não recebe mais mensagens. Se precisar, abra um novo.",
+      "closedReopen": "Este chamado foi fechado e não recebe mais mensagens. Se o problema continua, você pode reabrir até {date}.",
+      "reopen": "Reabrir chamado",
+      "reopenReason": "O que ainda não foi resolvido?",
+      "reopenExpired": "O prazo para reabrir terminou. Abra um chamado novo.",
+      "newTicket": "Abrir um chamado novo"
     },
     "catalog": {
       "title": "Serviços",
@@ -2195,7 +2240,8 @@
       },
       "openedThanks": "Obrigado! A equipe já recebeu e responde pelo próprio chamado.",
       "follow": "Acompanhar chamado",
-      "another": "Abrir outro chamado"
+      "another": "Abrir outro chamado",
+      "assigneeRequired": "O chamado não tem responsável. Assuma ou encaminhe antes de alterar."
     },
     "demoPortal": "Modo de demonstração: só pedidos simples são reconhecidos.",
     "emptyTitlePortal": "Como posso ajudar?",
@@ -3809,6 +3855,38 @@
     "trail": {
       "done": "Por onde o pedido já passou",
       "now": "Onde ele está agora"
+    }
+  },
+  "reports": {
+    "statusTime": {
+      "title": "Tempo por status",
+      "lead": "Quanto tempo os chamados ficaram em cada status dentro do período. Resolvidos, fechados e cancelados não entram na conta.",
+      "from": "De",
+      "to": "Até",
+      "team": "Fila",
+      "assignee": "Responsável",
+      "client": "Empresa",
+      "all": "Todos",
+      "allTeams": "Todas",
+      "noTeam": "Sem fila",
+      "noAssignee": "Sem responsável",
+      "unit": "Tempo",
+      "business": "Horário de atendimento",
+      "elapsed": "Corrido",
+      "measure": "Mostrar",
+      "avg": "Média por chamado",
+      "total": "Total",
+      "status": "Status",
+      "tickets": "Chamados",
+      "byTeam": "Por fila",
+      "byAssignee": "Por responsável",
+      "empty": "Nenhum chamado em andamento neste período.",
+      "error": "Não foi possível carregar o relatório.",
+      "invalid": "Período inválido: use até um ano, com a data final depois da inicial.",
+      "forbidden": "Este relatório é da gestão e da coordenação.",
+      "ticketsCount": "{n, plural, one {# chamado no período} other {# chamados no período}}",
+      "ticketsN": "{n, plural, one {# chamado} other {# chamados}}",
+      "ownerNote": "O tempo conta para quem estava com o chamado naquele momento. Antes desta versão, conta para a fila e o responsável atuais."
     }
   }
 }

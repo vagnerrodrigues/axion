@@ -70,6 +70,7 @@ describe("Portal do cliente", () => {
     await request(http).get(`/v1/portal/tickets/${forBruno}`).set(C).expect(404);
     await request(http).post(`/v1/portal/tickets/${forBruno}/messages`).set(C).send({ body: "oi" }).expect(404);
 
+    await request(http).post(`/v1/tickets/${mine}/assume`).set(A).expect(200);
     await request(http).post(`/v1/tickets/${mine}/messages`).set(A).send({ body: "nota interna secreta", visibility: "internal" }).expect(201);
     await request(http).post(`/v1/tickets/${mine}/messages`).set(A).send({ body: "Estamos verificando" }).expect(201);
     const t = (await request(http).get(`/v1/portal/tickets/${mine}`).set(C).expect(200)).body;
@@ -87,6 +88,7 @@ describe("Portal do cliente", () => {
   it("resposta do cliente não conta como primeira resposta e reabre o aguardando cliente", async () => {
     const t0 = (await request(http).get(`/v1/tickets/${forAna}`).set(A).expect(200)).body;
     await request(http).post(`/v1/portal/tickets/${forAna}/messages`).set(C).send({ body: "Alguma novidade?" }).expect(201);
+    await request(http).post(`/v1/tickets/${forAna}/assume`).set(A).expect(200);
     const t1 = (await request(http).get(`/v1/tickets/${forAna}`).set(A).expect(200)).body;
     expect(t1.firstRespondedAt).toBeNull();
     expect(t1.messages.at(-1)).toMatchObject({ body: "Alguma novidade?", authorType: "contact" });
@@ -153,6 +155,7 @@ describe("Portal do cliente", () => {
     });
 
     it("chamado de outra pessoa, outra organização e chamado encerrado ficam de fora", async () => {
+      await request(http).post(`/v1/tickets/${forBruno}/assume`).set(A).expect(200);
       const other = (await send(A, `/v1/tickets/${forBruno}`, "bruno.png", "image/png", PNG).expect(201)).body.id;
       await request(http).post(`/v1/tickets/${forBruno}/messages`).set(A).send({ body: "Bruno", attachmentIds: [other] }).expect(201);
       await send(C, `/v1/portal/tickets/${forBruno}`, "a.png", "image/png", PNG).expect(404);
@@ -162,7 +165,8 @@ describe("Portal do cliente", () => {
       await request(http).get(`/v1/tickets/${forBruno}/attachments/${other}/preview`).set(bearer(s.body.token)).expect(404);
 
       const id = (await request(http).post("/v1/portal/tickets").set(C).send({ subject: "Vai fechar" }).expect(201)).body.id;
-      await request(http).patch(`/v1/tickets/${id}`).set(A).send({ version: 1, status: "cancelled" }).expect(200);
+      await request(http).post(`/v1/tickets/${id}/assume`).set(A).expect(200);
+      await request(http).patch(`/v1/tickets/${id}`).set(A).send({ version: 2, status: "cancelled" }).expect(200);
       expect((await send(C, `/v1/portal/tickets/${id}`, "a.png", "image/png", PNG).expect(409)).body.code).toBe("ticket_closed");
     });
 

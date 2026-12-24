@@ -48,6 +48,7 @@ describe("Estação de trabalho do chamado", () => {
     contractId = k.body.id;
     const t = await request(http).post("/v1/tickets").set(A.auth).send({ subject: "Erro fiscal", contractId }).expect(201);
     ticketId = t.body.id;
+    await request(http).post(`/v1/tickets/${ticketId}/assume`).set(A.auth).expect(200);
   });
 
   it("mensagens e apontamentos trazem o nome do autor e o contrato", async () => {

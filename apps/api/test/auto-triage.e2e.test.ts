@@ -105,6 +105,7 @@ describe("triagem automática na abertura", () => {
     expect(await job((await open(A, { subject: "Fiscal", categoryId: rede })).id)).toBeUndefined();
 
     const t = await open(A, { subject: "Fiscal parado" });
+    await request(http).post(`/v1/tickets/${t.id}/assume`).set(A.auth).expect(200);
     const v = (await get(A, t.id)).version;
     await request(http).patch(`/v1/tickets/${t.id}`).set(A.auth).send({ version: v, categoryId: rede }).expect(200);
     await drain();
@@ -117,6 +118,7 @@ describe("triagem automática na abertura", () => {
     const t = await open(A, { subject: "x", priority: "low" });
     answer({ priority: "critical", type: "question" });
     await drain();
+    await request(http).post(`/v1/tickets/${t.id}/assume`).set(A.auth).expect(200);
     const v = (await get(A, t.id)).version;
     await request(http).patch(`/v1/tickets/${t.id}`).set(A.auth).send({ version: v, priority: "high" }).expect(200);
     const ap = (await ai(A, t.id)).approvals[0];
@@ -129,6 +131,7 @@ describe("triagem automática na abertura", () => {
     const t = await open(A, { subject: "x", priority: "low" });
     answer({ priority: "critical" });
     await drain();
+    await request(http).post(`/v1/tickets/${t.id}/assume`).set(A.auth).expect(200);
     const v = (await get(A, t.id)).version;
     const { version } = (await request(http).patch(`/v1/tickets/${t.id}`).set(A.auth).send({ version: v, priority: "critical" }).expect(200)).body;
     const ap = (await ai(A, t.id)).approvals[0];

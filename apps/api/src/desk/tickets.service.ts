@@ -12,13 +12,17 @@ import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { resolveModules } from "../platform/modules.js";
 import { AttachmentStore, imageType } from "./attachment-store.js";
-import { computeDueDates, type Calendar, type WeekHours } from "./sla.js";
+import { addBusinessMinutes, businessMinutesBetween, computeDueDates, type Calendar, type WeekHours } from "./sla.js";
 import type { CreateMessage, CreateTicket, CreateTimeEntry, ListTickets, UpdateTicket, UpdateTimeEntry } from "./tickets.schemas.js";
 
 const CLOSED = ["resolved", "closed", "cancelled"] as const;
 const PAUSED = ["pending_customer", "pending_vendor", "on_hold"] as const;
 const isPaused = (s: string) => (PAUSED as readonly string[]).includes(s);
 const isClosed = (s: string) => (CLOSED as readonly string[]).includes(s);
+/** Fechado ou cancelado: a conversa com o cliente está travada (ADR-030). */
+export const isLocked = (s: string) => s === "closed" || s === "cancelled";
+
+type TicketRow = typeof tickets.$inferSelect;
 
 /** Quem fez a mudança, para a auditoria: pessoa, agente de IA ou sistema (fluxo). */
 type Actor = "user" | "agent" | "system";
@@ -54,7 +58,7 @@ export class TicketsService {
     return { policyId, target: target ?? null, calendar: await this.loadCalendar(tx, policy?.calendarId) };
   }
 
-  private async loadCalendar(tx: Tx, calendarId: string | null | undefined): Promise<Calendar | null> {
+  async loadCalendar(tx: Tx, calendarId: string | null | undefined): Promise<Calendar | null> {
     if (!calendarId) return null;
     const [cal] = await tx.select().from(businessCalendars).where(eq(businessCalendars.id, calendarId)).limit(1);
     const hol = await tx.select({ day: calendarHolidays.day }).from(calendarHolidays).where(eq(calendarHolidays.calendarId, calendarId));
@@ -72,6 +76,37 @@ export class TicketsService {
   async defaultCalendar(tx: Tx): Promise<Calendar | null> {
     const [p] = await tx.select({ calendarId: slaPolicies.calendarId }).from(slaPolicies).where(eq(slaPolicies.isDefault, true)).limit(1);
     return this.loadCalendar(tx, p?.calendarId);
+  }
+
+  /**
+   * O que muda no chamado junto com o status: relógio de SLA, resolução e fechamento. Toda troca de status passa por aqui.
+   * O relógio para em aguardando, em espera, resolvido, fechado e cancelado; ao voltar, os prazos andam o tempo útil parado.
+   */
+  async statusPatch(tx: Tx, cur: TicketRow, status: TicketRow["status"], now = new Date()): Promise<Partial<TicketRow>> {
+    if (status === cur.status) return {};
+    const patch: Partial<TicketRow> = { status };
+    const stoppedAt = cur.slaPausedAt ?? (isClosed(cur.status) ? cur.resolvedAt ?? cur.closedAt : null);
+    if (stoppedAt && !(isClosed(cur.status) && isClosed(status))) {
+      const calendar = await this.calendarOf(tx, cur.id);
+      const minutes = Math.round(businessMinutesBetween(stoppedAt, now, calendar));
+      const push = (due: Date | null) => (due && due > stoppedAt ? addBusinessMinutes(due, minutes, calendar) : due);
+      patch.slaPausedMinutes = cur.slaPausedMinutes + minutes;
+      if (!cur.resolutionBreached) patch.resolutionDueAt = push(cur.resolutionDueAt);
+      if (!cur.firstRespondedAt && !cur.firstResponseBreached) patch.firstResponseDueAt = push(cur.firstResponseDueAt);
+    }
+    patch.slaPausedAt = isPaused(status) ? now : null;
+    patch.resolvedAt = status === "resolved" || status === "closed" ? (isClosed(cur.status) ? cur.resolvedAt : null) ?? now : status === "cancelled" ? cur.resolvedAt : null;
+    patch.closedAt = status === "closed" || status === "cancelled" ? now : null;
+    return patch;
+  }
+
+  /** Contrato em vigor do cliente, quando só existe um. Com dois ou mais, quem escolhe é a equipe. */
+  async soleContract(tx: Tx, clientOrgId: string | null | undefined): Promise<string | undefined> {
+    if (!clientOrgId) return undefined;
+    const today = sql`(now() AT TIME ZONE (SELECT timezone FROM tenants WHERE id = ${contracts.tenantId}))::date`;
+    const rows = await tx.select({ id: contracts.id }).from(contracts).where(and(eq(contracts.clientOrgId, clientOrgId), eq(contracts.status, "active"),
+      sql`${contracts.startsOn} <= ${today}`, sql`coalesce(${contracts.endsOn}, 'infinity') >= ${today}`)).limit(2);
+    return rows.length === 1 ? rows[0]!.id : undefined;
   }
 
   /** Empresa da pessoa solicitante (Empresas > Pessoas). */
@@ -232,8 +267,37 @@ export class TicketsService {
     });
   }
 
+  /**
+   * Para interagir, o chamado precisa ter responsável (ADR-032); não precisa ser quem está interagindo.
+   * Vale para gente da equipe: fluxo, IA e aprovação não passam por aqui.
+   */
+  async requireOwner(tx: Tx, id: string) {
+    const [t] = await tx.select({ assigneeId: tickets.assigneeId }).from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
+    if (!t) throw notFound("ticket");
+    if (!t.assigneeId) throw new ConflictException({ code: "assignee_required" });
+  }
+
+  /** "Você se torna o responsável?": sim. Se duas pessoas aceitam juntas, fica com a primeira e a outra é avisada. */
+  assume(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const [t] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
+      if (!t) throw notFound("ticket");
+      if (t.assigneeId && t.assigneeId !== ctx.identityId) {
+        const [who] = await tx.select({ name: identities.name }).from(identities).where(eq(identities.id, t.assigneeId)).limit(1);
+        throw new ConflictException({ code: "already_assigned", assigneeId: t.assigneeId, assigneeName: who?.name ?? null });
+      }
+      if (!t.assigneeId) await this.updateInTx(tx, ctx, id, { version: t.version, assigneeId: ctx.identityId }, { assumed: true });
+      return { id, assigneeId: ctx.identityId };
+    });
+  }
+
   update(ctx: TenantCtx, id: string, input: UpdateTicket) {
-    return this.tx(ctx, (tx) => this.updateInTx(tx, ctx, id, input));
+    return this.tx(ctx, async (tx) => {
+      // Encaminhar (pessoa ou fila) é o que dá dono ao chamado: não exige um antes.
+      const { version: _v, assigneeId, teamId: _t, ...rest } = input;
+      if (!assigneeId && Object.keys(rest).length) await this.requireOwner(tx, id);
+      return this.updateInTx(tx, ctx, id, input);
+    });
   }
 
   /** Mesma regra de update, dentro de uma transação já aberta (ex.: aprovar sugestão da IA). */
@@ -246,39 +310,32 @@ export class TicketsService {
       const patch: Record<string, unknown> = { ...changes };
       const now = new Date();
 
-      if (changes.status && changes.status !== cur.status) {
-        // Pausa e retomada do relógio de SLA.
-        if (isPaused(changes.status) && !cur.slaPausedAt) patch.slaPausedAt = now;
-        if (!isPaused(changes.status) && cur.slaPausedAt) {
-          const pausedMin = Math.round((now.getTime() - cur.slaPausedAt.getTime()) / 60_000);
-          patch.slaPausedAt = null;
-          patch.slaPausedMinutes = cur.slaPausedMinutes + pausedMin;
-          if (cur.resolutionDueAt && !cur.resolutionBreached) patch.resolutionDueAt = new Date(cur.resolutionDueAt.getTime() + pausedMin * 60_000);
-        }
-        if (changes.status === "resolved") patch.resolvedAt = now;
-        if (changes.status === "closed") { patch.closedAt = now; patch.resolvedAt = cur.resolvedAt ?? now; }
-        if (!isClosed(changes.status) && isClosed(cur.status)) { patch.resolvedAt = null; patch.closedAt = null; }
-      }
       // requisição aguardando aprovação não pode ser concluída
       if (cur.approvalStatus === "pending" && changes.status && ["resolved", "closed"].includes(changes.status))
         throw new ConflictException({ code: "approval_pending" });
-      if (changes.assigneeId && cur.status === "new" && !changes.status) patch.status = "open";
+      // Assumir um chamado novo já o coloca em atendimento.
+      const status = changes.status ?? (changes.assigneeId && cur.status === "new" ? "open" : cur.status);
+      Object.assign(patch, await this.statusPatch(tx, cur, status, now));
       if (changes.contactId) patch.clientOrgId = await this.contactOrg(tx, changes.contactId);
       // Mudou prioridade ou contrato com o chamado aberto: recalcula prazos a partir da abertura.
       if ((changes.priority && changes.priority !== cur.priority) || (changes.contractId !== undefined && changes.contractId !== cur.contractId)) {
         const sla = await this.resolveSla(tx, changes.contractId === undefined ? cur.contractId : changes.contractId, changes.priority ?? cur.priority);
-        const due = computeDueDates(cur.createdAt, sla.target, sla.calendar);
+        const paused = (patch.slaPausedMinutes as number | undefined) ?? cur.slaPausedMinutes;
+        const due = computeDueDates(cur.createdAt, sla.target && {
+          firstResponseMinutes: sla.target.firstResponseMinutes + paused, resolutionMinutes: sla.target.resolutionMinutes + paused,
+        }, sla.calendar);
         patch.slaPolicyId = sla.policyId;
         if (!cur.firstRespondedAt) patch.firstResponseDueAt = due.firstResponseDueAt;
-        patch.resolutionDueAt = due.resolutionDueAt
-          ? new Date(due.resolutionDueAt.getTime() + cur.slaPausedMinutes * 60_000)
-          : null;
+        patch.resolutionDueAt = due.resolutionDueAt;
       }
       const [row] = await tx.update(tickets).set(patch).where(and(eq(tickets.id, id), eq(tickets.version, input.version))).returning();
       if (!row) throw new ConflictException({ code: "version_conflict" });
       await this.log(tx, ctx, "ticket.updated", id, {
         ...meta,
-        changes: Object.fromEntries(Object.keys(changes).map((k) => [k, { from: (cur as Record<string, unknown>)[k], to: (changes as Record<string, unknown>)[k] }])),
+        changes: {
+          ...Object.fromEntries(Object.keys(changes).map((k) => [k, { from: (cur as Record<string, unknown>)[k], to: (changes as Record<string, unknown>)[k] }])),
+          ...(status !== cur.status ? { status: { from: cur.status, to: status } } : {}),
+        },
       }, actor);
       const { search: _s, ...ticket } = row as typeof row & { search?: unknown };
       return ticket;
@@ -286,23 +343,26 @@ export class TicketsService {
   }
 
   addMessage(ctx: TenantCtx, ticketId: string, input: CreateMessage) {
-    return this.tx(ctx, (tx) => this.addMessageInTx(tx, ctx, ticketId, input));
+    return this.tx(ctx, async (tx) => { await this.requireOwner(tx, ticketId); return this.addMessageInTx(tx, ctx, ticketId, input); });
   }
 
   async addMessageInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateMessage, meta?: Record<string, unknown>) {
     {
-      const [t] = await tx.select({ id: tickets.id, firstRespondedAt: tickets.firstRespondedAt, status: tickets.status, version: tickets.version })
-        .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+      const [t] = await tx.select().from(tickets).where(eq(tickets.id, ticketId)).limit(1).for("update");
       if (!t) throw notFound("ticket");
+      // Conversa encerrada para os dois lados: quem quer falar com o cliente reabre. Nota interna e horas continuam.
+      if (input.visibility === "public" && isLocked(t.status)) throw new ConflictException({ code: "ticket_closed" });
       const [msg] = await tx.insert(ticketMessages).values({
         tenantId: ctx.tenantId, ticketId, visibility: input.visibility, authorType: "user", authorId: ctx.identityId, body: input.body,
       }).returning();
       // Primeira resposta pública da equipe cumpre o SLA de primeira resposta.
-      if (input.visibility === "public" && !t.firstRespondedAt) {
-        await tx.update(tickets).set({ firstRespondedAt: msg!.createdAt, ...(t.status === "new" ? { status: "open" as const } : {}) }).where(eq(tickets.id, ticketId));
+      const opens = input.visibility === "public" && t.status === "new";
+      if (input.visibility === "public" && (!t.firstRespondedAt || opens)) {
+        await tx.update(tickets).set({ firstRespondedAt: t.firstRespondedAt ?? msg!.createdAt, ...(opens ? await this.statusPatch(tx, t, "open") : {}) }).where(eq(tickets.id, ticketId));
       }
       const attached = await this.linkAttachments(tx, ctx, ticketId, msg!.id, input.attachmentIds);
-      await this.log(tx, ctx, "ticket.message_added", ticketId, { ...meta, messageId: msg!.id, visibility: input.visibility, attachments: attached || undefined });
+      await this.log(tx, ctx, "ticket.message_added", ticketId, { ...meta, messageId: msg!.id, visibility: input.visibility, attachments: attached || undefined,
+        changes: opens ? { status: { from: "new", to: "open" } } : undefined });
       // Mesmo envio: o texto vira a descrição do apontamento (tudo ou nada).
       const timeEntry = input.timeEntry
         ? await this.addTimeInTx(tx, ctx, ticketId, { ...input.timeEntry, description: input.body.slice(0, 2000) }, msg!.id)
@@ -312,7 +372,7 @@ export class TicketsService {
   }
 
   addTime(ctx: TenantCtx, ticketId: string, input: CreateTimeEntry) {
-    return this.tx(ctx, (tx) => this.addTimeInTx(tx, ctx, ticketId, input));
+    return this.tx(ctx, async (tx) => { await this.requireOwner(tx, ticketId); return this.addTimeInTx(tx, ctx, ticketId, input); });
   }
 
   private async addTimeInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateTimeEntry, messageId?: string) {
@@ -353,6 +413,7 @@ export class TicketsService {
 
   updateTime(ctx: TenantCtx, ticketId: string, entryId: string, input: UpdateTimeEntry) {
     return this.tx(ctx, async (tx) => {
+      await this.requireOwner(tx, ticketId);
       const cur = await this.ownEntry(tx, ctx, ticketId, entryId);
       const [row] = await tx.update(timeEntries).set(input).where(eq(timeEntries.id, entryId)).returning();
       await this.log(tx, ctx, "time_entry.updated", ticketId, {
@@ -365,6 +426,7 @@ export class TicketsService {
 
   deleteTime(ctx: TenantCtx, ticketId: string, entryId: string) {
     return this.tx(ctx, async (tx) => {
+      await this.requireOwner(tx, ticketId);
       const cur = await this.ownEntry(tx, ctx, ticketId, entryId);
       await tx.delete(timeEntries).where(eq(timeEntries.id, entryId));
       await this.log(tx, ctx, "time_entry.deleted", ticketId, {
@@ -402,8 +464,7 @@ export class TicketsService {
   /** Anexo enviado antes da mensagem; vira parte dela ao enviar (attachmentIds). */
   upload(ctx: TenantCtx, ticketId: string, fileName: string, contentType: string, data: Buffer) {
     return this.tx(ctx, async (tx) => {
-      const [t] = await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
-      if (!t) throw notFound("ticket");
+      await this.requireOwner(tx, ticketId);
       return this.uploadInTx(tx, ctx, ticketId, fileName, contentType, data);
     });
   }

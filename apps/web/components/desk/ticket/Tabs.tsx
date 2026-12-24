@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CheckCircle2, Clock3, FileText, History, MessageSquare, Paperclip, PenLine, Plus, ShieldCheck, Timer, Trash2, Users, Workflow } from "lucide-react";
+import { Bot, CheckCircle2, Clock3, FileText, History, MessageSquare, Paperclip, PenLine, Plus, RefreshCw, ShieldCheck, Timer, Trash2, Users, Workflow } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Avatar, Card, EmptyState, PanelHeader } from "@/components/ui/primitives";
@@ -95,6 +95,7 @@ const ICONS: Record<string, typeof History> = {
   "ticket.created": Plus, "ticket.updated": PenLine, "ticket.message_added": MessageSquare, "ticket.attachment_uploaded": Paperclip,
   "time_entry.created": Timer, "time_entry.updated": Clock3, "time_entry.deleted": Trash2, "ai.ticket_triage": Bot,
   "ai.approval.approved": CheckCircle2, "ai.approval.rejected": Trash2, "ticket.approval_requested": ShieldCheck,
+  "ticket.approval_approved": ShieldCheck, "ticket.approval_rejected": ShieldCheck, "ticket.reopened": RefreshCw,
   "ticket.sla_breached": Clock3, "ai.flow_proposal": Bot, "flow.started": Workflow, "flow.failed": Workflow, "flow.cancelled": Workflow, "flow.retried": Workflow,
   "flow.task_completed": CheckCircle2, "flow.task_overdue": Clock3,
 };
@@ -126,7 +127,11 @@ export function HistoryTab({ ticketId, refreshKey }: { ticketId: string; refresh
     // Nome do fluxo e, em tarefa, o que foi feito: textos cadastrados pela organização.
     if (e.action.startsWith("flow.")) return [md.flowName, md.task, md.comment].filter((x) => typeof x === "string" && x).join(" · ") || null;
     if (e.action.startsWith("time_entry") && typeof md.minutes === "number") return formatTotal(md.minutes);
-    if (e.action === "ticket.message_added") return t(md.visibility === "internal" ? "internalNote" : "publicReply");
+    // Mensagem, reabertura e recusa também mudam o status por conta própria.
+    const st = (md.changes as { status?: { from: string; to: string } } | undefined)?.status;
+    const moved = st ? t("changed.status", { from: ts(st.from as "open"), to: ts(st.to as "open") }) : null;
+    if (e.action === "ticket.message_added") return [t(md.visibility === "internal" ? "internalNote" : "publicReply"), moved].filter(Boolean).join(" · ");
+    if (moved) return moved;
     return null;
   };
 

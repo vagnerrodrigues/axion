@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, LayoutGrid, LogOut, ChevronDown, MessagesSquare, Plus, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { ArrowLeft, LayoutGrid, LogOut, ChevronDown, Lock, MessagesSquare, Paperclip, Plus, X, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
@@ -15,6 +15,9 @@ import { IntakeSummary } from "@/components/desk/IntakeSummary";
 import { AttachmentList } from "@/components/desk/ticket/Attachments";
 import { RichText } from "@/components/desk/ticket/parts";
 import { parseIntake } from "@/lib/desk/intake";
+import { formatBytes, iconBtn } from "@/components/desk/ticket/parts";
+import { MAX_BYTES, MAX_FILES } from "@/components/desk/ticket/useUploads";
+import { pastedFiles } from "@/lib/desk/paste";
 import { TicketComposer } from "./TicketComposer";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { DATA_CHANGED } from "@/lib/assistant/api";
@@ -24,6 +27,8 @@ import type { CatalogField } from "@/lib/itsm";
 
 interface PortalRow { id: string; number: number; subject: string; status: Status; priority: Priority; createdAt: string; updatedAt: string }
 interface PortalTicket extends PortalRow {
+  /** Até quando o próprio cliente pode reabrir; null = não pode (mais). */
+  reopenUntil: string | null;
   description: string | null; approvalStatus: "none" | "pending" | "approved" | "rejected";
   catalog: { name: string; fields: { key: string; label: string; type: string }[]; answers: Record<string, unknown> | null } | null;
   messages: { id: string; body: string; createdAt: string; mine: boolean; author: string | null; authorType: string; attachments: Attachment[] }[];
@@ -153,22 +158,53 @@ export function PortalNewForm() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  /** Chamado aberto, mas com arquivo que não subiu: a pessoa precisa saber antes de sair daqui. */
+  const [partial, setPartial] = useState<{ id: string; number: number; names: string } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  function add(list: File[]) {
+    const fit = list.filter((f) => f.size <= MAX_BYTES);
+    const room = MAX_FILES - files.length;
+    setError(fit.length < list.length ? `${list.find((f) => f.size > MAX_BYTES)!.name}: ${t("ticket.tooLarge")}` : fit.length > room ? t("ticket.tooMany", { n: MAX_FILES }) : null);
+    setFiles([...files, ...fit.slice(0, room)]);
+  }
+  /** O anexo precisa do chamado para existir: abre, sobe os arquivos e os entrega na primeira mensagem. */
+  async function attach(id: string) {
+    const failed: string[] = [], ids: string[] = [];
+    for (const f of files) {
+      try { ids.push((await api.upload<Attachment>(`portal/tickets/${id}/attachments?name=${encodeURIComponent(f.name)}`, f)).id); }
+      catch { failed.push(f.name); }
+    }
+    if (ids.length) await api.post(`portal/tickets/${id}/messages`, { attachmentIds: ids }).catch(() => failed.splice(0, failed.length, ...files.map((f) => f.name)));
+    return failed;
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true); setError(null);
     try {
-      const r = await api.post<{ id: string }>("portal/tickets", {
+      const r = await api.post<{ id: string; number: number }>("portal/tickets", {
         subject: String(f.get("subject") ?? ""), description: String(f.get("description") ?? "") || undefined, priority: String(f.get("priority")),
       });
-      router.push(`/portal/tickets/${r.id}`);
+      const failed = await attach(r.id);
+      if (failed.length) setPartial({ ...r, names: failed.join(", ") });
+      else router.push(`/portal/tickets/${r.id}`);
     } catch { setError(t("error")); setBusy(false); }
   }
+  if (partial) return (
+    <div role="alert" className={`${card} grid gap-4 p-5`}>
+      <p>{t("new.partial", { number: partial.number, names: partial.names })}</p>
+      <div><Link href={`/portal/tickets/${partial.id}`} className={btn}>{t("new.partialLink")}</Link></div>
+    </div>
+  );
   return (
     <>
       <Title actions={ai && <Link href="/portal/new" className={`${ghostBtn} inline-flex items-center gap-1.5`}><Sparkles className="size-4 text-ax-accent" aria-hidden />{t("new.chat")}</Link>}>{t("new.title")}</Title>
       <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("new.lead")} <Link href="/portal/catalog" className="text-ax-accent hover:underline">{t("new.catalogLink")}</Link></p>
-      <form onSubmit={submit} className={`${card} grid gap-4 p-5`}>
+      <form onSubmit={submit} className={`${card} grid gap-4 p-5`}
+        onPaste={(e) => { const pasted = pastedFiles(e.clipboardData); if (pasted.length) { e.preventDefault(); add(pasted); } }}
+        onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); add([...e.dataTransfer.files]); } }}>
         <label className="grid gap-1 text-sm">{t("new.subject")}<input className={input} name="subject" required minLength={3} maxLength={300} /></label>
         <label className="grid gap-1 text-sm">{t("new.description")}
           <textarea className={`${input} min-h-40`} name="description" maxLength={50_000} placeholder={t("new.descriptionHint")} /></label>
@@ -177,8 +213,28 @@ export function PortalNewForm() {
             {(["low", "medium", "high"] as const).map((p) => <option key={p} value={p}>{tp(p)}</option>)}
           </select>
         </label>
+        <fieldset className="grid gap-2 text-sm"><legend className="mb-1">{t("new.files")}</legend>
+          <input ref={picker} type="file" multiple hidden aria-label={t("new.attach")} onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
+          {files.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {files.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="inline-flex max-w-72 items-center gap-2 rounded-ax-sm border border-ax-border bg-ax-surface-2 px-2 py-1 text-xs">
+                  <Paperclip aria-hidden className="size-3.5 flex-none" /><span className="truncate">{f.name}</span>
+                  <span className="flex-none text-ax-subtle">{formatBytes(f.size)}</span>
+                  <button type="button" disabled={busy} aria-label={t("ticket.removeFile", { name: f.name })} onClick={() => setFiles(files.filter((_, j) => j !== i))}
+                    className={`${iconBtn} size-5!`}><X aria-hidden className="size-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className={`${ghostBtn} inline-flex items-center gap-1.5`} disabled={busy || files.length >= MAX_FILES} onClick={() => picker.current?.click()}>
+              <Paperclip aria-hidden className="size-4" />{t("new.attach")}</button>
+            <span className="text-xs text-ax-muted">{t("new.attachHint", { n: MAX_FILES })}</span>
+          </div>
+        </fieldset>
         {error && <p role="alert" className="text-sm text-ax-danger">{error}</p>}
-        <div><button className={btn} type="submit" disabled={busy}>{t("new.send")}</button></div>
+        <div><button className={btn} type="submit" disabled={busy}>{t(busy ? "new.sending" : "new.send")}</button></div>
       </form>
     </>
   );
@@ -305,8 +361,48 @@ export function PortalTicketView({ id }: { id: string }) {
 
       {canReply
         ? <TicketComposer ticketId={id} resolved={tk.status === "resolved"} onSent={sent} />
-        : <p className="mt-6 text-sm text-ax-muted">{t("ticket.closed")}</p>}
+        : <ClosedNotice id={id} ticket={tk} onReopened={sent} />}
     </div>
+  );
+}
+
+/** No lugar da caixa de mensagem: diz que o chamado está travado e, dentro do prazo, deixa o cliente reabrir com o motivo. */
+function ClosedNotice({ id, ticket, onReopened }: { id: string; ticket: PortalTicket; onReopened: () => Promise<void> }) {
+  const t = useTranslations("portal");
+  const format = useFormatter();
+  const [reason, setReason] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try {
+      await api.post(`portal/tickets/${id}/reopen`, { reason });
+      await onReopened();
+    } catch (err) {
+      setError(t(err instanceof ApiError && err.code === "reopen_expired" ? "ticket.reopenExpired" : "error"));
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="sticky bottom-0 z-20 -mx-1 mt-auto bg-gradient-to-t from-ax-bg from-85% to-transparent px-1 pb-4 pt-6">
+      <form onSubmit={submit} className={`${card} grid gap-3 p-4 text-sm`}>
+        <p role="status" className="flex items-start gap-2 text-ax-muted"><Lock aria-hidden className="mt-0.5 size-4 flex-none" />
+          {ticket.status === "cancelled" ? t("ticket.cancelled") : ticket.reopenUntil
+            ? t("ticket.closedReopen", { date: format.dateTime(new Date(ticket.reopenUntil), { dateStyle: "short", timeStyle: "short" }) }) : t("ticket.closed")}</p>
+        {reason !== null && (
+          <label className="grid gap-1">{t("ticket.reopenReason")}
+            <textarea autoFocus className={`${input} min-h-20`} value={reason} minLength={3} maxLength={50_000} required onChange={(e) => setReason(e.target.value)} /></label>
+        )}
+        {error && <p role="alert" className="text-ax-danger">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          {ticket.reopenUntil && (reason === null
+            ? <button key="ask" type="button" className={btn} onClick={() => setReason("")}>{t("ticket.reopen")}</button>
+            : <button key="send" type="submit" className={btn} disabled={busy || reason.trim().length < 3}>{t("ticket.reopen")}</button>)}
+          <Link href="/portal/new" className={ghostBtn}>{t("ticket.newTicket")}</Link>
+        </div>
+      </form>
+    </section>
   );
 }
 

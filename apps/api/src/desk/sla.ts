@@ -15,11 +15,19 @@ export interface Calendar {
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 const MINUTE = 60_000;
 
+const formats = new Map<string, Intl.DateTimeFormat>();
+/** Criar o formatador é a parte cara: um por fuso. */
+function formatOf(timeZone: string) {
+  let f = formats.get(timeZone);
+  if (!f) formats.set(timeZone, f = new Intl.DateTimeFormat("en-CA", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short",
+  }));
+  return f;
+}
+
 /** Partes de data/hora locais de um instante em um fuso IANA. */
 function localParts(at: Date, timeZone: string) {
-  const f = new Intl.DateTimeFormat("en-CA", {
-    timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short",
-  });
+  const f = formatOf(timeZone);
   const p = Object.fromEntries(f.formatToParts(at).map((x) => [x.type, x.value]));
   return {
     date: `${p.year}-${p.month}-${p.day}`,
@@ -75,6 +83,40 @@ export function addBusinessMinutes(start: Date, minutes: number, calendar?: Cale
     minuteOfDay = 0;
   }
   throw new Error("calendário sem horário de atendimento");
+}
+
+/**
+ * Relógio de minutos úteis para muitas medições no mesmo intervalo: monta as janelas de atendimento uma vez.
+ * Só mede dentro de [from, to]. Sem calendário, tempo corrido.
+ */
+export function businessClock(from: Date, to: Date, calendar?: Calendar | null): (a: Date, b: Date) => number {
+  if (!calendar) return (a, b) => Math.max(0, b.getTime() - a.getTime()) / MINUTE;
+  const holidays = new Set(calendar.holidays);
+  const last = localParts(to, calendar.timezone).date;
+  const windows: { open: number; close: number; before: number }[] = [];
+  let sum = 0;
+  for (let { date } = localParts(from, calendar.timezone); date <= last; date = nextDate(date)) {
+    if (holidays.has(date)) continue;
+    const weekday = DAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]!;
+    for (const [o, c] of calendar.hours[weekday] ?? []) {
+      const open = zonedInstant(date, toMin(o), calendar.timezone).getTime(), close = zonedInstant(date, toMin(c), calendar.timezone).getTime();
+      windows.push({ open, close, before: sum });
+      sum += close - open;
+    }
+  }
+  /** Tempo útil acumulado do começo até o instante. */
+  const until = (at: number) => {
+    let lo = 0, hi = windows.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (windows[mid]!.open <= at) lo = mid + 1; else hi = mid; }
+    const w = windows[lo - 1];
+    return w ? w.before + Math.min(at, w.close) - w.open : 0;
+  };
+  return (a, b) => Math.max(0, until(b.getTime()) - until(a.getTime())) / MINUTE;
+}
+
+/** Minutos úteis entre dois instantes (0 se `to` não vem depois). Sem calendário, tempo corrido. */
+export function businessMinutesBetween(from: Date, to: Date, calendar?: Calendar | null): number {
+  return to <= from ? 0 : businessClock(from, to, calendar)(from, to);
 }
 
 export interface SlaTarget {

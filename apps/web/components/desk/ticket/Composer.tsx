@@ -8,6 +8,7 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, typ
 import { Tooltip } from "@/components/ui/primitives";
 import { api, type Person, type Status } from "@/lib/desk/api";
 import { formatDuration, parseDuration } from "@/lib/desk/duration";
+import { pastedFiles } from "@/lib/desk/paste";
 import { clock, formatBytes, iconBtn, Spinner, usePopover } from "./parts";
 import { MAX_FILES, useUploads } from "./useUploads";
 
@@ -35,7 +36,10 @@ export const Composer = forwardRef<ComposerHandle, {
   onDone: (then: Then) => Promise<void>; notify: (tone: "success" | "error", text: string) => void;
 }>(function Composer({ ticketId, status, people, readOnly, onDone, notify }, ref) {
   const t = useTranslations("desk.workspace.composer");
-  const [mode, setMode] = useState<Mode>("public");
+  const [chosen, setMode] = useState<Mode>("public");
+  // Encerrado: a API recusa resposta ao cliente, então a caixa nem oferece.
+  const locked = status === "closed" || status === "cancelled";
+  const mode: Mode = locked && chosen === "public" ? "internal" : chosen;
   const [body, setBody] = useState("");
   const up = useUploads(`tickets/${ticketId}`, () => notify("error", t("tooMany", { n: MAX_FILES })));
   const { files, uploading } = up;
@@ -87,8 +91,8 @@ export const Composer = forwardRef<ComposerHandle, {
     insert(`${before}${sel}${after}`, [before.length, before.length + sel.length]);
   }
 
-  function addFiles(list: FileList | null) {
-    if (!list || hoursOnly) return;
+  function addFiles(list: FileList | File[] | null) {
+    if (!list?.length || hoursOnly) return;
     up.add([...list]);
     if (picker.current) picker.current.value = "";
   }
@@ -116,7 +120,7 @@ export const Composer = forwardRef<ComposerHandle, {
       await onDone(then);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      setError(t(code === "period_closed" ? "periodClosed" : "error"));
+      setError(t(code === "period_closed" ? "periodClosed" : code === "ticket_closed" ? "ticketClosed" : "error"));
     } finally {
       setBusy(false);
       requestAnimationFrame(() => area.current?.focus());
@@ -124,7 +128,7 @@ export const Composer = forwardRef<ComposerHandle, {
   }
 
   const placeholder = t(hoursOnly ? "placeholderHours" : internal ? "placeholderNote" : "placeholderReply");
-  const thenOptions = (["pending_customer", "resolved"] as const).filter((s) => s !== status);
+  const thenOptions = (["pending_customer", "resolved"] as const).filter((s) => s !== status && !locked);
   const ring = textError ? "border-ax-danger/60 focus-within:ring-ax-danger/20"
     : internal ? "border-ax-warning/50 focus-within:ring-ax-warning/20"
     : "border-ax-border focus-within:border-ax-accent/60 focus-within:ring-ax-accent/20";
@@ -137,6 +141,7 @@ export const Composer = forwardRef<ComposerHandle, {
       onDrop={(e) => { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); }}
       className="flex-none border-t border-ax-border bg-ax-surface/95 px-3 pb-3 pt-2.5 backdrop-blur sm:px-5 xl:px-8">
       <div className="mx-auto max-w-[1100px]">
+        {locked && <p role="status" className="mb-2 flex items-center gap-2 text-xs text-ax-muted"><Lock aria-hidden className="size-3.5 flex-none" />{t("closedPublic")}</p>}
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div role="radiogroup" aria-label={t("mode")} className="inline-flex max-w-full overflow-x-auto rounded-ax border border-ax-border bg-ax-bg p-0.5 [scrollbar-width:none]">
             {([
@@ -144,8 +149,8 @@ export const Composer = forwardRef<ComposerHandle, {
               { v: "internal", icon: Lock, on: "bg-ax-warning/15 text-ax-warning ring-1 ring-inset ring-ax-warning/40" },
               { v: "hours", icon: Timer, on: "bg-ax-surface-3 text-ax-text ring-1 ring-inset ring-ax-border-strong" },
             ] as const).map((o) => (
-              <button key={o.v} type="button" role="radio" aria-checked={mode === o.v} onClick={() => { setMode(o.v); setError(null); }}
-                className={`inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-1 text-xs font-medium transition-colors ${mode === o.v ? o.on : "text-ax-muted hover:text-ax-text"}`}>
+              <button key={o.v} type="button" role="radio" aria-checked={mode === o.v} disabled={locked && o.v === "public"} onClick={() => { setMode(o.v); setError(null); }}
+                className={`inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${mode === o.v ? o.on : "text-ax-muted hover:text-ax-text"}`}>
                 <o.icon aria-hidden className="size-3.5" />{t(`modes.${o.v}`)}
               </button>
             ))}
@@ -159,6 +164,7 @@ export const Composer = forwardRef<ComposerHandle, {
         <div className={`relative rounded-ax-lg border bg-ax-bg transition-colors focus-within:ring-2 ${ring} ${dragging ? "border-ax-accent ring-2 ring-ax-accent/30" : ""}`}>
           <textarea ref={area} value={body} disabled={readOnly} rows={2} aria-label={t("text")} aria-invalid={!!textError}
             onChange={(e) => { setBody(e.target.value); if (error) setError(null); }} placeholder={placeholder}
+            onPaste={(e) => { const pasted = hoursOnly ? [] : pastedFiles(e.clipboardData); if (pasted.length) { e.preventDefault(); addFiles(pasted); } }}
             className="block max-h-[40vh] min-h-[52px] w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-ax-subtle focus:outline-none" />
           {files.length > 0 && !hoursOnly && (
             <ul className="flex flex-wrap gap-2 px-3 pb-2">

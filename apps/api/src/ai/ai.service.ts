@@ -353,6 +353,8 @@ export class AiService {
         if (cur[key] !== c.from) throw new ConflictException({ code: "proposal_stale", field: key });
         changes[key] = c.to;
       }
+      // Pedido feito pelo assistente segue a regra da tela: sem responsável, só encaminhar.
+      if (!changes.assigneeId) await this.tickets.requireOwner(tx, p.ticketId);
       await this.tickets.updateInTx(tx, ctx, p.ticketId, { version: cur.version, ...changes }, { via: "ai_approval", approvalId: ap.id });
       return { ticketId: p.ticketId, number: p.number };
     }

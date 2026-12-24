@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type Attachment } from "@/lib/desk/api";
 
 export const MAX_FILES = 10;
-const MAX_BYTES = 15 * 1024 * 1024;
+export const MAX_BYTES = 15 * 1024 * 1024;
 
 export type UploadError = "tooLarge" | "dailyLimit" | "uploadError";
 export interface Upload {

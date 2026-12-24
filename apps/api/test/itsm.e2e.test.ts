@@ -69,6 +69,7 @@ describe("ITSM", () => {
       expect(r.body.customFields.answers).toEqual({ usuario: "joao.silva", perfil: "Padrão" });
       const mine = await request(http).get("/v1/approvals/mine").set(mgr.auth).expect(200);
       expect(mine.body.tickets.map((t: { id: string }) => t.id)).toContain(r.body.id);
+      await request(http).post(`/v1/tickets/${r.body.id}/assume`).set(tech.auth).expect(200);
       const t = await request(http).get(`/v1/tickets/${r.body.id}`).set(tech.auth).expect(200);
       expect(t.body.catalogItem.name).toBe("Acesso à VPN");
       expect(t.body.approvals[0]).toMatchObject({ approverName: "Pessoa manager", status: "pending" });

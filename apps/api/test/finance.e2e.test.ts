@@ -46,7 +46,7 @@ describe("Business: custos, banco de horas, fechamento e rentabilidade", () => {
     }).expect(201);
     contractId = k.body.id;
     await request(http).post("/v1/sla-policies").set(A.auth).send({ name: "P", isDefault: true, targets: [{ priority: "medium", firstResponseMinutes: 60, resolutionMinutes: 480 }] });
-    const t = await request(http).post("/v1/tickets").set(A.auth).send({ subject: "Rotina mensal", priority: "medium", contractId }).expect(201);
+    const t = await request(http).post("/v1/tickets").set(A.auth).send({ subject: "Rotina mensal", priority: "medium", contractId, assigneeId: A.id }).expect(201);
     ticketId = t.body.id;
   });
 

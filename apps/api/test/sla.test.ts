@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBusinessMinutes, computeDueDates, type Calendar } from "../dist/desk/sla.js";
+import { addBusinessMinutes, businessMinutesBetween, computeDueDates, type Calendar } from "../dist/desk/sla.js";
 
 const comercial: Calendar = {
   timezone: "America/Sao_Paulo",
@@ -32,5 +32,16 @@ describe("SLA em horas úteis", () => {
 
   it("sem meta, sem prazo", () => {
     expect(computeDueDates(new Date(), null)).toEqual({ firstResponseDueAt: null, resolutionDueAt: null });
+  });
+
+  it("minutos úteis entre dois instantes: o inverso da soma", () => {
+    // Sexta 18/12 17:00 a segunda 21/12 09:00 (local): 60 na sexta + 60 na segunda
+    expect(businessMinutesBetween(new Date("2026-12-18T20:00:00Z"), new Date("2026-12-21T12:00:00Z"), comercial)).toBe(120);
+    // Quinta 24/12 19:00 a segunda 28/12 07:00: só feriado, fim de semana e fora de hora
+    expect(businessMinutesBetween(new Date("2026-12-24T22:00:00Z"), new Date("2026-12-28T10:00:00Z"), comercial)).toBe(0);
+    expect(businessMinutesBetween(new Date("2026-12-21T10:00:00Z"), new Date("2026-12-21T11:30:00Z"))).toBe(90);
+    expect(businessMinutesBetween(new Date("2026-12-21T12:00:00Z"), new Date("2026-12-21T11:00:00Z"), comercial)).toBe(0);
+    const start = new Date("2026-12-21T14:00:00Z");
+    expect(businessMinutesBetween(start, addBusinessMinutes(start, 1234, comercial), comercial)).toBe(1234);
   });
 });
