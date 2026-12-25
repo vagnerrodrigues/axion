@@ -6,6 +6,8 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { copyText } from "@/lib/copy";
 import { api, ApiError, type Client, type Contact, type ContactDetail } from "@/lib/desk/api";
 import { useMe } from "./AppShell";
+import { TeamMembers } from "./Team";
+import { UnlinkedRequesters } from "./UnlinkedRequesters";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge, StatusBadge } from "./ui";
 
 const LOCALES = ["pt-BR", "en", "es"] as const;
@@ -89,8 +91,33 @@ export function NewPerson({ clientId, onDone, onCancel }: { clientId?: string; o
   );
 }
 
-/** Pessoas de todas as empresas, com filtro por empresa. */
+/** Módulo Pessoas: solicitantes das empresas clientes e, para admin e gestor, a equipe da organização. */
 export function PeopleList() {
+  const t = useTranslations("desk.people");
+  const me = useMe();
+  const [tab, setTab] = useState<"requesters" | "team">("requesters");
+  const [creating, setCreating] = useState(false);
+  const canSeeTeam = ["admin", "manager"].includes(me.role ?? "");
+
+  return (
+    <Page title={t("title")} actions={tab === "requesters" && <button className={btn} type="button" onClick={() => setCreating(true)}>{t("new")}</button>}>
+      {canSeeTeam && (
+        <div role="tablist" aria-label={t("title")} className="mb-6 flex flex-wrap gap-1 border-b border-ax-border">
+          {(["requesters", "team"] as const).map((k) => (
+            <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === k ? "border-ax-accent font-medium" : "border-transparent text-ax-muted hover:text-ax-text"}`}>
+              {t(`tabs.${k}`)}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === "team" ? <TeamMembers /> : <Requesters creating={creating} onCancel={() => setCreating(false)} />}
+    </Page>
+  );
+}
+
+/** Pessoas de todas as empresas, com filtro por empresa. */
+function Requesters({ creating, onCancel }: { creating: boolean; onCancel: () => void }) {
   const t = useTranslations("desk.people");
   const router = useRouter();
   const [rows, setRows] = useState<Contact[] | null>(null);
@@ -98,7 +125,6 @@ export function PeopleList() {
   const [q, setQ] = useState("");
   const [clientId, setClientId] = useState("");
   const [inactive, setInactive] = useState(false);
-  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -115,9 +141,10 @@ export function PeopleList() {
   useEffect(() => { const id = setTimeout(() => void load(), q ? 250 : 0); return () => clearTimeout(id); }, [load, q]);
 
   return (
-    <Page title={t("title")} actions={<button className={btn} type="button" onClick={() => setCreating(true)}>{t("new")}</button>}>
-      <p className="-mt-3 mb-5 text-sm text-ax-muted">{t("lead")}</p>
-      {creating && <NewPerson onCancel={() => setCreating(false)} onDone={(id) => router.push(`/contacts/${id}`)} />}
+    <>
+      <p className="mb-5 text-sm text-ax-muted">{t("lead")}</p>
+      <UnlinkedRequesters companies={companies.filter((c) => c.status === "active")} onLinked={load} />
+      {creating && <NewPerson onCancel={onCancel} onDone={(id) => router.push(`/contacts/${id}`)} />}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input className={`${input} max-w-sm`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} />
         <select className={`${input} max-w-xs`} value={clientId} onChange={(e) => setClientId(e.target.value)} aria-label={t("company")}>
@@ -135,6 +162,7 @@ export function PeopleList() {
                 <th className="px-4 py-2 font-medium">{t("company")}</th>
                 <th className="hidden px-4 py-2 font-medium md:table-cell">{t("email")}</th>
                 <th className="hidden px-4 py-2 font-medium lg:table-cell">{t("phone")}</th>
+                <th className="px-4 py-2 font-medium">{t("access")}</th>
                 <th className="px-4 py-2 font-medium">{t("tickets")}</th>
               </tr>
             </thead>
@@ -149,6 +177,7 @@ export function PeopleList() {
                   <td className="px-4 py-3"><Link href={`/clients/${p.clientOrgId}`} className="hover:text-ax-accent">{p.clientName}</Link></td>
                   <td className="hidden px-4 py-3 text-ax-muted md:table-cell">{p.email ?? "—"}</td>
                   <td className="hidden px-4 py-3 text-ax-muted lg:table-cell">{p.phone ?? "—"}</td>
+                  <td className={`px-4 py-3 text-xs ${p.portalAccess === "active" ? "text-ax-success" : "text-ax-muted"}`}>{t(`accessStatus.${p.portalAccess ?? "none"}`)}</td>
                   <td className={`px-4 py-3 text-xs ${p.openTickets ? "text-ax-text" : "text-ax-muted"}`}>{t("openTickets", { n: p.openTickets })}</td>
                 </tr>
               ))}
@@ -156,7 +185,7 @@ export function PeopleList() {
           </table>
         </div>
       )}
-    </Page>
+    </>
   );
 }
 
