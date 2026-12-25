@@ -4,7 +4,6 @@ import { ChevronRight, CircleCheck, ClipboardList, Headset, LayoutGrid, Plus, Re
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useMe } from "@/components/desk/AppShell";
 import { btn, card, ghostBtn } from "@/components/desk/ui";
 import { EmptyState, Skeleton } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
@@ -35,7 +34,6 @@ const toItems = (tickets: HomeTicket[], cases: CaseRow[]): Item[] => [
 /** Início do portal: buscar, ver o que espera resposta e acompanhar o resto (ADR-034). */
 export function PortalHome() {
   const t = useTranslations("portal");
-  const me = useMe();
   const params = useSearchParams();
   const [tickets, setTickets] = useState<HomeTicket[] | null>(null);
   const [cases, setCases] = useState<CaseRow[]>([]);
@@ -70,18 +68,28 @@ export function PortalHome() {
   const items = useMemo(() => tickets && toItems(tickets, cases), [tickets, cases]);
   const count = (b: Bucket) => items?.filter((i) => i.bucket === b).length ?? 0;
   const shown = filter && count(filter) > 0 ? filter : null;
+  // Uma lista só, na ordem do que importa: a sua vez, em andamento e os últimos encerrados.
+  const visible = shown ? items!.filter((i) => i.bucket === shown)
+    : BUCKETS.flatMap((b) => { const all = items?.filter((i) => i.bucket === b) ?? []; return b === "done" ? all.slice(0, DONE_PREVIEW) : all; });
+  const total = shown ? visible.length : items?.length ?? 0;
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t("home.hello", { name: me.identity.name.split(" ")[0]! })}</h1>
-          <p className="mt-1 text-sm text-ax-muted">{company ? t("home.leadCompany", { name: company }) : t("home.lead")}</p>
-        </div>
-        <Link href="/portal/new" className={`${btn} inline-flex h-11 w-full items-center justify-center gap-2 px-4 font-semibold sm:w-auto`}><Plus className="size-4" aria-hidden />{t("nav.new")}</Link>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h1 className="flex min-w-0 items-baseline gap-2.5 text-xl font-semibold tracking-tight"><span className="whitespace-nowrap">{t("home.title")}</span>
+          {company && <span className="hidden truncate text-sm font-normal tracking-normal text-ax-muted sm:inline">{company}</span>}</h1>
+        <Link href="/portal/new" className={`${btn} inline-flex flex-none items-center gap-1.5`}><Plus className="size-4" aria-hidden />{t("nav.new")}</Link>
       </div>
 
-      <SearchBox value={q} onChange={setQ} />
+      {/* Busca e filtros numa linha só: a lista tem que aparecer logo. */}
+      <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-center">
+        <SearchBox value={q} onChange={setQ} />
+        {!searching && !!items?.length && (
+          <div role="group" aria-label={t("home.filter")} className="flex flex-wrap gap-1.5">
+            {BUCKETS.map((b) => <Chip key={b} bucket={b} n={count(b)} on={shown === b} onClick={() => setFilter(shown === b ? null : b)} />)}
+          </div>
+        )}
+      </div>
 
       {searching ? <Results q={term} cases={cases} onClear={() => setQ("")} />
         : !items ? (failed ? <p role="alert" className="py-10 text-center text-sm text-ax-muted">{t("home.loadError")}</p>
@@ -89,23 +97,8 @@ export function PortalHome() {
         : items.length === 0 ? <FirstTime />
         : (
           <>
-            <div role="group" aria-label={t("home.filter")} className="mb-8 grid grid-cols-3 gap-2 sm:gap-3">
-              {BUCKETS.map((b) => <Tile key={b} bucket={b} n={count(b)} on={shown === b} onClick={() => setFilter(shown === b ? null : b)} />)}
-            </div>
-            <div className="space-y-8">
-              {BUCKETS.filter((b) => (shown ? b === shown : count(b) > 0)).map((b) => {
-                const all = items.filter((i) => i.bucket === b);
-                const list = b === "done" && !shown ? all.slice(0, DONE_PREVIEW) : all;
-                return (
-                  <section key={b} aria-label={t(`home.bucket.${b}`)}>
-                    <h2 className="mb-2.5 text-sm font-semibold">{t(`home.bucket.${b}`)}
-                      {b === "waiting" && <span className="ml-2 font-normal text-ax-muted">{t("home.waitingHint")}</span>}</h2>
-                    <List items={list} />
-                    {list.length < all.length && <button type="button" onClick={() => setFilter("done")} className="mt-3 text-sm text-ax-muted hover:text-ax-text">{t("home.seeAll", { n: all.length })}</button>}
-                  </section>
-                );
-              })}
-            </div>
+            <List items={visible} />
+            {visible.length < total && <button type="button" onClick={() => setFilter("done")} className="mt-3 text-sm text-ax-muted hover:text-ax-text">{t("home.seeAll", { n: count("done") })}</button>}
           </>
         )}
     </>
@@ -124,28 +117,26 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
     return () => removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div role="search" className="relative mb-6">
-      <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ax-muted" />
+    <div role="search" className="relative min-w-0 flex-1">
+      <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ax-muted" />
       <input ref={box} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" maxLength={200} value={value} onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Escape") onChange(""); }} aria-label={t("label")} placeholder={t("placeholder")} aria-keyshortcuts="Control+K Meta+K"
-        className="h-14 w-full truncate rounded-ax-xl border border-ax-border bg-ax-surface pl-12 pr-14 text-base shadow-ax-card transition-colors duration-150 placeholder:text-ax-muted hover:border-ax-border-strong" />
+        className="h-10 w-full truncate rounded-ax border border-ax-border bg-ax-surface pl-9 pr-16 text-base md:text-sm transition-colors duration-150 placeholder:text-ax-muted hover:border-ax-border-strong" />
       {value
-        ? <button type="button" onClick={() => { onChange(""); box.current?.focus(); }} aria-label={t("clear")} className="absolute right-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-ax-muted hover:bg-ax-surface-2 hover:text-ax-text"><X aria-hidden className="size-4" /></button>
-        : <kbd aria-hidden className="pointer-events-none absolute right-4 top-1/2 hidden -translate-y-1/2 rounded border border-ax-border px-1.5 text-[11px] text-ax-muted md:block">Ctrl K</kbd>}
+        ? <button type="button" onClick={() => { onChange(""); box.current?.focus(); }} aria-label={t("clear")} className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ax-muted hover:bg-ax-surface-2 hover:text-ax-text"><X aria-hidden className="size-4" /></button>
+        : <kbd aria-hidden className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-ax-border px-1.5 text-[11px] text-ax-muted md:block">Ctrl K</kbd>}
     </div>
   );
 }
 
-function Tile({ bucket, n, on, onClick }: { bucket: Bucket; n: number; on: boolean; onClick: () => void }) {
+function Chip({ bucket, n, on, onClick }: { bucket: Bucket; n: number; on: boolean; onClick: () => void }) {
   const t = useTranslations("portal.home.bucket");
-  const Icon = ICON[bucket];
   const calls = bucket === "waiting" && n > 0;
   return (
     <button type="button" aria-pressed={on} disabled={n === 0} onClick={onClick}
-      className={`${card} flex flex-col items-start gap-2 p-3 text-left transition-colors duration-150 enabled:hover:bg-ax-surface-2 disabled:opacity-60 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${on ? "border-ax-text!" : calls ? "border-ax-warning/50!" : ""}`}>
-      <span className={`hidden size-10 flex-none place-items-center rounded-full sm:grid ${n ? BUCKET_TONE[bucket] : "bg-ax-surface-3 text-ax-muted"}`}><Icon aria-hidden className="size-5" /></span>
-      <span className="min-w-0"><span className={`block text-2xl font-semibold leading-none tabular-nums ${calls ? "text-ax-warning" : ""}`}>{n}</span>
-        <span className="mt-1.5 block text-xs text-ax-muted sm:text-sm">{t(bucket)}</span></span>
+      className={`inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs transition-colors duration-150 enabled:hover:text-ax-text disabled:opacity-50 sm:px-3 sm:text-sm ${
+        on ? "border-ax-text bg-ax-surface-2 text-ax-text" : calls ? "border-ax-warning/50 text-ax-text" : "border-ax-border text-ax-muted"}`}>
+      {t(bucket)}<span className={`font-semibold tabular-nums ${calls ? "text-ax-warning" : "text-ax-text"}`}>{n}</span>
     </button>
   );
 }
@@ -168,27 +159,26 @@ function Row({ item, q }: { item: Item; q?: string }) {
   const title = item.kind === "ticket" ? item.row.subject : item.row.title;
   // Na busca, o trecho que casou vale mais que a última mensagem.
   const found = item.kind === "ticket" && q ? item.row.match : null;
-  const who = m && (m.mine ? t("you") : m.authorType === "agent" ? t("assistant") : m.author ?? t("team"));
+  const who = m && (m.mine ? t("you") : m.authorType === "agent" ? t("assistant") : m.author?.split(" ")[0] ?? t("team"));
   const detail = found ? <Mark text={found} q={q} />
     : item.kind === "case" ? (item.row.process !== title && <Mark text={item.row.process} q={q} />)
     : m ? <>{who}: {m.body || t("file")}</> : t("noReply");
   return (
-    <Link href={item.kind === "ticket" ? `/portal/tickets/${row.id}` : `/portal/requests/${row.id}`} className="group flex items-center gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-ax-surface-2 sm:gap-4">
-      <span aria-hidden className={`hidden size-9 flex-none place-items-center rounded-full sm:grid ${BUCKET_TONE[item.bucket]}`}><Icon className="size-[18px]" /></span>
+    <Link href={item.kind === "ticket" ? `/portal/tickets/${row.id}` : `/portal/requests/${row.id}`} className="group flex items-center gap-3 px-3 py-2.5 transition-colors duration-150 hover:bg-ax-surface-2 sm:px-4">
+      <span aria-hidden className={`hidden size-8 flex-none place-items-center rounded-full sm:grid ${BUCKET_TONE[item.bucket]}`}><Icon className="size-4" /></span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className={`line-clamp-2 min-w-0 sm:line-clamp-1 ${unread ? "font-semibold" : "font-medium"}`}><Mark text={title} q={q} /></span>
+          <span className={`min-w-0 truncate text-[15px] ${unread ? "font-semibold" : "font-medium"}`}><Mark text={title} q={q} /></span>
           {unread && <span className="inline-flex flex-none items-center gap-1.5 text-xs font-medium text-ax-accent"><span aria-hidden className="size-2 rounded-full bg-ax-accent" /><span className="sr-only sm:not-sr-only">{t("unread")}</span></span>}
         </span>
-        {detail && <span className={`mt-0.5 block truncate text-sm ${unread ? "text-ax-text" : "text-ax-muted"}`}>{detail}</span>}
-        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ax-muted">
-          <span><Mark text={t(item.kind === "ticket" ? "ticketNumber" : "caseNumber", { n: row.number })} q={q} /></span><span aria-hidden>·</span>
-          <time dateTime={item.at}>{format.relativeTime(new Date(item.at), now)}</time>
-          <span className="sm:hidden"><StatusOf item={item} /></span>
-        </span>
+        <span className={`block truncate text-[13px] ${unread ? "text-ax-text" : "text-ax-muted"}`}>
+          <Mark text={t(item.kind === "ticket" ? "ticketNumber" : "caseNumber", { n: row.number })} q={q} />{detail && <> · {detail}</>}</span>
       </span>
-      <span className="hidden sm:block"><StatusOf item={item} /></span>
-      <ChevronRight aria-hidden className="size-4 flex-none text-ax-subtle transition-transform duration-150 group-hover:translate-x-0.5" />
+      <span className="flex flex-none flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
+        <time dateTime={item.at} className="order-last text-xs text-ax-muted sm:order-none">{format.relativeTime(new Date(item.at), now)}</time>
+        <StatusOf item={item} />
+      </span>
+      <ChevronRight aria-hidden className="hidden size-4 flex-none text-ax-subtle transition-transform duration-150 group-hover:translate-x-0.5 sm:block" />
     </Link>
   );
 }
