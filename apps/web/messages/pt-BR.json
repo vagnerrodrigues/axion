@@ -2425,7 +2425,21 @@
     "demoPortal": "Modo de demonstração: só pedidos simples são reconhecidos.",
     "emptyTitlePortal": "Como posso ajudar?",
     "emptyBodyPortal": "Conte o problema com suas palavras. Posso consultar seus chamados, sugerir os primeiros passos e preparar um chamado para você confirmar. Só respondo sobre suporte.",
-    "greeting": "Olá, {name}! Me conte o que te traz aqui. Como posso apoiar hoje?"
+    "greeting": "Olá, {name}! Me conte o que te traz aqui. Como posso apoiar hoje?",
+    "voice": {
+      "mic": "Falar",
+      "micStop": "Parar de ouvir",
+      "micInsecure": "O microfone só funciona em HTTPS.",
+      "micOff": "A escuta ainda não está ligada no servidor.",
+      "micDenied": "O navegador bloqueou o microfone. Libere o acesso nas permissões do site.",
+      "listening": "Estou ouvindo…",
+      "transcribing": "Entendendo o que você disse…",
+      "notHeard": "Não ouvi nada. Tente de novo.",
+      "unavailable": "A voz está indisponível agora. Continue digitando.",
+      "mute": "Desligar a voz",
+      "unmute": "Ligar a voz",
+      "avatar": "Assistente de IA do AXION"
+    }
   },
   "aiCenter": {
     "title": "Central da IA",
