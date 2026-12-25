@@ -16,7 +16,8 @@ lmv = np.array(info["idx_to_landmark_verts"])
 I = np.stack([obj(f"{M}/identity{i:03d}.obj") - V0 for i in range(100)])
 NAMES = ["eyeBlink_L","eyeBlink_R","eyeLookUp_L","eyeLookUp_R","eyeLookDown_L","eyeLookDown_R","eyeLookIn_L","eyeLookIn_R","eyeLookOut_L","eyeLookOut_R",
   "eyeWide_L","eyeWide_R","eyeSquint_L","eyeSquint_R","jawOpen","mouthClose","mouthFunnel","mouthPucker","mouthSmile_L","mouthSmile_R",
-  "mouthLowerDown_L","mouthLowerDown_R","mouthUpperUp_L","mouthUpperUp_R","browInnerUp_L","browInnerUp_R","browDown_L","browDown_R","browOuterUp_L","browOuterUp_R"]
+  "mouthLowerDown_L","mouthLowerDown_R","mouthUpperUp_L","mouthUpperUp_R","browInnerUp_L","browInnerUp_R","browDown_L","browDown_R","browOuterUp_L","browOuterUp_R",
+  "mouthStretch_L","mouthStretch_R","mouthPress_L","mouthPress_R","mouthRollLower","mouthRollUpper","mouthShrugUpper","cheekRaiser_L","cheekRaiser_R"]
 E = {n: obj(f"{M}/{n}.obj") - V0 for n in NAMES}
 lm = np.array(json.load(open(LM)))
 # mediapipe -> 68 pontos (ordem dlib)
@@ -75,7 +76,7 @@ fit = place(Pfit) + vec(dxy)
 zmid = np.median(fit[lmv,2]); base[:,2] -= zmid; fit[:,2] -= zmid
 UV = np.stack([(fit[:,0]*100+CX)/IW, (CY-fit[:,1]*100)/IH], 1)
 rng = lambda a,b: (a,b)
-GROUPS = {"skin":[(0,9409),(9409,11248),(13294,14062)], "teeth":[(11248,13294),(17039,21451)], "eyes":[(21451,23021),(23021,24591)]}
+GROUPS = {"skin":[(0,9409),(9409,11248),(13294,14062)], "socket":[(11248,13294)], "teeth":[(17039,21451)], "eyes":[(21451,23021),(23021,24591)]}
 def normals(P, tris):
     n = np.zeros_like(P); a,b,cc = P[tris[:,0]],P[tris[:,1]],P[tris[:,2]]; fn = np.cross(b-a,cc-a)
     for i in range(3): np.add.at(n, tris[:,i], fn)
