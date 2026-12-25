@@ -488,6 +488,35 @@ export const aiMessages = pgTable("ai_messages", {
   createdAt: ts("created_at"),
 });
 
+/** Avaliação de uma resposta da IA (0045): cópia da pergunta e da resposta que a pessoa resolveu mostrar. */
+export const aiFeedback = pgTable("ai_feedback", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  messageId: uuid("message_id"),
+  audience: text("audience").$type<"staff" | "portal">().notNull(),
+  helped: boolean("helped").notNull(),
+  correction: text("correction"),
+  question: text("question").notNull(),
+  answer: text("answer").notNull(),
+  reviewedAt: tsNull("reviewed_at"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+/** Orientações da organização, injetadas nas instruções do assistente (0045). */
+export const aiGuidance = pgTable("ai_guidance", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  audience: text("audience").$type<"all" | "staff" | "portal">().notNull(),
+  active: boolean("active").notNull().default(true),
+  feedbackId: uuid("feedback_id"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
 /** Fila durável de trabalhos de IA (0019). Reserva entre organizações só pela função ai_jobs_claim. */
 export const aiJobs = pgTable("ai_jobs", {
   id: uuid("id").primaryKey().default(sql`uuid_v7()`),

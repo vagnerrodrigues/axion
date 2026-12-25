@@ -22,7 +22,9 @@ export type Proposal = ProposalBase & (
       names: { assigneeFrom: string | null; assigneeTo: string | null };
     };
   });
+export interface AssistantFeedback { helped: boolean; correction: string | null }
 export interface AssistantMessage {
+  feedback?: AssistantFeedback | null;
   id: string; role: "user" | "assistant"; content: string; createdAt?: string;
   meta: { status?: "ok" | "failed" | "refused"; error?: string; tools?: string[]; refs?: Ref[] };
   proposals: Proposal[];

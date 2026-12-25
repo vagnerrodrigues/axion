@@ -21,11 +21,12 @@ import { ArticleDraftController, ArticleDraftService } from "./article.js";
 import { KbModule } from "../kb/kb.js";
 import { AiCenterController } from "./center/center.controller.js";
 import { AiCenterService } from "./center/center.service.js";
+import { TrainingService } from "./center/training.service.js";
 
 @Module({
   imports: [AuthModule, DeskModule, BusinessModule, InsightsModule, ItsmModule, TeamModule, OpsModule, PortalModule, KbModule],
   controllers: [AiController, AssistantController, PortalAssistantController, AiCenterController, ArticleDraftController],
-  providers: [AiGateway, AiService, AiWorker, AssistantService, AssistantTools, PortalTools, AssistantQueries, AiCenterService, ArticleDraftService, TenantGuard],
+  providers: [AiGateway, AiService, AiWorker, AssistantService, AssistantTools, PortalTools, AssistantQueries, AiCenterService, TrainingService, ArticleDraftService, TenantGuard],
   exports: [AiService],
 })
 export class AiModule {}

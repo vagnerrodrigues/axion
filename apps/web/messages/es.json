@@ -2355,7 +2355,17 @@
     "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
     "emptyTitlePortal": "¿Cómo puedo ayudar?",
     "emptyBodyPortal": "Cuente el problema con sus palabras. Puedo consultar sus tickets, sugerir los primeros pasos y preparar un ticket para que usted lo confirme. Solo respondo sobre soporte.",
-    "greeting": "¡Hola, {name}! Cuénteme qué le trae por aquí. ¿Cómo puedo ayudarle hoy?"
+    "greeting": "¡Hola, {name}! Cuénteme qué le trae por aquí. ¿Cómo puedo ayudarle hoy?",
+    "feedback": {
+      "yes": "Me ayudó",
+      "no": "No me ayudó",
+      "thanks": "Gracias por la valoración.",
+      "correctionLabel": "¿Qué debería haber dicho la respuesta?",
+      "shared": "La gestión ve esta pregunta, la respuesta y su corrección, aunque borre la conversación.",
+      "sharedPortal": "El equipo de soporte ve esta pregunta, la respuesta y su corrección, aunque borre la conversación.",
+      "send": "Enviar corrección",
+      "error": "No se pudo guardar la valoración. Inténtelo de nuevo."
+    }
   },
   "aiCenter": {
     "title": "Central de IA",
@@ -2368,7 +2378,9 @@
       "label": "Secciones de la Central de IA",
       "overview": "Visión general",
       "skills": "Habilidades",
-      "activity": "Actividad"
+      "activity": "Actividad",
+      "feedback": "Valoraciones",
+      "guidance": "Orientaciones"
     },
     "period": {
       "label": "Período",
@@ -2575,6 +2587,51 @@
         "name": "Etapa de flujo",
         "desc": "Propone respuesta y cambios en el ticket dentro de un flujo. Solo vale después de que una persona lo aprueba."
       }
+    },
+    "feedback": {
+      "filter": "Mostrar",
+      "pending": "Por tratar",
+      "all": "Todas",
+      "summary": "{helped} ayudaron · {notHelped} no ayudaron · {pending} por tratar",
+      "emptyPending": "Nada por tratar. Las respuestas marcadas como \"no me ayudó\" aparecen aquí.",
+      "empty": "Nadie ha valorado una respuesta todavía.",
+      "helped": "Ayudó",
+      "notHelped": "No ayudó",
+      "staff": "equipo",
+      "portal": "cliente en el portal",
+      "question": "Pregunta",
+      "answer": "Respuesta de la IA",
+      "correction": "Lo correcto era",
+      "teach": "Enseñar a la IA",
+      "dismiss": "Marcar como tratada",
+      "done": "Tratada",
+      "error": "No se pudo guardar. Inténtelo de nuevo."
+    },
+    "guidance": {
+      "lead": "Reglas de su operación que la IA lee antes de responder: qué preguntar, qué sugerir y cuándo abrir un ticket o escalar. Valen en la próxima pregunta.",
+      "new": "Nueva orientación",
+      "subject": "Asunto",
+      "subjectHint": "Ej.: Rechazo de factura",
+      "content": "Qué debe hacer la IA en este asunto",
+      "contentHint": "Ej.: Pida el número de la factura y el código de rechazo. Si la emisión está detenida, abra el ticket con prioridad alta.",
+      "audience": "Vale para",
+      "audiences": {
+        "all": "Equipo y clientes",
+        "staff": "Solo el equipo",
+        "portal": "Solo clientes en el portal"
+      },
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "edit": "Editar",
+      "enable": "Activar",
+      "disable": "Desactivar",
+      "delete": "Eliminar",
+      "confirmDelete": "¿Eliminar la orientación \"{title}\"?",
+      "off": "Desactivada",
+      "empty": "Todavía no hay orientaciones. Empiece por los problemas que más se repiten.",
+      "used": "Espacio usado: equipo {staff} y portal {portal} de {budget} caracteres.",
+      "limit": "Se superó el límite de texto. Acorte esta orientación o desactive otra.",
+      "saveError": "No se pudo guardar. Inténtelo de nuevo."
     }
   },
   "knowledge": {

@@ -2355,7 +2355,17 @@
     "demoPortal": "Demo mode: only simple requests are recognized.",
     "emptyTitlePortal": "How can I help?",
     "emptyBodyPortal": "Describe the problem in your own words. I can check your tickets, suggest first steps and prepare a ticket for you to confirm. I only answer about support.",
-    "greeting": "Hello, {name}! Tell me what brings you here. How can I help today?"
+    "greeting": "Hello, {name}! Tell me what brings you here. How can I help today?",
+    "feedback": {
+      "yes": "Helpful",
+      "no": "Not helpful",
+      "thanks": "Thanks for the rating.",
+      "correctionLabel": "What should the answer have said?",
+      "shared": "Managers see this question, the answer and your correction, even if you delete the conversation.",
+      "sharedPortal": "The support team sees this question, the answer and your correction, even if you delete the conversation.",
+      "send": "Send correction",
+      "error": "Could not save your rating. Try again."
+    }
   },
   "aiCenter": {
     "title": "AI Center",
@@ -2368,7 +2378,9 @@
       "label": "AI Center sections",
       "overview": "Overview",
       "skills": "Skills",
-      "activity": "Activity"
+      "activity": "Activity",
+      "feedback": "Ratings",
+      "guidance": "Guidance"
     },
     "period": {
       "label": "Period",
@@ -2575,6 +2587,51 @@
         "name": "Flow step",
         "desc": "Proposes a reply and ticket changes inside a flow. It only takes effect after a person approves."
       }
+    },
+    "feedback": {
+      "filter": "Show",
+      "pending": "To handle",
+      "all": "All",
+      "summary": "{helped} helpful · {notHelped} not helpful · {pending} to handle",
+      "emptyPending": "Nothing to handle. Answers marked \"not helpful\" show up here.",
+      "empty": "No answer has been rated yet.",
+      "helped": "Helpful",
+      "notHelped": "Not helpful",
+      "staff": "team",
+      "portal": "portal customer",
+      "question": "Question",
+      "answer": "AI answer",
+      "correction": "What was right",
+      "teach": "Teach the AI",
+      "dismiss": "Mark as handled",
+      "done": "Handled",
+      "error": "Could not save. Try again."
+    },
+    "guidance": {
+      "lead": "Rules of your operation that the AI reads before answering: what to ask, what to suggest and when to open a ticket or escalate. They apply from the next question.",
+      "new": "New guidance",
+      "subject": "Subject",
+      "subjectHint": "E.g. Rejected invoice",
+      "content": "What the AI should do on this subject",
+      "contentHint": "E.g. Ask for the invoice number and rejection code. If invoicing is stopped, open the ticket with high priority.",
+      "audience": "Applies to",
+      "audiences": {
+        "all": "Team and customers",
+        "staff": "Team only",
+        "portal": "Portal customers only"
+      },
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete",
+      "confirmDelete": "Delete the guidance \"{title}\"?",
+      "off": "Disabled",
+      "empty": "No guidance yet. Start with the problems that come up most.",
+      "used": "Space used: team {staff} and portal {portal} of {budget} characters.",
+      "limit": "Text limit exceeded. Shorten this guidance or disable another one.",
+      "saveError": "Could not save. Try again."
     }
   },
   "knowledge": {

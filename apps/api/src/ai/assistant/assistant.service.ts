@@ -1,14 +1,14 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { aiApprovals, aiConversations, aiMessages, aiRuns, identities, tenants, withContext, type Db, type Tx } from "@axion/db";
+import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import { aiApprovals, aiConversations, aiFeedback, aiGuidance, aiMessages, aiRuns, identities, tenants, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../../audit/audit.service.js";
 import { mapDbError, notFound } from "../../common/errors.js";
 import type { TenantCtx } from "../../common/tenant.guard.js";
 import { InjectDb } from "../../db/db.module.js";
 import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
-import type { AssistantEvent, ChatRequest, ProposalState, MessageMeta, Ref, SendInput } from "./assistant.types.js";
-import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "./prompt.js";
+import type { AssistantEvent, ChatRequest, FeedbackInput, ProposalState, MessageMeta, Ref, SendInput } from "./assistant.types.js";
+import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "./prompt.js";
 import { PortalTools } from "./portal-tools.js";
 import { AssistantTools } from "./tools.js";
 
@@ -19,7 +19,7 @@ const WARM_MS = 30_000;
 
 type Message = typeof aiMessages.$inferSelect;
 type Approval = typeof aiApprovals.$inferSelect;
-interface Turn { conversationId: string; title: string; input: SendInput; history: ChatRequest["history"]; context: string; proposals: ProposalState[] }
+interface Turn { conversationId: string; title: string; input: SendInput; history: ChatRequest["history"]; context: string; guidance: string; proposals: ProposalState[] }
 
 /** Só vira link o registro citado na resposta: o código (#12) ou o nome, sem confundir #12 com #123. */
 export function citedRefs(text: string, refs: Iterable<Ref>): Ref[] {
@@ -102,7 +102,31 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
       const c = await this.conversation(tx, ctx, id);
       const rows = await tx.select().from(aiMessages).where(eq(aiMessages.conversationId, id)).orderBy(asc(aiMessages.createdAt), asc(aiMessages.id));
       const proposals = await this.proposals(tx, id);
-      return { id: c.id, title: c.title, messages: rows.map((m) => view(m, proposals)) };
+      const rated = rows.length ? await tx.select({ messageId: aiFeedback.messageId, helped: aiFeedback.helped, correction: aiFeedback.correction }).from(aiFeedback)
+        .where(and(eq(aiFeedback.identityId, ctx.identityId), inArray(aiFeedback.messageId, rows.map((m) => m.id)))) : [];
+      return { id: c.id, title: c.title, messages: rows.map((m) => view(m, proposals, rated.find((f) => f.messageId === m.id))) };
+    });
+  }
+
+  /** Copia a pergunta e a resposta avaliadas: a conversa segue privada, só o avaliado chega a quem cuida da IA. */
+  feedback(ctx: TenantCtx, messageId: string, input: FeedbackInput) {
+    return this.tx(ctx, async (tx) => {
+      const [msg] = await tx.select().from(aiMessages).where(and(eq(aiMessages.id, messageId), eq(aiMessages.role, "assistant"))).limit(1);
+      if (!msg) throw notFound("message");
+      await this.conversation(tx, ctx, msg.conversationId);
+      const [asked] = await tx.select({ content: aiMessages.content }).from(aiMessages)
+        .where(and(eq(aiMessages.conversationId, msg.conversationId), eq(aiMessages.role, "user"), lte(aiMessages.createdAt, msg.createdAt)))
+        .orderBy(desc(aiMessages.createdAt), desc(aiMessages.id)).limit(1);
+      const rating = { helped: input.helped, correction: (!input.helped && input.correction) || null };
+      const [row] = await tx.insert(aiFeedback).values({
+        tenantId: ctx.tenantId, identityId: ctx.identityId, messageId, audience: ctx.role === "requester" ? "portal" : "staff",
+        question: asked?.content ?? "", answer: msg.content, ...rating,
+      }).onConflictDoUpdate({ target: [aiFeedback.tenantId, aiFeedback.messageId], set: { ...rating, reviewedAt: null, updatedAt: new Date() } }).returning();
+      await this.audit.record(tx, {
+        tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ai.feedback", targetType: "ai_feedback", targetId: row!.id,
+        metadata: { helped: rating.helped, corrected: !!rating.correction }, ip: ctx.ip,
+      });
+      return rating;
     });
   }
 
@@ -143,8 +167,11 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
       const [org] = await tx.select({ name: tenants.name, timezone: tenants.timezone }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
       const [me] = await tx.select({ name: identities.name }).from(identities).where(eq(identities.id, ctx.identityId)).limit(1);
       const proposals = (await this.proposals(tx, conv.id)).slice(-10).map((p) => ({ action: p.action, status: p.status, summary: summary(p) }));
+      const guidance = await tx.select({ title: aiGuidance.title, content: aiGuidance.content }).from(aiGuidance)
+        .where(and(eq(aiGuidance.active, true), inArray(aiGuidance.audience, ["all", ctx.role === "requester" ? "portal" : "staff"])))
+        .orderBy(asc(aiGuidance.createdAt), asc(aiGuidance.id));
       return {
-        conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals,
+        conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals, guidance: guidanceBlock(guidance),
         context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", person: me?.name ?? "",
           role: ctx.role, locale: input.locale, page: input.page, proposals }),
       };
@@ -158,7 +185,7 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
     const box = portal ? this.portalTools.toolbox(ctx, turn.input.locale) : this.tools.toolbox(ctx);
     const used: string[] = [];
     const r = await this.gateway.chat({
-      system: portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: turn.context, history: turn.history, locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
+      system: (portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM) + turn.guidance, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: turn.context, history: turn.history, locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
       onText: (delta) => emit({ type: "text", delta }),
       run: (name, input) => {
         if (!used.includes(name)) used.push(name);
@@ -201,8 +228,9 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
   }
 }
 
-const view = (m: Message, proposals: Approval[]) => ({
+const view = (m: Message, proposals: Approval[], rating?: { helped: boolean; correction: string | null }) => ({
   id: m.id, role: m.role, content: m.content, meta: m.meta as MessageMeta, createdAt: m.createdAt,
+  feedback: rating ? { helped: rating.helped, correction: rating.correction } : null,
   proposals: proposals.filter((p) => m.runId && p.runId === m.runId).map((p) => ({ id: p.id, action: p.action, payload: p.payload, status: p.status, result: p.result })),
 });
 

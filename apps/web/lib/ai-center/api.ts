@@ -37,3 +37,12 @@ export interface Run {
   ticket: { id: string; number: number; subject: string } | null; tools: string[]; confidence: number | null; autoApplied: boolean; approvals: RunApproval[];
 }
 export interface Runs { items: Run[]; next: string | null }
+
+export interface FeedbackItem {
+  id: string; audience: "staff" | "portal"; helped: boolean; correction: string | null; question: string; answer: string;
+  reviewedAt: string | null; createdAt: string; person: string | null;
+}
+export interface FeedbackList { summary: { helped: number; notHelped: number; pending: number }; items: FeedbackItem[] }
+export const AUDIENCES = ["all", "staff", "portal"] as const;
+export interface Guidance { id: string; title: string; content: string; audience: (typeof AUDIENCES)[number]; active: boolean }
+export interface GuidanceList { items: Guidance[]; budget: number; used: { staff: number; portal: number } }

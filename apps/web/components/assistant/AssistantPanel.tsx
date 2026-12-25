@@ -9,6 +9,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { ROUTES, sendMessage, type AiStatus, type AssistantMessage, type Audience, type ConversationSummary, type Proposal } from "@/lib/assistant/api";
 import { parseText, refHref, type Inline, type Ref } from "@/lib/assistant/text";
 import { api, ApiError } from "@/lib/desk/api";
+import { Feedback } from "./Feedback";
 import { ProposalCard } from "./ProposalCard";
 
 const MAX_CHARS = 4000;
@@ -163,6 +164,8 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
                         <p className="mt-2 flex items-start gap-1.5 text-xs text-ax-muted"><Search aria-hidden className="mt-0.5 size-3 flex-none" />{t("consulted", { list: [...new Set(consulted(m).map((n) => toolLabel(t, n)))].join(", ") })}</p>
                       )}
                       {m.proposals.map((p) => <ProposalCard key={p.id} audience={audience} proposal={p} onDecided={(x) => decided(m.id, x)} onNew={() => show(null, [])} />)}
+                      {/* Resposta cortada no navegador não tem registro para avaliar. */}
+                      {!/^(partial|local)-/.test(m.id) && <Feedback audience={audience} messageId={m.id} value={m.feedback ?? null} />}
                     </div>
                   )}
                 </li>

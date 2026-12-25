@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Logger, Param, ParseUUIDPipe, Post, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Logger, Param, ParseUUIDPipe, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { Ctx, STAFF, Tenant, type TenantCtx } from "../../common/tenant.guard.js";
 import { ZodPipe } from "../../common/zod.pipe.js";
 import { AiService } from "../ai.service.js";
 import { AssistantService } from "./assistant.service.js";
-import { sendSchema, type AssistantEvent, type SendInput } from "./assistant.types.js";
+import { feedbackSchema, sendSchema, type AssistantEvent, type FeedbackInput, type SendInput } from "./assistant.types.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
 const PING_MS = 15_000;
@@ -18,6 +18,12 @@ abstract class AssistantRoutes {
   @Get("conversations/:id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.get(c, id); }
   @Delete("conversations/:id") @HttpCode(204)
   async remove(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { await this.svc.remove(c, id); }
+
+  /** "Ajudou ou não" numa resposta da própria conversa; vale a última avaliação. */
+  @Put("messages/:id/feedback")
+  feedback(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(feedbackSchema)) body: FeedbackInput) {
+    return this.svc.feedback(c, id, body);
+  }
 
   /** Resposta em text/event-stream (eventos start, tool, text, done, error). Fechar a conexão interrompe a IA. */
   @Post("messages")

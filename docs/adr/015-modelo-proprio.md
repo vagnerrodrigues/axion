@@ -34,3 +34,17 @@ organizações diferentes (LGPD). Um modelo ajustado com dados de um cliente só
 - Nenhum texto de conversa, chamado ou artigo sai para terceiros. O modelo é baixado do Hugging Face na primeira subida.
 - Modelo pequeno erra mais que um grande. Nada muda por isso: a IA continua só propondo (ADR-010).
 - A velocidade depende da máquina. Números, opções e custo na nuvem: `docs/deploy.md`.
+
+## Treino sem fine-tuning (2026-12-25, migração 0045)
+
+"Treinar" começa por dar contexto ao modelo, não por mudar os pesos:
+
+- **Avaliação por resposta** (`ai_feedback`): quem perguntou marca se ajudou e, se não, escreve o certo. A linha guarda uma
+  cópia da pergunta e da resposta; a conversa continua privada e a tela avisa antes de enviar. Só admin e gestor leem.
+- **Orientações** (`ai_guidance`): regras por assunto, escritas por admin ou gestor, anexadas ao fim das instruções do
+  assistente da equipe e do portal. Uma avaliação negativa vira orientação com um clique, mas **nada entra no modelo sem
+  essa decisão**: texto de cliente nunca é injetado sozinho.
+- **Teto de 4.000 caracteres ativos por público**, porque cada caractere é lido pela CPU. Quem passa recebe erro, sem corte calado.
+- Triagem, rascunho de artigo e desenho de processo ainda não leem as orientações.
+
+As avaliações são a matéria-prima do conjunto de avaliação e, depois, de um fine-tuning por organização, sem misturar clientes (LGPD).
