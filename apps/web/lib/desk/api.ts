@@ -176,7 +176,7 @@ export interface Team { id: string; name: string; description: string | null; me
 export interface Category { id: string; name: string; description: string | null; parentId: string | null; defaultTeamId: string | null; defaultPriority: Priority | null; active: boolean }
 export const BASE_TYPES = ["incident", "service_request", "question", "problem", "change"] as const;
 export interface TicketType { id: string; name: string; description: string | null; baseType: (typeof BASE_TYPES)[number]; portal: boolean; active: boolean }
-export interface TenantInfo { id: string; name: string; defaultLocale: string; timezone: string; currency: string; aiTriageMode: TriageMode; assistantName: string | null; aiPortalDailyRuns: number | null }
+export interface TenantInfo { id: string; name: string; defaultLocale: string; timezone: string; currency: string; aiTriageMode: TriageMode; assistantName: string | null; voicePronunciations: { from: string; to: string }[]; aiPortalDailyRuns: number | null }
 export const TRIAGE_MODES = ["auto_category", "suggest", "off"] as const;
 export type TriageMode = (typeof TRIAGE_MODES)[number];
 

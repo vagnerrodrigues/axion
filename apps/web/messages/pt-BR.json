@@ -1190,6 +1190,16 @@
         "unlimited": "Sem limite",
         "value": "Máximo por pessoa a cada 24 horas",
         "hint": "Vale para cada solicitante do portal. O limite total da organização é definido no Console da plataforma."
+      },
+      "pronunciation": {
+        "title": "Pronúncia da voz",
+        "hint": "Palavras em inglês já saem em inglês. Use aqui só as exceções: escreva como o nome deve soar. Só muda o áudio. Salve para valer nas conversas.",
+        "from": "Como se escreve",
+        "to": "Como se fala",
+        "listen": "Ouvir",
+        "remove": "Remover",
+        "add": "Adicionar pronúncia",
+        "failed": "Não consegui tocar. A voz do servidor está ligada?"
       }
     },
     "members": {
@@ -2491,7 +2501,8 @@
         "low": "Baixa",
         "normal": "Normal",
         "high": "Alta"
-      }
+      },
+      "localFallback": "A voz Gemini está indisponível (cota grátis esgotada ou falha). Falando com a voz local por enquanto."
     },
     "talkTo": "Falar com {name}",
     "call": {

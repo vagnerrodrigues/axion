@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Ctx, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import { AiService } from "./ai.service.js";
+import { LOCAL_DEFAULTS, pronounce } from "./pronounce.js";
 
 /**
  * Voz do assistente (ADR-030): ouvir (fala -> texto) e responder (texto -> fala) em serviços do próprio servidor,
@@ -29,15 +30,17 @@ export class VoiceService {
 
   async status(c: TenantCtx) {
     const { moduleEnabled } = await this.ai.tenantStatus(c);
-    return { listen: moduleEnabled && !!url("AI_STT_URL"), speak: moduleEnabled && (!!url("AI_TTS_URL") || geminiVoiceOn()) };
+    return { listen: moduleEnabled && !!url("AI_STT_URL"), speak: moduleEnabled && (!!url("AI_TTS_URL") || geminiVoiceOn()), ...(geminiVoiceOn() && { premium: true }) };
   }
 
   private async allow(c: TenantCtx, on: boolean) {
-    if (!(await this.ai.tenantStatus(c)).moduleEnabled) throw new ForbiddenException({ code: "module_disabled", module: "ai" });
+    const tenant = await this.ai.tenantStatus(c);
+    if (!tenant.moduleEnabled) throw new ForbiddenException({ code: "module_disabled", module: "ai" });
     if (!on) throw new ServiceUnavailableException({ code: "voice_off" });
     const now = Date.now(), recent = (this.hits.get(c.identityId) ?? []).filter((t) => now - t < 60_000);
     if (recent.length >= PER_MINUTE) throw new HttpException({ code: "voice_rate" }, HttpStatus.TOO_MANY_REQUESTS);
     this.hits.set(c.identityId, [...recent, now]);
+    return tenant;
   }
 
   private async call(target: string, init: RequestInit, install?: string) {
@@ -72,10 +75,14 @@ export class VoiceService {
   }
 
   async speak(c: TenantCtx, input: z.infer<typeof speakSchema>) {
-    await this.allow(c, !!url("AI_TTS_URL") || geminiVoiceOn());
+    const { pronunciations } = await this.allow(c, !!url("AI_TTS_URL") || geminiVoiceOn());
     if (geminiVoiceOn()) {
       try {
-        return { audio: await geminiSpeak(input.text), type: "audio/wav" };
+        const said = pronounce(input.text, pronunciations), started = Date.now();
+        const audio = await geminiSpeak(said, input.locale);
+        // só tamanho e tempo: o texto não vai para o log
+        this.log.log(`voz do Gemini ok: ${said.length} caracteres em ${Date.now() - started} ms`);
+        return { audio, type: "audio/wav" };
       } catch (e) {
         this.log.warn(`voz do Gemini indisponível: ${e instanceof Error ? e.message : e}`);
         if (!url("AI_TTS_URL")) throw new ServiceUnavailableException({ code: "voice_unavailable" });
@@ -84,7 +91,7 @@ export class VoiceService {
     const voice = (input.locale === "pt-BR" && process.env.AI_TTS_VOICE) || VOICES[input.locale];
     const res = await this.call(`${url("AI_TTS_URL")}/v1/audio/speech`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "kokoro", input: input.text, voice, response_format: "mp3" }),
+      body: JSON.stringify({ model: "kokoro", input: pronounce(input.text, pronunciations, input.locale === "pt-BR" ? LOCAL_DEFAULTS : []), voice, response_format: "mp3" }),
     });
     return { audio: Buffer.from(await res.arrayBuffer()), type: "audio/mpeg" };
   }

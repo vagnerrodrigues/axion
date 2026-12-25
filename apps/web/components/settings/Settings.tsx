@@ -1,6 +1,9 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { Volume2, X } from "lucide-react";
+import { iconBtn } from "@/components/desk/ticket/parts";
+import { API_INIT, API_URL } from "@/lib/auth/adapter";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { useMe } from "@/components/desk/AppShell";
@@ -214,6 +217,41 @@ export function Mfa() {
 
 
 // ---------------- Organização ----------------
+/** Como a voz fala nomes e termos. "Ouvir" toca o que está na segunda coluna, antes mesmo de salvar. */
+function Pronunciations({ value, onChange }: { value: TenantInfo["voicePronunciations"]; onChange: (v: TenantInfo["voicePronunciations"]) => void }) {
+  const t = useTranslations("settings.organization.pronunciation");
+  const locale = useLocale();
+  const [failed, setFailed] = useState(false);
+  const edit = (i: number, k: "from" | "to", v: string) => onChange(value.map((p, n) => (n === i ? { ...p, [k]: v } : p)));
+  async function listen(text: string) {
+    setFailed(false);
+    try {
+      const res = await fetch(`${API_URL}/v1/ai/voice/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: `${text}.`, locale }) });
+      if (!res.ok) throw new Error("speak");
+      const url = URL.createObjectURL(await res.blob());
+      const audio = new Audio(url);
+      audio.onended = () => URL.revokeObjectURL(url);
+      await audio.play();
+    } catch { setFailed(true); }
+  }
+  return (
+    <fieldset className="grid gap-2 text-sm">
+      <legend className="mb-1">{t("title")}</legend>
+      <span className="text-xs text-ax-muted">{t("hint")}</span>
+      {value.map((p, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <input className={`${input} min-w-0 flex-1`} aria-label={t("from")} placeholder={t("from")} value={p.from} maxLength={40} onChange={(e) => edit(i, "from", e.target.value)} />
+          <input className={`${input} min-w-0 flex-1`} aria-label={t("to")} placeholder={t("to")} value={p.to} maxLength={60} onChange={(e) => edit(i, "to", e.target.value)} />
+          <button type="button" className={iconBtn} aria-label={t("listen")} title={t("listen")} disabled={!p.to.trim()} onClick={() => void listen(p.to.trim())}><Volume2 aria-hidden className="size-4" /></button>
+          <button type="button" className={iconBtn} aria-label={t("remove")} title={t("remove")} onClick={() => onChange(value.filter((_, n) => n !== i))}><X aria-hidden className="size-4" /></button>
+        </div>
+      ))}
+      {failed && <span role="alert" className="text-xs text-ax-danger">{t("failed")}</span>}
+      <button type="button" className="justify-self-start text-sm text-ax-accent hover:underline disabled:opacity-40" disabled={value.length >= 50} onClick={() => onChange([...value, { from: "", to: "" }])}>{t("add")}</button>
+    </fieldset>
+  );
+}
+
 function Organization() {
   const t = useTranslations("settings.organization");
   const tl = useTranslations("settings.profile.locales");
@@ -229,7 +267,8 @@ function Organization() {
   async function save(e: FormEvent) {
     e.preventDefault(); if (!org) return; setMsg({});
     try {
-      setOrg(await api.patch<TenantInfo>("tenant", { name: org.name.trim(), defaultLocale: org.defaultLocale, timezone: org.timezone, currency: org.currency.toUpperCase(), aiTriageMode: org.aiTriageMode, assistantName: (org.assistantName ?? "").trim(), aiPortalDailyRuns: org.aiPortalDailyRuns }));
+      setOrg(await api.patch<TenantInfo>("tenant", { name: org.name.trim(), defaultLocale: org.defaultLocale, timezone: org.timezone, currency: org.currency.toUpperCase(), aiTriageMode: org.aiTriageMode, assistantName: (org.assistantName ?? "").trim(), aiPortalDailyRuns: org.aiPortalDailyRuns,
+        voicePronunciations: org.voicePronunciations.filter((p) => p.from.trim() && p.to.trim()) }));
       setMsg({ ok: t("saved") });
     } catch (x) { setMsg({ err: x instanceof ApiError && x.status === 400 ? t("invalid") : t("error") }); }
   }
@@ -251,6 +290,7 @@ function Organization() {
           <input className={input} value={org.assistantName ?? ""} onChange={set("assistantName")} maxLength={40} placeholder="Lívia" />
           <span className="text-xs text-ax-muted">{t("assistantNameHint")}</span>
         </label>
+        <Pronunciations value={org.voicePronunciations} onChange={(voicePronunciations) => setOrg({ ...org, voicePronunciations })} />
         <fieldset className="grid gap-2 text-sm">
           <legend className="mb-1">{t("portalLimit.title")}</legend>
           <label className="flex items-center gap-2">

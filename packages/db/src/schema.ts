@@ -72,6 +72,7 @@ export const tenants = pgTable("tenants", {
   modules: jsonb("modules").$type<Record<string, boolean>>().notNull().default({}),
   aiTriageMode: text("ai_triage_mode").$type<"off" | "suggest" | "auto_category">().notNull().default("auto_category"),
   assistantName: text("assistant_name"),
+  voicePronunciations: jsonb("voice_pronunciations").$type<{ from: string; to: string }[]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

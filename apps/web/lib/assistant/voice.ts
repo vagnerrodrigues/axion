@@ -6,7 +6,7 @@ import { bargeIn, loudEnough, PROFILES, rms, wav, type MicMode, type Sensitivity
 import { ready } from "./speech-feed";
 import { spoken, timeline, type Viseme } from "../ai-assistant/visemes";
 
-export interface VoiceStatus { listen: boolean; speak: boolean }
+export interface VoiceStatus { listen: boolean; speak: boolean; /** Voz externa (Gemini) ligada: cada pedido gasta cota. */ premium?: boolean }
 const BASE = { staff: "ai/voice", portal: "portal/voice" } as const satisfies Record<Audience, string>;
 export const voiceStatus = (audience: Audience) => api.get<VoiceStatus>(`${BASE[audience]}/status`);
 
@@ -177,7 +177,7 @@ export interface Speech {
 const MAX_SPOKEN = 1500;
 
 /** Lê em voz alta enquanto o texto chega: voz do servidor quando ligada, senão uma voz feminina do próprio aparelho. */
-export function speak(audience: Audience, locale: string, server: boolean): Speech {
+export function speak(audience: Audience, locale: string, server: boolean, premium = false, onFallback: (local: boolean) => void = () => {}): Speech {
   const abort = new AbortController();
   const queue: string[] = [];
   let level = () => 0;
@@ -191,6 +191,8 @@ export function speak(audience: Audience, locale: string, server: boolean): Spee
     context ??= new AudioContext();
     const res = await fetch(`${API_URL}/v1/${BASE[audience]}/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: say, locale }), signal: abort.signal });
     if (!res.ok) throw new Error("speak");
+    // a voz externa responde em WAV; vindo outro formato, quem falou foi a voz local
+    if (premium) onFallback(!res.headers.get("content-type")?.includes("wav"));
     return context.decodeAudioData(await res.arrayBuffer());
   };
   const playServer = async (buffer: AudioBuffer, say: string) => {
@@ -264,10 +266,12 @@ export function speak(audience: Audience, locale: string, server: boolean): Spee
     done,
     push: (text, last = false) => {
       if (closed) return;
+      // com voz de cota, a primeira frase sai na hora e o resto vai junto: poucos pedidos por resposta
+      if (premium && !last && from > 0 && text.length - from < 600) return;
       const { piece, next } = last ? { piece: text.slice(from), next: text.length } : ready(text, from);
       from = next;
       closed = last;
-      for (const say of sentences(speakable(piece, undefined, locale), locale)) {
+      for (const say of sentences(speakable(piece, undefined, locale), locale, premium ? 700 : undefined)) {
         if (total >= MAX_SPOKEN) break;
         total += say.length;
         queue.push(say);

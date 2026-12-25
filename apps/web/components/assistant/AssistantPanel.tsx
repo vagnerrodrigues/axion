@@ -287,6 +287,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     <form className="flex-none border-t border-ax-border p-3" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
       {(error || off) && <p role="alert" className="mb-3 flex gap-2 text-xs text-ax-danger"><CircleAlert aria-hidden className="size-4 flex-none" />{t(`errors.${error ?? (status!.moduleEnabled ? "ai_disabled" : "module_disabled")}`)}</p>}
       {!call && <div className="mb-2 flex flex-wrap gap-2">{modeSwitch}{sensitivity}</div>}
+      {voice.localVoice && !voice.muted && <p role="status" className="mb-2 text-xs text-ax-warning">{t("voice.localFallback")}</p>}
       {(voice.phase !== "off" || voice.problem) && (
         <p role="status" className={`mb-2 text-xs ${voice.problem ? "text-ax-warning" : "text-ax-muted"}`}>
           {voice.problem ? t(`voice.${voice.problem}`) : voice.phase === "listening" ? t("voice.listening") : voice.phase === "transcribing" ? t("voice.transcribing") : ""}
