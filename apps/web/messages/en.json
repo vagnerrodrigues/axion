@@ -2501,7 +2501,8 @@
         "low": "Low",
         "normal": "Normal",
         "high": "High"
-      }
+      },
+      "localFallback": "The Gemini voice is unavailable (free quota used up or an error). Using the local voice for now."
     },
     "talkTo": "Talk to {name}",
     "call": {

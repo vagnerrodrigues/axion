@@ -77,7 +77,7 @@ const PT: [RegExp, string | ((...m: string[]) => string)][] = [
  * Prepara o texto para soar falado: pronúncia (pt-BR), pausa no fim de cada linha e um pedaço por frase,
  * para a fala começar sem esperar a resposta inteira. Recebe a saída de `speakable`.
  */
-export function sentences(plain: string, locale = "pt-BR") {
+export function sentences(plain: string, locale = "pt-BR", max = 200) {
   let text = plain;
   if (locale.startsWith("pt")) for (const [re, to] of PT) text = text.replace(re, to as string);
   const parts = text.split("\n").map((l) => l.trim()).filter(Boolean)
@@ -87,7 +87,7 @@ export function sentences(plain: string, locale = "pt-BR") {
   const out: string[] = [];
   for (const part of parts) {
     const last = out.length - 1;
-    if (last > 0 && out[last].length + part.length < 200) out[last] += ` ${part}`;
+    if (last > 0 && out[last].length + part.length < max) out[last] += ` ${part}`;
     else out.push(part);
   }
   return out;

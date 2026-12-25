@@ -123,6 +123,7 @@ describe("Voz do assistente", () => {
     expect(seen.at(-1)!.path).toContain("gemini-3.8-flash-lite-tts:generateContent");
     expect(seen.at(-1)!.body).not.toContain("<sigh>");
     expect(seen.at(-1)!.body).toContain("native English");
+    expect((await request(http).get("/v1/ai/voice/status").set(staff).expect(200)).body.premium).toBe(true);
     geminiStatus = 429;
     expect((await say()).headers["content-type"]).toContain("audio/mpeg");
     const calls = seen.filter((x) => x.path.includes(":generateContent")).length;

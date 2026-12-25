@@ -43,6 +43,7 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   const sensitivity = useSyncExternalStore(sensitivityStore.watch, sensitivityStore.read, () => "normal" as const);
   const [live, setLive] = useState<OpenMic | null>(null);
   const [hearing, setHearing] = useState(false);
+  const [localVoice, setLocalVoice] = useState(false);
   const said = useRef({ text: "", at: 0 });
   const visible = useRef(open);
   const recording = useRef<Recording | null>(null);
@@ -143,7 +144,7 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   const startSpeech = () => {
     if (!visible.current || muting.read()) return null;
     speech.current?.stop();
-    const s = speak(audience, locale, !!status?.speak);
+    const s = speak(audience, locale, !!status?.speak, !!status?.premium, setLocalVoice);
     speech.current = s;
     said.current = { text: "", at: Date.now() };
     setPhase("speaking");
@@ -172,5 +173,5 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   const level = useCallback(() => recording.current?.level() ?? speech.current?.level() ?? micLevel.current?.level() ?? 0, []);
   const viseme = useCallback(() => speech.current?.viseme() ?? null, []);
   const micReason = !micSupported() ? "micInsecure" as const : status && !status.listen ? "micOff" as const : null;
-  return { phase: phase === "off" && hearing ? "listening" as const : phase, problem, muted, micReason, level, viseme, quiet, startSpeech, sensitivity, setSensitivity: sensitivityStore.write, toggleMic, toggleMute, openMic: openMicOn, micOpen: !!live, setOpenMic };
+  return { phase: phase === "off" && hearing ? "listening" as const : phase, problem, localVoice, muted, micReason, level, viseme, quiet, startSpeech, sensitivity, setSensitivity: sensitivityStore.write, toggleMic, toggleMute, openMic: openMicOn, micOpen: !!live, setOpenMic };
 }

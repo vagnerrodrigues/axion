@@ -30,7 +30,7 @@ export class VoiceService {
 
   async status(c: TenantCtx) {
     const { moduleEnabled } = await this.ai.tenantStatus(c);
-    return { listen: moduleEnabled && !!url("AI_STT_URL"), speak: moduleEnabled && (!!url("AI_TTS_URL") || geminiVoiceOn()) };
+    return { listen: moduleEnabled && !!url("AI_STT_URL"), speak: moduleEnabled && (!!url("AI_TTS_URL") || geminiVoiceOn()), ...(geminiVoiceOn() && { premium: true }) };
   }
 
   private async allow(c: TenantCtx, on: boolean) {
@@ -78,7 +78,11 @@ export class VoiceService {
     const { pronunciations } = await this.allow(c, !!url("AI_TTS_URL") || geminiVoiceOn());
     if (geminiVoiceOn()) {
       try {
-        return { audio: await geminiSpeak(pronounce(input.text, pronunciations), input.locale), type: "audio/wav" };
+        const said = pronounce(input.text, pronunciations), started = Date.now();
+        const audio = await geminiSpeak(said, input.locale);
+        // só tamanho e tempo: o texto não vai para o log
+        this.log.log(`voz do Gemini ok: ${said.length} caracteres em ${Date.now() - started} ms`);
+        return { audio, type: "audio/wav" };
       } catch (e) {
         this.log.warn(`voz do Gemini indisponível: ${e instanceof Error ? e.message : e}`);
         if (!url("AI_TTS_URL")) throw new ServiceUnavailableException({ code: "voice_unavailable" });
