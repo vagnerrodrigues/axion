@@ -1190,6 +1190,16 @@
         "unlimited": "Sin límite",
         "value": "Máximo por persona cada 24 horas",
         "hint": "Se aplica a cada solicitante del portal. El límite total de la organización se define en la Consola de la plataforma."
+      },
+      "pronunciation": {
+        "title": "Pronunciación de la voz",
+        "hint": "Las palabras en inglés ya se dicen en inglés. Usa esto solo para excepciones: escribe cómo debe sonar. Solo cambia el audio. Guarda para aplicarlo.",
+        "from": "Se escribe",
+        "to": "Se dice",
+        "listen": "Escuchar",
+        "remove": "Quitar",
+        "add": "Añadir pronunciación",
+        "failed": "No pude reproducirlo. ¿La voz del servidor está activa?"
       }
     },
     "members": {

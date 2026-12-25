@@ -1190,6 +1190,16 @@
         "unlimited": "No limit",
         "value": "Maximum per person every 24 hours",
         "hint": "Applies to each portal requester. The organization's total limit is set in the platform Console."
+      },
+      "pronunciation": {
+        "title": "Voice pronunciation",
+        "hint": "Use this only when the voice says a name wrong: write how it should sound. Only the audio changes. Save to apply it to conversations.",
+        "from": "Written",
+        "to": "Spoken",
+        "listen": "Listen",
+        "remove": "Remove",
+        "add": "Add pronunciation",
+        "failed": "Could not play it. Is the server voice on?"
       }
     },
     "members": {

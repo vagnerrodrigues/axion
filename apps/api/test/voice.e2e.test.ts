@@ -92,6 +92,19 @@ describe("Voz do assistente", () => {
     expect((await request(http).get("/v1/ai/status").set(staff).expect(200)).body.assistantName).toBeNull();
   });
 
+  it("fala nomes pela pronúncia da organização, sem mudar a de outra", async () => {
+    const said = () => JSON.parse(Buffer.from(seen.at(-1)!.body, "latin1").toString("utf8")).input as string;
+    const speak = (a: Auth, text: string) => request(http).post("/v1/ai/voice/speak").set(a).send({ text }).expect(200);
+    await request(http).patch("/v1/tenant").set(staff).send({ voicePronunciations: [{ from: "Acme", to: "Ácmi" }, { from: "vagner", to: "Vaguiner" }] }).expect(200);
+    await speak(staff, "Olá, Vagner, da Prime One e da ACME. Acmezinha.");
+    expect(said()).toBe("Olá, Vaguiner, da Práime Uan e da Ácmi. Acmezinha."); // voz local: o padrão de inglês entra junto
+    const other = await request(http).post("/v1/auth/signup").send({ tenantName: "Outra voz", name: "Outro", email: `vz-${randomUUID()}@test.axion`, password: PASS }).expect(201);
+    await speak({ Authorization: `Bearer ${other.body.token}` }, "Acme.");
+    expect(said()).toBe("Acme.");
+    await request(http).patch("/v1/tenant").set(staff).send({ voicePronunciations: [{ from: "x", to: "<grito>" }] }).expect(400);
+    await request(http).patch("/v1/tenant").set(staff).send({ voicePronunciations: [] }).expect(200);
+  });
+
   it("separa equipe e solicitante e recusa entrada ruim", async () => {
     await request(http).get("/v1/ai/voice/status").expect(401);
     await request(http).get("/v1/ai/voice/status").set(requester).expect(403);
@@ -109,6 +122,7 @@ describe("Voz do assistente", () => {
     expect(ok.headers["content-type"]).toContain("audio/wav");
     expect(seen.at(-1)!.path).toContain("gemini-3.8-flash-lite-tts:generateContent");
     expect(seen.at(-1)!.body).not.toContain("<sigh>");
+    expect(seen.at(-1)!.body).toContain("native English");
     geminiStatus = 429;
     expect((await say()).headers["content-type"]).toContain("audio/mpeg");
     const calls = seen.filter((x) => x.path.includes(":generateContent")).length;

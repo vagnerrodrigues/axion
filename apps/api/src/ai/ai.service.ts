@@ -62,10 +62,10 @@ export class AiService {
   async tenantStatus(ctx: TenantCtx) {
     const [lim, org] = await this.tx(ctx, async (tx) => [
       await tenantLimits(tx, ctx.tenantId),
-      (await tx.select({ assistantName: tenants.assistantName }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1))[0],
+      (await tx.select({ assistantName: tenants.assistantName, pronunciations: tenants.voicePronunciations }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1))[0],
     ] as const);
     const base = this.status();
-    return { ...base, assistantName: org?.assistantName ?? null, enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, available: await this.gateway.available() };
+    return { ...base, assistantName: org?.assistantName ?? null, pronunciations: org?.pronunciations ?? [], enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, available: await this.gateway.available() };
   }
 
   /** Desligada e fora do ar são avisos diferentes: o segundo passa sozinho, e nada é gravado nem consumido. */
