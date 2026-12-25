@@ -29,6 +29,7 @@
   --ax-danger: #f04452;
   --ax-focus: #ff8a57;
   --ax-info: #7c95ff;
+  --ax-violet: #a78bfa;
 
   /* Gráficos: série principal no laranja, comparação em cinza (validado: dataviz, ΔE 20 normal / 14 protan). */
   --ax-chart-1: var(--ax-accent);
@@ -64,6 +65,7 @@
   --ax-border-strong: #c7c8ce;
   --ax-text-subtle: #7a7b82;
   --ax-chart-grid: #e6e7ea;
+  --ax-violet: #6d28d9;
   --ax-shadow-card: 0 1px 2px rgb(16 17 20 / 0.06);
   --ax-surface: #ffffff;
   --ax-surface-2: #ececee;
@@ -91,6 +93,7 @@
   --color-ax-warning: var(--ax-warning);
   --color-ax-danger: var(--ax-danger);
   --color-ax-info: var(--ax-info);
+  --color-ax-violet: var(--ax-violet);
   --radius-ax-sm: var(--ax-radius-sm);
   --radius-ax: var(--ax-radius);
   --radius-ax-lg: var(--ax-radius-lg);

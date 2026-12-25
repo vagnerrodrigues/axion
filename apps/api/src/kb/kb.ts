@@ -20,6 +20,10 @@ export const PUBLISHERS: Role[] = ["admin", "manager", "coordinator"];
 const section = (max: number) => z.string().trim().max(max).nullable().transform((v) => v || null).optional();
 const sectionShape = { symptom: section(5_000), cause: section(5_000), solution: section(10_000), steps: section(10_000), notes: section(30_000) };
 
+/** O que o cliente pode ler: publicado, liberado para clientes e que vale para a empresa dele (ou para todas). */
+export const clientArticles = (orgId: string | null) => and(eq(kbArticles.status, "published"), eq(kbArticles.visibility, "public"),
+  orgId ? or(isNull(kbArticles.clientOrgId), eq(kbArticles.clientOrgId, orgId)) : isNull(kbArticles.clientOrgId))!;
+
 export const articleSchema = z.object({
   title: z.string().trim().min(3).max(200),
   ...sectionShape,
@@ -149,8 +153,7 @@ export class KbService {
     const vector = await this.embeddings.query(q); // fora da transação: não segura conexão enquanto o modelo responde
     const terms = searchTerms(q);
     if (!vector && !terms.length) return [];
-    const allowed = and(eq(kbArticles.status, "published"), client && and(eq(kbArticles.visibility, "public"),
-      client.orgId ? or(isNull(kbArticles.clientOrgId), eq(kbArticles.clientOrgId, client.orgId)) : isNull(kbArticles.clientOrgId)));
+    const allowed = client ? clientArticles(client.orgId) : eq(kbArticles.status, "published");
     return this.tx(ctx, async (tx) => {
       const query = sql`to_tsquery('simple', ${terms.map((x) => `${x}:*`).join(" | ")})`;
       const byWords = terms.length ? await tx.select({ id: kbArticles.id }).from(kbArticles)

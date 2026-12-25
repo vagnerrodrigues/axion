@@ -2221,7 +2221,12 @@
       "label": "Portal",
       "tickets": "Meus chamados",
       "new": "Abrir chamado",
-      "catalog": "Serviços"
+      "catalog": "Serviços",
+      "home": "Portal",
+      "all": "Chamados",
+      "knowledge": "Conhecimento",
+      "settings": "Configurações",
+      "side": "Menu do portal"
     },
     "signOut": "Sair",
     "loading": "Carregando…",
@@ -2248,7 +2253,16 @@
       "file": "arquivo enviado",
       "noReply": "Ainda sem resposta da equipe",
       "ticketNumber": "Chamado #{n}",
-      "caseNumber": "Solicitação #{n}"
+      "caseNumber": "Solicitação #{n}",
+      "heading": "Meus <accent>Chamados</accent>",
+      "lead": "Acompanhe o status e histórico dos seus chamados.",
+      "kind": "Filtrar por tipo",
+      "kinds": {
+        "all": "Tudo",
+        "ticket": "Chamados",
+        "case": "Solicitações"
+      },
+      "noneOfKind": "Nada deste tipo por aqui."
     },
     "new": {
       "title": "Abrir chamado",
@@ -2351,6 +2365,28 @@
       "resolved": "Resolvido",
       "closed": "Encerrado",
       "cancelled": "Cancelado"
+    },
+    "shell": {
+      "tagline": "Intelligent Operations Platform",
+      "connected": "Conectado",
+      "offline": "Sem conexão",
+      "assistantOnline": "Assistente online",
+      "portal": "Portal de suporte",
+      "help": "Precisa de ajuda? Fale com nossa assistente virtual",
+      "helpNoAi": "Precisa de ajuda?",
+      "openTicket": "Abra um chamado"
+    },
+    "knowledge": {
+      "title": "Conhecimento",
+      "lead": "Respostas prontas para as dúvidas mais comuns.",
+      "search": "Buscar nos artigos",
+      "empty": "Nenhum artigo publicado ainda",
+      "emptyBody": "Quando a equipe liberar artigos para você, eles aparecem aqui.",
+      "none": "Nenhum artigo encontrado",
+      "back": "Todos os artigos",
+      "error": "Não foi possível carregar os artigos.",
+      "notFound": "Artigo não encontrado.",
+      "updated": "Atualizado em {date}"
     }
   },
   "assistant": {

@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, Headers,
 import { and, asc, desc, eq, inArray, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { catalogItems, clientContacts, clientOrgs, identities, ticketAttachments, ticketMessages, ticketReads, tickets, ticketTypes, withContext, type Db, type Tx } from "@axion/db";
+import { catalogItems, clientContacts, clientOrgs, identities, kbArticles, serviceCategories, ticketAttachments, ticketMessages, ticketReads, tickets, ticketTypes, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthModule } from "../auth/auth.module.js";
 import { mapDbError, notFound } from "../common/errors.js";
@@ -16,7 +16,7 @@ import { DeskModule } from "../desk/desk.module.js";
 import { uploadNameSchema } from "../desk/tickets.schemas.js";
 import { isLocked, TicketsService } from "../desk/tickets.service.js";
 import { CatalogService, requestSchema } from "../itsm/catalog.js";
-import { KbModule, KbService } from "../kb/kb.js";
+import { clientArticles, KbModule, KbService } from "../kb/kb.js";
 import { ItsmModule } from "../itsm/itsm.module.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
@@ -79,6 +79,29 @@ export class PortalService {
 
   me(ctx: TenantCtx) {
     return this.tx(ctx, async (tx) => ({ contact: await this.contact(tx, ctx) }));
+  }
+
+  /** Artigos liberados para este cliente. A busca ignora acento e procura no título e no texto. */
+  articles(ctx: TenantCtx, q?: string) {
+    return this.tx(ctx, async (tx) => {
+      const c = await this.contact(tx, ctx);
+      const rows = await tx.select({ id: kbArticles.id, title: kbArticles.title, body: kbArticles.body, category: serviceCategories.name, updatedAt: kbArticles.updatedAt })
+        .from(kbArticles).leftJoin(serviceCategories, eq(serviceCategories.id, kbArticles.categoryId))
+        .where(clientArticles(c?.clientOrgId ?? null)).orderBy(desc(kbArticles.updatedAt)).limit(500);
+      const words = searchWords(q ?? "");
+      return rows.filter((r) => { const text = fold(`${r.title} ${r.body}`); return words.every((w) => text.includes(w)); })
+        .map(({ body, ...r }) => ({ ...r, excerpt: body.replace(/\s+/g, " ").trim().slice(0, 160) }));
+    });
+  }
+
+  article(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const c = await this.contact(tx, ctx);
+      const [a] = await tx.select({ id: kbArticles.id, title: kbArticles.title, body: kbArticles.body, updatedAt: kbArticles.updatedAt })
+        .from(kbArticles).where(and(eq(kbArticles.id, id), clientArticles(c?.clientOrgId ?? null))).limit(1);
+      if (!a) throw notFound("article");
+      return a;
+    });
   }
 
   /** Tipos e categorias para a abertura do chamado. */
@@ -291,6 +314,8 @@ export class PortalController {
   constructor(private readonly svc: PortalService) {}
 
   @Get("me") me(@Ctx() c: TenantCtx) { return this.svc.me(c); }
+  @Get("knowledge") articles(@Ctx() c: TenantCtx, @Query(new ZodPipe(portalListSchema)) f: { q?: string }) { return this.svc.articles(c, f.q); }
+  @Get("knowledge/:id") article(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.article(c, id); }
   @Get("ticket-options") options(@Ctx() c: TenantCtx) { return this.svc.options(c); }
   @Get("tickets") list(@Ctx() c: TenantCtx, @Query(new ZodPipe(portalListSchema)) f: { q?: string }) { return this.svc.home(c, f.q); }
   @Post("tickets") create(@Ctx() c: TenantCtx, @Body(new ZodPipe(portalFormSchema)) b: PortalTicket) { return this.svc.create(c, b); }
