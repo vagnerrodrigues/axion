@@ -6,14 +6,15 @@ import { btn, Empty, ghostBtn } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
 import type { Guidance as Item, GuidanceList } from "@/lib/ai-center/api";
 import { api } from "@/lib/desk/api";
-import { Shell } from "./common";
+import { Shell, Soon } from "./common";
 import { GuidanceForm } from "./GuidanceForm";
 
 const EMPTY = { title: "", content: "", audience: "all", active: true } as const;
 
-export function Guidance() {
+export function Training() {
   const t = useTranslations("aiCenter.guidance");
   const tc = useTranslations("aiCenter");
+  const ts = useTranslations("aiCenter.training");
   const [data, setData] = useState<GuidanceList | null>(null);
   const [error, setError] = useState<"loadError" | "limit" | "saveError" | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -62,6 +63,7 @@ export function Guidance() {
           )}
         </>
       )}
+      <Soon items={(["documents", "examples", "urls"] as const).map((k) => ({ title: ts(`${k}.title`), body: ts(`${k}.body`) }))} />
     </Shell>
   );
 }

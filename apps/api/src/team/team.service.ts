@@ -51,8 +51,10 @@ export class TeamService {
   }
   updateTenant(ctx: TenantCtx, input: TenantInput) {
     return this.tx(ctx, async (tx) => {
+      const [prev] = await tx.select().from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
       const [t] = await tx.update(tenants).set(input).where(eq(tenants.id, ctx.tenantId)).returning();
-      await this.log(tx, ctx, "tenant.updated", "tenant", ctx.tenantId, { changes: input });
+      const before = Object.fromEntries(Object.keys(input).map((k) => [k, (prev as Record<string, unknown> | undefined)?.[k] ?? null]));
+      await this.log(tx, ctx, "tenant.updated", "tenant", ctx.tenantId, { changes: input, before });
       return t;
     });
   }

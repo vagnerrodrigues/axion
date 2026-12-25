@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { aiFeedback, aiGuidance, identities, withContext, type Db, type Tx } from "@axion/db";
+import { aiFeedback, aiGuidance, auditEvents, identities, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../../audit/audit.service.js";
 import { mapDbError, notFound } from "../../common/errors.js";
 import type { TenantCtx } from "../../common/tenant.guard.js";
@@ -24,6 +24,9 @@ export const guidancePatchSchema = z.object(fields).partial();
 export type GuidanceInput = z.infer<typeof guidanceSchema>;
 export type GuidancePatch = z.infer<typeof guidancePatchSchema>;
 
+/** O que volta numa restauração. Fica na auditoria (só texto escrito pela própria organização). */
+const snapshot = (g: Item) => ({ title: g.title, content: g.content, audience: g.audience, active: g.active });
+
 type Item = { title: string; content: string; audience: "all" | "staff" | "portal"; active: boolean };
 const usage = (items: Item[]) => {
   const of = (who: "staff" | "portal") => items.filter((i) => i.active && (i.audience === "all" || i.audience === who)).reduce((n, i) => n + i.title.length + i.content.length, 0);
@@ -38,8 +41,8 @@ export class TrainingService {
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
   }
-  private record(tx: Tx, ctx: TenantCtx, action: string, targetType: string, targetId: string) {
-    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action, targetType, targetId, ip: ctx.ip });
+  private record(tx: Tx, ctx: TenantCtx, action: string, targetType: string, targetId: string, metadata?: Record<string, unknown>) {
+    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action, targetType, targetId, metadata, ip: ctx.ip });
   }
 
   feedback(ctx: TenantCtx, filter: "pending" | "all") {
@@ -90,7 +93,7 @@ export class TrainingService {
       await this.assertFits(tx, ctx, input);
       const [row] = await tx.insert(aiGuidance).values({ ...input, tenantId: ctx.tenantId, createdBy: ctx.identityId }).returning();
       if (input.feedbackId) await tx.update(aiFeedback).set({ reviewedAt: new Date() }).where(eq(aiFeedback.id, input.feedbackId));
-      await this.record(tx, ctx, "ai.guidance_created", "ai_guidance", row!.id);
+      await this.record(tx, ctx, "ai.guidance_created", "ai_guidance", row!.id, { after: snapshot(row!) });
       return row!;
     });
   }
@@ -101,16 +104,34 @@ export class TrainingService {
       if (!current) throw notFound("guidance");
       await this.assertFits(tx, ctx, { ...current, ...patch }, id);
       const [row] = await tx.update(aiGuidance).set({ ...patch, updatedAt: new Date() }).where(eq(aiGuidance.id, id)).returning();
-      await this.record(tx, ctx, "ai.guidance_updated", "ai_guidance", id);
+      await this.record(tx, ctx, "ai.guidance_updated", "ai_guidance", id, { before: snapshot(current), after: snapshot(row!) });
       return row!;
     });
   }
 
   remove(ctx: TenantCtx, id: string) {
     return this.tx(ctx, async (tx) => {
-      const [row] = await tx.delete(aiGuidance).where(eq(aiGuidance.id, id)).returning({ id: aiGuidance.id });
+      const [row] = await tx.delete(aiGuidance).where(eq(aiGuidance.id, id)).returning();
       if (!row) throw notFound("guidance");
-      await this.record(tx, ctx, "ai.guidance_deleted", "ai_guidance", id);
+      await this.record(tx, ctx, "ai.guidance_deleted", "ai_guidance", id, { before: snapshot(row) });
+    });
+  }
+
+  /** Volta uma regra ao que era antes de uma alteração ou exclusão registrada na auditoria. */
+  restore(ctx: TenantCtx, eventId: number) {
+    return this.tx(ctx, async (tx) => {
+      const [event] = await tx.select({ targetId: auditEvents.targetId, metadata: auditEvents.metadata }).from(auditEvents)
+        .where(and(eq(auditEvents.tenantId, ctx.tenantId), eq(auditEvents.id, eventId), eq(auditEvents.targetType, "ai_guidance"))).limit(1);
+      const before = guidanceSchema.omit({ feedbackId: true }).safeParse(event?.metadata.before);
+      if (!event?.targetId || !before.success) throw notFound("version");
+      const [current] = await tx.select().from(aiGuidance).where(eq(aiGuidance.id, event.targetId)).limit(1);
+      await this.assertFits(tx, ctx, before.data, current?.id);
+      // Regra excluída volta como regra nova: o identificador antigo fica só no histórico.
+      const [row] = current
+        ? await tx.update(aiGuidance).set({ ...before.data, updatedAt: new Date() }).where(eq(aiGuidance.id, current.id)).returning()
+        : await tx.insert(aiGuidance).values({ ...before.data, tenantId: ctx.tenantId, createdBy: ctx.identityId }).returning();
+      await this.record(tx, ctx, "ai.guidance_restored", "ai_guidance", row!.id, { ...(current && { before: snapshot(current) }), after: snapshot(row!), fromEvent: eventId });
+      return row!;
     });
   }
 }

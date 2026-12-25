@@ -6,6 +6,7 @@ import type { TenantCtx } from "../../common/tenant.guard.js";
 import { InjectDb } from "../../db/db.module.js";
 import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
+import { tenantLimits } from "../../platform/modules.js";
 import { AssistantTools } from "../assistant/tools.js";
 import type { RunsFilter } from "./center.controller.js";
 import { ARTICLE_SKILL, FLOW_SKILL, SKILL_ACTIONS, SKILLS, TRIAGE_SKILL } from "./skills.js";
@@ -62,7 +63,8 @@ export class AiCenterService {
       // Pendência é do momento, não do período. Proposta do chat só a dona da conversa decide, então fica fora.
       const pending = await one(sql`SELECT count(*) AS n FROM ai_approvals WHERE tenant_id = ${ctx.tenantId} AND status = 'pending' AND target_type <> 'conversation'`);
       const series = await rows(sql`
-        SELECT to_char(d.day, 'YYYY-MM-DD') AS day, count(r.id) AS runs, count(r.id) FILTER (WHERE r.status <> 'succeeded') AS unsuccessful
+        SELECT to_char(d.day, 'YYYY-MM-DD') AS day, count(r.id) AS runs, count(r.id) FILTER (WHERE r.status <> 'succeeded') AS unsuccessful,
+          coalesce(sum(r.input_tokens), 0) AS input_tokens, coalesce(sum(r.output_tokens), 0) AS output_tokens
         FROM generate_series((now() AT TIME ZONE ${zone})::date - ${days - 1}::int, (now() AT TIME ZONE ${zone})::date, interval '1 day') AS d(day)
         LEFT JOIN ai_runs r ON (r.created_at AT TIME ZONE ${zone})::date = d.day::date AND ${inScope}
         GROUP BY d.day ORDER BY d.day`);
@@ -72,6 +74,38 @@ export class AiCenterService {
       const models = await rows(sql`
         SELECT r.model, count(*) AS n, sum(r.input_tokens + r.output_tokens) AS tokens FROM ai_runs r
         WHERE ${inScope} GROUP BY r.model ORDER BY n DESC LIMIT 5`);
+
+      // Avaliação é feita por pessoas; não passa pelo filtro de provedor porque a linha não guarda qual foi.
+      const quality = await rows(sql`
+        SELECT to_char(d.day, 'YYYY-MM-DD') AS day, count(f.id) FILTER (WHERE f.helped) AS helped, count(f.id) FILTER (WHERE NOT f.helped) AS not_helped
+        FROM generate_series((now() AT TIME ZONE ${zone})::date - ${days - 1}::int, (now() AT TIME ZONE ${zone})::date, interval '1 day') AS d(day)
+        LEFT JOIN ai_feedback f ON f.tenant_id = ${ctx.tenantId} AND (f.created_at AT TIME ZONE ${zone})::date = d.day::date
+        GROUP BY d.day ORDER BY d.day`);
+      const modules = await rows(sql`SELECT r.kind, count(*) AS n FROM ai_runs r WHERE ${inScope} GROUP BY r.kind ORDER BY n DESC`);
+      // Conversa do portal que terminou em chamado confirmado = foi para a equipe.
+      const portal = await one(sql`
+        SELECT count(DISTINCT r.target_id) AS conversations,
+          count(DISTINCT r.target_id) FILTER (WHERE EXISTS (SELECT 1 FROM ai_approvals a WHERE a.tenant_id = r.tenant_id AND a.target_type = 'conversation'
+            AND a.target_id = r.target_id AND a.action = 'portal.create_ticket' AND a.status = 'approved')) AS ticketed
+        FROM ai_runs r WHERE ${inScope} AND r.kind = 'portal_chat'`);
+      const held = await one(sql`
+        SELECT count(*) AS n FROM ai_runs r WHERE ${inScope} AND EXISTS (SELECT 1 FROM ai_approvals a WHERE a.tenant_id = r.tenant_id AND a.run_id = r.id)`);
+      // Assunto = categoria dos chamados em que a IA trabalhou ou que nasceram de uma conversa com ela.
+      const topics = await rows(sql`
+        SELECT c.name, count(*) AS n FROM (
+          SELECT r.target_id AS id FROM ai_runs r WHERE ${inScope} AND r.target_type = 'ticket'
+          UNION
+          SELECT k.id FROM ai_approvals a JOIN ai_runs r ON r.tenant_id = a.tenant_id AND r.id = a.run_id
+            JOIN tickets k ON k.tenant_id = a.tenant_id AND k.number = (a.result->>'number')::int
+            WHERE ${inScope} AND a.status = 'approved' AND a.action IN ('portal.create_ticket', 'assistant.create_ticket')
+        ) x JOIN tickets t ON t.tenant_id = ${ctx.tenantId} AND t.id = x.id
+        JOIN service_categories c ON c.tenant_id = t.tenant_id AND c.id = t.category_id
+        GROUP BY c.name ORDER BY n DESC, c.name LIMIT 5`);
+      const engine = await one(sql`
+        SELECT max(r.created_at) FILTER (WHERE r.status = 'succeeded') AS last_ok,
+          count(*) FILTER (WHERE r.status = 'failed' AND r.created_at >= now() - interval '24 hours' AND r.error ~ '^(local_|api_)') AS connection_errors,
+          coalesce(sum(r.input_tokens + r.output_tokens) FILTER (WHERE r.created_at >= now() - interval '24 hours'), 0) AS tokens
+        FROM ai_runs r WHERE r.tenant_id = ${ctx.tenantId} AND ${this.scope(sql`r.provider`)}`);
 
       return {
         status: { ...this.ai.status(), enabled: this.gateway.enabled && usage.moduleEnabled, moduleEnabled: usage.moduleEnabled, available },
@@ -83,7 +117,13 @@ export class AiCenterService {
           avgLatencyMs: totals.avg_latency_ms == null ? null : num(totals.avg_latency_ms), people: num(totals.people),
         },
         decisions: { approved: num(decisions.approved), rejected: num(decisions.rejected), pending: num(pending.n) },
-        series: series.map((s) => ({ day: String(s.day), runs: num(s.runs), unsuccessful: num(s.unsuccessful) })),
+        series: series.map((s) => ({ day: String(s.day), runs: num(s.runs), unsuccessful: num(s.unsuccessful), inputTokens: num(s.input_tokens), outputTokens: num(s.output_tokens) })),
+        quality: quality.map((q) => ({ day: String(q.day), helped: num(q.helped), notHelped: num(q.not_helped) })),
+        modules: modules.map((m) => ({ kind: String(m.kind), count: num(m.n) })),
+        portal: { conversations: num(portal.conversations), ticketed: num(portal.ticketed) },
+        neededDecision: num(held.n),
+        topics: topics.map((x) => ({ name: String(x.name), count: num(x.n) })),
+        engine: { checkedAt: new Date().toISOString(), lastSuccessAt: iso(engine.last_ok), connectionErrors24h: num(engine.connection_errors), tokens24h: num(engine.tokens) },
         errors: errors.map((e) => ({ error: e.error as string | null, count: num(e.n), lastAt: iso(e.last_at) })),
         models: models.map((m) => ({ model: String(m.model), count: num(m.n), tokens: num(m.tokens) })),
       };
@@ -94,6 +134,8 @@ export class AiCenterService {
   async skills(ctx: TenantCtx, days: number) {
     const open = new Set(this.tools.toolbox({ ...ctx, role: "technician" }).specs.map((s) => s.name));
     return this.tx(ctx, async (tx) => {
+      const { modules } = await tenantLimits(tx, ctx.tenantId);
+      const on = (key: string) => this.gateway.enabled && modules.ai && (key !== FLOW_SKILL || modules.flow);
       const since = sql`now() - make_interval(days => ${days}::int)`;
       const base = sql`r.tenant_id = ${ctx.tenantId} AND r.created_at >= ${since} AND ${this.scope(sql`r.provider`)}`;
       const uses = (await tx.execute(sql`
@@ -121,7 +163,7 @@ export class AiCenterService {
           const u = uses.find((x) => x.skill === s.key);
           const d = decided.find((x) => x.action === SKILL_ACTIONS[s.key]);
           return {
-            ...s, autonomy: s.key === TRIAGE_SKILL && mode?.mode === "auto_category" ? "acts" as const : s.autonomy,
+            ...s, active: on(s.key), autonomy: s.key === TRIAGE_SKILL && mode?.mode === "auto_category" ? "acts" as const : s.autonomy,
             autoApplied: s.key === TRIAGE_SKILL ? num(auto?.n) : 0, managersOnly: s.source === "assistant" && !open.has(s.key), uses: num(u?.n), lastUsedAt: iso(u?.last_at),
             decisions: s.autonomy === "reads" || !SKILL_ACTIONS[s.key] ? null : { approved: num(d?.approved), rejected: num(d?.rejected) },
           };

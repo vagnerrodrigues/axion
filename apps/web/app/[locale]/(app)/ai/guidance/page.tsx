@@ -1,5 +1,7 @@
-import { Guidance } from "@/components/ai-center/Guidance";
+import type { Locale } from "next-intl";
+import { redirect } from "@/i18n/navigation";
 
-export default function Page() {
-  return <Guidance />;
+/** Endereço antigo das orientações: hoje elas são as regras da área Treinamento. */
+export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
+  redirect({ href: "/ai/training", locale: (await params).locale as Locale });
 }

@@ -99,6 +99,7 @@ function RunItem({ r }: { r: Run }) {
   const toolName = (k: string) => (isSkill(k) ? t(`skill.${k}.name`) : ta.has(k as "other") ? ta(k as "other") : k);
   const Kind = chat ? MessagesSquare : Headset;
   const tokens = r.inputTokens + r.outputTokens;
+  const shortId = r.id.slice(-8);
   return (
     <li className="flex gap-3 p-4">
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-ax bg-ax-surface-3 text-ax-muted"><Kind className="size-[18px]" /></span>
@@ -117,9 +118,10 @@ function RunItem({ r }: { r: Run }) {
         <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-ax-muted">
           <span>{r.requestedBy ? t("activity.by", { name: r.requestedBy }) : t("activity.automatic")}</span>
           {r.confidence != null && <span>{t("activity.confidence", { pct: format.number(r.confidence, { style: "percent", maximumFractionDigits: 0 }) })}</span>}
-          {tokens > 0 && <span className="tabular-nums">{t("activity.tokens", { n: tokens })}</span>}
+          {tokens > 0 && <span className="tabular-nums">{t("activity.tokensSplit", { input: r.inputTokens, output: r.outputTokens })}</span>}
           <span className="tabular-nums">{t("seconds", { n: r.latencyMs / 1000 })}</span>
           <span title={r.promptVersion}>{r.model}</span>
+          <span title={r.id} className="font-mono">{t("activity.id", { id: shortId })}</span>
         </p>
       </div>
     </li>

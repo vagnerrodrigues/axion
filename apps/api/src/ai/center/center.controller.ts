@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
 import { z } from "zod";
 import { Ctx, MANAGERS, Tenant, type TenantCtx } from "../../common/tenant.guard.js";
 import { ZodPipe } from "../../common/zod.pipe.js";
 import { AiCenterService } from "./center.service.js";
+import { AiEcosystemService } from "./ecosystem.service.js";
 import { SKILL_KEYS } from "./skills.js";
 import { guidancePatchSchema, guidanceSchema, TrainingService, type GuidanceInput, type GuidancePatch } from "./training.service.js";
 
@@ -20,11 +21,18 @@ const uuid = new ParseUUIDPipe({ version: undefined });
 @Controller("ai/center")
 @Tenant(...MANAGERS)
 export class AiCenterController {
-  constructor(private readonly center: AiCenterService, private readonly training: TrainingService) {}
+  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService) {}
 
   @Get() overview(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.overview(c, q.days); }
   @Get("skills") skills(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.skills(c, q.days); }
   @Get("runs") runs(@Ctx() c: TenantCtx, @Query(new ZodPipe(runsSchema)) q: RunsFilter) { return this.center.runs(c, q); }
+
+  @Get("knowledge") knowledge(@Ctx() c: TenantCtx) { return this.ecosystem.knowledge(c); }
+  @Get("integrations") integrations(@Ctx() c: TenantCtx) { return this.ecosystem.integrations(c); }
+  @Get("insights") insights(@Ctx() c: TenantCtx) { return this.ecosystem.insights(c); }
+  @Get("governance") governance(@Ctx() c: TenantCtx) { return this.ecosystem.governance(c); }
+  @Post("governance/restore/:event") @HttpCode(200)
+  restore(@Ctx() c: TenantCtx, @Param("event", ParseIntPipe) event: number) { return this.training.restore(c, event); }
 
   @Get("feedback") feedback(@Ctx() c: TenantCtx, @Query(new ZodPipe(feedbackFilter)) q: { filter: "pending" | "all" }) { return this.training.feedback(c, q.filter); }
   @Post("feedback/:id/reviewed") @HttpCode(204)

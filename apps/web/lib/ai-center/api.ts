@@ -15,16 +15,22 @@ export const AREAS = ["tickets", "customers", "team", "itsm", "finance", "ops"] 
 export interface Overview {
   status: { enabled: boolean; moduleEnabled: boolean; available: boolean; provider: "local" | "anthropic" | "mock" | "off"; model: string | null };
   demo: boolean; days: number;
-  today: { used: number; limit: number };
+  today: { used: number; limit: number | null };
   totals: { runs: number; succeeded: number; failed: number; refused: number; inputTokens: number; outputTokens: number; avgLatencyMs: number | null; people: number };
   decisions: { approved: number; rejected: number; pending: number };
-  series: { day: string; runs: number; unsuccessful: number }[];
+  series: { day: string; runs: number; unsuccessful: number; inputTokens: number; outputTokens: number }[];
+  quality: { day: string; helped: number; notHelped: number }[];
+  modules: { kind: string; count: number }[];
+  portal: { conversations: number; ticketed: number };
+  neededDecision: number;
+  topics: { name: string; count: number }[];
+  engine: { checkedAt: string; lastSuccessAt: string | null; connectionErrors24h: number; tokens24h: number };
   errors: { error: string | null; count: number; lastAt: string }[];
   models: { model: string; count: number; tokens: number }[];
 }
 export interface SkillRow {
   key: string; area: (typeof AREAS)[number]; autonomy: "reads" | "proposes" | "acts"; since: string; source: "ticket" | "assistant";
-  managersOnly: boolean; uses: number; autoApplied: number; lastUsedAt: string | null; decisions: { approved: number; rejected: number } | null;
+  active: boolean; managersOnly: boolean; uses: number; autoApplied: number; lastUsedAt: string | null; decisions: { approved: number; rejected: number } | null;
 }
 export interface Skills { demo: boolean; days: number; items: SkillRow[] }
 
@@ -46,3 +52,31 @@ export interface FeedbackList { summary: { helped: number; notHelped: number; pe
 export const AUDIENCES = ["all", "staff", "portal"] as const;
 export interface Guidance { id: string; title: string; content: string; audience: (typeof AUDIENCES)[number]; active: boolean }
 export interface GuidanceList { items: Guidance[]; budget: number; used: { staff: number; portal: number } }
+
+export interface Knowledge {
+  semantic: boolean; staleDays: number; published: number; drafts: number; archived: number; public: number; indexed: number;
+  indexErrors: number; stale: number; lastUpdatedAt: string | null;
+}
+export const CONNECTIONS = ["model", "database", "embeddings", "stt", "tts", "gemini", "sefaz", "email", "api", "webhooks"] as const;
+export interface Connection {
+  key: (typeof CONNECTIONS)[number]; status: "up" | "down" | "configured" | "off"; external: boolean; detail: string | null; lastAt: string | null; errors: number;
+}
+export interface Integrations { checkedAt: string; items: Connection[] }
+export type InsightKey = "failures" | "negativeFeedback" | "triageFailed" | "pendingDecisions" | "noKnowledge" | "indexErrors" | "staleKnowledge";
+export interface Insight {
+  key: InsightKey; impact: "high" | "medium" | "low"; area: "feedback" | "knowledge" | "activity"; count: number; detail: string | null;
+  firstAt: string | null; lastAt: string | null;
+}
+export interface Change {
+  id: number; action: string; actor: string | null; createdAt: string; subject: string | null;
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null; restorable: boolean;
+}
+export interface Governance {
+  production: {
+    provider: "local" | "anthropic" | "mock" | "off"; model: string | null; moduleEnabled: boolean;
+    prompts: Record<"assistant" | "portal" | "triage" | "article" | "flow", string>;
+    assistantName: string | null; triageMode: "off" | "suggest" | "auto_category"; dailyRuns: number | null; portalDailyRuns: number | null;
+    rules: { active: number; total: number };
+  };
+  history: Change[];
+}

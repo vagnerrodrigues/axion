@@ -232,5 +232,5 @@ export class KbSearchController {
   @Get() search(@Ctx() c: TenantCtx, @Query(new ZodPipe(searchSchema)) q: SearchQuery) { return this.svc.preview(c, q); }
 }
 
-@Module({ imports: [AuthModule], controllers: [KbController, KbSearchController], providers: [KbService, KbIndexer, Embeddings, TenantGuard], exports: [KbService] })
+@Module({ imports: [AuthModule], controllers: [KbController, KbSearchController], providers: [KbService, KbIndexer, Embeddings, TenantGuard], exports: [KbService, Embeddings] })
 export class KbModule {}

@@ -2615,7 +2615,19 @@
       "skills": "Habilidades",
       "activity": "Atividade",
       "feedback": "Avaliações",
-      "guidance": "Orientações"
+      "training": "Treinamento",
+      "knowledge": "Base de conhecimento",
+      "insights": "Orientações",
+      "personality": "Personalidade",
+      "integrations": "Integrações",
+      "lab": "Laboratório",
+      "governance": "Governança",
+      "groups": {
+        "teach": "Ensinar",
+        "configure": "Configurar",
+        "validate": "Acompanhar",
+        "control": "Controlar"
+      }
     },
     "period": {
       "label": "Período",
@@ -2625,24 +2637,38 @@
       "info": "Como é calculado",
       "runs": "Execuções",
       "runsInfo": "Análises de chamado e respostas do assistente no período.",
-      "people": "{n, plural, =0 {ninguém usou} one {# pessoa usou} other {# pessoas usaram}}",
-      "approval": "Propostas aprovadas",
-      "approvalInfo": "Das propostas da IA que alguém decidiu no período, quantas foram aprovadas.",
       "decided": "{approved} de {total} decididas",
-      "noDecisions": "Nenhuma proposta decidida no período.",
       "pending": "Esperando decisão",
       "pendingInfo": "Sugestões em chamados que alguém da equipe precisa aprovar ou descartar. Propostas feitas no chat não entram, porque só quem conversou decide.",
-      "problems": "Falhas e recusas",
-      "problemsInfo": "Execuções que não terminaram ou que a IA se recusou a responder.",
-      "ofRuns": "{pct} das execuções"
+      "ok": "{n, plural, one {# concluída} other {# concluídas}}",
+      "success": "Taxa de sucesso",
+      "successInfo": "Execuções que terminaram sem falha nem recusa. Não mede se a resposta estava certa.",
+      "problemsSub": "{n, plural, one {# falha ou recusa} other {# falhas e recusas}}",
+      "latencyInfo": "Média das execuções concluídas, da pergunta à resposta completa.",
+      "users": "Usuários atendidos",
+      "usersInfo": "Pessoas diferentes que pediram algo à IA no período."
     },
     "chart": {
-      "title": "Execuções por dia",
       "aria": "Execuções da IA por dia nos últimos {n} dias",
       "day": "Dia",
       "runs": "Execuções",
       "empty": "Nenhuma execução no período",
-      "emptyBody": "Analise um chamado com a IA ou converse com o assistente para começar."
+      "emptyBody": "Analise um chamado com a IA ou converse com o assistente para começar.",
+      "pick": "O que mostrar no gráfico",
+      "tabs": {
+        "runs": "Execuções",
+        "quality": "Avaliações",
+        "tokens": "Tokens"
+      },
+      "titles": {
+        "runs": "Execuções por dia",
+        "quality": "Avaliações das respostas por dia",
+        "tokens": "Consumo de tokens por dia"
+      },
+      "helped": "Ajudou",
+      "notHelped": "Não ajudou",
+      "noRating": "Ninguém avaliou respostas no período",
+      "noRatingBody": "As pessoas avaliam cada resposta no próprio chat."
     },
     "engine": {
       "title": "Motor da IA",
@@ -2653,14 +2679,25 @@
         "module": "Desligada para a sua organização",
         "down": "Fora do ar: o modelo não está respondendo"
       },
-      "model": "Modelo: {model}",
       "daily": "Uso nas últimas 24 h",
       "of": "{used, number} de {limit, number}",
       "tokensIn": "Tokens lidos",
       "tokensOut": "Tokens escritos",
       "latency": "Tempo médio",
-      "byModel": "Execuções por modelo",
-      "unlimited": "{used, number} (sem limite)"
+      "unlimited": "{used, number} (sem limite)",
+      "connections": "Ver conexões",
+      "provider": "Provedor",
+      "providers": {
+        "local": "Modelo próprio",
+        "anthropic": "Anthropic (externo)",
+        "mock": "Demonstração",
+        "off": "Nenhum"
+      },
+      "activeModel": "Modelo ativo",
+      "checked": "Última verificação",
+      "lastOk": "Última resposta",
+      "recent": "Tokens nas últimas 24 h",
+      "connectionErrors": "Falhas de conexão em 24 h"
     },
     "errors": {
       "title": "O que deu errado",
@@ -2678,7 +2715,8 @@
       "local_timeout": "O modelo demorou demais para responder",
       "local_unreachable": "O servidor do modelo não respondeu",
       "local_interrupted": "A resposta do modelo foi cortada",
-      "api_error": "O servidor do modelo falhou ao responder"
+      "api_error": "O servidor do modelo falhou ao responder",
+      "none": "Nenhuma falha no período"
     },
     "areas": {
       "tickets": "Chamados",
@@ -2712,14 +2750,15 @@
       "by": "Pedido por {name}",
       "automatic": "Automático",
       "confidence": "Confiança {pct}",
-      "tokens": "{n, number} tokens",
       "demoTag": "Demonstração",
       "more": "Carregar mais",
       "empty": "A IA ainda não foi usada nesta organização.",
       "noMatch": "Nenhuma execução com esses filtros.",
       "private": "O texto das conversas é privado: aqui aparece só o que foi consultado e proposto.",
       "autoApplied": "Categoria aplicada pela IA, sem aprovação",
-      "portalChat": "Conversa no portal do cliente"
+      "portalChat": "Conversa no portal do cliente",
+      "tokensSplit": "{input, number} tokens de entrada, {output, number} de saída",
+      "id": "Execução {id}"
     },
     "runStatus": {
       "pending": "Esperando decisão",
@@ -2868,6 +2907,358 @@
       "used": "Espaço usado: equipe {staff} e portal {portal} de {budget} caracteres.",
       "limit": "Passou do limite de texto. Encurte esta orientação ou desative outra.",
       "saveError": "Não foi possível salvar. Tente de novo."
+    },
+    "soon": "Em breve",
+    "training": {
+      "documents": {
+        "title": "Ensinar por documentos",
+        "body": "Enviar PDF, DOCX, XLSX, TXT e CSV, com processamento em segundo plano e status de cada arquivo."
+      },
+      "examples": {
+        "title": "Ensinar por exemplos",
+        "body": "Cadastrar situações reais com a resposta esperada, para avaliar a IA."
+      },
+      "urls": {
+        "title": "Fontes por endereço",
+        "body": "Cadastrar páginas de documentação como fonte de conhecimento."
+      }
+    },
+    "hero": {
+      "knows": "O que ela sabe",
+      "learned": "O que aprendeu",
+      "does": "O que consegue fazer",
+      "articles": "{n, plural, =0 {nenhum artigo publicado} one {# artigo publicado} other {# artigos publicados}}",
+      "rules": "{n, plural, =0 {nenhuma regra ativa} one {# regra ativa} other {# regras ativas}}",
+      "skills": "{n, plural, =0 {nenhuma habilidade ativa} one {# habilidade ativa} other {# habilidades ativas}}"
+    },
+    "stats": {
+      "ticketed": "Conversas do portal que viraram chamado",
+      "ticketedInfo": "Escalonamento para a equipe: conversas em que o cliente confirmou a abertura de chamado.",
+      "noTicket": "Conversas do portal sem chamado",
+      "noTicketInfo": "Terminaram sem abrir chamado. Não prova que o problema foi resolvido.",
+      "ofConversations": "{n, plural, =0 {nenhuma conversa} one {de # conversa} other {de # conversas}}",
+      "decision": "Execuções que pediram uma pessoa",
+      "decisionInfo": "Execuções em que a IA propôs algo que alguém precisava aprovar.",
+      "tokens": "Tokens consumidos",
+      "tokensInfo": "Soma do que o modelo leu e escreveu no período.",
+      "tokensSplit": "{input} lidos, {output} escritos",
+      "cost": "Custo estimado",
+      "costInfo": "Modelo próprio não cobra por uso. Para provedor externo, o preço ainda não é configurável.",
+      "costLocal": "Sem custo por uso",
+      "costLocalSub": "modelo no seu servidor",
+      "costUnknown": "preço não configurado"
+    },
+    "rank": {
+      "modules": "Uso por módulo",
+      "skills": "Habilidades mais usadas",
+      "topics": "Principais assuntos",
+      "topicsHint": "Categoria dos chamados em que a IA trabalhou.",
+      "empty": "Sem dados no período."
+    },
+    "kinds": {
+      "assistant_chat": "Assistente da equipe",
+      "portal_chat": "Portal do cliente",
+      "ticket_triage": "Chamados (triagem)",
+      "article_draft": "Base de conhecimento",
+      "flow_proposal": "AXION Flow"
+    },
+    "knowledge": {
+      "lead": "O que a IA consulta antes de responder. Os artigos são escritos e publicados na tela Conhecimento.",
+      "open": "Abrir Conhecimento",
+      "semanticOn": "Busca por significado ligada",
+      "semanticOff": "Busca só por palavras: a busca por significado está desligada no servidor",
+      "counts": {
+        "published": "Publicados",
+        "public": "Visíveis para clientes",
+        "drafts": "Rascunhos",
+        "archived": "Arquivados",
+        "indexed": "Indexados para busca",
+        "stale": "Sem revisão há {days} dias"
+      },
+      "indexErrors": "{n, plural, one {# artigo com erro de indexação} other {# artigos com erro de indexação}}",
+      "lastUpdated": "Última atualização em {when}",
+      "soon": {
+        "upload": {
+          "title": "Envio de documentos",
+          "body": "Arquivos viram conhecimento pesquisável, com a fonte citada na resposta."
+        },
+        "collections": {
+          "title": "Coleções e categorias",
+          "body": "Organizar o conhecimento em pastas, com responsável e validade."
+        },
+        "versions": {
+          "title": "Versões",
+          "body": "Substituir um documento atualiza o índice sem deixar a versão antiga."
+        },
+        "duplicates": {
+          "title": "Duplicidades",
+          "body": "Avisar quando dois conteúdos dizem a mesma coisa."
+        }
+      }
+    },
+    "personality": {
+      "lead": "Como a IA se apresenta e se comporta.",
+      "name": "Nome da assistente",
+      "noName": "Sem nome próprio",
+      "fixed": "Hoje vale o comportamento padrão do AXION: responde só sobre suporte e operação, consulta os dados antes de afirmar e não altera nada sem confirmação. Ajuste fino se faz pelas regras do Treinamento.",
+      "changeName": "Alterar o nome",
+      "rules": "{n, plural, one {# regra ativa} other {# regras ativas}}",
+      "soon": {
+        "tone": {
+          "title": "Tom e profundidade",
+          "body": "Formalidade, objetividade, nível técnico e idioma."
+        },
+        "limits": {
+          "title": "Limites e escalonamento",
+          "body": "Quando recusar, quando pedir ajuda humana e o que fazer com informação incompleta."
+        },
+        "scoped": {
+          "title": "Instruções por módulo e habilidade",
+          "body": "Com uma hierarquia clara para não haver conflito."
+        },
+        "preview": {
+          "title": "Prévia antes de publicar",
+          "body": "Testar o comportamento sem afetar o atendimento."
+        }
+      }
+    },
+    "integrations": {
+      "lead": "{up} de {total} conexões ativas ou configuradas.",
+      "checked": "Conferido em {when}",
+      "status": {
+        "up": "No ar",
+        "down": "Sem resposta",
+        "configured": "Configurada",
+        "off": "Desligada"
+      },
+      "external": "Fala com fora do servidor",
+      "internal": "Dentro do seu servidor",
+      "last": "Última atividade {when}",
+      "errors": "{n, plural, one {# erro recente} other {# erros recentes}}",
+      "open": "Abrir",
+      "names": {
+        "model": {
+          "name": "Modelo de IA",
+          "desc": "Gera as respostas."
+        },
+        "database": {
+          "name": "Banco de dados",
+          "desc": "Dados da operação, isolados por organização."
+        },
+        "embeddings": {
+          "name": "Busca por significado",
+          "desc": "Indexa a base de conhecimento."
+        },
+        "stt": {
+          "name": "Escuta (voz para texto)",
+          "desc": "Entende o que a pessoa fala."
+        },
+        "tts": {
+          "name": "Voz local",
+          "desc": "Fala as respostas."
+        },
+        "gemini": {
+          "name": "Voz do Gemini",
+          "desc": "Voz opcional. O texto falado vai para o Google."
+        },
+        "sefaz": {
+          "name": "Monitor da SEFAZ",
+          "desc": "Disponibilidade da NF-e por estado."
+        },
+        "email": {
+          "name": "E-mail de saída",
+          "desc": "Avisos e citações."
+        },
+        "api": {
+          "name": "Tokens de API",
+          "desc": "Sistemas que acessam o AXION."
+        },
+        "webhooks": {
+          "name": "Webhooks",
+          "desc": "Eventos enviados a outros sistemas."
+        }
+      },
+      "soon": {
+        "map": {
+          "title": "Mapa do ecossistema",
+          "body": "Visão em rede com o núcleo da IA no centro e os módulos ao redor."
+        },
+        "permissions": {
+          "title": "Permissões por conexão",
+          "body": "Escolher o que a IA pode acessar em cada ligação."
+        }
+      }
+    },
+    "lab": {
+      "title": "Laboratório de testes",
+      "lead": "Aqui você vai testar a IA sem afetar o atendimento real. O ambiente isolado está em construção.",
+      "soon": {
+        "sandbox": {
+          "title": "Conversa isolada",
+          "body": "Perguntar como equipe ou como cliente sem abrir chamado nem gravar nada."
+        },
+        "simulate": {
+          "title": "Simular chamado",
+          "body": "Escolher habilidade, base e versão das instruções."
+        },
+        "rate": {
+          "title": "Avaliar a resposta",
+          "body": "Correta, parcial, incorreta ou inadequada, com fontes, tempo e tokens."
+        },
+        "compare": {
+          "title": "Comparar versões",
+          "body": "Ver a resposta atual ao lado da nova antes de publicar."
+        }
+      }
+    },
+    "insights": {
+      "lead": "O que pede a sua atenção, com o número que justifica. A IA não muda nada por conta própria.",
+      "none": "Nada pendente",
+      "noneBody": "Não há falha, avaliação negativa nem lacuna conhecida agora.",
+      "impact": {
+        "high": "Impacto alto",
+        "medium": "Impacto médio",
+        "low": "Impacto baixo"
+      },
+      "period": "Entre {from} e {to}.",
+      "open": {
+        "feedback": "Ver avaliações",
+        "knowledge": "Ver conhecimento",
+        "activity": "Ver execuções"
+      },
+      "items": {
+        "failures": {
+          "title": "Falhas repetidas",
+          "evidence": "{n, plural, one {# falha em 7 dias:} other {# falhas em 7 dias:}}",
+          "action": "Confira o motor em Integrações e as execuções com falha."
+        },
+        "negativeFeedback": {
+          "title": "Respostas que não ajudaram",
+          "evidence": "{n, plural, one {# avaliação negativa sem tratamento.} other {# avaliações negativas sem tratamento.}}",
+          "action": "Transforme a correção em regra com “Ensinar a IA”."
+        },
+        "triageFailed": {
+          "title": "Triagens automáticas que falharam",
+          "evidence": "{n, plural, one {# chamado sem triagem nos últimos 30 dias.} other {# chamados sem triagem nos últimos 30 dias.}}",
+          "action": "Classifique os chamados à mão e confira o motor."
+        },
+        "pendingDecisions": {
+          "title": "Sugestões paradas",
+          "evidence": "{n, plural, one {# sugestão esperando decisão há mais de um dia.} other {# sugestões esperando decisão há mais de um dia.}}",
+          "action": "Peça à equipe para aprovar ou descartar."
+        },
+        "noKnowledge": {
+          "title": "A IA não tem artigos publicados",
+          "evidence": "{n, plural, =0 {Nenhum artigo, nem em rascunho.} one {# rascunho esperando publicação.} other {# rascunhos esperando publicação.}}",
+          "action": "Publique as soluções mais frequentes: é o que ela consulta antes de responder."
+        },
+        "indexErrors": {
+          "title": "Artigos fora da busca",
+          "evidence": "{n, plural, one {# artigo com erro de indexação.} other {# artigos com erro de indexação.}}",
+          "action": "Confira o serviço de busca em Integrações."
+        },
+        "staleKnowledge": {
+          "title": "Conteúdo sem revisão",
+          "evidence": "{n, plural, one {# artigo publicado sem revisão há mais de 180 dias.} other {# artigos publicados sem revisão há mais de 180 dias.}}",
+          "action": "Revise ou arquive o que ficou velho."
+        }
+      },
+      "soon": {
+        "workflow": {
+          "title": "Aprovar, adiar e virar tarefa",
+          "body": "Cada recomendação com status e responsável."
+        },
+        "gaps": {
+          "title": "Perguntas sem resposta",
+          "body": "Detectar assuntos repetidos que a base não cobre."
+        }
+      }
+    },
+    "governance": {
+      "lead": "O que está valendo agora, quem pode mexer e quem mudou o quê.",
+      "production": "Em produção",
+      "settings": "Alterar em Configurações",
+      "model": "Modelo",
+      "module": "IA na organização",
+      "on": "Ligada",
+      "off": "Desligada",
+      "assistantName": "Nome da assistente",
+      "triage": "Triagem automática",
+      "triageModes": {
+        "off": "Desligada",
+        "suggest": "Só sugere",
+        "auto_category": "Aplica a categoria"
+      },
+      "rules": "Regras ensinadas",
+      "rulesValue": "{active} ativas de {total}",
+      "dailyRuns": "Limite diário de execuções",
+      "portalRuns": "Limite diário por cliente no portal",
+      "noLimit": "Sem limite",
+      "versions": "Versões das instruções internas",
+      "prompts": {
+        "assistant": "Assistente da equipe",
+        "portal": "Portal do cliente",
+        "triage": "Triagem",
+        "article": "Rascunho de artigo",
+        "flow": "Etapa de fluxo"
+      },
+      "permissions": "Quem pode o quê",
+      "action": "Ação",
+      "yes": "Pode",
+      "no": "Não pode",
+      "roles": {
+        "admin": "Admin",
+        "manager": "Gestor",
+        "coordinator": "Coordenador",
+        "technician": "Técnico",
+        "requester": "Cliente"
+      },
+      "can": {
+        "center": "Abrir a Central da IA",
+        "rules": "Ensinar e restaurar regras",
+        "publish": "Publicar conhecimento",
+        "approve": "Aprovar sugestões em chamados",
+        "settings": "Mudar as configurações da IA",
+        "chat": "Conversar com a IA"
+      },
+      "history": "Histórico de alterações",
+      "historyHint": "Últimas 50 alterações que mudam o que a IA sabe ou faz. O registro não pode ser apagado.",
+      "noHistory": "Nenhuma alteração registrada.",
+      "diff": "Ver o que mudou",
+      "restore": "Restaurar a versão anterior",
+      "confirmRestore": "Voltar a regra \"{title}\" como era antes desta alteração?",
+      "restoreError": "Não foi possível restaurar. Confira o limite de texto das regras.",
+      "actions": {
+        "ai_guidance_created": "Regra criada",
+        "ai_guidance_updated": "Regra alterada",
+        "ai_guidance_deleted": "Regra excluída",
+        "ai_guidance_restored": "Regra restaurada",
+        "ai_feedback_reviewed": "Avaliação tratada",
+        "kb_article_created": "Artigo criado",
+        "kb_article_updated": "Artigo atualizado",
+        "tenant_updated": "Configuração da IA alterada",
+        "platform_tenant_updated": "Plano ou limites alterados pelo operador"
+      },
+      "fields": {
+        "title": "Assunto",
+        "content": "Instrução",
+        "audience": "Vale para",
+        "active": "Ativa",
+        "assistantName": "Nome da assistente",
+        "aiTriageMode": "Triagem automática",
+        "aiPortalDailyRuns": "Limite por cliente",
+        "voicePronunciations": "Pronúncias"
+      },
+      "soon": {
+        "cycle": {
+          "title": "Rascunho, teste e aprovação",
+          "body": "Hoje a alteração vale na hora. O ciclo de publicação vem com o Laboratório."
+        },
+        "rollback": {
+          "title": "Reverter configurações e artigos",
+          "body": "Hoje só as regras ensinadas podem ser restauradas."
+        }
+      }
     }
   },
   "knowledge": {
