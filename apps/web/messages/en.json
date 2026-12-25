@@ -2355,7 +2355,21 @@
     "demoPortal": "Demo mode: only simple requests are recognized.",
     "emptyTitlePortal": "How can I help?",
     "emptyBodyPortal": "Describe the problem in your own words. I can check your tickets, suggest first steps and prepare a ticket for you to confirm. I only answer about support.",
-    "greeting": "Hello, {name}! Tell me what brings you here. How can I help today?"
+    "greeting": "Hello, {name}! Tell me what brings you here. How can I help today?",
+    "voice": {
+      "mic": "Speak",
+      "micStop": "Stop listening",
+      "micInsecure": "The microphone only works over HTTPS.",
+      "micOff": "Listening is not enabled on the server yet.",
+      "micDenied": "The browser blocked the microphone. Allow it in the site permissions.",
+      "listening": "Listening…",
+      "transcribing": "Understanding what you said…",
+      "notHeard": "I did not hear anything. Try again.",
+      "unavailable": "Voice is unavailable right now. You can keep typing.",
+      "mute": "Turn voice off",
+      "unmute": "Turn voice on",
+      "avatar": "AXION AI assistant"
+    }
   },
   "aiCenter": {
     "title": "AI Center",

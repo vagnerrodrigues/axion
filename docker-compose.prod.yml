@@ -86,6 +86,10 @@ services:
       REDIS_URL: redis://redis:6379
       API_PORT: "4000"
       WEB_ORIGIN: ${PUBLIC_URL:-http://localhost}
+      AI_STT_URL: ${AI_STT_URL:-}
+      AI_STT_MODEL: ${AI_STT_MODEL:-}
+      AI_TTS_URL: ${AI_TTS_URL:-}
+      AI_TTS_VOICE: ${AI_TTS_VOICE:-}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
       # E-mail de saída (ADR-036). Sem SMTP_HOST e MAIL_FROM fica desligado.
@@ -145,6 +149,23 @@ services:
     mem_limit: ${EMBEDDINGS_MEMORY:-2g}
     volumes: [models:/models]
 
+  # Opcional (perfil "voice"): ouvido e voz do assistente, no próprio servidor (ADR-030). Só a API fala com eles.
+  stt:
+    image: ghcr.io/speaches-ai/speaches:latest-cpu@sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+    profiles: ["voice"]
+    restart: unless-stopped
+    mem_limit: ${STT_MEMORY:-2g}
+    # int8: metade da memória; o modelo fica carregado (sem espera a cada conversa).
+    environment: { WHISPER__COMPUTE_TYPE: int8, STT_MODEL_TTL: "-1" }
+    # Volume próprio: o processo não é root e não escreveria no volume de modelos dos outros serviços.
+    volumes: [voicemodels:/home/ubuntu/.cache/huggingface/hub]
+
+  tts:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:e4a6c05b7d751236a71c00d14d9345e27e0dcae599d28de557dd6a80d4c5cd49
+    profiles: ["voice"]
+    restart: unless-stopped
+    mem_limit: ${TTS_MEMORY:-3g}
+
   # Opcional (perfil "pool"): concentra as conexões quando houver várias réplicas da API ou
   # workers. Modo transaction é compatível com withContext (set_config(..., true) vive na transação).
   #   docker compose -f docker-compose.prod.yml --env-file .env.prod --profile pool up -d
@@ -191,13 +212,16 @@ services:
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
-    ports: ["${HTTP_PORT:-80}:80"]
+    # HTTPS na rede local (o microfone só funciona em HTTPS): CADDYFILE=Caddyfile.https e LAN_HOST no .env.prod.
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    environment: { LAN_HOST: "${LAN_HOST:-localhost}" }
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/${CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
       - caddydata:/data
     depends_on: [web, api]
 
 volumes:
+  voicemodels:
   attachments:
   models:
   pgdata:
