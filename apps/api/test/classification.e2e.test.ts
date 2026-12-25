@@ -42,7 +42,7 @@ describe("classificação do chamado: tipo, categoria, serviço e item", () => {
     compras = (await post(A, "categories", { name: "Compras", parentId: sap })).id;
     pedido = (await post(A, "categories", { name: "Pedido", parentId: compras })).id;
     const types: Row[] = await get(A, "ticket-types");
-    expect(types.map((t) => t.name)).toEqual(["Problema", "Requisição"]);
+    expect(types.map((t) => t.name)).toEqual(["Problema", "Requisição", "Dúvida", "Mudança", "Causa raiz"]);
     problema = types[0]!.id; requisicao = types[1]!.id;
   });
 
@@ -87,9 +87,18 @@ describe("classificação do chamado: tipo, categoria, serviço e item", () => {
     };
     expect(await patch({ typeId: requisicao })).toMatchObject({ type: "service_request", typeName: "Requisição" });
     expect(await patch({ type: "incident" })).toMatchObject({ type: "incident", typeId: problema });
-    expect(await patch({ type: "question" })).toMatchObject({ type: "question", typeId: null, typeName: null }); // sem tipo cadastrado para dúvida
+    expect(await patch({ type: "question" })).toMatchObject({ type: "question", typeName: "Dúvida" });
     expect(await patch({ typeId: problema })).toMatchObject({ type: "incident", typeId: problema });
     expect(await patch({ typeId: problema })).toMatchObject({ type: "incident", typeId: problema });
+  });
+
+  it("sem tipo ativo para o comportamento, o chamado fica sem tipo e as telas ainda sabem o do sistema", async () => {
+    const duvida = (await get(A, "ticket-types") as Row[]).find((t) => t.name === "Dúvida")!;
+    await put(A, `ticket-types/${duvida.id}`, { name: "Dúvida", baseType: "question", portal: false, active: false });
+    const { id } = await post(A, "tickets", { subject: "Como emito a nota?", type: "question" });
+    expect(await get(A, `tickets/${id}`)).toMatchObject({ type: "question", typeId: null, typeName: null });
+    expect((await get(A, "tickets")).items.find((t: Row) => t.id === id)).toMatchObject({ type: "question", typeName: null });
+    await put(A, `ticket-types/${duvida.id}`, { name: "Dúvida", baseType: "question", portal: false, active: true });
   });
 
   it("time do nível mais específico vence, e o escolhido por quem abre vence todos", async () => {

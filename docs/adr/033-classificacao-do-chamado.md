@@ -10,7 +10,9 @@ e a abertura não perguntava nada disso. O tipo era uma lista fixa do sistema, e
 ## Decisão
 1. **Tipo é cadastro** (`ticket_types`): nome livre e um `base_type`, que é como o sistema o trata. IA, fluxos e relatórios continuam lendo
    `tickets.type`; `tickets.type_id` guarda o nome da organização. A API mantém os dois coerentes. Toda organização nasce com
-   Problema (tratado como incidente) e Requisição, e os chamados antigos ganham esses nomes na migração.
+   Problema (tratado como incidente) e Requisição, e os chamados antigos ganham esses nomes na migração. Desde a 0043 nasce também com
+   Dúvida, Mudança e Causa raiz, só da equipe, para que o que a IA ou o assistente classificam assim não fique sem tipo. Se a organização
+   desativar um deles, o chamado novo fica sem `type_id` e as telas mostram o nome do sistema.
 2. **Categoria, serviço e item são uma árvore só**, em `service_categories`, com no máximo três níveis. O chamado aponta para o nível mais
    específico; o caminho completo é montado na leitura. Assim triagem, base de conhecimento e fluxos seguem com um único campo.
 3. **As listas são obrigatórias na tela, com a saída "Não sei informar"**, para forçar uma resposta sem forçar um chute. Sem categoria, a triagem

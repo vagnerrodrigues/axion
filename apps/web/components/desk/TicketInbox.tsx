@@ -27,6 +27,7 @@ function query(view: View, q: string, before?: string) {
 
 export function TicketInbox() {
   const t = useTranslations("desk.tickets");
+  const tt = useTranslations("desk.ticket.types");
   const format = useFormatter();
   // ?view= e ?q= abrem a fila já filtrada (links do painel e da busca global).
   const params = useSearchParams();
@@ -87,7 +88,7 @@ export function TicketInbox() {
                     <td className="px-4 py-3 text-ax-muted">{r.number}</td>
                     <td className="max-w-md truncate px-4 py-3"><Link href={`/tickets/${r.id}`} className="font-medium hover:text-ax-accent">{r.subject}</Link>
                       {r.clientName && <div className="truncate text-xs text-ax-muted">{r.clientName}{r.contactName && ` › ${r.contactName}`}</div>}
-                      {(r.typeName || r.categoryName) && <div className="truncate text-xs text-ax-muted">{[r.typeName, r.categoryName].filter(Boolean).join(" · ")}</div>}
+                      <div className="truncate text-xs text-ax-muted">{[r.typeName ?? tt(r.type as "incident"), r.categoryName].filter(Boolean).join(" · ")}</div>
                       {r.suggestion && <Suggestion row={r} onDone={load} />}</td>
                     <td className="px-4 py-3"><PriorityBadge p={r.priority} /></td>
                     <td className="px-4 py-3"><StatusBadge s={r.status} /></td>
