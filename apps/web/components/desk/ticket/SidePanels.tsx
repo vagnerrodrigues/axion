@@ -1,12 +1,13 @@
 "use client";
 
-import { Building2, CalendarClock, ChevronDown, ChevronRight, Clock3, FileText, History, Hourglass, Info, Link2, Mail, Phone, Shapes, SlidersHorizontal, Star, Tag, User, UserCheck, Users } from "lucide-react";
+import { Building2, CalendarClock, ChevronDown, ChevronRight, Clock3, FileText, History, Hourglass, Info, Link2, Mail, Phone, Shapes, SlidersHorizontal, Star, User, UserCheck, Users } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar, Card, PanelHeader, Tooltip } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
 import { api, PRIORITIES, STATUSES, type Category, type Contact, type Contract, type Person, type Priority, type Team, type TicketDetail, type TicketRow, type TicketType, type Usage } from "@/lib/desk/api";
-import { flatOptions, inUse } from "@/lib/desk/classification";
+import { inUse } from "@/lib/desk/classification";
+import { CategoryPicker } from "../CategoryPicker";
 import { SlaDue } from "../ui";
 import { PRIORITY_DOT, Spinner, statusTone } from "./parts";
 
@@ -48,10 +49,6 @@ export function ManagementPanel({ ticket, readOnly, onPatch }: {
     return () => { alive = false; };
   }, []);
   const kinds = types.filter((x) => x.active || x.id === ticket.typeId);
-  // Só as em uso, com o caminho completo. A atual aparece mesmo se tiver sido desativada.
-  const options = flatOptions(inUse(cats));
-  if (ticket.category && !options.some((o) => o.id === ticket.category!.id)) options.unshift(ticket.category);
-
   return (
     <Card className="p-5" aria-label={t("title")}>
       <PanelHeader icon={SlidersHorizontal} title={t("title")} />
@@ -89,15 +86,10 @@ export function ManagementPanel({ ticket, readOnly, onPatch }: {
           </div>
         </Field>
         <Field label={t("category")} busy={busy === "category"}>
-          <div className="relative">
-            <Tag aria-hidden className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-ax-muted" />
-            <select aria-label={t("category")} title={ticket.category?.name} className={selectCls} value={ticket.categoryId ?? ""} disabled={readOnly || !!busy}
-              onChange={(e) => run("category", { categoryId: e.target.value || null })}>
-              <option value="">{t("noCategory")}</option>
-              {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
-            <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
-          </div>
+          <CategoryPicker compact labelHidden label={t("category")} nodes={inUse(cats)} disabled={readOnly || !!busy}
+            value={{ categoryId: ticket.categoryId ?? null, unknown: false }} ticket={{ name: ticket.category?.name, none: t("noCategory") }}
+            onChange={({ categoryId }) => { if (categoryId !== ticket.categoryId) run("category", { categoryId }); }}
+            triggerClass="flex min-w-0 items-center gap-1 rounded-ax-sm border border-transparent pl-1.5 pr-2 text-[13px] hover:border-ax-border hover:bg-ax-bg focus-within:border-ax-accent/60" />
         </Field>
         <div className="!mt-3 space-y-2.5 border-t border-ax-border pt-3">
           <Field label={t("due")}>

@@ -1,9 +1,9 @@
 import { BadRequestException } from "@nestjs/common";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql, type SQLWrapper } from "drizzle-orm";
 import { serviceCategories, tickets, ticketTypes, type Tx } from "@axion/db";
 
-/** Categoria, serviço e item (ADR-033). */
-export const MAX_LEVELS = 3;
+/** Categoria, serviço, item e o que vier abaixo (ADR-033). */
+export const MAX_LEVELS = 5;
 
 type Base = typeof ticketTypes.$inferSelect["baseType"];
 type Node = { id: string; parentId: string | null };
@@ -16,10 +16,15 @@ export function chain<T extends Node>(rows: T[], id: string | null | undefined):
   return out;
 }
 
-/** Nome completo da categoria do chamado, do mais geral ao mais específico: "SAP › Compras › Pedido". */
-export const ticketCategoryPath = sql<string | null>`(SELECT concat_ws(' › ', g.name, p.name, c.name) FROM service_categories c
-  LEFT JOIN service_categories p ON p.tenant_id = c.tenant_id AND p.id = c.parent_id
-  LEFT JOIN service_categories g ON g.tenant_id = p.tenant_id AND g.id = p.parent_id WHERE c.id = ${tickets.categoryId})`;
+/** Nome completo de uma categoria, do mais geral ao mais específico: "SAP › Addons › Invent › BankPlus". */
+export const categoryPathOf = (id: SQLWrapper) => sql<string | null>`(WITH RECURSIVE up AS (
+    SELECT tenant_id, parent_id, name, 1 AS depth FROM service_categories WHERE id = ${id}
+    UNION ALL
+    SELECT p.tenant_id, p.parent_id, p.name, up.depth + 1 FROM service_categories p JOIN up ON p.tenant_id = up.tenant_id AND p.id = up.parent_id
+    WHERE up.depth < ${sql.raw(String(MAX_LEVELS))})
+  SELECT string_agg(name, ' › ' ORDER BY depth DESC) FROM up)`;
+
+export const ticketCategoryPath = categoryPathOf(tickets.categoryId);
 
 /** Categorias em uso: a própria e todas acima dela ativas. Desativar "SAP" tira de uso os serviços do SAP. */
 export async function activeCategories(tx: Tx) {
@@ -57,7 +62,7 @@ export async function defaultTeam(tx: Tx, categoryId: string): Promise<string | 
   return chain(rows, categoryId).find((c) => c.defaultTeamId)?.defaultTeamId ?? undefined;
 }
 
-/** Confere onde a categoria vai ficar: pai existente, sem ciclo e no máximo três níveis contando o que já está abaixo dela. */
+/** Confere onde a categoria vai ficar: pai existente, sem ciclo e no máximo MAX_LEVELS níveis contando o que já está abaixo dela. */
 export async function assertPlacement(tx: Tx, id: string | null, parentId: string | null | undefined) {
   if (!parentId) return;
   // Trava a árvore da organização: duas mudanças juntas poderiam fechar um ciclo.

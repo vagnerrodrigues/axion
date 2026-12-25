@@ -11,7 +11,7 @@ export async function createApp() {
   app.useBodyParser("raw", { type: "application/octet-stream", limit: MAX_ATTACHMENT_BYTES });
   app.enableCors({
     origin: process.env.WEB_ORIGIN ?? "http://localhost:3000", credentials: true,
-    allowedHeaders: ["Content-Type", "Authorization", "x-axion-csrf", "x-file-type"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-axion-csrf", "x-file-type", "x-locale"],
   });
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
