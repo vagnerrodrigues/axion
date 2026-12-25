@@ -2,6 +2,7 @@ import { api, ApiError } from "@/lib/desk/api";
 import { API_INIT, API_URL } from "@/lib/auth/adapter";
 import type { Audience } from "./api";
 import { pickVoice, speakable } from "./voice-text";
+import { VOICE_LEVEL, vadStart, vadStep, type MicMode } from "./vad";
 
 export interface VoiceStatus { listen: boolean; speak: boolean }
 const BASE = { staff: "ai/voice", portal: "portal/voice" } as const satisfies Record<Audience, string>;
@@ -19,7 +20,7 @@ export interface Recording {
   result: Promise<Blob | null>;
 }
 
-const SILENCE_MS = 1400, GIVE_UP_MS = 7000, MAX_MS = 60_000, VOICE_LEVEL = 0.06;
+const SILENCE_MS = 1400, GIVE_UP_MS = 7000, MAX_MS = 60_000, STEP_MS = 50;
 
 function meter(context: AudioContext, source: AudioNode) {
   const analyser = context.createAnalyser();
@@ -63,6 +64,84 @@ export async function record(): Promise<Recording> {
   });
   recorder.start();
   return { level, stop, cancel: () => { cancelled = true; stop(); }, result };
+}
+
+export interface OpenMic {
+  level(): number;
+  setMode(mode: MicMode): void;
+  close(): void;
+}
+
+/**
+ * Microfone aberto: grava frase a frase sem clique. Depois de entregar uma frase fica em pausa até o
+ * `setMode` seguinte. No modo "speaking" continua gravando, para a pessoa poder interromper falando.
+ */
+export async function openMic(on: { phrase(audio: Blob): void; voice(active: boolean): void; interrupt(): void }): Promise<OpenMic> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  const context = new AudioContext();
+  // Sem gesto da pessoa o navegador segura o áudio: retoma no primeiro toque.
+  const wake = () => void context.resume();
+  wake();
+  addEventListener("pointerdown", wake);
+  addEventListener("keydown", wake);
+  const { level } = meter(context, context.createMediaStreamSource(stream));
+  let mode: MicMode = "paused", vad = vadStart(), recorder: MediaRecorder | null = null, active = false, closed = false;
+  const voiced = (v: boolean) => { if (v !== active) { active = v; on.voice(v); } };
+  const drop = () => {
+    if (!recorder) return;
+    recorder.ondataavailable = recorder.onstop = null;
+    if (recorder.state !== "inactive") recorder.stop();
+    recorder = null;
+  };
+  const start = () => {
+    drop();
+    vad = vadStart();
+    const r = new MediaRecorder(stream), chunks: Blob[] = [];
+    r.ondataavailable = (e) => chunks.push(e.data);
+    r.onstop = () => on.phrase(new Blob(chunks, { type: r.mimeType || "audio/webm" }));
+    r.start();
+    recorder = r;
+  };
+  const timer = setInterval(() => {
+    if (closed || mode === "paused" || context.state !== "running") return;
+    const now = level();
+    const { state, action } = vadStep(vad, now, STEP_MS, mode);
+    vad = state;
+    if (mode === "listen") voiced(state.voicedMs > 100 && now > VOICE_LEVEL ? true : state.voicedMs > 0 && active);
+    if (action === "emit") {
+      mode = "paused";
+      voiced(false);
+      const r = recorder;
+      recorder = null;
+      r?.stop();
+    } else if (action === "discard") { voiced(false); start(); }
+    else if (action === "interrupt") {
+      // a gravação já tem o começo da frase: continua nela
+      mode = "listen";
+      vad = { ...vad, quietMs: 0 };
+      on.interrupt();
+    }
+  }, STEP_MS);
+  return {
+    level,
+    setMode: (next) => {
+      if (closed || next === mode) return;
+      // interrompeu agora há pouco: a frase em curso não recomeça
+      const keep = next === "listen" && mode === "listen";
+      mode = next;
+      if (next === "paused") { drop(); voiced(false); } else if (!keep) start();
+    },
+    close: () => {
+      closed = true;
+      clearInterval(timer);
+      removeEventListener("pointerdown", wake);
+      removeEventListener("keydown", wake);
+      drop();
+      voiced(false);
+      stream.getTracks().forEach((t) => t.stop());
+      void context.close();
+    },
+  };
 }
 
 export async function transcribe(audience: Audience, audio: Blob, locale: string): Promise<string> {
