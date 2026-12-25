@@ -117,7 +117,7 @@ const monthRange = (from: string, to: string) => {
   const [y, m] = to.split("-").map(Number) as [number, number];
   return { start: `${from}-01`, end: iso(new Date(Date.UTC(y, m, 0))) };
 };
-const csvCell = (v: unknown) => {
+export const csvCell = (v: unknown) => {
   const s = v == null ? "" : String(v);
   // aspas e proteção contra fórmula ao abrir no Excel
   const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s;

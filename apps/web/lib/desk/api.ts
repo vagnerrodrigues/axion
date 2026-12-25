@@ -6,10 +6,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+type Init = { credentials: RequestCredentials; headers: Record<string, string> };
+async function request<T>(init: Init, method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/v1/${path}`, { ...API_INIT, method, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${API_URL}/v1/${path}`, { ...init, method, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, "network", null);
   }
@@ -19,19 +20,19 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
-export const api = {
-  get: <T,>(p: string) => request<T>("GET", p),
-  post: <T,>(p: string, b: unknown) => request<T>("POST", p, b),
-  patch: <T,>(p: string, b: unknown) => request<T>("PATCH", p, b),
-  put: <T,>(p: string, b: unknown) => request<T>("PUT", p, b),
-  del: (p: string) => request<void>("DELETE", p),
+const client = (init: Init) => ({
+  get: <T,>(p: string) => request<T>(init, "GET", p),
+  post: <T,>(p: string, b: unknown) => request<T>(init, "POST", p, b),
+  patch: <T,>(p: string, b: unknown) => request<T>(init, "PATCH", p, b),
+  put: <T,>(p: string, b: unknown) => request<T>(init, "PUT", p, b),
+  del: (p: string) => request<void>(init, "DELETE", p),
   /** Envia um arquivo como corpo bruto (anexos). */
   upload: async <T,>(p: string, file: File): Promise<T> => {
     let res: Response;
     try {
       res = await fetch(`${API_URL}/v1/${p}`, {
-        ...API_INIT, method: "POST", body: file,
-        headers: { ...API_INIT.headers, "Content-Type": "application/octet-stream", "x-file-type": file.type || "application/octet-stream" },
+        ...init, method: "POST", body: file,
+        headers: { ...init.headers, "Content-Type": "application/octet-stream", "x-file-type": file.type || "application/octet-stream" },
       });
     } catch {
       throw new ApiError(0, "network", null);
@@ -41,7 +42,11 @@ export const api = {
     return data as T;
   },
   url: (p: string) => `${API_URL}/v1/${p}`,
-};
+});
+
+export const api = client(API_INIT);
+/** Páginas abertas a quem não tem conta: a sessão de quem por acaso está logado não vai junto. */
+export const publicApi = client({ credentials: "omit", headers: { "Content-Type": "application/json" } });
 
 export type Priority = "critical" | "high" | "medium" | "low";
 export type Status = "new" | "open" | "pending_customer" | "pending_vendor" | "on_hold" | "resolved" | "closed" | "cancelled";
@@ -54,6 +59,9 @@ export interface TicketRow {
   contactId?: string | null; clientName?: string | null; contactName?: string | null;
   resolutionDueAt: string | null; firstResponseDueAt: string | null; firstRespondedAt: string | null;
   resolutionBreached: boolean; firstResponseBreached: boolean; createdAt: string; version: number;
+  /** Tipo cadastrado pela organização; sem ele vale o nome padrão de `type`. */
+  typeId?: string | null; typeName?: string | null;
+  /** Caminho completo: "SAP › Compras". */
   categoryName?: string | null;
   /** Sugestão da triagem esperando decisão. */
   suggestion?: { approvalId: string; priority: Priority; type: string; category: string | null; confidence: number } | null;
@@ -166,9 +174,21 @@ export interface Member { identityId: string; name: string; email: string; role:
 export interface Invitation { id: string; email: string; role: Role; expiresAt: string; createdAt: string; token?: string }
 export interface Team { id: string; name: string; description: string | null; members: { identityId: string; isLead: boolean }[] }
 export interface Category { id: string; name: string; description: string | null; parentId: string | null; defaultTeamId: string | null; defaultPriority: Priority | null; active: boolean }
+export const BASE_TYPES = ["incident", "service_request", "question", "problem", "change"] as const;
+export interface TicketType { id: string; name: string; description: string | null; baseType: (typeof BASE_TYPES)[number]; portal: boolean; active: boolean }
 export interface TenantInfo { id: string; name: string; defaultLocale: string; timezone: string; currency: string; aiTriageMode: TriageMode }
 export const TRIAGE_MODES = ["auto_category", "suggest", "off"] as const;
 export type TriageMode = (typeof TRIAGE_MODES)[number];
+
+/** Tempo em cada status (minutos). business = só o horário de atendimento da política de SLA. */
+export interface TicketStatusTime {
+  hasCalendar: boolean;
+  statuses: { status: Status; minutes: number; businessMinutes: number; entries: number; current: boolean; estimated: boolean }[];
+}
+export interface StatusSum { tickets: number; minutes: number; businessMinutes: number; avgMinutes: number | null; avgBusinessMinutes: number | null }
+export type RunningStatus = "new" | "open" | "pending_customer" | "pending_vendor" | "on_hold";
+export interface StatusTimeGroup { id: string | null; name: string | null; tickets: number; statuses: Record<RunningStatus, StatusSum> }
+export interface StatusTimeReport { tickets: number; statuses: (StatusSum & { status: RunningStatus })[]; byTeam: StatusTimeGroup[]; byAssignee: StatusTimeGroup[] }
 
 export interface HistoryEvent {
   id: string; action: string; actorType: string; actorName: string | null; createdAt: string;

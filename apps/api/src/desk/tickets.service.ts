@@ -1,24 +1,30 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
   aiApprovals, aiJobs, aiRuns, tenants, businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contractPeriods, contracts, identities, memberCosts, problemTickets, problems,
-  auditEvents, serviceCategories, slaPolicies, slaTargets, teams, ticketApprovals, ticketAttachments, ticketMessages, ticketReads, tickets, timeEntries,
+  auditEvents, serviceCategories, slaPolicies, slaTargets, teams, ticketApprovals, ticketTypes, ticketAttachments, ticketMessages, ticketReads, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
-import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
+import { has, matches, searchNumber } from "../common/search.js";
+import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { resolveModules } from "../platform/modules.js";
-import { AttachmentStore } from "./attachment-store.js";
-import { computeDueDates, type Calendar, type WeekHours } from "./sla.js";
+import { defaultTeam, resolveType, ticketCategoryPath } from "./classification.js";
+import { AttachmentStore, imageType } from "./attachment-store.js";
+import { addBusinessMinutes, businessMinutesBetween, computeDueDates, type Calendar, type WeekHours } from "./sla.js";
 import type { CreateMessage, CreateTicket, CreateTimeEntry, ListTickets, UpdateTicket, UpdateTimeEntry } from "./tickets.schemas.js";
 
 const CLOSED = ["resolved", "closed", "cancelled"] as const;
 const PAUSED = ["pending_customer", "pending_vendor", "on_hold"] as const;
 const isPaused = (s: string) => (PAUSED as readonly string[]).includes(s);
 const isClosed = (s: string) => (CLOSED as readonly string[]).includes(s);
+/** Fechado ou cancelado: a conversa com o cliente está travada (ADR-030). */
+export const isLocked = (s: string) => s === "closed" || s === "cancelled";
+
+type TicketRow = typeof tickets.$inferSelect;
 
 /** Quem fez a mudança, para a auditoria: pessoa, agente de IA ou sistema (fluxo). */
 type Actor = "user" | "agent" | "system";
@@ -32,7 +38,7 @@ export class TicketsService {
   }
 
   private log(tx: Tx, ctx: TenantCtx, action: string, targetId: string, metadata?: Record<string, unknown>, actor: Actor = "user") {
-    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: actor, actorId: actor === "user" ? ctx.identityId : null, action, targetType: "ticket", targetId, metadata, ip: ctx.ip });
+    return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: actor, actorId: actor === "user" ? ctx.identityId : null, action, targetType: "ticket", targetId, metadata: actor === "user" ? withToken(ctx, metadata) : metadata, ip: ctx.ip });
   }
 
   /** Política: a do contrato, senão a padrão do tenant. Devolve meta da prioridade e calendário. */
@@ -54,7 +60,7 @@ export class TicketsService {
     return { policyId, target: target ?? null, calendar: await this.loadCalendar(tx, policy?.calendarId) };
   }
 
-  private async loadCalendar(tx: Tx, calendarId: string | null | undefined): Promise<Calendar | null> {
+  async loadCalendar(tx: Tx, calendarId: string | null | undefined): Promise<Calendar | null> {
     if (!calendarId) return null;
     const [cal] = await tx.select().from(businessCalendars).where(eq(businessCalendars.id, calendarId)).limit(1);
     const hol = await tx.select({ day: calendarHolidays.day }).from(calendarHolidays).where(eq(calendarHolidays.calendarId, calendarId));
@@ -66,6 +72,43 @@ export class TicketsService {
     const [t] = await tx.select({ calendarId: slaPolicies.calendarId }).from(tickets)
       .innerJoin(slaPolicies, eq(slaPolicies.id, tickets.slaPolicyId)).where(eq(tickets.id, ticketId)).limit(1);
     return this.loadCalendar(tx, t?.calendarId);
+  }
+
+  /** Horário de atendimento da política padrão, para prazo de etapa que não é de um chamado. */
+  async defaultCalendar(tx: Tx): Promise<Calendar | null> {
+    const [p] = await tx.select({ calendarId: slaPolicies.calendarId }).from(slaPolicies).where(eq(slaPolicies.isDefault, true)).limit(1);
+    return this.loadCalendar(tx, p?.calendarId);
+  }
+
+  /**
+   * O que muda no chamado junto com o status: relógio de SLA, resolução e fechamento. Toda troca de status passa por aqui.
+   * O relógio para em aguardando, em espera, resolvido, fechado e cancelado; ao voltar, os prazos andam o tempo útil parado.
+   */
+  async statusPatch(tx: Tx, cur: TicketRow, status: TicketRow["status"], now = new Date()): Promise<Partial<TicketRow>> {
+    if (status === cur.status) return {};
+    const patch: Partial<TicketRow> = { status };
+    const stoppedAt = cur.slaPausedAt ?? (isClosed(cur.status) ? cur.resolvedAt ?? cur.closedAt : null);
+    if (stoppedAt && !(isClosed(cur.status) && isClosed(status))) {
+      const calendar = await this.calendarOf(tx, cur.id);
+      const minutes = Math.round(businessMinutesBetween(stoppedAt, now, calendar));
+      const push = (due: Date | null) => (due && due > stoppedAt ? addBusinessMinutes(due, minutes, calendar) : due);
+      patch.slaPausedMinutes = cur.slaPausedMinutes + minutes;
+      if (!cur.resolutionBreached) patch.resolutionDueAt = push(cur.resolutionDueAt);
+      if (!cur.firstRespondedAt && !cur.firstResponseBreached) patch.firstResponseDueAt = push(cur.firstResponseDueAt);
+    }
+    patch.slaPausedAt = isPaused(status) ? now : null;
+    patch.resolvedAt = status === "resolved" || status === "closed" ? (isClosed(cur.status) ? cur.resolvedAt : null) ?? now : status === "cancelled" ? cur.resolvedAt : null;
+    patch.closedAt = status === "closed" || status === "cancelled" ? now : null;
+    return patch;
+  }
+
+  /** Contrato em vigor do cliente, quando só existe um. Com dois ou mais, quem escolhe é a equipe. */
+  async soleContract(tx: Tx, clientOrgId: string | null | undefined): Promise<string | undefined> {
+    if (!clientOrgId) return undefined;
+    const today = sql`(now() AT TIME ZONE (SELECT timezone FROM tenants WHERE id = ${contracts.tenantId}))::date`;
+    const rows = await tx.select({ id: contracts.id }).from(contracts).where(and(eq(contracts.clientOrgId, clientOrgId), eq(contracts.status, "active"),
+      sql`${contracts.startsOn} <= ${today}`, sql`coalesce(${contracts.endsOn}, 'infinity') >= ${today}`)).limit(2);
+    return rows.length === 1 ? rows[0]!.id : undefined;
   }
 
   /** Empresa da pessoa solicitante (Empresas > Pessoas). */
@@ -81,7 +124,9 @@ export class TicketsService {
 
   /** Abre o chamado dentro de uma transação já aberta (ex.: requisição do catálogo com aprovação). */
   async createInTx(tx: Tx, ctx: TenantCtx, input: CreateTicket,
-    extra: { catalogItemId?: string; customFields?: Record<string, unknown>; approvalStatus?: "none" | "pending"; requesterIdentityId?: string } = {}) {
+    extra: { catalogItemId?: string; customFields?: Record<string, unknown>; approvalStatus?: "none" | "pending"; requesterIdentityId?: string } = {},
+    /** Aberto por um fluxo: sem pessoa autora; `metadata` diz qual na auditoria. */
+    system?: { metadata: Record<string, unknown> }) {
     let clientOrgId = input.clientOrgId;
     if (input.contactId) {
       const org = await this.contactOrg(tx, input.contactId);
@@ -92,15 +137,17 @@ export class TicketsService {
       const [c] = await tx.select({ clientOrgId: contracts.clientOrgId }).from(contracts).where(eq(contracts.id, input.contractId)).limit(1);
       clientOrgId = c?.clientOrgId;
     }
+    const kind = await resolveType(tx, input);
+    const teamId = input.teamId ?? (input.categoryId ? await defaultTeam(tx, input.categoryId) : undefined);
     const sla = await this.resolveSla(tx, input.contractId, input.priority);
     const now = new Date();
     const due = computeDueDates(now, sla.target, sla.calendar);
     const [row] = await tx.insert(tickets).values({
-      ...input, ...extra, clientOrgId, tenantId: ctx.tenantId, status: input.assigneeId ? "open" : "new",
+      ...input, ...extra, ...kind, teamId, clientOrgId, tenantId: ctx.tenantId, status: input.assigneeId ? "open" : "new",
       slaPolicyId: sla.policyId, firstResponseDueAt: due.firstResponseDueAt, resolutionDueAt: due.resolutionDueAt,
-      createdByType: "user", createdById: ctx.identityId, createdAt: now,
+      createdByType: system ? "system" : "user", createdById: system ? null : ctx.identityId, createdAt: now,
     }).returning();
-    await this.log(tx, ctx, "ticket.created", row!.id, { number: row!.number, priority: row!.priority, channel: row!.channel });
+    await this.log(tx, ctx, "ticket.created", row!.id, { number: row!.number, priority: row!.priority, channel: row!.channel, ...system?.metadata }, system ? "system" : "user");
     if (!row!.categoryId) await this.enqueueTriage(tx, ctx, row!.id);
     return row!;
   }
@@ -124,10 +171,13 @@ export class TicketsService {
       if (f.clientId) where.push(eq(tickets.clientOrgId, f.clientId));
       if (f.contactId) where.push(eq(tickets.contactId, f.contactId));
       if (f.contractId) where.push(eq(tickets.contractId, f.contractId));
-      if (f.q) {
-        const n = /^#?(\d+)$/.exec(f.q);
-        where.push(n ? eq(tickets.number, Number(n[1])) : sql`${tickets.search} @@ plainto_tsquery('simple', ${f.q})`);
-      }
+      const found = f.q && matches(f.q, (w) => or(
+        inArray(tickets.clientOrgId, tx.select({ id: clientOrgs.id }).from(clientOrgs).where(has(clientOrgs.name, w))),
+        inArray(tickets.contactId, tx.select({ id: clientContacts.id }).from(clientContacts).where(has(clientContacts.name, w)))));
+      if (found) where.push(found);
+      // Buscou um número: o chamado com esse número vem primeiro, e só na primeira página.
+      const exact = f.q ? searchNumber(f.q) : null;
+      if (exact !== null && f.before) where.push(ne(tickets.number, exact));
       // Sugestão da triagem esperando decisão: no máximo uma por chamado (análise nova expira a anterior).
       if (f.ai === "pending") where.push(isNotNull(aiApprovals.id));
       if (f.before) where.push(lt(tickets.createdAt, new Date(f.before)));
@@ -139,16 +189,16 @@ export class TicketsService {
         firstResponseDueAt: tickets.firstResponseDueAt, firstRespondedAt: tickets.firstRespondedAt,
         resolutionBreached: tickets.resolutionBreached, firstResponseBreached: tickets.firstResponseBreached,
         tags: tickets.tags, createdAt: tickets.createdAt, updatedAt: tickets.updatedAt, version: tickets.version,
-        categoryId: tickets.categoryId, categoryName: serviceCategories.name,
+        typeId: tickets.typeId, typeName: ticketTypes.name, categoryId: tickets.categoryId, categoryName: ticketCategoryPath,
         suggestionId: aiApprovals.id, suggestionPayload: aiApprovals.payload, suggestionOutput: aiRuns.output,
       }).from(tickets)
-        .leftJoin(serviceCategories, eq(serviceCategories.id, tickets.categoryId))
+        .leftJoin(ticketTypes, eq(ticketTypes.id, tickets.typeId))
         .leftJoin(aiApprovals, and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, tickets.id),
           eq(aiApprovals.action, "ticket.apply_triage"), eq(aiApprovals.status, "pending")))
         .leftJoin(aiRuns, eq(aiRuns.id, aiApprovals.runId))
         .leftJoin(clientOrgs, eq(clientOrgs.id, tickets.clientOrgId))
         .leftJoin(clientContacts, eq(clientContacts.id, tickets.contactId))
-        .where(and(...where)).orderBy(desc(tickets.createdAt)).limit(f.limit);
+        .where(and(...where)).orderBy(...(exact === null ? [] : [desc(eq(tickets.number, exact))]), desc(tickets.createdAt)).limit(f.limit);
       const last = rows.at(-1);
       const items = rows.map(({ suggestionId, suggestionPayload, suggestionOutput, ...r }) => {
         const p = suggestionPayload as { priority: string; type: string; categoryId: string | null } | null;
@@ -190,7 +240,9 @@ export class TicketsService {
         .leftJoin(identities, eq(identities.id, timeEntries.identityId))
         .where(eq(timeEntries.ticketId, id)).orderBy(asc(timeEntries.createdAt));
       const [client] = t.clientOrgId ? await tx.select({ id: clientOrgs.id, name: clientOrgs.name, taxId: clientOrgs.taxId }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)) : [];
-      const [category] = t.categoryId ? await tx.select({ id: serviceCategories.id, name: serviceCategories.name }).from(serviceCategories).where(eq(serviceCategories.id, t.categoryId)) : [];
+      const [category] = t.categoryId ? await tx.select({ id: serviceCategories.id, name: ticketCategoryPath }).from(tickets)
+        .innerJoin(serviceCategories, eq(serviceCategories.id, tickets.categoryId)).where(eq(tickets.id, id)) : [];
+      const [kind] = t.typeId ? await tx.select({ name: ticketTypes.name }).from(ticketTypes).where(eq(ticketTypes.id, t.typeId)) : [];
       const [team] = t.teamId ? await tx.select({ id: teams.id, name: teams.name }).from(teams).where(eq(teams.id, t.teamId)) : [];
       const [contact] = t.contactId ? await tx.select({ id: clientContacts.id, name: clientContacts.name, email: clientContacts.email, phone: clientContacts.phone,
         jobTitle: clientContacts.jobTitle, isVip: clientContacts.isVip, clientOrgId: clientContacts.clientOrgId, identityId: clientContacts.identityId }).from(clientContacts).where(eq(clientContacts.id, t.contactId)) : [];
@@ -212,7 +264,7 @@ export class TicketsService {
       const linkedProblems = await tx.select({ id: problems.id, number: problems.number, title: problems.title, status: problems.status })
         .from(problemTickets).innerJoin(problems, eq(problems.id, problemTickets.problemId)).where(eq(problemTickets.ticketId, id));
       return {
-        ...ticket, client: client ?? null, contact: contact ?? null, contract: contract ?? null, category: category ?? null, team: team ?? null,
+        ...ticket, client: client ?? null, contact: contact ?? null, contract: contract ?? null, category: category ?? null, typeName: kind?.name ?? null, team: team ?? null,
         requesterReadAt: read?.at ? new Date(read.at).toISOString() : null, catalogItem: catalogItem ?? null, approvals, problems: linkedProblems,
         // Mensagem escrita pelo cliente no portal aparece como "contact" para a equipe.
         messages: messages.map((m) => ({
@@ -224,8 +276,37 @@ export class TicketsService {
     });
   }
 
+  /**
+   * Para interagir, o chamado precisa ter responsável (ADR-032); não precisa ser quem está interagindo.
+   * Vale para gente da equipe: fluxo, IA e aprovação não passam por aqui.
+   */
+  async requireOwner(tx: Tx, id: string) {
+    const [t] = await tx.select({ assigneeId: tickets.assigneeId }).from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
+    if (!t) throw notFound("ticket");
+    if (!t.assigneeId) throw new ConflictException({ code: "assignee_required" });
+  }
+
+  /** "Você se torna o responsável?": sim. Se duas pessoas aceitam juntas, fica com a primeira e a outra é avisada. */
+  assume(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const [t] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
+      if (!t) throw notFound("ticket");
+      if (t.assigneeId && t.assigneeId !== ctx.identityId) {
+        const [who] = await tx.select({ name: identities.name }).from(identities).where(eq(identities.id, t.assigneeId)).limit(1);
+        throw new ConflictException({ code: "already_assigned", assigneeId: t.assigneeId, assigneeName: who?.name ?? null });
+      }
+      if (!t.assigneeId) await this.updateInTx(tx, ctx, id, { version: t.version, assigneeId: ctx.identityId }, { assumed: true });
+      return { id, assigneeId: ctx.identityId };
+    });
+  }
+
   update(ctx: TenantCtx, id: string, input: UpdateTicket) {
-    return this.tx(ctx, (tx) => this.updateInTx(tx, ctx, id, input));
+    return this.tx(ctx, async (tx) => {
+      // Encaminhar (pessoa ou fila) é o que dá dono ao chamado: não exige um antes.
+      const { version: _v, assigneeId, teamId: _t, ...rest } = input;
+      if (!assigneeId && Object.keys(rest).length) await this.requireOwner(tx, id);
+      return this.updateInTx(tx, ctx, id, input);
+    });
   }
 
   /** Mesma regra de update, dentro de uma transação já aberta (ex.: aprovar sugestão da IA). */
@@ -234,43 +315,42 @@ export class TicketsService {
       const [cur] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
       if (!cur) throw notFound("ticket");
       if (cur.version !== input.version) throw new ConflictException({ code: "version_conflict", currentVersion: cur.version });
-      const { version: _v, ...changes } = input;
+      const { version: _v, ...asked } = input;
+      const changes: Omit<UpdateTicket, "version" | "typeId"> & { typeId?: string | null } = asked;
+      if (asked.typeId ? asked.typeId !== cur.typeId : asked.type && asked.type !== cur.type) {
+        const kind = await resolveType(tx, { typeId: asked.typeId, type: asked.type ?? cur.type });
+        changes.typeId = kind.typeId;
+        if (kind.type !== cur.type) changes.type = kind.type; else delete changes.type;
+      }
       const patch: Record<string, unknown> = { ...changes };
       const now = new Date();
 
-      if (changes.status && changes.status !== cur.status) {
-        // Pausa e retomada do relógio de SLA.
-        if (isPaused(changes.status) && !cur.slaPausedAt) patch.slaPausedAt = now;
-        if (!isPaused(changes.status) && cur.slaPausedAt) {
-          const pausedMin = Math.round((now.getTime() - cur.slaPausedAt.getTime()) / 60_000);
-          patch.slaPausedAt = null;
-          patch.slaPausedMinutes = cur.slaPausedMinutes + pausedMin;
-          if (cur.resolutionDueAt && !cur.resolutionBreached) patch.resolutionDueAt = new Date(cur.resolutionDueAt.getTime() + pausedMin * 60_000);
-        }
-        if (changes.status === "resolved") patch.resolvedAt = now;
-        if (changes.status === "closed") { patch.closedAt = now; patch.resolvedAt = cur.resolvedAt ?? now; }
-        if (!isClosed(changes.status) && isClosed(cur.status)) { patch.resolvedAt = null; patch.closedAt = null; }
-      }
       // requisição aguardando aprovação não pode ser concluída
       if (cur.approvalStatus === "pending" && changes.status && ["resolved", "closed"].includes(changes.status))
         throw new ConflictException({ code: "approval_pending" });
-      if (changes.assigneeId && cur.status === "new" && !changes.status) patch.status = "open";
+      // Assumir um chamado novo já o coloca em atendimento.
+      const status = changes.status ?? (changes.assigneeId && cur.status === "new" ? "open" : cur.status);
+      Object.assign(patch, await this.statusPatch(tx, cur, status, now));
       if (changes.contactId) patch.clientOrgId = await this.contactOrg(tx, changes.contactId);
       // Mudou prioridade ou contrato com o chamado aberto: recalcula prazos a partir da abertura.
       if ((changes.priority && changes.priority !== cur.priority) || (changes.contractId !== undefined && changes.contractId !== cur.contractId)) {
         const sla = await this.resolveSla(tx, changes.contractId === undefined ? cur.contractId : changes.contractId, changes.priority ?? cur.priority);
-        const due = computeDueDates(cur.createdAt, sla.target, sla.calendar);
+        const paused = (patch.slaPausedMinutes as number | undefined) ?? cur.slaPausedMinutes;
+        const due = computeDueDates(cur.createdAt, sla.target && {
+          firstResponseMinutes: sla.target.firstResponseMinutes + paused, resolutionMinutes: sla.target.resolutionMinutes + paused,
+        }, sla.calendar);
         patch.slaPolicyId = sla.policyId;
         if (!cur.firstRespondedAt) patch.firstResponseDueAt = due.firstResponseDueAt;
-        patch.resolutionDueAt = due.resolutionDueAt
-          ? new Date(due.resolutionDueAt.getTime() + cur.slaPausedMinutes * 60_000)
-          : null;
+        patch.resolutionDueAt = due.resolutionDueAt;
       }
       const [row] = await tx.update(tickets).set(patch).where(and(eq(tickets.id, id), eq(tickets.version, input.version))).returning();
       if (!row) throw new ConflictException({ code: "version_conflict" });
       await this.log(tx, ctx, "ticket.updated", id, {
         ...meta,
-        changes: Object.fromEntries(Object.keys(changes).map((k) => [k, { from: (cur as Record<string, unknown>)[k], to: (changes as Record<string, unknown>)[k] }])),
+        changes: {
+          ...Object.fromEntries(Object.keys(changes).map((k) => [k, { from: (cur as Record<string, unknown>)[k], to: (changes as Record<string, unknown>)[k] }])),
+          ...(status !== cur.status ? { status: { from: cur.status, to: status } } : {}),
+        },
       }, actor);
       const { search: _s, ...ticket } = row as typeof row & { search?: unknown };
       return ticket;
@@ -278,31 +358,26 @@ export class TicketsService {
   }
 
   addMessage(ctx: TenantCtx, ticketId: string, input: CreateMessage) {
-    return this.tx(ctx, (tx) => this.addMessageInTx(tx, ctx, ticketId, input));
+    return this.tx(ctx, async (tx) => { await this.requireOwner(tx, ticketId); return this.addMessageInTx(tx, ctx, ticketId, input); });
   }
 
   async addMessageInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateMessage, meta?: Record<string, unknown>) {
     {
-      const [t] = await tx.select({ id: tickets.id, firstRespondedAt: tickets.firstRespondedAt, status: tickets.status, version: tickets.version })
-        .from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+      const [t] = await tx.select().from(tickets).where(eq(tickets.id, ticketId)).limit(1).for("update");
       if (!t) throw notFound("ticket");
+      // Conversa encerrada para os dois lados: quem quer falar com o cliente reabre. Nota interna e horas continuam.
+      if (input.visibility === "public" && isLocked(t.status)) throw new ConflictException({ code: "ticket_closed" });
       const [msg] = await tx.insert(ticketMessages).values({
         tenantId: ctx.tenantId, ticketId, visibility: input.visibility, authorType: "user", authorId: ctx.identityId, body: input.body,
       }).returning();
       // Primeira resposta pública da equipe cumpre o SLA de primeira resposta.
-      if (input.visibility === "public" && !t.firstRespondedAt) {
-        await tx.update(tickets).set({ firstRespondedAt: msg!.createdAt, ...(t.status === "new" ? { status: "open" as const } : {}) }).where(eq(tickets.id, ticketId));
+      const opens = input.visibility === "public" && t.status === "new";
+      if (input.visibility === "public" && (!t.firstRespondedAt || opens)) {
+        await tx.update(tickets).set({ firstRespondedAt: t.firstRespondedAt ?? msg!.createdAt, ...(opens ? await this.statusPatch(tx, t, "open") : {}) }).where(eq(tickets.id, ticketId));
       }
-      const ids = [...new Set(input.attachmentIds ?? [])];
-      if (ids.length) {
-        // Só anexos deste chamado, enviados pela própria pessoa e ainda sem mensagem.
-        const linked = await tx.update(ticketAttachments).set({ messageId: msg!.id })
-          .where(and(inArray(ticketAttachments.id, ids), eq(ticketAttachments.ticketId, ticketId), isNull(ticketAttachments.messageId),
-            eq(ticketAttachments.uploadedById, ctx.identityId)))
-          .returning({ id: ticketAttachments.id });
-        if (linked.length !== ids.length) throw new BadRequestException({ code: "invalid_reference", field: "attachmentIds" });
-      }
-      await this.log(tx, ctx, "ticket.message_added", ticketId, { ...meta, messageId: msg!.id, visibility: input.visibility, attachments: ids.length || undefined });
+      const attached = await this.linkAttachments(tx, ctx, ticketId, msg!.id, input.attachmentIds);
+      await this.log(tx, ctx, "ticket.message_added", ticketId, { ...meta, messageId: msg!.id, visibility: input.visibility, attachments: attached || undefined,
+        changes: opens ? { status: { from: "new", to: "open" } } : undefined });
       // Mesmo envio: o texto vira a descrição do apontamento (tudo ou nada).
       const timeEntry = input.timeEntry
         ? await this.addTimeInTx(tx, ctx, ticketId, { ...input.timeEntry, description: input.body.slice(0, 2000) }, msg!.id)
@@ -312,7 +387,7 @@ export class TicketsService {
   }
 
   addTime(ctx: TenantCtx, ticketId: string, input: CreateTimeEntry) {
-    return this.tx(ctx, (tx) => this.addTimeInTx(tx, ctx, ticketId, input));
+    return this.tx(ctx, async (tx) => { await this.requireOwner(tx, ticketId); return this.addTimeInTx(tx, ctx, ticketId, input); });
   }
 
   private async addTimeInTx(tx: Tx, ctx: TenantCtx, ticketId: string, input: CreateTimeEntry, messageId?: string) {
@@ -353,6 +428,7 @@ export class TicketsService {
 
   updateTime(ctx: TenantCtx, ticketId: string, entryId: string, input: UpdateTimeEntry) {
     return this.tx(ctx, async (tx) => {
+      await this.requireOwner(tx, ticketId);
       const cur = await this.ownEntry(tx, ctx, ticketId, entryId);
       const [row] = await tx.update(timeEntries).set(input).where(eq(timeEntries.id, entryId)).returning();
       await this.log(tx, ctx, "time_entry.updated", ticketId, {
@@ -365,6 +441,7 @@ export class TicketsService {
 
   deleteTime(ctx: TenantCtx, ticketId: string, entryId: string) {
     return this.tx(ctx, async (tx) => {
+      await this.requireOwner(tx, ticketId);
       const cur = await this.ownEntry(tx, ctx, ticketId, entryId);
       await tx.delete(timeEntries).where(eq(timeEntries.id, entryId));
       await this.log(tx, ctx, "time_entry.deleted", ticketId, {
@@ -387,27 +464,45 @@ export class TicketsService {
     });
   }
 
+  /** Só anexos deste chamado, enviados pela própria pessoa e ainda sem mensagem. Devolve quantos foram ligados. */
+  async linkAttachments(tx: Tx, ctx: TenantCtx, ticketId: string, messageId: string, attachmentIds: string[] = []) {
+    const ids = [...new Set(attachmentIds)];
+    if (!ids.length) return 0;
+    const linked = await tx.update(ticketAttachments).set({ messageId })
+      .where(and(inArray(ticketAttachments.id, ids), eq(ticketAttachments.ticketId, ticketId), isNull(ticketAttachments.messageId),
+        eq(ticketAttachments.uploadedById, ctx.identityId)))
+      .returning({ id: ticketAttachments.id });
+    if (linked.length !== ids.length) throw new BadRequestException({ code: "invalid_reference", field: "attachmentIds" });
+    return ids.length;
+  }
+
   /** Anexo enviado antes da mensagem; vira parte dela ao enviar (attachmentIds). */
-  async upload(ctx: TenantCtx, ticketId: string, fileName: string, contentType: string, data: Buffer) {
+  upload(ctx: TenantCtx, ticketId: string, fileName: string, contentType: string, data: Buffer) {
+    return this.tx(ctx, async (tx) => {
+      await this.requireOwner(tx, ticketId);
+      return this.uploadInTx(tx, ctx, ticketId, fileName, contentType, data);
+    });
+  }
+
+  /** Quem chama já conferiu que a pessoa alcança o chamado. */
+  async uploadInTx(tx: Tx, ctx: TenantCtx, ticketId: string, fileName: string, declaredType: string, data: Buffer, meta?: Record<string, unknown>) {
     if (!data.length) throw new BadRequestException({ code: "empty_file" });
     const id = randomUUID();
     const key = `${ctx.tenantId}/${ticketId}/${id}`;
-    return this.tx(ctx, async (tx) => {
-      const [t] = await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
-      if (!t) throw notFound("ticket");
-      const sha256 = await this.files.put(key, data);
-      try {
-        const [row] = await tx.insert(ticketAttachments).values({
-          id, tenantId: ctx.tenantId, ticketId, fileName, contentType: contentType || "application/octet-stream", sizeBytes: data.length,
-          storageKey: key, sha256, uploadedByType: "user", uploadedById: ctx.identityId,
-        }).returning({ id: ticketAttachments.id, fileName: ticketAttachments.fileName, contentType: ticketAttachments.contentType, sizeBytes: ticketAttachments.sizeBytes });
-        await this.log(tx, ctx, "ticket.attachment_uploaded", ticketId, { attachmentId: id, fileName, sizeBytes: data.length });
-        return row!;
-      } catch (e) {
-        await this.files.remove(key);
-        throw e;
-      }
-    });
+    // "image/*" só quando os bytes confirmam: é o que a tela usa para decidir pela miniatura.
+    const contentType = imageType(data) ?? (declaredType.startsWith("image/") ? "application/octet-stream" : declaredType);
+    const sha256 = await this.files.put(key, data);
+    try {
+      const [row] = await tx.insert(ticketAttachments).values({
+        id, tenantId: ctx.tenantId, ticketId, fileName, contentType, sizeBytes: data.length,
+        storageKey: key, sha256, uploadedByType: "user", uploadedById: ctx.identityId,
+      }).returning({ id: ticketAttachments.id, fileName: ticketAttachments.fileName, contentType: ticketAttachments.contentType, sizeBytes: ticketAttachments.sizeBytes });
+      await this.log(tx, ctx, "ticket.attachment_uploaded", ticketId, { ...meta, attachmentId: id, fileName, sizeBytes: data.length });
+      return row!;
+    } catch (e) {
+      await this.files.remove(key);
+      throw e;
+    }
   }
 
   download(ctx: TenantCtx, ticketId: string, attachmentId: string) {
@@ -415,7 +510,11 @@ export class TicketsService {
       const [a] = await tx.select().from(ticketAttachments)
         .where(and(eq(ticketAttachments.id, attachmentId), eq(ticketAttachments.ticketId, ticketId))).limit(1);
       if (!a) throw notFound("attachment");
-      return { fileName: a.fileName, contentType: a.contentType, data: await this.files.get(a.storageKey) };
+      return this.readFile(a);
     });
+  }
+
+  async readFile(a: { fileName: string; storageKey: string }) {
+    return { fileName: a.fileName, data: await this.files.get(a.storageKey) };
   }
 }

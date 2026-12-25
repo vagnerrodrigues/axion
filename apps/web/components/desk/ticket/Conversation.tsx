@@ -1,14 +1,15 @@
 "use client";
 
-import { ArrowDown, Check, CheckCheck, Clock3, Download, FileText, Lock, MessagesSquare, Trash2 } from "lucide-react";
+import { ArrowDown, Check, CheckCheck, Clock3, Lock, MessagesSquare, Trash2 } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar, EmptyState } from "@/components/ui/primitives";
-import { api, type Attachment, type Message, type TicketDetail, type TimeEntry } from "@/lib/desk/api";
+import { api, type Message, type TicketDetail, type TimeEntry } from "@/lib/desk/api";
 import { formatDuration, parseDuration } from "@/lib/desk/duration";
 import { parseIntake } from "@/lib/desk/intake";
 import { IntakeSummary } from "../IntakeSummary";
-import { clock, fieldCls, formatBytes, primaryBtn, RichText, Segmented, Spinner, usePopover } from "./parts";
+import { AttachmentList } from "./Attachments";
+import { clock, fieldCls, primaryBtn, RichText, Segmented, Spinner, usePopover } from "./parts";
 
 type Item =
   | { kind: "opening"; at: string }
@@ -188,30 +189,9 @@ function MessageBubble({ m, entry, ticketId, meId, time, read, readAtLabel, canE
 
   return (
     <Bubble side={contact ? "left" : "right"} name={name} avatarName={m.authorName ?? name} time={time} internal={internal} footer={footer}>
-      <RichText text={m.body} onAccent={onAccent} className="text-sm" />
-      {!!m.attachments?.length && (
-        <ul className="mt-2 flex flex-col gap-1.5">
-          {m.attachments.map((a) => <AttachmentRow key={a.id} a={a} href={api.url(`tickets/${ticketId}/attachments/${a.id}`)} onAccent={onAccent} />)}
-        </ul>
-      )}
+      {m.body && <RichText text={m.body} onAccent={onAccent} className="text-sm" />}
+      <AttachmentList items={m.attachments ?? []} path={`tickets/${ticketId}`} onAccent={onAccent} className={m.body ? "mt-2" : ""} />
     </Bubble>
-  );
-}
-
-export function AttachmentRow({ a, href, onAccent }: { a: Attachment; href: string; onAccent?: boolean }) {
-  const t = useTranslations("desk.workspace.chat");
-  return (
-    <li>
-      <a href={href} download={a.fileName}
-        className={`group flex min-w-[220px] max-w-sm items-center gap-2.5 rounded-xl px-3 py-2 text-xs transition-colors ${onAccent ? "bg-black/15 hover:bg-black/25" : "border border-ax-border bg-ax-bg hover:border-ax-border-strong"}`}>
-        <span className={`grid size-8 flex-none place-items-center rounded-lg ${onAccent ? "bg-black/15" : "bg-ax-surface-3 text-ax-muted"}`}><FileText aria-hidden className="size-4" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{a.fileName}</span>
-          <span className={onAccent ? "opacity-75" : "text-ax-subtle"}>{formatBytes(a.sizeBytes)}</span>
-        </span>
-        <span className={`inline-flex flex-none items-center gap-1 font-medium ${onAccent ? "" : "text-ax-accent"}`}><Download aria-hidden className="size-3.5" />{t("download")}</span>
-      </a>
-    </li>
   );
 }
 

@@ -40,13 +40,16 @@ erDiagram
 | Equipe | `teams`, `team_members` | Filas e técnicos; só membro do tenant entra |
 | SLA | `business_calendars`, `calendar_holidays`, `sla_policies`, `sla_targets` | Metas em minutos úteis por prioridade; calendário com feriados |
 | Contratos | `contracts` | Banco de horas, mensalidade fixa, horas avulsas, plano de suporte: base da rentabilidade |
-| Catálogo | `service_categories` | Árvore de categorias com equipe e prioridade padrão |
+| Catálogo | `service_categories`, `ticket_types` | Árvore Categoria › Serviço › Item com equipe e prioridade padrão; tipos de chamado da organização (ADR-033) |
 | Chamados | `ticket_counters`, `tickets`, `ticket_messages`, `ticket_attachments` | Número sequencial por tenant, SLA, CSAT, triagem da IA, tags, campos customizados |
 | Horas | `time_entries` | Apontamento com custo/hora e valor/hora: consumo do contrato e margem por cliente |
 | Conhecimento | `kb_articles`, `kb_chunks`, `kb_index` | Base de conhecimento com busca textual e vetorial (1024 dim.) para o RAG. `kb_index` é a fila de indexação, preenchida por gatilho (ADR-013) |
 | Assistente | `ai_conversations`, `ai_messages` | Conversa privada: a RLS exige tenant **e** identidade (ADR-011) |
 | Fila de IA | `ai_jobs` | Um trabalho por chamado, criado na transação da abertura. Reserva só por `ai_jobs_claim` (ADR-012) |
 | Flow | `flows`, `flow_versions`, `flow_events`, `flow_instances`, `flow_jobs`, `flow_steps` | Automação (ADR-014). `flow_events` é a caixa de saída preenchida por gatilho em `tickets` e `ticket_messages`; `flow_jobs` é a fila e o ponto de espera; versão e histórico são imutáveis |
+| Flow, subprocessos | `flow_instances.parent_job_id` | Etapa que abriu o caso (ADR-027). FK composta para `flow_jobs`; apagar a etapa solta o vínculo e mantém o caso |
+| Flow, pedidos de fora | `flow_access` | Por onde o cliente inicia o processo (ADR-026) e o que ele acompanha: `show_steps`, `show_map`, `show_people` e `show_answers`, todos desligados ao nascer (ADR-028). `flow_link_resolve` e `flow_track_resolve` são `SECURITY DEFINER`: só dizem de qual organização e processo é o endereço; o resto passa por RLS. Do acompanhamento guarda-se só o hash |
+| Formulários | `forms`, `form_versions`, `form_records`, `form_record_events` | Biblioteca e cadastros (ADR-025). Versão e histórico são imutáveis; valor único por índice entre os registros ativos; `flows.form_id` liga o processo de aprovação que o formulário mantém |
 | Avisos e integração | `notifications`, `webhook_endpoints` | Sino de cada pessoa; destinos de webhook com segredo cifrado |
 | Auditoria | `audit_events` (+ partições) | Append-only, pessoas, agentes de IA, contatos e sistema |
 

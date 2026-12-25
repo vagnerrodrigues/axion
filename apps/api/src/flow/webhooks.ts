@@ -12,12 +12,15 @@ import { InjectDb } from "../db/db.module.js";
 import { ItsmBase } from "../itsm/itsm.base.js";
 import { checkUrl, OutboundError, safePost } from "./safe-fetch.js";
 
-const createSchema = z.object({ name: z.string().trim().min(1).max(120), url: z.string().trim().max(2000), enabled: z.boolean().default(true) });
-const updateSchema = z.object({ name: z.string().trim().min(1).max(120).optional(), url: z.string().trim().max(2000).optional(), enabled: z.boolean().optional(), rotateSecret: z.boolean().optional() });
+/** Eventos que um destino pode assinar. A mesma lista está no CHECK da tabela. */
+const EVENTS = ["ticket.created", "ticket.status_changed", "ticket.updated", "ticket.message_added", "sla.breached"] as const;
+const events = z.array(z.enum(EVENTS)).max(EVENTS.length).transform((e) => [...new Set(e)]);
+const createSchema = z.object({ name: z.string().trim().min(1).max(120), url: z.string().trim().max(2000), enabled: z.boolean().default(true), events: events.default([]) });
+const updateSchema = z.object({ name: z.string().trim().min(1).max(120).optional(), url: z.string().trim().max(2000).optional(), enabled: z.boolean().optional(), rotateSecret: z.boolean().optional(), events: events.optional() });
 type Create = z.infer<typeof createSchema>;
 type Update = z.infer<typeof updateSchema>;
 
-const PUBLIC = { id: webhookEndpoints.id, name: webhookEndpoints.name, url: webhookEndpoints.url, enabled: webhookEndpoints.enabled, createdAt: webhookEndpoints.createdAt, updatedAt: webhookEndpoints.updatedAt };
+const PUBLIC = { id: webhookEndpoints.id, name: webhookEndpoints.name, url: webhookEndpoints.url, enabled: webhookEndpoints.enabled, events: webhookEndpoints.events, createdAt: webhookEndpoints.createdAt, updatedAt: webhookEndpoints.updatedAt };
 const valid = (url: string) => { try { return checkUrl(url).toString(); } catch (e) { throw new BadRequestException({ code: "invalid_url", reason: (e as OutboundError).code }); } };
 /** Só host nos registros: a URL pode levar token no caminho. */
 const host = (url: string) => new URL(url).host;
@@ -40,8 +43,8 @@ export class WebhookService extends ItsmBase {
     const url = valid(input.url);
     const { secret, sealed } = this.newSecret();
     return this.tx(ctx, async (tx) => {
-      const [row] = await tx.insert(webhookEndpoints).values({ tenantId: ctx.tenantId, name: input.name, url, enabled: input.enabled, secretSealed: sealed, createdBy: ctx.identityId }).returning(PUBLIC);
-      await this.log(tx, ctx, "webhook_endpoint.created", "webhook_endpoint", row!.id, { name: input.name, host: host(url) });
+      const [row] = await tx.insert(webhookEndpoints).values({ tenantId: ctx.tenantId, name: input.name, url, enabled: input.enabled, events: input.events, secretSealed: sealed, createdBy: ctx.identityId }).returning(PUBLIC);
+      await this.log(tx, ctx, "webhook_endpoint.created", "webhook_endpoint", row!.id, { name: input.name, host: host(url), events: input.events });
       return { ...row!, secret };
     });
   }
@@ -50,10 +53,10 @@ export class WebhookService extends ItsmBase {
     const url = input.url === undefined ? undefined : valid(input.url);
     const rotated = input.rotateSecret ? this.newSecret() : null;
     return this.tx(ctx, async (tx) => {
-      const [row] = await tx.update(webhookEndpoints).set({ name: input.name, url, enabled: input.enabled, secretSealed: rotated?.sealed, updatedAt: new Date() })
+      const [row] = await tx.update(webhookEndpoints).set({ name: input.name, url, enabled: input.enabled, events: input.events, secretSealed: rotated?.sealed, updatedAt: new Date() })
         .where(eq(webhookEndpoints.id, id)).returning(PUBLIC);
       if (!row) throw notFound("webhook_endpoint");
-      await this.log(tx, ctx, "webhook_endpoint.updated", "webhook_endpoint", id, { name: input.name, host: url && host(url), enabled: input.enabled, rotatedSecret: !!rotated || undefined });
+      await this.log(tx, ctx, "webhook_endpoint.updated", "webhook_endpoint", id, { name: input.name, host: url && host(url), enabled: input.enabled, events: input.events, rotatedSecret: !!rotated || undefined });
       return { ...row, ...(rotated ? { secret: rotated.secret } : {}) };
     });
   }

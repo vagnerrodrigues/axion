@@ -229,6 +229,19 @@ export const serviceCategories = pgTable("service_categories", {
   createdAt: ts("created_at"),
 });
 
+/** Tipo do chamado como a organização chama. baseType é como o sistema o trata (ADR-033). */
+export const ticketTypes = pgTable("ticket_types", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  baseType: ticketType("base_type").notNull(),
+  portal: boolean("portal").notNull().default(true),
+  status: recordStatus("status").notNull().default("active"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: ts("created_at"),
+});
+
 export const ticketCounters = pgTable("ticket_counters", {
   tenantId: uuid("tenant_id").primaryKey(),
   lastNumber: bigint("last_number", { mode: "number" }).notNull().default(0),
@@ -250,6 +263,7 @@ export const tickets = pgTable("tickets", {
   /** Atribuído pelo banco (contador por tenant). Não informe na inserção. */
   number: bigint("number", { mode: "number" }).notNull().default(0),
   type: ticketType("type").notNull().default("incident"),
+  typeId: uuid("type_id"),
   status: ticketStatus("status").notNull().default("new"),
   priority: ticketPriority("priority").notNull().default("medium"),
   channel: ticketChannel("channel").notNull().default("portal"),
@@ -349,6 +363,20 @@ export const ticketReads = pgTable("ticket_reads", {
   identityId: uuid("identity_id").notNull(),
   lastReadAt: ts("last_read_at"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.ticketId, t.identityId] })]);
+
+/** Trechos de tempo por status. Só o gatilho do banco escreve (0040). */
+export const ticketStatusSpans = pgTable("ticket_status_spans", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  ticketId: uuid("ticket_id").notNull(),
+  status: ticketStatus("status").notNull(),
+  teamId: uuid("team_id"),
+  assigneeId: uuid("assignee_id"),
+  enteredAt: ts("entered_at"),
+  leftAt: tsNull("left_at"),
+  isEntry: boolean("is_entry").notNull(),
+  estimated: boolean("estimated").notNull(),
+});
 
 export const kbArticles = pgTable("kb_articles", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -762,23 +790,87 @@ export const webhookEndpoints = pgTable("webhook_endpoints", {
   url: text("url").notNull(),
   secretSealed: text("secret_sealed").notNull(),
   enabled: boolean("enabled").notNull().default(true),
+  /** Eventos do Desk que este destino recebe sem precisar de fluxo. */
+  events: text("events").array().$type<string[]>().notNull().default(sql`'{}'`),
   createdBy: uuid("created_by"),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });
 
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  endpointId: uuid("endpoint_id").notNull(),
+  event: text("event").notNull(),
+  ticketId: uuid("ticket_id"),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+  status: text("status").$type<"queued" | "delivered" | "failed">().notNull().default("queued"),
+  attempts: smallint("attempts").notNull().default(0),
+  runAfter: tsNull("run_after").default(sql`now()`),
+  responseStatus: integer("response_status"),
+  error: text("error"),
+  createdAt: ts("created_at"),
+  finishedAt: tsNull("finished_at"),
+});
+
+/** Token de API: age em nome de quem criou, limitado aos escopos. */
+export const apiTokens = pgTable("api_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  name: text("name").notNull(),
+  hint: text("hint").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  scopes: text("scopes").array().$type<string[]>().notNull(),
+  expiresAt: tsNull("expires_at"),
+  lastUsedAt: tsNull("last_used_at"),
+  revokedAt: tsNull("revoked_at"),
+  createdAt: ts("created_at"),
+});
+
+/** Endereço secreto que recebe o webhook de entrada de um fluxo. */
+export const flowHooks = pgTable("flow_hooks", {
+  flowId: uuid("flow_id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  hint: text("hint").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+  lastUsedAt: tsNull("last_used_at"),
+});
+
+/** Quem é de fora pode iniciar: pelo portal do cliente e/ou por um link público. */
+export const flowAccess = pgTable("flow_access", {
+  flowId: uuid("flow_id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  portal: boolean("portal").notNull().default(false),
+  link: boolean("link").notNull().default(false),
+  linkKey: text("link_key").notNull(),
+  showSteps: boolean("show_steps").notNull().default(false),
+  showMap: boolean("show_map").notNull().default(false),
+  showPeople: boolean("show_people").notNull().default(false),
+  showAnswers: boolean("show_answers").notNull().default(false),
+  message: text("message"),
+  updatedBy: uuid("updated_by"),
+  updatedAt: ts("updated_at"),
+});
+
+export type FlowOrigin = "team" | "portal" | "link";
 export type FlowStatus = "draft" | "active" | "paused" | "archived";
 export const flows = pgTable("flows", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
   name: text("name").notNull(),
   description: text("description"),
+  kind: text("kind").$type<"process" | "automation">().notNull().default("automation"),
   status: text("status").$type<FlowStatus>().notNull().default("draft"),
   draftXml: text("draft_xml").notNull(),
   triggerType: text("trigger_type"),
   triggerConfig: jsonb("trigger_config").$type<Record<string, unknown>>().notNull().default({}),
   activeVersionId: uuid("active_version_id"),
   templateKey: text("template_key"),
+  /** Processo de aprovação gerado por um formulário: quem o edita é o formulário. */
+  formId: uuid("form_id"),
   rev: integer("rev").notNull().default(1),
   createdBy: uuid("created_by"),
   updatedBy: uuid("updated_by"),
@@ -825,6 +917,19 @@ export const flowInstances = pgTable("flow_instances", {
   eventId: uuid("event_id"),
   triggerType: text("trigger_type").notNull(),
   startedBy: uuid("started_by"),
+  /** Caso de processo: número por organização (o banco atribui) e título. */
+  number: bigint("number", { mode: "number" }),
+  title: text("title"),
+  /** Registro que este caso propõe mudar. */
+  recordId: uuid("record_id"),
+  /** Etapa de outro caso que abriu este (subprocesso). */
+  parentJobId: uuid("parent_job_id"),
+  /** De onde veio o pedido; os dados de quem pediu só existem quando não é da equipe. */
+  origin: text("origin").$type<FlowOrigin>().notNull().default("team"),
+  requesterName: text("requester_name"),
+  requesterEmail: text("requester_email"),
+  requesterCompany: text("requester_company"),
+  trackHash: text("track_hash"),
   status: text("status").$type<FlowInstanceStatus>().notNull().default("running"),
   /** InstanceState do motor (@axion/flow). */
   state: jsonb("state").$type<unknown>().notNull(),
@@ -834,7 +939,7 @@ export const flowInstances = pgTable("flow_instances", {
   finishedAt: tsNull("finished_at"),
 });
 
-export type FlowJobKind = "action" | "timer" | "task" | "message" | "approval";
+export type FlowJobKind = "action" | "timer" | "task" | "message" | "approval" | "call";
 export const flowJobs = pgTable("flow_jobs", {
   id: uuid("id").primaryKey().default(sql`uuid_v7()`),
   tenantId: uuid("tenant_id").notNull(),
@@ -851,8 +956,11 @@ export const flowJobs = pgTable("flow_jobs", {
   messageName: text("message_name"),
   assigneeRole: memberRole("assignee_role"),
   assigneeId: uuid("assignee_id"),
+  assigneeTeamId: uuid("assignee_team_id"),
+  /** Espera quem pediu, que não é da equipe. */
+  external: boolean("external").notNull().default(false),
   instructions: text("instructions"),
-  outcomes: jsonb("outcomes").$type<{ key: string; label: string }[]>(),
+  outcomes: jsonb("outcomes").$type<{ key: string; label: string; optionalForm?: boolean; commentRequired?: boolean }[]>(),
   dueAt: tsNull("due_at"),
   overdueAt: tsNull("overdue_at"),
   approvalId: uuid("approval_id"),
@@ -863,6 +971,78 @@ export const flowJobs = pgTable("flow_jobs", {
   finishedAt: tsNull("finished_at"),
 });
 
+/** Arquivo de formulário; `instanceId` nulo = enviado e ainda não usado. */
+export const flowFiles = pgTable("flow_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  instanceId: uuid("instance_id"),
+  recordId: uuid("record_id"),
+  /** Enviado sem conta: só vale neste processo. */
+  flowId: uuid("flow_id"),
+  fileName: text("file_name").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+  storageKey: text("storage_key").notNull(),
+  sha256: char("sha256", { length: 64 }).notNull(),
+  uploadedBy: uuid("uploaded_by"),
+  createdAt: ts("created_at"),
+});
+
+/** Biblioteca de formulários; `draft` e `spec` são o FormSpec de @axion/flow. */
+export const forms = pgTable("forms", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  status: text("status").$type<"draft" | "active" | "archived">().notNull().default("draft"),
+  draft: jsonb("draft").$type<unknown>().notNull(),
+  rev: integer("rev").notNull().default(1),
+  activeVersionId: uuid("active_version_id"),
+  lastNumber: bigint("last_number", { mode: "number" }).notNull().default(0),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+export const formVersions = pgTable("form_versions", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  formId: uuid("form_id").notNull(),
+  version: integer("version").notNull(),
+  spec: jsonb("spec").$type<unknown>().notNull(),
+  publishedBy: uuid("published_by"),
+  publishedAt: ts("published_at"),
+});
+/** Registro de um cadastro: o que valeu depois de aprovado, se o formulário pede aprovação. */
+export const formRecords = pgTable("form_records", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  formId: uuid("form_id").notNull(),
+  versionId: uuid("version_id").notNull(),
+  number: bigint("number", { mode: "number" }).notNull(),
+  title: text("title").notNull(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  search: text("search").notNull().default(""),
+  uniqueValue: text("unique_value"),
+  status: text("status").$type<"active" | "archived">().notNull().default("active"),
+  rev: integer("rev").notNull().default(1),
+  instanceId: uuid("instance_id"),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+export const formRecordEvents = pgTable("form_record_events", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  recordId: uuid("record_id").notNull(),
+  event: text("event").$type<"created" | "updated" | "archived" | "restored">().notNull(),
+  changes: jsonb("changes").$type<Record<string, [unknown, unknown]>>().notNull().default({}),
+  instanceId: uuid("instance_id"),
+  actorId: uuid("actor_id"),
+  createdAt: tsNull("created_at").notNull().default(sql`clock_timestamp()`),
+});
+
 export const flowSteps = pgTable("flow_steps", {
   id: uuid("id").primaryKey().default(sql`uuid_v7()`),
   seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
@@ -871,7 +1051,7 @@ export const flowSteps = pgTable("flow_steps", {
   nodeId: text("node_id"),
   nodeName: text("node_name"),
   nodeType: text("node_type"),
-  event: text("event").$type<"entered" | "completed" | "failed" | "retried" | "overdue" | "cancelled">().notNull(),
+  event: text("event").$type<"entered" | "completed" | "failed" | "retried" | "overdue" | "cancelled" | "reassigned">().notNull(),
   detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
   actorId: uuid("actor_id"),
   createdAt: tsNull("created_at").notNull().default(sql`clock_timestamp()`),

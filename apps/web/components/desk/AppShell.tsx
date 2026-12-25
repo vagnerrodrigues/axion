@@ -12,6 +12,7 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { ROUTES, type AiStatus } from "@/lib/assistant/api";
 import { AuthError, authAdapter, type Me } from "@/lib/auth/adapter";
 import { api } from "@/lib/desk/api";
+import { CommandSearch, openSearch } from "@/components/dashboard/CommandSearch";
 import { PortalShell } from "@/components/portal/Portal";
 import { AnnouncementBar } from "./AnnouncementBar";
 
@@ -130,13 +131,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">
         <aside className="sticky top-0 z-30 hidden h-dvh w-[var(--ax-sidebar-w)] shrink-0 border-r border-ax-border bg-ax-sidebar md:block">
-          <Sidebar me={me} notices={master ? undefined : notices} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant} />
+          <Sidebar me={me} notices={master ? undefined : notices} onSearch={master ? undefined : openSearch} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant} />
         </aside>
         {drawer && (
           <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label={t("menu")}>
             <button type="button" aria-label={t("close")} className="ax-enter absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawer(false)} />
             <aside className="ax-enter absolute inset-y-0 left-0 w-[min(85vw,var(--ax-sidebar-w))] border-r border-ax-border bg-ax-sidebar shadow-ax-pop">
-              <Sidebar me={me} onSignOut={signOut} onNavigate={() => setDrawer(false)}
+              <Sidebar me={me} onSearch={master ? undefined : () => { setDrawer(false); openSearch(); }} onSignOut={signOut} onNavigate={() => setDrawer(false)}
                 onAssistant={hasAssistant ? () => { setDrawer(false); setAssistant(true); } : undefined} assistantOpen={assistant} />
             </aside>
           </div>
@@ -171,6 +172,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </div>
         {hasAssistant && <AssistantPanel open={assistant} onClose={() => setAssistant(false)} />}
+        {!master && <CommandSearch />}
       </div>
     </MeContext.Provider>
   );

@@ -249,7 +249,8 @@
         "governance": "Gobernanza",
         "system": "Sistema",
         "itsm": "ITSM",
-        "ops": "Ops"
+        "ops": "Ops",
+        "flow": "AXION Flow"
       },
       "close": "Cerrar menú",
       "catalog": "Catálogo",
@@ -260,7 +261,13 @@
       "observability": "Observabilidad",
       "aiCenter": "Central de IA",
       "knowledge": "Conocimiento",
-      "flows": "Flujos"
+      "flows": "Automatizaciones",
+      "flowTasks": "Mis tareas",
+      "flowRuns": "Seguimiento",
+      "flowWebhooks": "Webhooks",
+      "processes": "Procesos",
+      "forms": "Formularios",
+      "statusTime": "Tiempo por estado"
     },
     "priority": {
       "critical": "Crítica",
@@ -272,7 +279,7 @@
       "new": "Nuevo",
       "open": "En atención",
       "pending_customer": "Esperando al cliente",
-      "pending_vendor": "Esperando al proveedor",
+      "pending_vendor": "Esperando a terceros",
       "on_hold": "En espera",
       "resolved": "Resuelto",
       "closed": "Cerrado",
@@ -285,7 +292,7 @@
     "tickets": {
       "title": "Tickets",
       "new": "Nuevo ticket",
-      "search": "Buscar por # o texto",
+      "search": "Buscar por número, asunto, empresa o persona",
       "loading": "Cargando tickets…",
       "loadError": "No fue posible cargar los tickets.",
       "retry": "Reintentar",
@@ -330,7 +337,8 @@
         "apply": "Aplicar",
         "applyTo": "Aplicar la sugerencia al ticket #{n}",
         "error": "No se pudo aplicar."
-      }
+      },
+      "searchAll": "Buscar en todos los tickets"
     },
     "ticket": {
       "title": "Ticket",
@@ -657,7 +665,8 @@
         "pages": "Pantallas",
         "tickets": "Tickets",
         "clients": "Empresas"
-      }
+      },
+      "menu": "Buscar ticket"
     },
     "workspace": {
       "back": "Volver",
@@ -677,7 +686,9 @@
         "assignee": "Responsable actualizado.",
         "contact": "Persona del ticket actualizada.",
         "team": "Equipo actualizado.",
-        "category": "Categoría actualizada."
+        "category": "Categoría actualizada.",
+        "contract": "Contrato del ticket actualizado.",
+        "type": "Tipo actualizado."
       },
       "actions": {
         "more": "Más acciones",
@@ -700,6 +711,8 @@
         "articleAiOff": "La IA no está activada para esta organización.",
         "articleQuota": "Se alcanzó el límite diario de la IA.",
         "articleError": "No se pudo crear el artículo. Inténtelo de nuevo.",
+        "close": "Cerrar ticket",
+        "vendor": "Esperar a terceros",
         "articleAiDown": "La IA no está disponible en este momento. Inténtelo de nuevo en unos instantes."
       },
       "history": {
@@ -758,7 +771,8 @@
         "team": "Equipo",
         "noTeam": "Sin equipo",
         "category": "Categoría",
-        "noCategory": "Sin categoría"
+        "noCategory": "Sin categoría",
+        "type": "Tipo"
       },
       "relation": {
         "title": "Información del cliente",
@@ -772,7 +786,9 @@
           "warning": "Contrato por encima del 80% de las horas.",
           "exceeded": "Horas del contrato excedidas."
         },
-        "taxId": "RUC/CUIT {id}"
+        "taxId": "RUC/CUIT {id}",
+        "contractLabel": "Contrato",
+        "noContract": "Sin contrato: las horas no consumen saldo"
       },
       "approvalPending": "Solicitud pendiente de aprobación: aún no se puede resolver.",
       "composer": {
@@ -832,7 +848,9 @@
         "timeOptions": "Opciones de horas",
         "billingHint": "Haz clic para alternar entre facturable y no facturable",
         "send": "Enviar",
-        "sendOptions": "Enviar y cambiar el estado"
+        "sendOptions": "Enviar y cambiar el estado",
+        "closedPublic": "Ticket cerrado: la conversación con el cliente está bloqueada. Reábralo para responder. Las notas internas y las horas siguen disponibles.",
+        "ticketClosed": "El ticket fue cerrado: no se envió nada. Reábralo para responder al cliente."
       },
       "conversation": "Conversación del ticket",
       "openPanel": "Mostrar panel de contexto",
@@ -896,7 +914,8 @@
         "editHint": "El mensaje no cambia; el cambio queda en el historial.",
         "noPermission": "Solo quien lo registró o un gestor puede cambiarlo.",
         "activity": "<b>{name}</b> registró horas sin mensaje",
-        "customer": "Cliente"
+        "customer": "Cliente",
+        "openImage": "Abrir {name}"
       },
       "details": {
         "title": "Detalles del ticket",
@@ -967,7 +986,8 @@
           "contactId": "Persona",
           "subject": "Título",
           "type": "Tipo",
-          "tags": "Etiquetas"
+          "tags": "Etiquetas",
+          "typeId": "Tipo"
         },
         "actions": {
           "ticket_created": "abrió el ticket",
@@ -988,9 +1008,42 @@
           "flow_retried": "reanudó un flujo",
           "flow_task_completed": "completó una tarea del flujo",
           "flow_task_overdue": "registró un atraso en una tarea del flujo",
-          "ai_flow_proposal": "propuso una acción para un flujo"
+          "ai_flow_proposal": "propuso una acción para un flujo",
+          "ticket_reopened": "reabrió el ticket",
+          "ticket_approval_approved": "aprobó la solicitud",
+          "ticket_approval_rejected": "rechazó la solicitud"
         }
+      },
+      "ticketClosed": "El ticket ya fue cerrado. Reábralo para responder al cliente.",
+      "statusTime": {
+        "title": "Tiempo en cada estado",
+        "elapsed": "{time} corridas",
+        "current": "ahora",
+        "entries": "{n, plural, one {# vez} other {# veces}}",
+        "estimated": "hora aproximada",
+        "legend": "Destacado: el tiempo en horario de atención.",
+        "legendPlain": "Tiempo corrido: no hay horario de atención registrado.",
+        "error": "No se pudieron cargar los tiempos."
+      },
+      "owner": {
+        "question": "¿Usted será el responsable de este ticket?",
+        "body": "Aún no tiene responsable. Para responder, registrar horas o cambiar el ticket, alguien del equipo debe asumirlo.",
+        "yes": "Sí, asumir",
+        "no": "No",
+        "readOnly": "Solo lectura: este ticket no tiene responsable.",
+        "take": "Asumir para interactuar",
+        "done": "Ahora usted es el responsable de este ticket.",
+        "taken": "{name} asumió este ticket antes. Usted puede interactuar normalmente.",
+        "error": "No se pudo asumir el ticket. Intente de nuevo."
       }
+    },
+    "classification": {
+      "type": "Tipo",
+      "category": "Categoría",
+      "service": "Servicio",
+      "item": "Ítem",
+      "choose": "Elija…",
+      "unknown": "No lo sé"
     }
   },
   "settings": {
@@ -1000,8 +1053,9 @@
       "organization": "Organización",
       "members": "Personas",
       "teams": "Equipos",
-      "categories": "Categorías",
-      "privacy": "Soporte y datos"
+      "classification": "Clasificación",
+      "privacy": "Soporte y datos",
+      "api": "API"
     },
     "profile": {
       "title": "Mi perfil",
@@ -1096,22 +1150,66 @@
       "duplicate": "Ya existe un equipo con ese nombre.",
       "error": "No se pudo guardar."
     },
-    "categories": {
-      "title": "Categorías",
-      "lead": "Clasificación de tickets, con equipo y prioridad predeterminados.",
-      "new": "Nueva categoría",
+    "classification": {
       "name": "Nombre",
-      "parent": "Categoría padre",
-      "team": "Equipo predeterminado",
-      "priority": "Prioridad predeterminada",
-      "none": "Ninguno",
-      "active": "Activa",
+      "active": "Activo",
+      "inactive": "Inactivo",
+      "activeNode": "Activo. Al desactivar también se retira lo que está debajo; los tickets existentes no cambian.",
       "save": "Guardar",
       "cancel": "Cancelar",
-      "edit": "Editar",
-      "empty": "No hay categorías.",
-      "duplicate": "Ya existe una categoría con ese nombre.",
-      "error": "No se pudo guardar."
+      "edit": "Editar {name}",
+      "editShort": "Editar",
+      "addTo": "Agregar {what} en {name}",
+      "onePerLine": "Un nombre por línea. Puede registrar varios a la vez.",
+      "none": "Ninguno",
+      "inherit": "Igual al nivel superior",
+      "team": "Equipo predeterminado",
+      "teamHint": "El ticket entra directo en la cola de este equipo.",
+      "priority": "Prioridad predeterminada",
+      "priorityHint": "Sugerida cuando el equipo abre el ticket. En el portal vale la urgencia del cliente.",
+      "duplicate": "Ya existe un registro con ese nombre.",
+      "duplicates": "Ya existen aquí: {names}.",
+      "notSaved": "No se pudo guardar: {names}.",
+      "error": "No se pudo guardar.",
+      "types": {
+        "title": "Tipos de ticket",
+        "lead": "La primera pregunta para quien abre un ticket.",
+        "new": "Nuevo tipo",
+        "base": "Cómo lo trata el sistema",
+        "baseHint": "Es lo que leen la IA, las automatizaciones y los informes. Algo que dejó de funcionar es un Incidente.",
+        "description": "Explicación para quien abre",
+        "descriptionHint": "Ej.: algo que funcionaba y se detuvo",
+        "portal": "El cliente puede elegirlo en el portal",
+        "treatedAs": "Tratado como {type}",
+        "teamOnly": "Solo el equipo",
+        "empty": "Ningún tipo registrado."
+      },
+      "tree": {
+        "title": "Categorías y servicios",
+        "lead": "Categoría › Servicio › Ítem. Aparecen en secuencia al abrir el ticket, en el portal y en el equipo. El ítem es opcional.",
+        "empty": "Ninguna categoría creada. Empiece por SAP o Portal, por ejemplo."
+      },
+      "levels": {
+        "category": {
+          "new": "Nueva categoría",
+          "names": "Nombres de las categorías",
+          "example": "SAP\nPortal"
+        },
+        "service": {
+          "new": "Nuevo servicio",
+          "name": "Servicio",
+          "names": "Nombres de los servicios",
+          "example": "Compras\nVentas\nAdd-on",
+          "count": "{n, plural, one {# servicio} other {# servicios}}"
+        },
+        "item": {
+          "new": "Nuevo ítem",
+          "name": "Ítem",
+          "names": "Nombres de los ítems",
+          "example": "Creación de usuario\nRestablecer contraseña",
+          "count": "{n, plural, one {# ítem} other {# ítems}}"
+        }
+      }
     },
     "roles": {
       "admin": "Administrador",
@@ -1182,6 +1280,35 @@
         "exporting": "Generando…",
         "deletion": "Para eliminar la organización y todos sus datos, contacta al soporte de AXION. La eliminación ocurre tras 7 días de gracia y no se puede deshacer."
       }
+    },
+    "api": {
+      "title": "Tokens de API",
+      "lead": "Para que otro sistema abra y consulte tickets por la API. El token actúa como usted, solo en lo marcado.",
+      "docs": "Documentación (OpenAPI)",
+      "name": "Nombre",
+      "namePlaceholder": "Ej.: Monitoreo Zabbix",
+      "validity": "Validez",
+      "days": "{n} días",
+      "never": "Sin vencimiento",
+      "scopes": "Qué puede hacer",
+      "scopeNames": {
+        "tickets_read": "Leer tickets",
+        "tickets_write": "Abrir y modificar tickets",
+        "clients_read": "Leer empresas y personas",
+        "flows_read": "Leer flujos y ejecuciones",
+        "flows_run": "Ejecutar flujos y completar tareas"
+      },
+      "create": "Crear token",
+      "copyNow": "Token de {name}. Cópielo ahora: no vuelve a aparecer.",
+      "error": "No funcionó. Inténtelo de nuevo.",
+      "empty": "Ningún token creado.",
+      "by": "Creado por {name} el {when}",
+      "lastUsed": "usado {when}",
+      "neverUsed": "nunca usado",
+      "expires": "válido hasta {when}",
+      "expired": "venció el {when}",
+      "revoke": "Revocar",
+      "revokeConfirm": "¿Revocar \"{name}\"? El sistema que usa este token pierde el acceso de inmediato."
     }
   },
   "platform": {
@@ -1702,7 +1829,10 @@
       "required": "Obligatorio",
       "removeField": "Quitar campo",
       "addField": "Añadir campo",
-      "save": "Guardar"
+      "save": "Guardar",
+      "category": "Categoría del ticket",
+      "noCategory": "Sin categoría",
+      "categoryHint": "Cada pedido de este servicio ya nace con esta clasificación."
     },
     "problems": {
       "title": "Problemas",
@@ -1983,13 +2113,29 @@
     "yes": "Sí",
     "no": "No",
     "home": {
-      "title": "Mis tickets",
-      "company": "Empresa: {name}",
+      "hello": "Hola, {name}. ¿Cómo podemos ayudar?",
+      "lead": "Busque un ticket, siga lo que está en curso o abra uno nuevo.",
+      "leadCompany": "Sus tickets y solicitudes en {name}.",
+      "filter": "Filtrar por estado",
+      "bucket": {
+        "waiting": "Esperando su respuesta",
+        "active": "En curso",
+        "done": "Finalizados"
+      },
+      "waitingHint": "El equipo necesita su respuesta para continuar.",
+      "seeAll": "Ver los {n}",
       "empty": "Aún no hay tickets",
-      "emptyBody": "Abra un ticket o pida un servicio del catálogo.",
-      "open": "En curso",
-      "done": "Cerrados",
-      "updated": "actualizado {date}"
+      "emptyBody": "Cuando abra un ticket o pida un servicio, aparecerá aquí.",
+      "seeServices": "Ver servicios",
+      "loadError": "No fue posible cargar sus tickets. Intentando de nuevo.",
+      "unread": "Nueva respuesta",
+      "you": "Usted",
+      "team": "Equipo",
+      "assistant": "Asistente",
+      "file": "archivo enviado",
+      "noReply": "Aún sin respuesta del equipo",
+      "ticketNumber": "Ticket #{n}",
+      "caseNumber": "Solicitud #{n}"
     },
     "new": {
       "title": "Abrir un ticket",
@@ -2002,7 +2148,13 @@
       "send": "Abrir ticket",
       "manual": "Abrir manualmente",
       "chat": "Abrir conversando",
-      "chatLead": "Cuente qué ocurre. El asistente hace algunas preguntas, intenta resolverlo con usted y, si hace falta, prepara el ticket."
+      "chatLead": "Cuente qué ocurre. El asistente hace algunas preguntas, intenta resolverlo con usted y, si hace falta, prepara el ticket.",
+      "files": "Adjuntos",
+      "attach": "Adjuntar archivo",
+      "attachHint": "O pegue una captura con Ctrl + V. Hasta {n} archivos de 15 MB.",
+      "sending": "Enviando…",
+      "partial": "Se abrió el ticket #{number}, pero estos archivos no se subieron: {names}.",
+      "partialLink": "Abrir el ticket y adjuntarlos de nuevo"
     },
     "ticket": {
       "back": "Mis tickets",
@@ -2017,14 +2169,39 @@
       "replyPlaceholder": "Escriba su mensaje…",
       "reopenHint": "Responder reabre el ticket.",
       "send": "Enviar",
-      "closed": "Este ticket está cerrado. Abra uno nuevo si lo necesita.",
+      "closed": "Este ticket fue cerrado y ya no recibe mensajes. Si lo necesita, abra uno nuevo.",
       "yourRequest": "Su solicitud",
       "conversation": "Conversación con el equipo",
       "noReplies": "El equipo aún no respondió. Las respuestas aparecen aquí.",
       "assistant": "Asistente AXION",
       "today": "Hoy",
       "yesterday": "Ayer",
-      "shortcut": "Ctrl + Enter para enviar"
+      "shortcut": "Ctrl + Enter para enviar",
+      "attach": "Adjuntar archivo",
+      "dropHint": "Suelte para adjuntar",
+      "removeFile": "Quitar {name}",
+      "tooLarge": "mayor de 15 MB",
+      "tooMany": "Hasta {n} adjuntos por mensaje.",
+      "uploadError": "falló",
+      "dailyLimit": "límite de archivos de hoy alcanzado",
+      "failedKept": "Mensaje enviado, pero los archivos marcados no. Intente adjuntarlos de nuevo.",
+      "pasteHint": "Pegue una captura con Ctrl + V",
+      "cancelled": "Este ticket fue cancelado y ya no recibe mensajes. Si lo necesita, abra uno nuevo.",
+      "closedReopen": "Este ticket fue cerrado y ya no recibe mensajes. Si el problema continúa, puede reabrirlo hasta el {date}.",
+      "reopen": "Reabrir ticket",
+      "reopenReason": "¿Qué falta resolver?",
+      "reopenExpired": "El plazo para reabrir terminó. Abra un ticket nuevo.",
+      "newTicket": "Abrir un ticket nuevo",
+      "latest": "Último mensaje",
+      "newMessage": "Mensaje nuevo",
+      "next": {
+        "new": "Recibimos su ticket. Falta que alguien del equipo lo asuma.",
+        "open": "El equipo está atendiendo su ticket.",
+        "pending_customer": "El equipo espera su respuesta para continuar.",
+        "pending_vendor": "El equipo depende de un proveedor para continuar.",
+        "on_hold": "La atención está en espera. El equipo avisará aquí cuando se reanude.",
+        "resolved": "El equipo lo marcó como resuelto. Si el problema continúa, responda aquí y la atención se reanuda."
+      }
     },
     "catalog": {
       "title": "Servicios",
@@ -2039,6 +2216,28 @@
     },
     "intake": {
       "viaAssistant": "Organizado por el asistente AXION a partir de sus respuestas"
+    },
+    "search": {
+      "label": "Buscar en sus tickets",
+      "placeholder": "Buscar por número o asunto",
+      "clear": "Limpiar búsqueda",
+      "results": "Resultados",
+      "count": "{n, plural, =0 {Ningún resultado} one {# resultado} other {# resultados}} para “{q}”",
+      "none": "No encontramos nada en sus tickets",
+      "noneBody": "Revise el número o pruebe otra palabra. Si es un asunto nuevo, abra un ticket.",
+      "openAbout": "Abrir un ticket sobre “{q}”",
+      "services": "Servicios que puede pedir",
+      "error": "La búsqueda falló. Intente de nuevo."
+    },
+    "status": {
+      "new": "Recibido",
+      "open": "En atención",
+      "pending_customer": "Esperando su respuesta",
+      "pending_vendor": "Esperando a un proveedor",
+      "on_hold": "En espera",
+      "resolved": "Resuelto",
+      "closed": "Cerrado",
+      "cancelled": "Cancelado"
     }
   },
   "assistant": {
@@ -2150,7 +2349,8 @@
       },
       "openedThanks": "¡Gracias! El equipo ya lo recibió y responderá en el propio ticket.",
       "follow": "Seguir el ticket",
-      "another": "Abrir otro ticket"
+      "another": "Abrir otro ticket",
+      "assigneeRequired": "El ticket no tiene responsable. Asúmalo o asígnelo antes de cambiarlo."
     },
     "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
     "emptyTitlePortal": "¿Cómo puedo ayudar?",
@@ -2468,16 +2668,9 @@
   },
   "flow": {
     "title": "Flujos",
-    "lead": "Automatice la atención: lo que ocurre solo cuando un ticket se abre, cambia, recibe respuesta o se acerca al plazo.",
     "moduleOff": "El módulo de flujos está desactivado para esta organización. Pida al operador de la plataforma que lo active.",
     "notFound": "No encontrado. Es posible que se haya eliminado.",
     "loadError": "No se pudo cargar. Verifique la conexión y actualice la página.",
-    "tabs": {
-      "flows": "Flujos",
-      "runs": "Ejecuciones",
-      "tasks": "Tareas",
-      "webhooks": "Webhooks"
-    },
     "status": {
       "draft": "Borrador",
       "active": "Activo",
@@ -2498,13 +2691,15 @@
       "ticket_updated": "Cambió un campo del ticket",
       "ticket_message_added": "Mensaje en el ticket",
       "sla_warning": "SLA por vencer",
-      "sla_breached": "SLA vencido"
+      "sla_breached": "SLA vencido",
+      "webhook_received": "Otro sistema llamó (webhook)",
+      "form_submitted": "Formulario de inicio"
     },
     "list": {
-      "new": "Nuevo flujo",
-      "empty": "Aún no hay flujos",
-      "emptyManager": "Cree el primero a partir de una plantilla. Solo empieza a funcionar cuando lo publique.",
-      "emptyStaff": "Cuando la gestión publique un flujo, aparecerá aquí.",
+      "new": "Nueva automatización",
+      "empty": "Ninguna automatización todavía",
+      "emptyManager": "Cree la primera a partir de una plantilla. Solo empieza a funcionar cuando la publique.",
+      "emptyStaff": "Cuando la gestión publique una automatización, aparecerá aquí.",
       "neverPublished": "Aún no publicado",
       "version": "versión {n}",
       "running": "En curso",
@@ -2514,11 +2709,12 @@
       "noRuns": "Nunca se ejecutó",
       "pick": "Elija un punto de partida",
       "pickLead": "El flujo se crea como borrador. Nada se ejecuta hasta que lo publique.",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "pickLeadProcess": "Se crea como borrador. Nadie puede iniciarlo hasta que lo publique."
     },
     "detail": {
       "title": "Flujo",
-      "back": "Todos los flujos",
+      "back": "Todas las automatizaciones",
       "draftHint": "Borrador: aún no se ejecuta. Publíquelo para activarlo.",
       "pausedHint": "Pausado: no inicia nuevas ejecuciones. Las que ya estaban en curso continúan.",
       "runsWhen": "Se ejecuta cuando: {trigger}. Versión {n} activa.",
@@ -2541,23 +2737,35 @@
       "version": "Versión {n}",
       "current": "activa",
       "restore": "Copiar al borrador",
-      "restored": "Versión {n} copiada al borrador. Publíquela para que se aplique."
+      "restored": "Versión {n} copiada al borrador. Publíquela para que se aplique.",
+      "edit": "Editar automatización",
+      "drawing": "Diagrama",
+      "drawingLabel": "Diagrama del flujo {name}",
+      "start": "Iniciar",
+      "editProcess": "Editar proceso",
+      "backProcesses": "Todos los procesos",
+      "startedByPerson": "El equipo lo inicia con el formulario. Versión {n} publicada.",
+      "cases": "Casos recientes",
+      "insights": "Tiempos y cuellos de botella",
+      "managedByForm": "Este proceso lo mantiene un formulario con aprobación y cambia junto con él.",
+      "openForm": "Abrir el formulario",
+      "usedBy": "También lo inicia:"
     },
     "runs": {
-      "flow": "Flujo",
+      "flow": "Automatización",
       "status": "Situación",
       "all": "Todos",
       "empty": "Aún no hay ejecuciones.",
-      "noMatch": "No hay ejecuciones aquí.",
+      "noMatch": "Nada por aquí todavía.",
       "more": "Mostrar más",
       "moreError": "No se pudo cargar más. Intente de nuevo.",
       "waitingOn": "Esperando: {list}",
       "detailTitle": "Ejecución",
-      "back": "Todas las ejecuciones",
+      "back": "Seguimiento",
       "ticket": "Ticket",
       "startedBy": "Iniciado por",
       "person": "{name}",
-      "version": "Versión del flujo",
+      "version": "Versión",
       "versionN": "Versión {n}",
       "started": "Inicio",
       "took": "duró {time}",
@@ -2580,7 +2788,8 @@
         "timer": "Espera de tiempo",
         "task": "Tarea de una persona",
         "message": "Espera un evento del ticket",
-        "approval": "Propuesta de la IA para aprobar"
+        "approval": "Propuesta de la IA para aprobar",
+        "call": "Otro proceso en curso"
       },
       "node": {
         "startEvent": "Inicio",
@@ -2590,7 +2799,8 @@
         "exclusiveGateway": "Decisión",
         "parallelGateway": "Caminos en paralelo",
         "timerEvent": "Espera",
-        "messageEvent": "Espera de evento"
+        "messageEvent": "Espera de evento",
+        "callActivity": "Otro proceso"
       },
       "event": {
         "entered": "iniciada",
@@ -2598,7 +2808,8 @@
         "failed": "falló",
         "retried": "reintentada",
         "overdue": "pasó del plazo",
-        "cancelled": "cancelada"
+        "cancelled": "cancelada",
+        "reassigned": "reasignada"
       },
       "detail": {
         "escalated": "Escalada a la gestión",
@@ -2617,7 +2828,50 @@
           "no_change": "La IA no encontró nada que cambiar"
         },
         "outcome": "Respuesta: {value}",
-        "by": "por {name}"
+        "by": "por {name}",
+        "reassignedTo": "Pasó a {to}",
+        "recordCreated": "registro #{n} creado",
+        "recordUpdated": "registro #{n} modificado",
+        "toldRequester": "Aviso mostrado a quien solicitó",
+        "byRequester": "por quien solicitó",
+        "childEnded": "El caso #{n} terminó",
+        "childEndedAs": "El caso #{n} terminó en \"{name}\""
+      },
+      "process": "Proceso",
+      "data": "Datos del caso",
+      "openTask": "Abrir tarea",
+      "kindLabel": "Tipo",
+      "kinds": {
+        "process": "Procesos",
+        "automation": "Automatizaciones"
+      },
+      "viewLabel": "Vista",
+      "views": {
+        "cases": "Casos",
+        "panel": "Panel"
+      },
+      "search": "Buscar por número, título o persona",
+      "onlyLate": "Solo atrasados",
+      "since": "empezó {when}",
+      "lateFor": "Venció {when}",
+      "dueIn": "Vence {when}",
+      "changes": "Qué cambia en el registro",
+      "record": "Registro",
+      "requester": "quien solicitó",
+      "origin": {
+        "portal": "Portal del cliente",
+        "link": "Enlace público"
+      },
+      "newTrack": "Generar nuevo enlace de seguimiento",
+      "newTrackConfirm": "El enlace que la persona tiene hoy dejará de funcionar. ¿Generar otro?",
+      "newTrackReady": "Nueva dirección de seguimiento. Cópiela ahora y envíela a la persona: no se muestra de nuevo.",
+      "inCase": "caso #{n}",
+      "parent": "Parte de",
+      "children": "Casos que este inició",
+      "openCase": "Abrir {name}",
+      "trail": {
+        "done": "Por dónde ya pasó el caso",
+        "now": "Dónde está detenido ahora"
       }
     },
     "tasks": {
@@ -2631,7 +2885,30 @@
       "comment": "Comentario (opcional)",
       "done": "Completar",
       "completed": "Tarea completada.",
-      "notYours": "Esta tarea es de otra persona."
+      "notYours": "Esta tarea es de otra persona.",
+      "open": "Abrir tarea",
+      "view": "Ver tarea",
+      "doneByMe": "Completadas por mí",
+      "search": "Buscar por caso, etapa o persona",
+      "process": "Proceso",
+      "allProcesses": "Todos los procesos",
+      "overdue": "{n, plural, one {# atrasada} other {# atrasadas}}",
+      "emptyDone": "Nada completado todavía",
+      "emptyDoneBody": "Las tareas que responda quedan aquí.",
+      "noMatch": "Ninguna tarea con ese filtro.",
+      "seeCase": "Ver el caso",
+      "ownRequest": "Usted hizo este pedido, así que otra persona debe responder esta etapa.",
+      "reassign": "Reasignar",
+      "reassigned": "Tarea reasignada.",
+      "take": "Asumirla yo",
+      "reassignTo": "Pasar a...",
+      "reassignWhy": "Mensaje (opcional)",
+      "reassignSend": "Reasignar",
+      "people": "Personas",
+      "teams": "Equipos",
+      "roles": "Roles",
+      "taken": "La tarea ahora es suya.",
+      "requester": "Quien solicitó"
     },
     "ticket": {
       "title": "Flujos",
@@ -2653,7 +2930,6 @@
       "rejected": "Propuesta rechazada."
     },
     "webhooks": {
-      "lead": "Sistemas que los flujos pueden llamar. Cada envío va firmado con el secreto del destino, para que el otro lado verifique que viene de AXION.",
       "forbidden": "Solo administradores y gestores configuran webhooks.",
       "name": "Nombre",
       "namePlaceholder": "Ej.: ERP financiero",
@@ -2661,7 +2937,7 @@
       "add": "Agregar",
       "created": "Destino creado.",
       "empty": "Ningún destino registrado",
-      "emptyBody": "Registre una dirección para usar la acción de webhook en los flujos.",
+      "emptyBody": "Registre una dirección para recibir eventos de AXION o para usarla en los flujos.",
       "enabled": "Activado",
       "saved": "Cambio guardado.",
       "rotate": "Cambiar secreto",
@@ -2674,9 +2950,29 @@
       "secretTitle": "Secreto de {name}",
       "secretLead": "Cópielo ahora: no volverá a mostrarse.",
       "secretDone": "Ya lo copié",
-      "copy": "Copiar",
-      "copied": "Copiado.",
-      "copyError": "No se pudo copiar. Seleccione el texto y cópielo."
+      "events": "Recibir eventos",
+      "eventsHint": "Van directo a esta dirección, sin necesidad de un flujo. Sin nada marcado, solo la llaman los flujos.",
+      "eventNames": {
+        "ticket_created": "Ticket abierto",
+        "ticket_status_changed": "Cambió el estado",
+        "ticket_updated": "Cambió un campo",
+        "ticket_message_added": "Mensaje nuevo",
+        "sla_breached": "SLA vencido",
+        "ping": "Prueba"
+      },
+      "details": "{n, plural, =0 {Eventos} one {# evento} other {# eventos}}",
+      "deliveries": "Últimos envíos",
+      "noDeliveries": "Nada enviado todavía.",
+      "ping": "Enviar prueba",
+      "pingSent": "Prueba en cola. El resultado aparece abajo.",
+      "resend": "Reenviar",
+      "requeued": "Envío en cola otra vez.",
+      "willRetry": "Se intentará de nuevo.",
+      "status": {
+        "queued": "En cola",
+        "delivered": "Entregado",
+        "failed": "Falló"
+      }
     },
     "issues": {
       "title": "{n, plural, one {# problema impide} other {# problemas impiden}} la publicación",
@@ -2704,8 +3000,28 @@
       "trigger_required": "Elija qué inicia el flujo.",
       "unknown_trigger": "Disparador desconocido ({detail}).",
       "action_required": "Elija qué hace esta acción.",
-      "unknown_reference": "Apunta a un registro que ya no existe o está desactivado.",
-      "other": "Problema en el diagrama ({detail})."
+      "unknown_reference": "Apunta a un registro o proceso que ya no existe o está desactivado.",
+      "other": "Problema en el diagrama ({detail}).",
+      "ticket_required": "Esta etapa necesita un ticket. Ponga \"Abrir ticket\" antes o vincule el inicio a un ticket existente.",
+      "wrong_trigger": "Un proceso empieza por un formulario y una automatización por un evento. Cambie el inicio.",
+      "field_conflict": "El campo \"{detail}\" tiene otro tipo en otra etapa. Quite uno de ellos.",
+      "unknown_field": "Usa un campo que ya no existe en los formularios ({detail}).",
+      "lane_owner_required": "Este carril tiene una etapa sin responsable. Elija quién responde por él.",
+      "one_pool": "El archivo tiene más de un proceso. Deje solo uno por diagrama.",
+      "form_empty": "Agregue al menos un campo.",
+      "approval_without_records": "Para tener aprobación, active \"Guardar como registro\".",
+      "unique_field": "El campo que no puede repetirse no sirve o salió del formulario ({detail}).",
+      "field_type_changed": "Ya hay registros que usan \"{detail}\" con otro tipo. Vuelva al tipo anterior o cree un campo nuevo.",
+      "unknown_registry": "El campo \"{detail}\" apunta a un registro que no está publicado.",
+      "unknown_approver": "Quien aprueba salió del equipo o ya no existe. Elija a otra persona.",
+      "record_field_missing": "El registro exige \"{detail}\" y ninguna etapa completa ese campo.",
+      "record_field_type": "El campo \"{detail}\" tiene otro tipo en el registro.",
+      "external_field": "El campo \"{detail}\" muestra datos internos (personas, empresas o registros), y los clientes completan este proceso. Use otro tipo de campo.",
+      "self_call": "Un proceso no puede iniciarse a sí mismo.",
+      "process_only": "Solo los procesos pueden iniciar otro proceso.",
+      "call_field_required": "El otro proceso exige \"{detail}\" para comenzar. Elija de dónde viene ese dato.",
+      "call_field_type": "El dato vinculado a \"{detail}\" es de un tipo que el otro proceso no acepta.",
+      "call_return_missing": "El otro proceso ya no tiene \"{detail}\" para traer de vuelta. Desmárquelo o elija otro campo."
     },
     "failures": {
       "http": "El sistema de destino rechazó el envío (HTTP {detail}).",
@@ -2727,13 +3043,21 @@
       "ai_disabled": "La IA no está configurada en este servidor.",
       "ai_failed": "La IA no respondió ({detail}).",
       "module_disabled": "El módulo de IA está desactivado para la organización.",
-      "other": "Falla inesperada ({detail})."
+      "other": "Falla inesperada ({detail}).",
+      "ticket_required": "La etapa necesita un ticket y el flujo aún no tiene uno.",
+      "empty_subject": "El asunto del ticket quedó vacío con los datos recibidos.",
+      "form_missing": "El registro ya no existe o está archivado.",
+      "duplicate_record": "Ya existe un registro con el mismo valor en el campo que no puede repetirse.",
+      "subprocess_cancelled": "El caso iniciado por esta etapa fue cancelado. Reintentar abre otro.",
+      "subprocess_unavailable": "El proceso que esta etapa inicia está en pausa o ya no existe.",
+      "subprocess_data": "El otro proceso rechazó los datos enviados ({detail}).",
+      "chain_limit": "Demasiados procesos llamándose en cadena. Revise si dos de ellos no se llaman entre sí."
     },
     "errors": {
       "generic": "No funcionó. Intente de nuevo.",
       "network": "Sin conexión con el servidor. Intente de nuevo.",
       "forbidden_role": "Su perfil no permite esto.",
-      "version_conflict": "Otra persona modificó este flujo. La pantalla se actualizó; revise e intente de nuevo.",
+      "version_conflict": "Otra persona cambió esto antes que usted. Recargue, revise e inténtelo de nuevo.",
       "flow_invalid": "El flujo tiene problemas que impiden la publicación.",
       "flow_not_active": "Este flujo no está activo.",
       "already_running": "Este flujo ya se está ejecutando en este ticket.",
@@ -2745,7 +3069,938 @@
       "module_disabled": "El módulo está desactivado para esta organización.",
       "approval_pending": "El ticket espera aprobación y no puede cambiar ahora.",
       "encryption_unavailable": "El servidor no tiene la clave de cifrado (APP_ENCRYPTION_KEY).",
-      "validation_failed": "Revise los campos e intente de nuevo."
+      "validation_failed": "Revise los campos e intente de nuevo.",
+      "webhook_only": "Este flujo solo empieza por el webhook.",
+      "form_only": "Un proceso empieza por su formulario.",
+      "form_invalid": "Revise los campos del formulario.",
+      "comment_required": "Escriba un comentario explicando la decisión.",
+      "own_request": "Quien lo pidió no puede responder esta etapa.",
+      "invalid_assignee": "Esa persona o equipo no puede recibir la tarea ahora.",
+      "file_too_large": "El archivo supera los 15 MB.",
+      "empty_file": "El archivo está vacío.",
+      "duplicate_record": "Ya existe un registro con ese valor.",
+      "duplicate_record_of": "Ya existe un registro con ese valor: #{n} {title}.",
+      "form_not_ready": "El formulario tiene pendientes que impiden la publicación.",
+      "form_in_use": "Otros procesos o formularios lo usan. Quítelo de allí antes de archivar.",
+      "form_managed": "Este proceso lo mantiene el formulario. Cámbielo allí.",
+      "form_archived": "Este formulario está archivado.",
+      "form_not_registry": "Este formulario no guarda registros.",
+      "form_missing": "El registro ya no existe o está archivado.",
+      "change_pending": "Ya hay un cambio de este registro esperando aprobación.",
+      "nothing_changed": "No se cambió nada.",
+      "record_archived": "Este registro está archivado.",
+      "not_archived": "Esto ya fue restaurado.",
+      "not_your_record": "Solo quien lo creó, la coordinación o la gestión modifica este registro.",
+      "link_off": "Active el enlace público antes de cambiar la dirección.",
+      "flow_not_published": "Publique el proceso primero.",
+      "daily_limit": "Demasiados envíos hoy. Inténtelo mañana.",
+      "flow_in_use": "Otros procesos inician este. Quítelo de allí antes de archivar."
+    },
+    "editor": {
+      "title": "Editor del flujo",
+      "forbidden": "Solo administradores y gestores diseñan flujos.",
+      "drawError": "No se pudo abrir el diagrama.",
+      "back": "Volver al flujo",
+      "leaveConfirm": "¿Salir sin guardar los cambios?",
+      "unsaved": "Cambios sin guardar",
+      "draftSaved": "Borrador guardado, aún no publicado",
+      "live": "Igual a la versión activa",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "fit": "Ver todo",
+      "more": "Más opciones",
+      "import": "Importar BPMN",
+      "export": "Descargar BPMN",
+      "importError": "Este archivo no se abre como BPMN con diagrama.",
+      "save": "Guardar",
+      "saved": "Borrador guardado.",
+      "publish": "Publicar",
+      "published": "Versión {n} publicada y activa.",
+      "fixFirst": "Resuelva lo que falta antes de publicar",
+      "conflict": "Otra persona guardó este flujo mientras usted editaba. Descargue su BPMN, recargue la página e impórtelo de nuevo.",
+      "canvas": "Área del diagrama",
+      "properties": "Propiedades",
+      "palette": "Elementos del flujo",
+      "paletteHint": "Arrastre al diagrama o haga clic para colocar después del elemento seleccionado.",
+      "append": "Siguiente paso",
+      "connect": "Conectar con otro elemento",
+      "remove": "Eliminar",
+      "approveOption": "Aprobar",
+      "rejectOption": "Rechazar",
+      "unnamed": "Sin nombre",
+      "missing": "Falta para publicar",
+      "missingLead": "Haga clic en un problema para ir a él.",
+      "ready": "Listo para publicar",
+      "readyLead": "Seleccione un elemento del diagrama para configurarlo.",
+      "choose": "Elija",
+      "gone": "Registro eliminado",
+      "insert": "Insertar dato",
+      "unit": "Unidad",
+      "units": {
+        "M": "minutos",
+        "H": "horas",
+        "D": "días"
+      },
+      "name": "Nombre",
+      "pathName": "Nombre del camino",
+      "waitFor": "Esperar",
+      "anyHint": "Ninguno marcado vale para cualquiera.",
+      "keep": "No cambiar",
+      "yes": "Sí",
+      "no": "No",
+      "nobody": "Nadie",
+      "none": "Ninguna",
+      "groups": {
+        "events": "Inicio y fin",
+        "people": "Personas",
+        "paths": "Decisiones y caminos",
+        "waits": "Esperas",
+        "actions": "Acciones automáticas"
+      },
+      "items": {
+        "start": {
+          "name": "Inicio",
+          "hint": "Lo que dispara el flujo. Solo uno por diagrama."
+        },
+        "end": {
+          "name": "Fin",
+          "hint": "Donde termina un camino."
+        },
+        "task": {
+          "name": "Tarea",
+          "hint": "Una persona la hace y la completa, con plazo opcional."
+        },
+        "approval": {
+          "name": "Aprobación",
+          "hint": "Una persona elige entre aprobar y rechazar."
+        },
+        "update": {
+          "name": "Modificar ticket",
+          "hint": "Cambia estado, prioridad, equipo, categoría o etiquetas."
+        },
+        "assign": {
+          "name": "Asignar",
+          "hint": "Asigna el ticket a una persona o a quien tiene menos carga."
+        },
+        "comment": {
+          "name": "Comentar",
+          "hint": "Escribe en el ticket, para el equipo o para el cliente."
+        },
+        "notify": {
+          "name": "Avisar",
+          "hint": "Envía un aviso a personas del equipo."
+        },
+        "ai": {
+          "name": "IA propone",
+          "hint": "La IA sugiere y una persona aprueba antes de que se aplique."
+        },
+        "webhook": {
+          "name": "Llamar a un sistema",
+          "hint": "Envía los datos del ticket a otro sistema."
+        },
+        "xor": {
+          "name": "Decisión",
+          "hint": "Sigue un solo camino, según la condición."
+        },
+        "and": {
+          "name": "En paralelo",
+          "hint": "Abre varios caminos a la vez, o espera que lleguen todos."
+        },
+        "timer": {
+          "name": "Esperar tiempo",
+          "hint": "Detiene el flujo por minutos, horas o días."
+        },
+        "event": {
+          "name": "Esperar evento",
+          "hint": "Espera que el cliente responda o el ticket cambie, con límite de tiempo."
+        },
+        "create": {
+          "name": "Abrir ticket",
+          "hint": "Abre un ticket, por ejemplo con los datos de un webhook."
+        },
+        "record": {
+          "name": "Guardar en registro",
+          "hint": "Crea o actualiza un registro con los datos del caso."
+        },
+        "call": {
+          "name": "Iniciar proceso",
+          "hint": "Abre un caso de otro proceso y espera a que termine."
+        }
+      },
+      "kinds": {
+        "start": "Inicio",
+        "end": "Fin",
+        "person": "Tarea de una persona",
+        "action": "Acción automática",
+        "xor": "Decisión",
+        "and": "Caminos en paralelo",
+        "timer": "Esperar tiempo",
+        "event": "Esperar evento",
+        "flow": "Camino",
+        "other": "Elemento no compatible",
+        "lane": "Carril",
+        "pool": "Proceso",
+        "call": "Iniciar proceso"
+      },
+      "kindHints": {
+        "start": "Cuándo y para qué tickets se ejecuta el flujo.",
+        "end": "El camino termina aquí.",
+        "person": "El flujo espera a que la persona termine.",
+        "action": "Se ejecuta sola y sigue adelante.",
+        "xor": "Sigue el primer camino cuya condición se cumpla.",
+        "and": "Con varias salidas, las abre todas. Con varias entradas, las espera todas.",
+        "timer": "El reloj corre sin parar, incluso fuera del horario laboral.",
+        "event": "Siempre del mismo ticket.",
+        "flow": "Conecta un paso con el siguiente.",
+        "other": "AXION no ejecuta este elemento. Reemplácelo por uno de la barra lateral.",
+        "processStart": "Quien inicia completa este formulario, y el caso empieza.",
+        "lane": "Quién responde por las etapas dibujadas aquí.",
+        "pool": "El marco que reúne los carriles. Arrastre el borde para agrandarlo.",
+        "call": "Abre un caso de otro proceso, espera a que termine y trae el resultado."
+      },
+      "start": {
+        "when": "Empieza cuando",
+        "from": "Estado anterior",
+        "to": "Nuevo estado",
+        "fields": "Campos que cuentan",
+        "messageFrom": "Mensaje de",
+        "visibility": "Tipo de mensaje",
+        "sla": "Qué plazo",
+        "minutesBefore": "Minutos antes del plazo",
+        "minutesHint": "De 5 a 10.080 (7 días).",
+        "filter": "Solo para algunos tickets",
+        "filterHint": "Sin nada marcado, vale para todos.",
+        "condition": "Condición adicional",
+        "webhookHint": "La dirección para el otro sistema está en la página del flujo. El JSON enviado entra en los textos como event.body.campo, entre llaves dobles.",
+        "ticketNumber": "Vincular a un ticket existente (opcional)",
+        "ticketNumberHint": "Campo del JSON con el número del ticket. En blanco, el flujo empieza sin ticket.",
+        "onlyIf": "Iniciar solo cuando",
+        "caseTitle": "Título del caso",
+        "caseTitleHint": "Aparece en listas y avisos. Use un dato del formulario para diferenciar los casos."
+      },
+      "from": {
+        "customer": "Cliente",
+        "staff": "Equipo",
+        "any": "Cualquiera"
+      },
+      "visibility": {
+        "public": "Pública, el cliente la ve",
+        "internal": "Interna, solo el equipo",
+        "any": "Cualquiera"
+      },
+      "slaKind": {
+        "resolution": "Solución",
+        "first_response": "Primera respuesta",
+        "any": "Cualquiera"
+      },
+      "ticketFields": {
+        "status": "Estado",
+        "priority": "Prioridad",
+        "type": "Tipo",
+        "assigneeId": "Responsable",
+        "teamId": "Equipo",
+        "categoryId": "Categoría o servicio",
+        "clientOrgId": "Empresa",
+        "vip": "Cliente VIP",
+        "breached": "SLA de solución vencido",
+        "categoryRootId": "Categoría principal (incluye los servicios)"
+      },
+      "tokens": {
+        "number": "Número",
+        "subject": "Asunto",
+        "clientName": "Empresa",
+        "contactName": "Solicitante",
+        "assigneeName": "Responsable",
+        "teamName": "Equipo",
+        "categoryName": "Categoría",
+        "priority": "Prioridad (código)",
+        "status": "Estado (código)"
+      },
+      "person": {
+        "who": "Quién la hace",
+        "ticketAssignee": "Responsable del ticket",
+        "anyRole": "Cualquier {role}",
+        "instructions": "Instrucciones",
+        "outcomes": "Opciones de respuesta",
+        "outcomesHint": "Se vuelven botones para la persona y pueden decidir el camino siguiente. Sin opciones, solo está \"Completar\".",
+        "option": "Opción {n}",
+        "newOption": "Opción {n}",
+        "addOption": "Agregar opción",
+        "removeOption": "Quitar {name}",
+        "due": "Plazo de la tarea",
+        "dueHint": "En blanco, sin plazo.",
+        "businessHours": "Contar solo el horario de atención",
+        "onOverdue": "Si se atrasa",
+        "overdueNotify": "Avisar a la persona y a la gestión",
+        "overdueEscalate": "Avisar y pasar a la gestión",
+        "starter": "Quien inició el proceso",
+        "optionalForm": "No exige el formulario completo",
+        "lane": "Responsable del carril: {name}",
+        "laneOwner": "Hoy: {owner}.",
+        "laneNoOwner": "El carril aún no tiene responsable. Haga clic en él para elegir.",
+        "team": "Equipo {name}",
+        "commentRequired": "Exige comentario",
+        "pathsHint": "Las respuestas aún no llevan a ningún lado. Cree la decisión con un camino para cada una.",
+        "createPaths": "Crear los caminos",
+        "notStarter": "Quien lo pidió no puede responder esta etapa",
+        "shared": "El cliente puede leer lo que se responda",
+        "sharedHint": "Los campos y el comentario de esta etapa aparecen en el seguimiento si el proceso está abierto a clientes con “Mostrar las respuestas”. Los campos de persona, empresa y registro nunca aparecen."
+      },
+      "actions": {
+        "ticket_update": "Modificar el ticket",
+        "ticket_assign": "Asignar el ticket",
+        "ticket_comment": "Comentar en el ticket",
+        "notify": "Avisar a personas",
+        "ai_propose": "Pedir una propuesta a la IA",
+        "webhook": "Llamar a otro sistema (webhook)",
+        "ticket_create": "Abrir un ticket",
+        "record_save": "Guardar en un registro"
+      },
+      "action": {
+        "what": "Qué hacer",
+        "tags": "Agregar etiquetas",
+        "tagsHint": "Separadas por comas.",
+        "assignHow": "Para quién",
+        "leastBusy": "Quien tiene menos tickets en el equipo",
+        "person": "Una persona específica",
+        "who": "Persona",
+        "noTeams": "Registre un equipo en Configuración para usar esta opción.",
+        "commentTo": "Quién lo ve",
+        "body": "Mensaje",
+        "to": "Quién lo recibe",
+        "title": "Título del aviso",
+        "bodyOptional": "Detalle (opcional)",
+        "instruction": "Qué debe proponer la IA",
+        "instructionHint": "Ej.: escriba la primera respuesta y pida solo lo que falte.",
+        "allow": "Puede proponer",
+        "aiApproval": "Nada se aplica hasta que una persona apruebe en el ticket. Use una decisión después de esta etapa para tratar el rechazo.",
+        "endpoint": "Sistema de destino",
+        "endpointHint": "Recibe los datos del ticket y el resultado de las etapas anteriores.",
+        "noEndpoints": "Registre un destino en Flujos > Webhooks.",
+        "subject": "Asunto",
+        "description": "Descripción",
+        "createHint": "Si el flujo aún no tiene ticket, las siguientes etapas trabajan en este.",
+        "registry": "Registro",
+        "registryHint": "Los campos se vinculan por el formulario de la biblioteca usado en el proceso.",
+        "noRegistries": "Aún no hay registros publicados. Cree uno en Formularios.",
+        "recordFields": "Lo que va al registro",
+        "fieldFound": "en el proceso",
+        "fieldMissing": "falta",
+        "fieldEmpty": "queda vacío"
+      },
+      "recipients": {
+        "assignee": "Responsable del ticket",
+        "team": "Equipo del ticket",
+        "coordinators": "Coordinadores",
+        "managers": "Gestión",
+        "starter": "Quien lo inició"
+      },
+      "aiFields": {
+        "reply": "Respuesta al cliente",
+        "priority": "Prioridad",
+        "type": "Tipo",
+        "category": "Categoría"
+      },
+      "aiDecisions": {
+        "approved": "Aprobada",
+        "rejected": "Rechazada",
+        "no_change": "Nada que cambiar",
+        "expired": "Vencida"
+      },
+      "events": {
+        "customer_replied": "El cliente respondió",
+        "ticket_resolved": "Ticket resuelto o cerrado",
+        "ticket_status_changed": "Cambió el estado",
+        "ticket_updated": "Cambió otro campo"
+      },
+      "event": {
+        "what": "Esperar hasta",
+        "timeout": "Desistir después de",
+        "timeoutHint": "Pasado ese tiempo el flujo sigue igual. En blanco, espera sin límite."
+      },
+      "gateway": {
+        "needTwo": "Conecte esta decisión a dos o más pasos para definir las condiciones.",
+        "hint": "Uno de los caminos debe ser el predeterminado: por él sigue el flujo cuando ninguna condición se cumple.",
+        "path": "{name} → {target}",
+        "default": "Camino predeterminado",
+        "when": "Seguir por aquí cuando"
+      },
+      "condition": {
+        "expression": "Condición",
+        "expressionHint": "Expresión avanzada, editada como texto.",
+        "join": "Cómo combinar",
+        "all": "Todas deben cumplirse",
+        "any": "Basta con una",
+        "field": "Campo",
+        "operator": "Comparación",
+        "value": "Valor",
+        "add": "Agregar condición",
+        "remove": "Quitar condición",
+        "answer": "Respuesta de \"{name}\"",
+        "aiDecision": "Propuesta de \"{name}\"",
+        "wait": "Espera \"{name}\"",
+        "timedOut": "venció el tiempo",
+        "arrived": "ocurrió",
+        "receivedName": "Nombre del campo en el JSON",
+        "receivedHint": "Campo dentro de otro: alerta.nivel",
+        "ops": {
+          "eq": "es",
+          "ne": "no es",
+          "gt": "mayor que",
+          "gte": "mayor o igual a",
+          "lt": "menor que",
+          "lte": "menor o igual a"
+        },
+        "nothing": "Aún no hay qué comparar. Cree un formulario u opciones de decisión en las etapas anteriores.",
+        "tableTotal": "{table}: total de {column}",
+        "ended": "Cómo terminó \"{name}\""
+      },
+      "received": "Dato recibido",
+      "receivedField": "campo",
+      "caseTokens": {
+        "title": "Título del caso",
+        "number": "Número del caso",
+        "starter": "Quién lo inició",
+        "company": "Empresa de quien solicitó"
+      },
+      "returnOption": "Devolver",
+      "fixStep": "Corregir",
+      "lane": {
+        "name": "Carril",
+        "group": "Responsables",
+        "add": "Carril",
+        "hint": "Agrega un carril: las etapas dentro son de un mismo responsable",
+        "above": "Carril arriba",
+        "below": "Carril abajo",
+        "owner": "Responsable del carril",
+        "ownerHint": "Recibe toda etapa del carril que no tenga un responsable propio.",
+        "ownTasks": "{n, plural, one {# etapa tiene} other {# etapas tienen}} responsable propio: {names}.",
+        "useForAll": "Usar el responsable del carril"
+      },
+      "call": {
+        "which": "Qué proceso",
+        "whichHint": "Siempre se usa la versión publicada cuando comienza la etapa.",
+        "none": "No hay otro proceso publicado. Publique uno para usarlo aquí.",
+        "gone": "Este proceso está en pausa, archivado o sin publicar. Elija otro o reanúdelo.",
+        "open": "Abrir el proceso en otra pestaña",
+        "send": "Qué enviar",
+        "sendHint": "Cada campo de su inicio recibe un dato de este proceso.",
+        "sendNothing": "Comienza sin pedir ningún dato.",
+        "match": "{n, plural, one {Vincular # campo igual} other {Vincular # campos iguales}}",
+        "leaveEmpty": "Dejar vacío",
+        "noField": "Ningún campo de este proceso sirve aquí.",
+        "bring": "Qué traer de vuelta",
+        "bringHint": "Los campos marcados quedan disponibles en este proceso cuando el otro termine.",
+        "bringNothing": "No reúne ningún dato para traer.",
+        "endsHint": "Puede terminar de más de una forma: {list}. Para seguir caminos distintos, agregue una Decisión después de esta etapa."
+      }
+    },
+    "screens": {
+      "flows": {
+        "title": "Automatizaciones",
+        "lead": "Automatice la atención: lo que ocurre solo cuando un ticket se abre, cambia, recibe respuesta o se acerca al plazo."
+      },
+      "runs": {
+        "title": "Seguimiento",
+        "lead": "Casos de los procesos y ejecuciones de las automatizaciones: dónde está cada uno, qué se hizo y qué falta."
+      },
+      "tasks": {
+        "title": "Mis tareas",
+        "lead": "Etapas de procesos y automatizaciones que lo esperan a usted o a su equipo."
+      },
+      "webhooks": {
+        "title": "Webhooks",
+        "lead": "Otros sistemas a los que AXION avisa o que los flujos llaman. Cada envío va firmado con el secreto del destino, para que el otro lado compruebe que vino de AXION."
+      },
+      "processes": {
+        "title": "Procesos",
+        "lead": "Diseñe los procesos de la empresa con etapas, responsables y formularios. Cada solicitud es un caso con número e historial."
+      },
+      "forms": {
+        "title": "Formularios",
+        "lead": "Cree un formulario una vez y úselo en varios procesos, como registro o como solicitud que pasa por aprobación."
+      }
+    },
+    "hook": {
+      "title": "Dirección del webhook",
+      "lead": "Cree la dirección que el otro sistema llamará para iniciar este flujo. Quien tenga la dirección puede iniciarlo, así que guárdela como una contraseña.",
+      "ends": "Dirección creada, termina en {hint}.",
+      "lastUsed": "Última llamada el {when}.",
+      "neverUsed": "Aún no se ha llamado.",
+      "inactive": "El flujo no está activo con este disparador: las llamadas se rechazan hasta que lo publique.",
+      "create": "Crear dirección",
+      "rotate": "Cambiar dirección",
+      "remove": "Quitar",
+      "rotateConfirm": "¿Cambiar la dirección? La actual deja de funcionar de inmediato.",
+      "removeConfirm": "¿Quitar la dirección? Ningún sistema podrá iniciar este flujo.",
+      "created": "Dirección creada.",
+      "removed": "Dirección quitada.",
+      "copyNow": "Cópiela ahora: la dirección no vuelve a aparecer.",
+      "example": "Ejemplo de llamada",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyError": "No se pudo copiar. Seleccione el texto y cópielo."
+    },
+    "designer": {
+      "form": "Formulario",
+      "title": "Formulario: {name}",
+      "lead": "Arrastre un campo al formulario o haga clic para agregarlo.",
+      "noStartForm": "Lo que la persona completa para iniciar el proceso.",
+      "noTaskForm": "Sin campos: la persona solo completa o decide.",
+      "moreFields": "{n} más",
+      "create": "Crear formulario",
+      "edit": "Editar formulario",
+      "discard": "¿Descartar los cambios de este formulario?",
+      "apply": "Aplicar",
+      "close": "Cerrar",
+      "fixField": "Falta completar: {name}",
+      "noLabel": "campo sin nombre",
+      "palette": "Tipos de campo",
+      "newField": "Campo nuevo",
+      "fromStep": "De \"{name}\"",
+      "useAll": "Usar todos",
+      "reuseHint": "Muestra lo ya completado, para corregirlo",
+      "preview": "Formulario",
+      "empty": "Arrastre un campo aquí.",
+      "select": "Seleccionar {name}",
+      "up": "Subir",
+      "down": "Bajar",
+      "duplicate": "Duplicar",
+      "remove": "Quitar",
+      "properties": "Propiedades del campo",
+      "pickField": "Seleccione un campo para ajustarlo.",
+      "types": {
+        "text": "Texto corto",
+        "textarea": "Texto largo",
+        "number": "Número",
+        "money": "Importe",
+        "date": "Fecha",
+        "select": "Lista (una opción)",
+        "multiselect": "Varias opciones",
+        "boolean": "Casilla",
+        "person": "Persona del equipo",
+        "client": "Empresa",
+        "table": "Tabla de ítems",
+        "info": "Texto de orientación",
+        "file": "Archivos",
+        "record": "Elemento de un registro"
+      },
+      "newInfo": "Escriba aquí una orientación para quien completa.",
+      "option": "Opción {n}",
+      "columnDescription": "Descripción",
+      "columnAmount": "Importe",
+      "label": "Nombre del campo",
+      "infoText": "Texto",
+      "required": "Obligatorio",
+      "mustCheck": "Debe estar marcada",
+      "format": "Formato",
+      "anyText": "Cualquier texto",
+      "formats": {
+        "email": "Correo",
+        "url": "Dirección web",
+        "phone": "Teléfono",
+        "cpf": "CPF (Brasil)",
+        "cnpj": "CNPJ (Brasil)"
+      },
+      "min": "Mínimo",
+      "max": "Máximo",
+      "help": "Ayuda (opcional)",
+      "keyHint": "Para usar en textos:",
+      "options": "Opciones",
+      "optionsHint": "Una por línea. Puede pegar una lista.",
+      "columns": "Columnas",
+      "columnName": "Nombre de la columna {n}",
+      "columnType": "Tipo de la columna {name}",
+      "removeColumn": "Quitar columna {name}",
+      "newColumn": "Columna {n}",
+      "addColumn": "Agregar columna",
+      "columnsHint": "Las columnas de importe se suman, y el total puede usarse en una decisión.",
+      "problems": {
+        "label": "Ponga un nombre al campo.",
+        "options": "Indique al menos una opción.",
+        "range": "El mínimo es mayor que el máximo.",
+        "columns": "Toda columna necesita nombre, y las de lista, opciones.",
+        "registry": "Elija de qué registro selecciona la persona."
+      },
+      "registry": "Registro",
+      "noRegistries": "Aún no hay registros publicados. Cree uno en Formularios.",
+      "library": {
+        "use": "Usar uno de la biblioteca",
+        "linked": "De la biblioteca: {name}, versión {n}.",
+        "gone": "Vino de un formulario que salió de la biblioteca.",
+        "update": "Actualizar a la versión {n}",
+        "unlink": "Desvincular",
+        "replace": "¿Reemplazar los campos de esta etapa por los del formulario elegido?",
+        "error": "No se pudo traer el formulario. Inténtelo de nuevo."
+      }
+    },
+    "form": {
+      "choose": "Elija",
+      "row": "ítem {n}",
+      "removeRow": "Quitar ítem {n}",
+      "addRow": "Agregar ítem",
+      "total": "Suma de {name}:",
+      "sum": "Total",
+      "yes": "Sí",
+      "no": "No",
+      "noData": "Nada completado todavía.",
+      "errors": {
+        "required": "Complete este campo.",
+        "invalid": "Valor no válido.",
+        "min": "El mínimo es {detail}.",
+        "max": "El máximo es {detail}.",
+        "too_long": "Máximo de {detail} caracteres.",
+        "unknown": "Este campo no forma parte del formulario."
+      },
+      "addFile": "Adjuntar archivo",
+      "uploading": "Enviando...",
+      "removeFile": "Quitar {name}",
+      "fileLimit": "Hasta 10 archivos de {mb} MB.",
+      "searchRecord": "Buscar en el registro",
+      "changeRecord": "Cambiar {name}",
+      "searching": "Buscando...",
+      "noRecords": "Ningún registro encontrado.",
+      "recordsError": "No se pudo buscar en este registro.",
+      "before": "Antes",
+      "after": "Después",
+      "fileTooLarge": "supera los {mb} MB."
+    },
+    "process": {
+      "title": "Proceso",
+      "new": "Nuevo proceso",
+      "empty": "Ningún proceso todavía",
+      "emptyManager": "Diseñe el primero: etapas, responsables y formularios. Queda disponible cuando lo publique.",
+      "emptyStaff": "Cuando la gestión publique un proceso, podrá iniciarlo aquí.",
+      "startOne": "Iniciar un proceso",
+      "start": "Iniciar",
+      "manage": "Diseñar y gestionar",
+      "back": "Todos los procesos",
+      "notActive": "Este proceso no está abierto a nuevas solicitudes.",
+      "noForm": "Este proceso no pide datos para empezar.",
+      "send": "Enviar",
+      "cancel": "Cancelar",
+      "checkFields": "Revise los campos marcados.",
+      "task": "Tarea",
+      "backTasks": "Todas las tareas",
+      "taskClosed": "Esta tarea ya se completó o no está disponible para usted.",
+      "with": "Con {name}",
+      "due": "plazo {when}",
+      "seeCase": "Ver el avance del caso",
+      "notes": "Mensajes",
+      "changeOf": "Cambio en el registro",
+      "noChanges": "Nada cambia respecto a lo vigente.",
+      "waitingRequester": "Esta etapa espera a quien solicitó. Si la respuesta llega por otra vía, como el teléfono, usted puede completarla por esa persona.",
+      "requesterReads": "Si esta respuesta devuelve la solicitud a quien la hizo, esa persona lee este comentario.",
+      "requester": "quien solicitó",
+      "sharedStep": "Quien hizo la solicitud puede leer lo que complete y comente aquí."
+    },
+    "insights": {
+      "lead": "Cuánto tarda cada proceso y qué etapa retiene más los casos.",
+      "all": "Todos los procesos",
+      "period": "Período",
+      "days": "{n} días",
+      "none": "Publique un proceso para ver sus tiempos aquí.",
+      "noData": "Aún sin casos en este período.",
+      "holds": "{step} retiene el {pct} del tiempo",
+      "open": "En curso",
+      "late": "Atrasados",
+      "completed": "Completados",
+      "avg": "Tiempo medio",
+      "info": "Qué es esto",
+      "openInfo": "Casos que aún no terminaron, ahora.",
+      "lateInfo": "Casos con alguna tarea fuera de plazo, ahora.",
+      "avgInfo": "Del inicio al fin de los casos completados en el período, en tiempo corrido.",
+      "onTime": "Tareas a tiempo",
+      "onTimeInfo": "Tareas respondidas en el período antes del plazo de la etapa. Una etapa sin plazo cuenta como a tiempo.",
+      "noDone": "Ninguna tarea respondida en el período.",
+      "startedIn": "{n, plural, one {# iniciado} other {# iniciados}} en el período",
+      "completedIn": "{n, plural, one {# completado} other {# completados}} en el período",
+      "answered": "{n, plural, one {# respondida} other {# respondidas}} en el período",
+      "slower": "{pct} más lento que antes",
+      "faster": "{pct} más rápido que antes",
+      "bottleneck": "{step} es el cuello de botella: consume el {pct} del tiempo del proceso{n, plural, =0 {} one { y tiene # caso esperando ahora} other { y tiene # casos esperando ahora}}.",
+      "legend": "En la esquina de la etapa, los casos esperando ahora, en rojo si alguno se atrasó. Debajo, el tiempo medio de respuesta.",
+      "steps": "Tiempo por etapa",
+      "step": "Etapa",
+      "share": "Parte del tiempo",
+      "p90": "9 de cada 10 hasta",
+      "p90Info": "Nueve de cada diez respuestas llegaron en este tiempo.",
+      "answers": "Respondidas",
+      "hot": "cuello de botella",
+      "owners": "Quién lo tiene ahora",
+      "noOwners": "Ninguna tarea esperando ahora.",
+      "team": "Equipo {name}",
+      "anyone": "Cualquier {role}",
+      "oldest": "la más antigua empezó {when}",
+      "tasksN": "{n, plural, one {# tarea} other {# tareas}}",
+      "lateN": "{n, plural, one {# atrasada} other {# atrasadas}}",
+      "requester": "Quien solicitó (cliente)"
+    },
+    "forms": {
+      "title": "Formulario",
+      "status": {
+        "draft": "Borrador",
+        "active": "Publicado",
+        "archived": "Archivado"
+      },
+      "new": "Nuevo formulario",
+      "show": "Mostrar",
+      "current": "En uso",
+      "archivedTab": "Archivados",
+      "searchForms": "Buscar formulario",
+      "restored": "Formulario restaurado como borrador. Publíquelo para volver a usarlo.",
+      "noArchived": "Ningún formulario archivado.",
+      "empty": "Aún no hay formularios",
+      "emptyManager": "Empiece por una plantilla, como el registro de proveedores, o desde cero.",
+      "emptyStaff": "Cuando la gestión publique un formulario, aparecerá aquí.",
+      "noMatch": "Nada coincide con esta búsqueda.",
+      "unpublished": "Cambios sin publicar",
+      "fieldCount": "{n, plural, one {# campo} other {# campos}}",
+      "registry": "Registro",
+      "withApproval": "Con aprobación",
+      "restrictedTag": "Restringido",
+      "recordsLabel": "Registros",
+      "pendingLabel": "En aprobación",
+      "fill": "Completar",
+      "open": "Abrir",
+      "continueDraft": "Continuar",
+      "restore": "Restaurar",
+      "pick": "Elija un punto de partida",
+      "pickLead": "Después puede cambiarlo todo.",
+      "close": "Cerrar",
+      "blank": "Desde cero",
+      "blankHint": "Un formulario vacío para armarlo a su manera.",
+      "forbidden": "Solo administradores y gestores crean formularios.",
+      "save": "Guardar",
+      "saved": "Borrador guardado.",
+      "publish": "Publicar",
+      "fixFirst": "Resuelva lo que falta antes de publicar.",
+      "leaveConfirm": "¿Salir sin guardar los cambios?",
+      "back": "Volver a los formularios",
+      "backForm": "Volver al formulario",
+      "stateDirty": "Cambios sin guardar.",
+      "stateDraft": "Borrador. El equipo solo lo ve después de publicarlo.",
+      "stateSaved": "Borrador guardado. El equipo aún usa la versión {n}.",
+      "stateLive": "Igual a la versión {n}, que está en uso.",
+      "missing": "Falta para publicar",
+      "fieldsTitle": "Campos",
+      "editFields": "Editar campos",
+      "addFields": "Armar formulario",
+      "noFields": "Aún no hay campos.",
+      "settings": "Configuración",
+      "name": "Nombre",
+      "description": "Descripción",
+      "keepRecords": "Guardar como registro",
+      "keepRecordsHint": "Cada envío se convierte en un registro, con lista, búsqueda, historial y exportación. Desactivado, el formulario solo sirve dentro de procesos.",
+      "approver": "Quién aprueba",
+      "noApproval": "Nadie, vale al instante",
+      "approverHint": "Con aprobador, un registro nuevo o modificado solo vale después del ok. La persona aprueba, devuelve para corregir o rechaza en Mis tareas.",
+      "dueHours": "Plazo para aprobar, en horas hábiles",
+      "noDue": "Sin plazo",
+      "unique": "Campo que no puede repetirse",
+      "uniqueNone": "Ninguno",
+      "uniqueHint": "Por ejemplo el documento fiscal: se rechaza un segundo registro con el mismo valor.",
+      "restricted": "El técnico ve solo lo suyo",
+      "restrictedHint": "Coordinación y gestión siguen viendo todo.",
+      "usedBy": "Usado en",
+      "usedByHint": "Los cambios aquí no alteran estos procesos por sí solos: actualice la versión en el diseño de cada uno.",
+      "kinds": {
+        "flow": "flujo",
+        "form": "formulario"
+      },
+      "archive": "Archivar formulario",
+      "archiveConfirm": "¿Archivar \"{name}\"? Los registros se conservan y vuelven si lo restaura.",
+      "designerTitle": "Campos de {name}",
+      "editForm": "Editar formulario",
+      "libraryOnly": "Este formulario se usa dentro de procesos. Para completarlo, inicie un proceso que lo use.",
+      "notPublished": "Este formulario aún no se publicó.",
+      "approvedBy": "Pasa por aprobación: {name}.",
+      "tabs": {
+        "records": "Registros",
+        "requests": "Solicitudes",
+        "archived": "Archivados"
+      },
+      "searchRecords": "Buscar en cualquier campo o número",
+      "sort": "Ordenar",
+      "sorts": {
+        "number": "Más nuevos",
+        "title": "Nombre",
+        "updated": "Últimos modificados"
+      },
+      "export": "Exportar",
+      "noArchivedRecords": "Ningún registro archivado.",
+      "noRecords": "Aún no hay registros",
+      "noRecordsBody": "Lo que se complete y, si corresponde, se apruebe aparece aquí.",
+      "pages": "Páginas",
+      "total": "{n, plural, one {# registro} other {# registros}}",
+      "prev": "Anterior",
+      "next": "Siguiente",
+      "pageOf": "{n} de {total}",
+      "record": "Registro",
+      "updatedAt": "Modificado",
+      "cannotFill": "Este formulario no está abierto para completar.",
+      "sendApproval": "Enviar a aprobación",
+      "saveRecord": "Guardar registro",
+      "cancel": "Cancelar",
+      "archiveRecord": "Archivar",
+      "archiveRecordConfirm": "¿Archivar \"{name}\"? Sale de las listas y de las opciones, y puede restaurarse.",
+      "recordArchived": "Registro archivado.",
+      "recordRestored": "Registro restaurado.",
+      "recordSaved": "Registro guardado.",
+      "propose": "Proponer cambio",
+      "edit": "Editar",
+      "proposeHint": "El registro solo cambia después de la aprobación.",
+      "changeWaiting": "Un cambio en este registro espera aprobación.",
+      "seeRequest": "Solicitud #{n}",
+      "seeCase": "Ver el caso",
+      "history": "Historial",
+      "events": {
+        "created": "Creado",
+        "updated": "Modificado",
+        "archived": "Archivado",
+        "restored": "Restaurado"
+      },
+      "openToClients": "Abrir a clientes",
+      "use": {
+        "title": "Cómo usar este formulario",
+        "lead": "Está publicado, pero todavía no hay dónde completarlo. Elija un camino, o ambos.",
+        "process": "Iniciar un proceso",
+        "processHint": "Al completarlo se abre un caso que sigue las etapas y aprobaciones del diseño. También es por donde el cliente lo completa, por el portal o por enlace público.",
+        "already": "Ya usado en:",
+        "processAction": "Crear un proceso con él",
+        "keep": "Guardar como registro",
+        "keepHint": "Cada envío se convierte en un registro con lista, búsqueda e historial. Puede requerir aprobación. El equipo obtiene el botón Completar.",
+        "keepAction": "Activar el registro",
+        "keepNext": "Registro activado. Elija quién aprueba, si hace falta, y haga clic en Publicar."
+      },
+      "inProcesses": "Solo en procesos"
+    },
+    "access": {
+      "title": "Abrir a clientes",
+      "lead": "Quien es de fuera del equipo inicia este proceso y sigue su avance. Siempre ve el nombre y la descripción del proceso, lo que completó, los avisos para quien lo inició y el motivo cuando algo vuelve para corregir.",
+      "portal": "Portal del cliente",
+      "portalHint": "Aparece en Servicios para quienes tienen acceso al portal.",
+      "link": "Enlace público",
+      "linkHint": "Cualquier persona con la dirección puede solicitar, sin cuenta.",
+      "showSteps": "Mostrar las etapas",
+      "showStepsHint": "El cliente ve el nombre de cada etapa y el final del proceso.",
+      "address": "Dirección para compartir",
+      "rotate": "Cambiar la dirección",
+      "rotateConfirm": "La dirección actual deja de funcionar de inmediato. Las solicitudes ya hechas continúan. ¿Cambiarla?",
+      "inactive": "El proceso está en pausa: nadie puede solicitar hasta que lo reanude.",
+      "message": "Mensaje después del envío por el enlace",
+      "messagePlaceholder": "Ej.: Respondemos en 1 día hábil.",
+      "saveMessage": "Guardar mensaje",
+      "copyLink": "Copiar enlace público",
+      "linkCopied": "Enlace copiado",
+      "show": "Qué puede seguir el cliente",
+      "never": "Todo empieza desactivado. Nunca aparecen: correos del equipo, instrucciones, reglas de las decisiones, notas del diagrama, reasignaciones, fallos ni lo completado en etapas no marcadas.",
+      "showMap": "Mostrar el mapa",
+      "showMapHint": "El diagrama completo del proceso, con el camino recorrido y dónde está la solicitud. El cliente lee el nombre de todas las etapas, carriles y flechas.",
+      "showPeople": "Mostrar quién atiende",
+      "showPeopleHint": "Nombre de quien respondió y de quien lo tiene ahora. Sin persona definida, aparece el equipo o el rol.",
+      "showAnswers": "Mostrar las respuestas",
+      "showAnswersHint": "La opción elegida en cada etapa. Campos y comentario solo de las etapas marcadas en el diagrama con “El cliente puede leer lo que se responda”.",
+      "shared": "El cliente lee los campos y el comentario de: {list}.",
+      "sharedNone": "Ninguna etapa está marcada, así que el cliente ve solo la opción elegida. Para mostrar campos y comentario, abra el diagrama, elija la etapa, marque “El cliente puede leer lo que se responda” y publique. Vale para las solicitudes hechas después."
+    }
+  },
+  "requests": {
+    "send": "Enviar solicitud",
+    "sending": "Enviando…",
+    "cancel": "Cancelar",
+    "checkFields": "Revise los campos marcados.",
+    "backCatalog": "Servicios",
+    "backHome": "Mis solicitudes",
+    "sentAt": "Enviado el {when}",
+    "now": "Ahora en: {list}",
+    "progress": "Avance",
+    "yourData": "Lo que envió",
+    "yourTurn": "Esperando por usted",
+    "reason": "Por qué volvió",
+    "due": "Responder antes del {when}",
+    "comment": "Mensaje para el equipo (opcional)",
+    "answer": "Enviar respuesta",
+    "status": {
+      "running": "En curso",
+      "waiting": "Esperando por usted",
+      "completed": "Concluido",
+      "cancelled": "Cancelado"
+    },
+    "events": {
+      "received": "Solicitud recibida",
+      "answered": "Usted respondió",
+      "step": "{name}: concluido",
+      "finished": "Solicitud concluida",
+      "finishedAs": "Concluido: {name}",
+      "cancelled": "Solicitud cancelada",
+      "answeredTo": "Usted respondió: {name}",
+      "answer": "Respuesta: {answer}",
+      "by": "Por {name}",
+      "nowAt": "Ahora en: {name}",
+      "with": "Con {name}",
+      "since": "desde {when}"
+    },
+    "errors": {
+      "generic": "Algo salió mal. Inténtelo de nuevo.",
+      "load": "No se pudo cargar. Inténtelo de nuevo en unos instantes.",
+      "not_found": "Esta dirección ya no es válida o está incompleta. Pida una nueva a quien se la envió.",
+      "flow_not_active": "Este formulario no está recibiendo solicitudes ahora.",
+      "unknown_link": "Esta dirección ya no es válida.",
+      "already_done": "Esta respuesta ya fue enviada o el equipo avanzó con la solicitud. Recargue la página.",
+      "daily_limit": "Este formulario recibió demasiadas solicitudes hoy. Inténtelo mañana o contacte al equipo.",
+      "slow_down": "Demasiados envíos en poco tiempo. Espere un minuto e inténtelo de nuevo.",
+      "comment_required": "Escriba un mensaje para explicar esta respuesta.",
+      "validation_failed": "Revise su nombre y correo."
+    },
+    "public": {
+      "who": "Quién solicita",
+      "name": "Nombre",
+      "email": "Correo electrónico",
+      "company": "Empresa",
+      "poweredBy": "Hecho con",
+      "sent": "Solicitud enviada",
+      "keep": "Guarde esta dirección: con ella sigue el avance y responde si el equipo necesita algo. No la enviamos por correo.",
+      "requestTitle": "Nueva solicitud",
+      "trackTitle": "Seguir solicitud"
+    },
+    "map": "Dónde está su solicitud",
+    "mapLabel": "Mapa del proceso {name}",
+    "trail": {
+      "done": "Por dónde pasó la solicitud",
+      "now": "Dónde está ahora"
+    }
+  },
+  "reports": {
+    "statusTime": {
+      "title": "Tiempo por estado",
+      "lead": "Cuánto tiempo estuvieron los tickets en cada estado dentro del período. Los resueltos, cerrados y cancelados no cuentan.",
+      "from": "Desde",
+      "to": "Hasta",
+      "team": "Cola",
+      "assignee": "Responsable",
+      "client": "Empresa",
+      "all": "Todos",
+      "allTeams": "Todas",
+      "noTeam": "Sin cola",
+      "noAssignee": "Sin responsable",
+      "unit": "Tiempo",
+      "business": "Horario de atención",
+      "elapsed": "Corrido",
+      "measure": "Mostrar",
+      "avg": "Promedio por ticket",
+      "total": "Total",
+      "status": "Estado",
+      "tickets": "Tickets",
+      "byTeam": "Por cola",
+      "byAssignee": "Por responsable",
+      "empty": "Ningún ticket en curso en este período.",
+      "error": "No se pudo cargar el informe.",
+      "invalid": "Período inválido: use hasta un año, con la fecha final después de la inicial.",
+      "forbidden": "Este informe es de la gestión y la coordinación.",
+      "ticketsCount": "{n, plural, one {# ticket en el período} other {# tickets en el período}}",
+      "ticketsN": "{n, plural, one {# ticket} other {# tickets}}",
+      "ownerNote": "El tiempo cuenta para quien tenía el ticket en ese momento. Antes de esta versión, cuenta para la cola y el responsable actuales."
     }
   }
 }

@@ -80,6 +80,8 @@ export function evaluate(expression: string, vars: Variables): boolean {
     if (op?.t === "op" && ["==", "!=", ">", ">=", "<", "<="].includes(op.v)) {
       take();
       const right = value();
+      // Campo vazio não é zero: comparação de ordem com ele nunca vale.
+      if (op.v !== "==" && op.v !== "!=" && (left === null || left === undefined || right === null || right === undefined)) return false;
       switch (op.v) {
         case "==": return left === right;
         case "!=": return left !== right;

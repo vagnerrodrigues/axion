@@ -249,7 +249,8 @@
         "governance": "Governance",
         "system": "System",
         "itsm": "ITSM",
-        "ops": "Ops"
+        "ops": "Ops",
+        "flow": "AXION Flow"
       },
       "close": "Close menu",
       "catalog": "Catalog",
@@ -260,7 +261,13 @@
       "observability": "Observability",
       "aiCenter": "AI Center",
       "knowledge": "Knowledge",
-      "flows": "Flows"
+      "flows": "Automations",
+      "flowTasks": "My tasks",
+      "flowRuns": "Tracking",
+      "flowWebhooks": "Webhooks",
+      "processes": "Processes",
+      "forms": "Forms",
+      "statusTime": "Time by status"
     },
     "priority": {
       "critical": "Critical",
@@ -272,7 +279,7 @@
       "new": "New",
       "open": "In progress",
       "pending_customer": "Waiting on customer",
-      "pending_vendor": "Waiting on vendor",
+      "pending_vendor": "Waiting on third party",
       "on_hold": "On hold",
       "resolved": "Resolved",
       "closed": "Closed",
@@ -285,7 +292,7 @@
     "tickets": {
       "title": "Tickets",
       "new": "New ticket",
-      "search": "Search by # or text",
+      "search": "Search by number, subject, company or person",
       "loading": "Loading tickets…",
       "loadError": "Could not load tickets.",
       "retry": "Try again",
@@ -330,7 +337,8 @@
         "apply": "Apply",
         "applyTo": "Apply the suggestion to ticket #{n}",
         "error": "Could not apply."
-      }
+      },
+      "searchAll": "Search all tickets"
     },
     "ticket": {
       "title": "Ticket",
@@ -657,7 +665,8 @@
         "pages": "Screens",
         "tickets": "Tickets",
         "clients": "Companies"
-      }
+      },
+      "menu": "Find a ticket"
     },
     "workspace": {
       "back": "Back",
@@ -677,7 +686,9 @@
         "assignee": "Assignee updated.",
         "contact": "Ticket person updated.",
         "team": "Team updated.",
-        "category": "Category updated."
+        "category": "Category updated.",
+        "contract": "Ticket contract updated.",
+        "type": "Type updated."
       },
       "actions": {
         "more": "More actions",
@@ -700,6 +711,8 @@
         "articleAiOff": "AI is not enabled for this organization.",
         "articleQuota": "The daily AI limit has been reached.",
         "articleError": "Couldn't create the article. Try again.",
+        "close": "Close ticket",
+        "vendor": "Wait for third party",
         "articleAiDown": "The AI is unavailable right now. Try again in a moment."
       },
       "history": {
@@ -758,7 +771,8 @@
         "team": "Team",
         "noTeam": "No team",
         "category": "Category",
-        "noCategory": "No category"
+        "noCategory": "No category",
+        "type": "Type"
       },
       "relation": {
         "title": "Customer information",
@@ -772,7 +786,9 @@
           "warning": "Contract above 80% of its hours.",
           "exceeded": "Contract hours exceeded."
         },
-        "taxId": "Tax ID {id}"
+        "taxId": "Tax ID {id}",
+        "contractLabel": "Contract",
+        "noContract": "No contract: hours do not use up any balance"
       },
       "approvalPending": "Request awaiting approval: it can't be resolved yet.",
       "composer": {
@@ -832,7 +848,9 @@
         "timeOptions": "Time entry options",
         "billingHint": "Click to switch between billable and non-billable",
         "send": "Send",
-        "sendOptions": "Send and change status"
+        "sendOptions": "Send and change status",
+        "closedPublic": "Ticket closed: the conversation with the customer is locked. Reopen it to reply. Internal notes and time entries are still available.",
+        "ticketClosed": "The ticket was closed, so nothing was sent. Reopen it to reply to the customer."
       },
       "conversation": "Ticket conversation",
       "openPanel": "Show context panel",
@@ -896,7 +914,8 @@
         "editHint": "The message stays as is; the change is recorded in the history.",
         "noPermission": "Only the author or a manager can change it.",
         "activity": "<b>{name}</b> logged time without a message",
-        "customer": "Customer"
+        "customer": "Customer",
+        "openImage": "Open {name}"
       },
       "details": {
         "title": "Ticket details",
@@ -967,7 +986,8 @@
           "contactId": "Person",
           "subject": "Subject",
           "type": "Type",
-          "tags": "Tags"
+          "tags": "Tags",
+          "typeId": "Type"
         },
         "actions": {
           "ticket_created": "opened the ticket",
@@ -988,9 +1008,42 @@
           "flow_retried": "resumed a flow",
           "flow_task_completed": "completed a flow task",
           "flow_task_overdue": "recorded an overdue flow task",
-          "ai_flow_proposal": "proposed an action for a flow"
+          "ai_flow_proposal": "proposed an action for a flow",
+          "ticket_reopened": "reopened the ticket",
+          "ticket_approval_approved": "approved the request",
+          "ticket_approval_rejected": "rejected the request"
         }
+      },
+      "ticketClosed": "The ticket is already closed. Reopen it to reply to the customer.",
+      "statusTime": {
+        "title": "Time in each status",
+        "elapsed": "{time} elapsed",
+        "current": "now",
+        "entries": "{n, plural, one {# time} other {# times}}",
+        "estimated": "approximate time",
+        "legend": "Highlighted: time within business hours.",
+        "legendPlain": "Elapsed time: no business hours are set up.",
+        "error": "Could not load the times."
+      },
+      "owner": {
+        "question": "Will you become the assignee of this ticket?",
+        "body": "It has no assignee yet. To reply, log time or change the ticket, someone on the team has to take it.",
+        "yes": "Yes, take it",
+        "no": "No",
+        "readOnly": "Read only: this ticket has no assignee.",
+        "take": "Take it to interact",
+        "done": "You are now the assignee of this ticket.",
+        "taken": "{name} took this ticket first. You can still interact with it.",
+        "error": "Could not take the ticket. Try again."
       }
+    },
+    "classification": {
+      "type": "Type",
+      "category": "Category",
+      "service": "Service",
+      "item": "Item",
+      "choose": "Choose…",
+      "unknown": "I'm not sure"
     }
   },
   "settings": {
@@ -1000,8 +1053,9 @@
       "organization": "Organization",
       "members": "People",
       "teams": "Teams",
-      "categories": "Categories",
-      "privacy": "Support and data"
+      "classification": "Classification",
+      "privacy": "Support and data",
+      "api": "API"
     },
     "profile": {
       "title": "My profile",
@@ -1096,22 +1150,66 @@
       "duplicate": "A team with this name already exists.",
       "error": "Couldn't save."
     },
-    "categories": {
-      "title": "Categories",
-      "lead": "Ticket classification, with default team and priority.",
-      "new": "New category",
+    "classification": {
       "name": "Name",
-      "parent": "Parent category",
-      "team": "Default team",
-      "priority": "Default priority",
-      "none": "None",
       "active": "Active",
+      "inactive": "Inactive",
+      "activeNode": "Active. Deactivating also removes what is below it; existing tickets do not change.",
       "save": "Save",
       "cancel": "Cancel",
-      "edit": "Edit",
-      "empty": "No categories yet.",
-      "duplicate": "A category with this name already exists.",
-      "error": "Couldn't save."
+      "edit": "Edit {name}",
+      "editShort": "Edit",
+      "addTo": "Add {what} to {name}",
+      "onePerLine": "One name per line. You can add several at once.",
+      "none": "None",
+      "inherit": "Same as the level above",
+      "team": "Default team",
+      "teamHint": "The ticket goes straight to this team's queue.",
+      "priority": "Default priority",
+      "priorityHint": "Suggested when the team opens the ticket. In the portal, the customer's urgency applies.",
+      "duplicate": "An entry with that name already exists.",
+      "duplicates": "Already here: {names}.",
+      "notSaved": "Could not save: {names}.",
+      "error": "Could not save.",
+      "types": {
+        "title": "Ticket types",
+        "lead": "The first question for whoever opens a ticket.",
+        "new": "New type",
+        "base": "How the system treats it",
+        "baseHint": "This is what the AI, automations and reports read. Something that stopped working is an Incident.",
+        "description": "Explanation for whoever opens it",
+        "descriptionHint": "E.g. something that used to work and stopped",
+        "portal": "Customers can choose it in the portal",
+        "treatedAs": "Treated as {type}",
+        "teamOnly": "Team only",
+        "empty": "No types yet."
+      },
+      "tree": {
+        "title": "Categories and services",
+        "lead": "Category › Service › Item. They appear in sequence when a ticket is opened, in the portal and by the team. The item is optional.",
+        "empty": "No categories yet. Start with SAP or Portal, for example."
+      },
+      "levels": {
+        "category": {
+          "new": "New category",
+          "names": "Category names",
+          "example": "SAP\nPortal"
+        },
+        "service": {
+          "new": "New service",
+          "name": "Service",
+          "names": "Service names",
+          "example": "Purchasing\nSales\nAdd-on",
+          "count": "{n, plural, one {# service} other {# services}}"
+        },
+        "item": {
+          "new": "New item",
+          "name": "Item",
+          "names": "Item names",
+          "example": "User creation\nPassword reset",
+          "count": "{n, plural, one {# item} other {# items}}"
+        }
+      }
     },
     "roles": {
       "admin": "Administrator",
@@ -1182,6 +1280,35 @@
         "exporting": "Generating…",
         "deletion": "To delete the organization and all its data, contact AXION support. Deletion happens after a 7-day grace period and cannot be undone."
       }
+    },
+    "api": {
+      "title": "API tokens",
+      "lead": "So another system can open and read tickets through the API. The token acts as you, only for what is checked.",
+      "docs": "Documentation (OpenAPI)",
+      "name": "Name",
+      "namePlaceholder": "E.g. Zabbix monitoring",
+      "validity": "Validity",
+      "days": "{n} days",
+      "never": "Never expires",
+      "scopes": "What it can do",
+      "scopeNames": {
+        "tickets_read": "Read tickets",
+        "tickets_write": "Open and change tickets",
+        "clients_read": "Read companies and people",
+        "flows_read": "Read flows and runs",
+        "flows_run": "Run flows and complete tasks"
+      },
+      "create": "Create token",
+      "copyNow": "Token for {name}. Copy it now: it is not shown again.",
+      "error": "That did not work. Try again.",
+      "empty": "No tokens yet.",
+      "by": "Created by {name} on {when}",
+      "lastUsed": "used {when}",
+      "neverUsed": "never used",
+      "expires": "valid until {when}",
+      "expired": "expired on {when}",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke \"{name}\"? The system using this token loses access right away."
     }
   },
   "platform": {
@@ -1702,7 +1829,10 @@
       "required": "Required",
       "removeField": "Remove field",
       "addField": "Add field",
-      "save": "Save"
+      "save": "Save",
+      "category": "Ticket category",
+      "noCategory": "No category",
+      "categoryHint": "Every request for this service starts with this classification."
     },
     "problems": {
       "title": "Problems",
@@ -1983,13 +2113,29 @@
     "yes": "Yes",
     "no": "No",
     "home": {
-      "title": "My tickets",
-      "company": "Company: {name}",
+      "hello": "Hi, {name}. How can we help?",
+      "lead": "Search for a ticket, follow what is in progress or open a new one.",
+      "leadCompany": "Your tickets and requests at {name}.",
+      "filter": "Filter by status",
+      "bucket": {
+        "waiting": "Waiting for you",
+        "active": "In progress",
+        "done": "Finished"
+      },
+      "waitingHint": "The team needs your reply to continue.",
+      "seeAll": "See all {n}",
       "empty": "No tickets yet",
-      "emptyBody": "Open a ticket or request a service from the catalog.",
-      "open": "In progress",
-      "done": "Closed",
-      "updated": "updated {date}"
+      "emptyBody": "When you open a ticket or request a service, it shows up here.",
+      "seeServices": "See services",
+      "loadError": "We couldn't load your tickets. Trying again.",
+      "unread": "New reply",
+      "you": "You",
+      "team": "Team",
+      "assistant": "Assistant",
+      "file": "file sent",
+      "noReply": "No reply from the team yet",
+      "ticketNumber": "Ticket #{n}",
+      "caseNumber": "Request #{n}"
     },
     "new": {
       "title": "Open a ticket",
@@ -2002,7 +2148,13 @@
       "send": "Open ticket",
       "manual": "Open manually",
       "chat": "Open by chatting",
-      "chatLead": "Tell us what is happening. The assistant asks a few questions, tries to solve it with you and, if needed, prepares the ticket."
+      "chatLead": "Tell us what is happening. The assistant asks a few questions, tries to solve it with you and, if needed, prepares the ticket.",
+      "files": "Attachments",
+      "attach": "Attach file",
+      "attachHint": "Or paste a screenshot with Ctrl + V. Up to {n} files of 15 MB.",
+      "sending": "Sending…",
+      "partial": "Ticket #{number} was opened, but these files did not upload: {names}.",
+      "partialLink": "Open the ticket and attach them again"
     },
     "ticket": {
       "back": "My tickets",
@@ -2017,14 +2169,39 @@
       "replyPlaceholder": "Write your message…",
       "reopenHint": "Replying reopens the ticket.",
       "send": "Send",
-      "closed": "This ticket is closed. Open a new one if needed.",
+      "closed": "This ticket is closed and no longer accepts messages. Open a new one if you need to.",
       "yourRequest": "Your request",
       "conversation": "Conversation with the team",
       "noReplies": "The team has not replied yet. Replies show up here.",
       "assistant": "AXION assistant",
       "today": "Today",
       "yesterday": "Yesterday",
-      "shortcut": "Ctrl + Enter to send"
+      "shortcut": "Ctrl + Enter to send",
+      "attach": "Attach file",
+      "dropHint": "Drop to attach",
+      "removeFile": "Remove {name}",
+      "tooLarge": "larger than 15 MB",
+      "tooMany": "Up to {n} attachments per message.",
+      "uploadError": "failed",
+      "dailyLimit": "today's file limit reached",
+      "failedKept": "Message sent, but the marked files were not. Try attaching them again.",
+      "pasteHint": "Paste a screenshot with Ctrl + V",
+      "cancelled": "This ticket was cancelled and no longer accepts messages. Open a new one if you need to.",
+      "closedReopen": "This ticket is closed and no longer accepts messages. If the problem persists, you can reopen it until {date}.",
+      "reopen": "Reopen ticket",
+      "reopenReason": "What is still not solved?",
+      "reopenExpired": "The time to reopen has passed. Open a new ticket.",
+      "newTicket": "Open a new ticket",
+      "latest": "Latest message",
+      "newMessage": "New message",
+      "next": {
+        "new": "We received your ticket. Someone from the team still has to pick it up.",
+        "open": "The team is working on your ticket.",
+        "pending_customer": "The team is waiting for your reply to continue.",
+        "pending_vendor": "The team depends on a supplier to continue.",
+        "on_hold": "This ticket is on hold. The team will let you know here when work resumes.",
+        "resolved": "The team marked this as resolved. If the problem continues, reply here and work resumes."
+      }
     },
     "catalog": {
       "title": "Services",
@@ -2039,6 +2216,28 @@
     },
     "intake": {
       "viaAssistant": "Organized by the AXION assistant from your answers"
+    },
+    "search": {
+      "label": "Search your tickets",
+      "placeholder": "Search by number or subject",
+      "clear": "Clear search",
+      "results": "Results",
+      "count": "{n, plural, =0 {No results} one {# result} other {# results}} for “{q}”",
+      "none": "Nothing found in your tickets",
+      "noneBody": "Check the number or try another word. If this is something new, open a ticket.",
+      "openAbout": "Open a ticket about “{q}”",
+      "services": "Services you can request",
+      "error": "The search failed. Try again."
+    },
+    "status": {
+      "new": "Received",
+      "open": "In progress",
+      "pending_customer": "Waiting for you",
+      "pending_vendor": "Waiting for a supplier",
+      "on_hold": "On hold",
+      "resolved": "Resolved",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
     }
   },
   "assistant": {
@@ -2150,7 +2349,8 @@
       },
       "openedThanks": "Thank you! The team has received it and will reply in the ticket.",
       "follow": "Follow the ticket",
-      "another": "Open another ticket"
+      "another": "Open another ticket",
+      "assigneeRequired": "The ticket has no assignee. Take it or assign it before changing it."
     },
     "demoPortal": "Demo mode: only simple requests are recognized.",
     "emptyTitlePortal": "How can I help?",
@@ -2468,16 +2668,9 @@
   },
   "flow": {
     "title": "Flows",
-    "lead": "Automate support: what happens on its own when a ticket opens, changes, gets a reply or nears its deadline.",
     "moduleOff": "The flows module is turned off for this organization. Ask the platform operator to turn it on.",
     "notFound": "Not found. It may have been removed.",
     "loadError": "Could not load. Check your connection and refresh the page.",
-    "tabs": {
-      "flows": "Flows",
-      "runs": "Runs",
-      "tasks": "Tasks",
-      "webhooks": "Webhooks"
-    },
     "status": {
       "draft": "Draft",
       "active": "Active",
@@ -2498,13 +2691,15 @@
       "ticket_updated": "Ticket field changed",
       "ticket_message_added": "Message on the ticket",
       "sla_warning": "SLA about to breach",
-      "sla_breached": "SLA breached"
+      "sla_breached": "SLA breached",
+      "webhook_received": "Another system called (webhook)",
+      "form_submitted": "Start form"
     },
     "list": {
-      "new": "New flow",
-      "empty": "No flows yet",
+      "new": "New automation",
+      "empty": "No automations yet",
       "emptyManager": "Create the first one from a template. It only starts running once you publish it.",
-      "emptyStaff": "Flows published by your managers will show up here.",
+      "emptyStaff": "Automations published by your managers will show up here.",
       "neverPublished": "Not published yet",
       "version": "version {n}",
       "running": "Running",
@@ -2514,11 +2709,12 @@
       "noRuns": "Never ran",
       "pick": "Choose a starting point",
       "pickLead": "The flow is created as a draft. Nothing runs until you publish it.",
-      "close": "Close"
+      "close": "Close",
+      "pickLeadProcess": "Created as a draft. Nobody can start it until you publish."
     },
     "detail": {
       "title": "Flow",
-      "back": "All flows",
+      "back": "All automations",
       "draftHint": "Draft: not running yet. Publish to turn it on.",
       "pausedHint": "Paused: no new runs will start. Runs already in progress continue.",
       "runsWhen": "Runs when: {trigger}. Version {n} is live.",
@@ -2541,23 +2737,35 @@
       "version": "Version {n}",
       "current": "live",
       "restore": "Copy to draft",
-      "restored": "Version {n} copied to the draft. Publish to make it live."
+      "restored": "Version {n} copied to the draft. Publish to make it live.",
+      "edit": "Edit automation",
+      "drawing": "Diagram",
+      "drawingLabel": "Diagram of the flow {name}",
+      "start": "Start",
+      "editProcess": "Edit process",
+      "backProcesses": "All processes",
+      "startedByPerson": "Your team starts it from the form. Version {n} is live.",
+      "cases": "Recent cases",
+      "insights": "Times and bottlenecks",
+      "managedByForm": "This process is kept by a form with approval and changes along with it.",
+      "openForm": "Open the form",
+      "usedBy": "Also started by:"
     },
     "runs": {
-      "flow": "Flow",
+      "flow": "Automation",
       "status": "Status",
       "all": "All",
       "empty": "No runs yet.",
-      "noMatch": "No runs here.",
+      "noMatch": "Nothing here yet.",
       "more": "Show more",
       "moreError": "Could not load more. Try again.",
       "waitingOn": "Waiting on: {list}",
       "detailTitle": "Run",
-      "back": "All runs",
+      "back": "Tracking",
       "ticket": "Ticket",
       "startedBy": "Started by",
       "person": "{name}",
-      "version": "Flow version",
+      "version": "Version",
       "versionN": "Version {n}",
       "started": "Started",
       "took": "took {time}",
@@ -2580,7 +2788,8 @@
         "timer": "Timed wait",
         "task": "Task for a person",
         "message": "Waiting for a ticket event",
-        "approval": "AI proposal to approve"
+        "approval": "AI proposal to approve",
+        "call": "Another process in progress"
       },
       "node": {
         "startEvent": "Start",
@@ -2590,7 +2799,8 @@
         "exclusiveGateway": "Decision",
         "parallelGateway": "Parallel paths",
         "timerEvent": "Wait",
-        "messageEvent": "Event wait"
+        "messageEvent": "Event wait",
+        "callActivity": "Another process"
       },
       "event": {
         "entered": "started",
@@ -2598,7 +2808,8 @@
         "failed": "failed",
         "retried": "retried",
         "overdue": "went overdue",
-        "cancelled": "cancelled"
+        "cancelled": "cancelled",
+        "reassigned": "reassigned"
       },
       "detail": {
         "escalated": "Escalated to managers",
@@ -2617,7 +2828,50 @@
           "no_change": "The AI found nothing to change"
         },
         "outcome": "Outcome: {value}",
-        "by": "by {name}"
+        "by": "by {name}",
+        "reassignedTo": "Handed over to {to}",
+        "recordCreated": "record #{n} created",
+        "recordUpdated": "record #{n} updated",
+        "toldRequester": "Shown to the requester",
+        "byRequester": "by the requester",
+        "childEnded": "Case #{n} finished",
+        "childEndedAs": "Case #{n} ended as \"{name}\""
+      },
+      "process": "Process",
+      "data": "Case data",
+      "openTask": "Open task",
+      "kindLabel": "Type",
+      "kinds": {
+        "process": "Processes",
+        "automation": "Automations"
+      },
+      "viewLabel": "View",
+      "views": {
+        "cases": "Cases",
+        "panel": "Dashboard"
+      },
+      "search": "Search by number, title or person",
+      "onlyLate": "Overdue only",
+      "since": "started {when}",
+      "lateFor": "Was due {when}",
+      "dueIn": "Due {when}",
+      "changes": "What changes in the record",
+      "record": "Record",
+      "requester": "the requester",
+      "origin": {
+        "portal": "Customer portal",
+        "link": "Public link"
+      },
+      "newTrack": "Create a new tracking link",
+      "newTrackConfirm": "The link the person has today will stop working. Create another?",
+      "newTrackReady": "New tracking address. Copy it now and send it to the person: it is not shown again.",
+      "inCase": "case #{n}",
+      "parent": "Part of",
+      "children": "Cases started by this one",
+      "openCase": "Open {name}",
+      "trail": {
+        "done": "Where the case has been",
+        "now": "Where it is waiting now"
       }
     },
     "tasks": {
@@ -2631,7 +2885,30 @@
       "comment": "Comment (optional)",
       "done": "Complete",
       "completed": "Task completed.",
-      "notYours": "This task belongs to someone else."
+      "notYours": "This task belongs to someone else.",
+      "open": "Open task",
+      "view": "View task",
+      "doneByMe": "Completed by me",
+      "search": "Search by case, step or person",
+      "process": "Process",
+      "allProcesses": "All processes",
+      "overdue": "{n} overdue",
+      "emptyDone": "Nothing completed yet",
+      "emptyDoneBody": "Tasks you answer will show up here.",
+      "noMatch": "No tasks match this filter.",
+      "seeCase": "See the case",
+      "ownRequest": "You made this request, so someone else has to answer this step.",
+      "reassign": "Reassign",
+      "reassigned": "Task reassigned.",
+      "take": "Take it myself",
+      "reassignTo": "Hand over to...",
+      "reassignWhy": "Note (optional)",
+      "reassignSend": "Reassign",
+      "people": "People",
+      "teams": "Teams",
+      "roles": "Roles",
+      "taken": "The task is yours now.",
+      "requester": "The requester"
     },
     "ticket": {
       "title": "Flows",
@@ -2653,7 +2930,6 @@
       "rejected": "Proposal rejected."
     },
     "webhooks": {
-      "lead": "Systems your flows can call. Each delivery is signed with the endpoint's secret, so the other side can check it came from AXION.",
       "forbidden": "Only administrators and managers can set up webhooks.",
       "name": "Name",
       "namePlaceholder": "E.g. Finance ERP",
@@ -2661,7 +2937,7 @@
       "add": "Add",
       "created": "Endpoint created.",
       "empty": "No endpoints yet",
-      "emptyBody": "Add a URL to use the webhook action in flows.",
+      "emptyBody": "Add an address to receive AXION events or to use in flows.",
       "enabled": "Enabled",
       "saved": "Change saved.",
       "rotate": "Rotate secret",
@@ -2674,9 +2950,29 @@
       "secretTitle": "Secret for {name}",
       "secretLead": "Copy it now: it won't be shown again.",
       "secretDone": "I've copied it",
-      "copy": "Copy",
-      "copied": "Copied.",
-      "copyError": "Could not copy. Select the text and copy it."
+      "events": "Receive events",
+      "eventsHint": "Sent straight to this address, no flow needed. With none checked, only flows call it.",
+      "eventNames": {
+        "ticket_created": "Ticket opened",
+        "ticket_status_changed": "Status changed",
+        "ticket_updated": "Field changed",
+        "ticket_message_added": "New message",
+        "sla_breached": "SLA breached",
+        "ping": "Test"
+      },
+      "details": "{n, plural, =0 {Events} one {# event} other {# events}}",
+      "deliveries": "Recent deliveries",
+      "noDeliveries": "Nothing sent yet.",
+      "ping": "Send test",
+      "pingSent": "Test queued. The result appears below.",
+      "resend": "Resend",
+      "requeued": "Delivery queued again.",
+      "willRetry": "It will try again.",
+      "status": {
+        "queued": "Queued",
+        "delivered": "Delivered",
+        "failed": "Failed"
+      }
     },
     "issues": {
       "title": "{n, plural, one {# problem prevents} other {# problems prevent}} publishing",
@@ -2704,8 +3000,28 @@
       "trigger_required": "Choose what starts the flow.",
       "unknown_trigger": "Unknown trigger ({detail}).",
       "action_required": "Choose what this action does.",
-      "unknown_reference": "Points to a record that no longer exists or is disabled.",
-      "other": "Problem in the diagram ({detail})."
+      "unknown_reference": "Points to a record or process that no longer exists or is disabled.",
+      "other": "Problem in the diagram ({detail}).",
+      "ticket_required": "This step needs a ticket. Put \"Open ticket\" before it, or link the start to an existing ticket.",
+      "wrong_trigger": "A process starts from a form and an automation from an event. Change the start.",
+      "field_conflict": "The field \"{detail}\" has another type in another step. Remove one of them.",
+      "unknown_field": "It uses a field that no longer exists in the forms ({detail}).",
+      "lane_owner_required": "This lane has a step with no owner. Choose who is responsible for it.",
+      "one_pool": "The file has more than one process. Keep one per diagram.",
+      "form_empty": "Add at least one field.",
+      "approval_without_records": "To have approval, turn on \"Keep as a registry\".",
+      "unique_field": "The field that cannot repeat is not suitable or left the form ({detail}).",
+      "field_type_changed": "Records already use \"{detail}\" with another type. Go back to the previous type or create a new field.",
+      "unknown_registry": "The field \"{detail}\" points to a registry that is not published.",
+      "unknown_approver": "The approver left the team or no longer exists. Choose someone else.",
+      "record_field_missing": "The registry requires \"{detail}\", and no step fills in that field.",
+      "record_field_type": "The field \"{detail}\" has another type in the registry.",
+      "external_field": "The field \"{detail}\" shows internal data (people, companies or registries), and customers fill in this process. Use another field type.",
+      "self_call": "A process cannot start itself.",
+      "process_only": "Only processes can start another process.",
+      "call_field_required": "The other process requires \"{detail}\" to start. Choose where that value comes from.",
+      "call_field_type": "The value linked to \"{detail}\" is of a type the other process does not accept.",
+      "call_return_missing": "The other process no longer has \"{detail}\" to bring back. Clear it or choose another field."
     },
     "failures": {
       "http": "The destination system refused the delivery (HTTP {detail}).",
@@ -2727,13 +3043,21 @@
       "ai_disabled": "AI is not configured on this server.",
       "ai_failed": "The AI did not respond ({detail}).",
       "module_disabled": "The AI module is turned off for the organization.",
-      "other": "Unexpected failure ({detail})."
+      "other": "Unexpected failure ({detail}).",
+      "ticket_required": "The step needs a ticket and the flow does not have one yet.",
+      "empty_subject": "The ticket subject came out empty with the data received.",
+      "form_missing": "The registry no longer exists or is archived.",
+      "duplicate_record": "A record with the same value already exists in the field that cannot repeat.",
+      "subprocess_cancelled": "The case started by this step was cancelled. Retrying opens another one.",
+      "subprocess_unavailable": "The process this step starts is paused or no longer exists.",
+      "subprocess_data": "The other process rejected the data sent ({detail}).",
+      "chain_limit": "Too many processes calling each other in a row. Check whether two of them call each other."
     },
     "errors": {
       "generic": "That didn't work. Try again.",
       "network": "No connection to the server. Try again.",
       "forbidden_role": "Your role does not allow this.",
-      "version_conflict": "Someone else changed this flow. The page was refreshed; check it and try again.",
+      "version_conflict": "Someone else changed this before you. Reload, check it and try again.",
       "flow_invalid": "The flow has problems that prevent publishing.",
       "flow_not_active": "This flow is not active.",
       "already_running": "This flow is already running on this ticket.",
@@ -2745,7 +3069,938 @@
       "module_disabled": "The module is turned off for this organization.",
       "approval_pending": "The ticket is awaiting approval and cannot change now.",
       "encryption_unavailable": "The server has no encryption key (APP_ENCRYPTION_KEY).",
-      "validation_failed": "Check the fields and try again."
+      "validation_failed": "Check the fields and try again.",
+      "webhook_only": "This flow only starts from its webhook.",
+      "form_only": "A process starts from its form.",
+      "form_invalid": "Check the form fields.",
+      "comment_required": "Write a comment explaining the decision.",
+      "own_request": "The requester cannot answer this step.",
+      "invalid_assignee": "That person or team cannot take the task right now.",
+      "file_too_large": "The file is over 15 MB.",
+      "empty_file": "The file is empty.",
+      "duplicate_record": "A record with this value already exists.",
+      "duplicate_record_of": "A record with this value already exists: #{n} {title}.",
+      "form_not_ready": "The form has issues that prevent publishing.",
+      "form_in_use": "Other processes or forms use this one. Remove it there before archiving.",
+      "form_managed": "This process is kept by the form. Change it there.",
+      "form_archived": "This form is archived.",
+      "form_not_registry": "This form does not keep records.",
+      "form_missing": "The registry no longer exists or is archived.",
+      "change_pending": "A change to this record is already waiting for approval.",
+      "nothing_changed": "Nothing was changed.",
+      "record_archived": "This record is archived.",
+      "not_archived": "This was already restored.",
+      "not_your_record": "Only its creator, coordinators or managers can change this record.",
+      "link_off": "Turn on the public link before changing the address.",
+      "flow_not_published": "Publish the process first.",
+      "daily_limit": "Too many uploads today. Try tomorrow.",
+      "flow_in_use": "Other processes start this one. Remove it from them before archiving."
+    },
+    "editor": {
+      "title": "Flow editor",
+      "forbidden": "Only administrators and managers can design flows.",
+      "drawError": "Could not open the diagram.",
+      "back": "Back to the flow",
+      "leaveConfirm": "Leave without saving your changes?",
+      "unsaved": "Unsaved changes",
+      "draftSaved": "Draft saved, not published yet",
+      "live": "Same as the live version",
+      "undo": "Undo",
+      "redo": "Redo",
+      "fit": "Fit to screen",
+      "more": "More options",
+      "import": "Import BPMN",
+      "export": "Download BPMN",
+      "importError": "This file does not open as BPMN with a diagram.",
+      "save": "Save",
+      "saved": "Draft saved.",
+      "publish": "Publish",
+      "published": "Version {n} published and active.",
+      "fixFirst": "Fix what is missing before publishing",
+      "conflict": "Someone else saved this flow while you were editing. Download your BPMN, reload the page and import it again.",
+      "canvas": "Drawing area",
+      "properties": "Properties",
+      "palette": "Flow items",
+      "paletteHint": "Drag onto the diagram, or click to place after the selected item.",
+      "append": "Next step",
+      "connect": "Connect to another item",
+      "remove": "Delete",
+      "approveOption": "Approve",
+      "rejectOption": "Reject",
+      "unnamed": "Unnamed",
+      "missing": "Missing before publishing",
+      "missingLead": "Click a problem to go to it.",
+      "ready": "Ready to publish",
+      "readyLead": "Select an item in the diagram to set it up.",
+      "choose": "Choose",
+      "gone": "Record removed",
+      "insert": "Insert data",
+      "unit": "Unit",
+      "units": {
+        "M": "minutes",
+        "H": "hours",
+        "D": "days"
+      },
+      "name": "Name",
+      "pathName": "Path name",
+      "waitFor": "Wait for",
+      "anyHint": "None checked means any.",
+      "keep": "Don't change",
+      "yes": "Yes",
+      "no": "No",
+      "nobody": "Nobody",
+      "none": "None",
+      "groups": {
+        "events": "Start and end",
+        "people": "People",
+        "paths": "Decisions and paths",
+        "waits": "Waits",
+        "actions": "Automatic actions"
+      },
+      "items": {
+        "start": {
+          "name": "Start",
+          "hint": "What triggers the flow. Only one per diagram."
+        },
+        "end": {
+          "name": "End",
+          "hint": "Where a path ends."
+        },
+        "task": {
+          "name": "Task",
+          "hint": "A person does it and completes it, with an optional deadline."
+        },
+        "approval": {
+          "name": "Approval",
+          "hint": "A person chooses to approve or reject."
+        },
+        "update": {
+          "name": "Change ticket",
+          "hint": "Changes status, priority, team, category or tags."
+        },
+        "assign": {
+          "name": "Assign",
+          "hint": "Assigns the ticket to a person or to whoever has the lightest load."
+        },
+        "comment": {
+          "name": "Comment",
+          "hint": "Writes on the ticket, for the team or the customer."
+        },
+        "notify": {
+          "name": "Notify",
+          "hint": "Sends a notice to people on the team."
+        },
+        "ai": {
+          "name": "AI proposes",
+          "hint": "The AI suggests and a person approves before it applies."
+        },
+        "webhook": {
+          "name": "Call a system",
+          "hint": "Sends the ticket data to another system."
+        },
+        "xor": {
+          "name": "Decision",
+          "hint": "Follows a single path, based on a condition."
+        },
+        "and": {
+          "name": "In parallel",
+          "hint": "Opens several paths at once, or waits for all of them."
+        },
+        "timer": {
+          "name": "Wait for time",
+          "hint": "Pauses the flow for minutes, hours or days."
+        },
+        "event": {
+          "name": "Wait for event",
+          "hint": "Waits for the customer to reply or the ticket to change, with a time limit."
+        },
+        "create": {
+          "name": "Open ticket",
+          "hint": "Opens a ticket, for example with data from a webhook."
+        },
+        "record": {
+          "name": "Save to registry",
+          "hint": "Creates or updates a record with the case data."
+        },
+        "call": {
+          "name": "Start process",
+          "hint": "Opens a case of another process and waits for it to finish."
+        }
+      },
+      "kinds": {
+        "start": "Start",
+        "end": "End",
+        "person": "Task for a person",
+        "action": "Automatic action",
+        "xor": "Decision",
+        "and": "Parallel paths",
+        "timer": "Wait for time",
+        "event": "Wait for event",
+        "flow": "Path",
+        "other": "Unsupported item",
+        "lane": "Lane",
+        "pool": "Process",
+        "call": "Start process"
+      },
+      "kindHints": {
+        "start": "When the flow runs, and for which tickets.",
+        "end": "The path ends here.",
+        "person": "The flow waits for the person to finish.",
+        "action": "Runs on its own and moves on.",
+        "xor": "Follows the first path whose condition holds.",
+        "and": "With several exits it opens them all. With several entries it waits for them all.",
+        "timer": "The clock runs continuously, even outside business hours.",
+        "event": "Always on the same ticket.",
+        "flow": "Connects one step to the next.",
+        "other": "AXION cannot run this item. Replace it with one from the sidebar.",
+        "processStart": "Whoever starts it fills in this form, and the case begins.",
+        "lane": "Who is responsible for the steps drawn here.",
+        "pool": "The frame around the lanes. Drag its edge to make it bigger.",
+        "call": "Opens a case of another process, waits for it to finish and brings back the result."
+      },
+      "start": {
+        "when": "Starts when",
+        "from": "Previous status",
+        "to": "New status",
+        "fields": "Fields that count",
+        "messageFrom": "Message from",
+        "visibility": "Message type",
+        "sla": "Which deadline",
+        "minutesBefore": "Minutes before the deadline",
+        "minutesHint": "From 5 to 10,080 (7 days).",
+        "filter": "Only for some tickets",
+        "filterHint": "With nothing checked, it applies to all.",
+        "condition": "Extra condition",
+        "webhookHint": "The address for the other system is on the flow's page. The JSON sent is available in texts as event.body.field, in double braces.",
+        "ticketNumber": "Link to an existing ticket (optional)",
+        "ticketNumberHint": "JSON field with the ticket number. If blank, the flow starts without a ticket.",
+        "onlyIf": "Only start when",
+        "caseTitle": "Case title",
+        "caseTitleHint": "Shown in lists and notifications. Use a form field to tell cases apart."
+      },
+      "from": {
+        "customer": "Customer",
+        "staff": "Team",
+        "any": "Anyone"
+      },
+      "visibility": {
+        "public": "Public, the customer sees it",
+        "internal": "Internal, team only",
+        "any": "Any"
+      },
+      "slaKind": {
+        "resolution": "Resolution",
+        "first_response": "First response",
+        "any": "Either"
+      },
+      "ticketFields": {
+        "status": "Status",
+        "priority": "Priority",
+        "type": "Type",
+        "assigneeId": "Assignee",
+        "teamId": "Team",
+        "categoryId": "Category or service",
+        "clientOrgId": "Company",
+        "vip": "VIP customer",
+        "breached": "Resolution SLA breached",
+        "categoryRootId": "Main category (includes its services)"
+      },
+      "tokens": {
+        "number": "Number",
+        "subject": "Subject",
+        "clientName": "Company",
+        "contactName": "Requester",
+        "assigneeName": "Assignee",
+        "teamName": "Team",
+        "categoryName": "Category",
+        "priority": "Priority (code)",
+        "status": "Status (code)"
+      },
+      "person": {
+        "who": "Who does it",
+        "ticketAssignee": "The ticket's assignee",
+        "anyRole": "Any {role}",
+        "instructions": "Instructions",
+        "outcomes": "Response options",
+        "outcomesHint": "They become buttons for the person and can decide the next path. With none, there is just \"Complete\".",
+        "option": "Option {n}",
+        "newOption": "Option {n}",
+        "addOption": "Add option",
+        "removeOption": "Remove {name}",
+        "due": "Task deadline",
+        "dueHint": "Leave blank for no deadline.",
+        "businessHours": "Count business hours only",
+        "onOverdue": "If overdue",
+        "overdueNotify": "Notify the person and managers",
+        "overdueEscalate": "Notify and hand over to managers",
+        "starter": "Whoever started the process",
+        "optionalForm": "Does not require the full form",
+        "lane": "Lane owner: {name}",
+        "laneOwner": "Currently: {owner}.",
+        "laneNoOwner": "The lane has no owner yet. Click it to choose one.",
+        "team": "Team {name}",
+        "commentRequired": "Requires a comment",
+        "pathsHint": "The answers lead nowhere yet. Create the decision with one path for each.",
+        "createPaths": "Create the paths",
+        "notStarter": "The requester cannot answer this step",
+        "shared": "The customer can read what is answered",
+        "sharedHint": "The fields and comment of this step show on the tracking page when the process is open to customers with “Show the answers”. Person, company and record fields are never shown."
+      },
+      "actions": {
+        "ticket_update": "Change the ticket",
+        "ticket_assign": "Assign the ticket",
+        "ticket_comment": "Comment on the ticket",
+        "notify": "Notify people",
+        "ai_propose": "Ask the AI for a proposal",
+        "webhook": "Call another system (webhook)",
+        "ticket_create": "Open a ticket",
+        "record_save": "Save to a registry"
+      },
+      "action": {
+        "what": "What to do",
+        "tags": "Add tags",
+        "tagsHint": "Separated by commas.",
+        "assignHow": "To whom",
+        "leastBusy": "Whoever has the fewest tickets on the team",
+        "person": "A specific person",
+        "who": "Person",
+        "noTeams": "Add a team in Settings to use this option.",
+        "commentTo": "Who sees it",
+        "body": "Message",
+        "to": "Who receives it",
+        "title": "Notice title",
+        "bodyOptional": "Detail (optional)",
+        "instruction": "What the AI should propose",
+        "instructionHint": "E.g. write the first reply and ask only for what is missing.",
+        "allow": "It may propose",
+        "aiApproval": "Nothing applies until a person approves on the ticket. Add a decision after this step to handle rejection.",
+        "endpoint": "Destination system",
+        "endpointHint": "Receives the ticket data and the results of previous steps.",
+        "noEndpoints": "Add an endpoint in Flows > Webhooks.",
+        "subject": "Subject",
+        "description": "Description",
+        "createHint": "If the flow has no ticket yet, the next steps work on this one.",
+        "registry": "Registry",
+        "registryHint": "Fields match through the library form used in the process.",
+        "noRegistries": "There is no published registry yet. Create one in Forms.",
+        "recordFields": "What goes into the record",
+        "fieldFound": "in the process",
+        "fieldMissing": "missing",
+        "fieldEmpty": "stays empty"
+      },
+      "recipients": {
+        "assignee": "The ticket's assignee",
+        "team": "The ticket's team",
+        "coordinators": "Coordinators",
+        "managers": "Managers",
+        "starter": "Whoever started it"
+      },
+      "aiFields": {
+        "reply": "Reply to the customer",
+        "priority": "Priority",
+        "type": "Type",
+        "category": "Category"
+      },
+      "aiDecisions": {
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "no_change": "Nothing to change",
+        "expired": "Expired"
+      },
+      "events": {
+        "customer_replied": "Customer replied",
+        "ticket_resolved": "Ticket resolved or closed",
+        "ticket_status_changed": "Status changed",
+        "ticket_updated": "Another field changed"
+      },
+      "event": {
+        "what": "Wait until",
+        "timeout": "Give up after",
+        "timeoutHint": "After this time the flow moves on anyway. Leave blank to wait indefinitely."
+      },
+      "gateway": {
+        "needTwo": "Connect this decision to two or more steps to set the conditions.",
+        "hint": "One path must be the default: the flow takes it when no condition holds.",
+        "path": "{name} → {target}",
+        "default": "Default path",
+        "when": "Take this path when"
+      },
+      "condition": {
+        "expression": "Condition",
+        "expressionHint": "Advanced expression, edited as text.",
+        "join": "How to combine",
+        "all": "All must hold",
+        "any": "Any one is enough",
+        "field": "Field",
+        "operator": "Comparison",
+        "value": "Value",
+        "add": "Add condition",
+        "remove": "Remove condition",
+        "answer": "Answer to \"{name}\"",
+        "aiDecision": "Proposal from \"{name}\"",
+        "wait": "Wait \"{name}\"",
+        "timedOut": "timed out",
+        "arrived": "happened",
+        "receivedName": "Field name in the JSON",
+        "receivedHint": "Nested field: alert.level",
+        "ops": {
+          "eq": "is",
+          "ne": "is not",
+          "gt": "greater than",
+          "gte": "at least",
+          "lt": "less than",
+          "lte": "at most"
+        },
+        "nothing": "Nothing to compare yet. Create a form or decision options in the previous steps.",
+        "tableTotal": "{table}: total {column}",
+        "ended": "How \"{name}\" ended"
+      },
+      "received": "Received data",
+      "receivedField": "field",
+      "caseTokens": {
+        "title": "Case title",
+        "number": "Case number",
+        "starter": "Who started it",
+        "company": "Requester company"
+      },
+      "returnOption": "Return",
+      "fixStep": "Fix",
+      "lane": {
+        "name": "Lane",
+        "group": "Owners",
+        "add": "Lane",
+        "hint": "Adds a lane: the steps inside it share one owner",
+        "above": "Lane above",
+        "below": "Lane below",
+        "owner": "Lane owner",
+        "ownerHint": "Gets every step in the lane that has no owner of its own.",
+        "ownTasks": "{n, plural, one {# step has its} other {# steps have their}} own owner: {names}.",
+        "useForAll": "Use the lane owner"
+      },
+      "call": {
+        "which": "Which process",
+        "whichHint": "It always uses the version published when the step starts.",
+        "none": "No other published process. Publish one to use it here.",
+        "gone": "This process is paused, archived or unpublished. Choose another or resume it.",
+        "open": "Open the process in another tab",
+        "send": "What to send",
+        "sendHint": "Each field on its start form receives a value from this process.",
+        "sendNothing": "It starts without asking for any data.",
+        "match": "{n, plural, one {Match # identical field} other {Match # identical fields}}",
+        "leaveEmpty": "Leave empty",
+        "noField": "No field in this process fits here.",
+        "bring": "What to bring back",
+        "bringHint": "The selected fields become available in this process when the other one finishes.",
+        "bringNothing": "It does not collect any data to bring back.",
+        "endsHint": "It can end in more than one way: {list}. To follow different paths, add a Decision after this step."
+      }
+    },
+    "screens": {
+      "flows": {
+        "title": "Automations",
+        "lead": "Automate support: what happens on its own when a ticket opens, changes, gets a reply or nears its deadline."
+      },
+      "runs": {
+        "title": "Tracking",
+        "lead": "Process cases and automation runs: where each one is, what is done and what is left."
+      },
+      "tasks": {
+        "title": "My tasks",
+        "lead": "Process and automation steps waiting for you or your team."
+      },
+      "webhooks": {
+        "title": "Webhooks",
+        "lead": "Other systems AXION notifies or your flows call. Each delivery is signed with the endpoint's secret, so the other side can check it came from AXION."
+      },
+      "processes": {
+        "title": "Processes",
+        "lead": "Design your company's processes with steps, owners and forms. Each request becomes a case with its own number and history."
+      },
+      "forms": {
+        "title": "Forms",
+        "lead": "Create a form once and use it in many processes, as a registry or as a request that goes through approval."
+      }
+    },
+    "hook": {
+      "title": "Webhook address",
+      "lead": "Create the address the other system will call to start this flow. Anyone with the address can start it, so keep it like a password.",
+      "ends": "Address created, ending in {hint}.",
+      "lastUsed": "Last called on {when}.",
+      "neverUsed": "Not called yet.",
+      "inactive": "The flow is not active with this trigger: calls are refused until you publish.",
+      "create": "Create address",
+      "rotate": "Replace address",
+      "remove": "Remove",
+      "rotateConfirm": "Replace the address? The current one stops working right away.",
+      "removeConfirm": "Remove the address? No system will be able to start this flow.",
+      "created": "Address created.",
+      "removed": "Address removed.",
+      "copyNow": "Copy it now: the address is not shown again.",
+      "example": "Example call",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyError": "Could not copy. Select the text and copy it."
+    },
+    "designer": {
+      "form": "Form",
+      "title": "Form: {name}",
+      "lead": "Drag a field onto the form, or click to add it.",
+      "noStartForm": "What the person fills in to start the process.",
+      "noTaskForm": "No fields: the person just completes or decides.",
+      "moreFields": "{n} more",
+      "create": "Create form",
+      "edit": "Edit form",
+      "discard": "Discard the changes to this form?",
+      "apply": "Apply",
+      "close": "Close",
+      "fixField": "Needs attention: {name}",
+      "noLabel": "unnamed field",
+      "palette": "Field types",
+      "newField": "New field",
+      "fromStep": "From \"{name}\"",
+      "useAll": "Use all",
+      "reuseHint": "Shows what was already filled in, to correct it",
+      "preview": "Form",
+      "empty": "Drag a field here.",
+      "select": "Select {name}",
+      "up": "Move up",
+      "down": "Move down",
+      "duplicate": "Duplicate",
+      "remove": "Remove",
+      "properties": "Field properties",
+      "pickField": "Select a field to adjust it.",
+      "types": {
+        "text": "Short text",
+        "textarea": "Long text",
+        "number": "Number",
+        "money": "Amount",
+        "date": "Date",
+        "select": "List (one option)",
+        "multiselect": "Multiple options",
+        "boolean": "Checkbox",
+        "person": "Team member",
+        "client": "Company",
+        "table": "Item table",
+        "info": "Guidance text",
+        "file": "Files",
+        "record": "Item from a registry"
+      },
+      "newInfo": "Write guidance for whoever fills this in.",
+      "option": "Option {n}",
+      "columnDescription": "Description",
+      "columnAmount": "Amount",
+      "label": "Field name",
+      "infoText": "Text",
+      "required": "Required",
+      "mustCheck": "Must be checked",
+      "format": "Format",
+      "anyText": "Any text",
+      "formats": {
+        "email": "Email",
+        "url": "Web address",
+        "phone": "Phone",
+        "cpf": "CPF (Brazil)",
+        "cnpj": "CNPJ (Brazil)"
+      },
+      "min": "Minimum",
+      "max": "Maximum",
+      "help": "Help text (optional)",
+      "keyHint": "To use in texts:",
+      "options": "Options",
+      "optionsHint": "One per line. You can paste a list.",
+      "columns": "Columns",
+      "columnName": "Name of column {n}",
+      "columnType": "Type of column {name}",
+      "removeColumn": "Remove column {name}",
+      "newColumn": "Column {n}",
+      "addColumn": "Add column",
+      "columnsHint": "Amount columns are summed, and the total can be used in a decision.",
+      "problems": {
+        "label": "Name the field.",
+        "options": "Enter at least one option.",
+        "range": "The minimum is above the maximum.",
+        "columns": "Every column needs a name, and list columns need options.",
+        "registry": "Choose which registry people select from."
+      },
+      "registry": "Registry",
+      "noRegistries": "There is no published registry yet. Create one in Forms.",
+      "library": {
+        "use": "Use one from the library",
+        "linked": "From the library: {name}, version {n}.",
+        "gone": "It came from a form that left the library.",
+        "update": "Update to version {n}",
+        "unlink": "Unlink",
+        "replace": "Replace the fields of this step with the chosen form?",
+        "error": "Could not bring in the form. Try again."
+      }
+    },
+    "form": {
+      "choose": "Choose",
+      "row": "item {n}",
+      "removeRow": "Remove item {n}",
+      "addRow": "Add item",
+      "total": "{name}, sum:",
+      "sum": "Total",
+      "yes": "Yes",
+      "no": "No",
+      "noData": "Nothing filled in yet.",
+      "errors": {
+        "required": "Fill in this field.",
+        "invalid": "Invalid value.",
+        "min": "The minimum is {detail}.",
+        "max": "The maximum is {detail}.",
+        "too_long": "Up to {detail} characters.",
+        "unknown": "This field is not part of the form."
+      },
+      "addFile": "Attach file",
+      "uploading": "Uploading...",
+      "removeFile": "Remove {name}",
+      "fileLimit": "Up to 10 files of {mb} MB.",
+      "searchRecord": "Search the registry",
+      "changeRecord": "Change {name}",
+      "searching": "Searching...",
+      "noRecords": "No records found.",
+      "recordsError": "Could not search this registry.",
+      "before": "Before",
+      "after": "After",
+      "fileTooLarge": "is over {mb} MB."
+    },
+    "process": {
+      "title": "Process",
+      "new": "New process",
+      "empty": "No processes yet",
+      "emptyManager": "Design the first one: steps, owners and forms. It becomes available once you publish it.",
+      "emptyStaff": "Once management publishes a process, you can start it here.",
+      "startOne": "Start a process",
+      "start": "Start",
+      "manage": "Design and manage",
+      "back": "All processes",
+      "notActive": "This process is not open for new requests.",
+      "noForm": "This process needs no information to start.",
+      "send": "Submit",
+      "cancel": "Cancel",
+      "checkFields": "Check the highlighted fields.",
+      "task": "Task",
+      "backTasks": "All tasks",
+      "taskClosed": "This task is already done or not available to you.",
+      "with": "With {name}",
+      "due": "due {when}",
+      "seeCase": "See the case progress",
+      "notes": "Notes",
+      "changeOf": "Change to record",
+      "noChanges": "Nothing changes from what is valid today.",
+      "waitingRequester": "This step is waiting for the requester. If the answer arrives another way, such as by phone, you can fill it in for them.",
+      "requesterReads": "If this answer returns the request to the requester, they will read this comment.",
+      "requester": "the requester",
+      "sharedStep": "The requester can read what you fill in and comment here."
+    },
+    "insights": {
+      "lead": "How long each process takes and which step holds cases the most.",
+      "all": "All processes",
+      "period": "Period",
+      "days": "{n} days",
+      "none": "Publish a process to see its times here.",
+      "noData": "No cases in this period yet.",
+      "holds": "{step} holds {pct} of the time",
+      "open": "In progress",
+      "late": "Overdue",
+      "completed": "Completed",
+      "avg": "Average time",
+      "info": "What is this",
+      "openInfo": "Cases not finished yet, right now.",
+      "lateInfo": "Cases with a task past its due date, right now.",
+      "avgInfo": "From start to end of cases completed in the period, in calendar time.",
+      "onTime": "Tasks on time",
+      "onTimeInfo": "Tasks answered in the period before the step's due date. Steps with no due date count as on time.",
+      "noDone": "No tasks answered in the period.",
+      "startedIn": "{n} started in the period",
+      "completedIn": "{n} completed in the period",
+      "answered": "{n} answered in the period",
+      "slower": "{pct} slower than before",
+      "faster": "{pct} faster than before",
+      "bottleneck": "{step} is the bottleneck: it takes {pct} of the process time{n, plural, =0 {} one { and has # case waiting now} other { and has # cases waiting now}}.",
+      "legend": "On the step's corner, cases waiting now, in red if any is overdue. Below it, the average time to answer.",
+      "steps": "Time per step",
+      "step": "Step",
+      "share": "Share of time",
+      "p90": "9 in 10 within",
+      "p90Info": "Nine in ten answers came within this time.",
+      "answers": "Answered",
+      "hot": "bottleneck",
+      "owners": "Who has it now",
+      "noOwners": "No tasks waiting right now.",
+      "team": "Team {name}",
+      "anyone": "Any {role}",
+      "oldest": "the oldest started {when}",
+      "tasksN": "{n, plural, one {# task} other {# tasks}}",
+      "lateN": "{n} overdue",
+      "requester": "The requester (customer)"
+    },
+    "forms": {
+      "title": "Form",
+      "status": {
+        "draft": "Draft",
+        "active": "Published",
+        "archived": "Archived"
+      },
+      "new": "New form",
+      "show": "Show",
+      "current": "In use",
+      "archivedTab": "Archived",
+      "searchForms": "Search forms",
+      "restored": "Form restored as a draft. Publish it to use it again.",
+      "noArchived": "No archived forms.",
+      "empty": "No forms yet",
+      "emptyManager": "Start from a template, such as the supplier registry, or from scratch.",
+      "emptyStaff": "When management publishes a form, it shows up here.",
+      "noMatch": "Nothing matches this search.",
+      "unpublished": "Unpublished changes",
+      "fieldCount": "{n, plural, one {# field} other {# fields}}",
+      "registry": "Registry",
+      "withApproval": "Needs approval",
+      "restrictedTag": "Restricted",
+      "recordsLabel": "Records",
+      "pendingLabel": "In approval",
+      "fill": "Fill in",
+      "open": "Open",
+      "continueDraft": "Continue",
+      "restore": "Restore",
+      "pick": "Pick a starting point",
+      "pickLead": "You can change everything later.",
+      "close": "Close",
+      "blank": "From scratch",
+      "blankHint": "An empty form to build your way.",
+      "forbidden": "Only administrators and managers create forms.",
+      "save": "Save",
+      "saved": "Draft saved.",
+      "publish": "Publish",
+      "fixFirst": "Fix what is missing before publishing.",
+      "leaveConfirm": "Leave without saving the changes?",
+      "back": "Back to forms",
+      "backForm": "Back to the form",
+      "stateDirty": "Unsaved changes.",
+      "stateDraft": "Draft. The team only sees it after you publish.",
+      "stateSaved": "Draft saved. The team still uses version {n}.",
+      "stateLive": "Same as version {n}, which is in use.",
+      "missing": "Missing to publish",
+      "fieldsTitle": "Fields",
+      "editFields": "Edit fields",
+      "addFields": "Build the form",
+      "noFields": "No fields yet.",
+      "settings": "Settings",
+      "name": "Name",
+      "description": "Description",
+      "keepRecords": "Keep as a registry",
+      "keepRecordsHint": "Each submission becomes a record, with list, search, history and export. When off, the form is only used inside processes.",
+      "approver": "Who approves",
+      "noApproval": "Nobody, valid right away",
+      "approverHint": "With an approver, a new or changed record is only valid after the ok. They approve, return it for fixes or reject it in My tasks.",
+      "dueHours": "Time to approve, in business hours",
+      "noDue": "No deadline",
+      "unique": "Field that cannot repeat",
+      "uniqueNone": "None",
+      "uniqueHint": "For example a tax ID: a second record with the same value is refused.",
+      "restricted": "Technicians only see their own",
+      "restrictedHint": "Coordinators and managers still see everything.",
+      "usedBy": "Used in",
+      "usedByHint": "Changes here do not alter these processes on their own: update the version in each drawing.",
+      "kinds": {
+        "flow": "flow",
+        "form": "form"
+      },
+      "archive": "Archive form",
+      "archiveConfirm": "Archive \"{name}\"? Its records are kept and come back if you restore it.",
+      "designerTitle": "Fields of {name}",
+      "editForm": "Edit form",
+      "libraryOnly": "This form is used inside processes. To fill it in, start a process that uses it.",
+      "notPublished": "This form is not published yet.",
+      "approvedBy": "Goes through approval: {name}.",
+      "tabs": {
+        "records": "Records",
+        "requests": "Requests",
+        "archived": "Archived"
+      },
+      "searchRecords": "Search any field or number",
+      "sort": "Sort",
+      "sorts": {
+        "number": "Newest",
+        "title": "Name",
+        "updated": "Last updated"
+      },
+      "export": "Export",
+      "noArchivedRecords": "No archived records.",
+      "noRecords": "No records yet",
+      "noRecordsBody": "What is filled in and, if needed, approved shows up here.",
+      "pages": "Pages",
+      "total": "{n, plural, one {# record} other {# records}}",
+      "prev": "Previous",
+      "next": "Next",
+      "pageOf": "{n} of {total}",
+      "record": "Record",
+      "updatedAt": "Updated",
+      "cannotFill": "This form is not open for submissions.",
+      "sendApproval": "Send for approval",
+      "saveRecord": "Save record",
+      "cancel": "Cancel",
+      "archiveRecord": "Archive",
+      "archiveRecordConfirm": "Archive \"{name}\"? It leaves the lists and pickers, and can be restored.",
+      "recordArchived": "Record archived.",
+      "recordRestored": "Record restored.",
+      "recordSaved": "Record saved.",
+      "propose": "Propose a change",
+      "edit": "Edit",
+      "proposeHint": "The record only changes after approval.",
+      "changeWaiting": "A change to this record is waiting for approval.",
+      "seeRequest": "Request #{n}",
+      "seeCase": "See the case",
+      "history": "History",
+      "events": {
+        "created": "Created",
+        "updated": "Updated",
+        "archived": "Archived",
+        "restored": "Restored"
+      },
+      "openToClients": "Open to customers",
+      "use": {
+        "title": "How to use this form",
+        "lead": "It is published but there is nowhere to fill it in yet. Choose one way, or both.",
+        "process": "Start a process",
+        "processHint": "Filling it in opens a case that goes through the steps and approvals you design. It is also how customers fill it in, through the portal or a public link.",
+        "already": "Already used in:",
+        "processAction": "Create a process with it",
+        "keep": "Keep as a registry",
+        "keepHint": "Each submission becomes a record with a list, search and history. It can require approval. The team gets the Fill in button.",
+        "keepAction": "Turn on the registry",
+        "keepNext": "Registry on. Choose who approves, if needed, and click Publish."
+      },
+      "inProcesses": "Processes only"
+    },
+    "access": {
+      "title": "Open to customers",
+      "lead": "People outside the team start this process and follow its progress. They always see the process name and description, what they filled in, notices to the requester and the reason when something comes back to be fixed.",
+      "portal": "Customer portal",
+      "portalHint": "Shown under Services to people with portal access.",
+      "link": "Public link",
+      "linkHint": "Anyone with the address can send a request, no account needed.",
+      "showSteps": "Show the steps",
+      "showStepsHint": "The customer sees the name of each step and how the process ended.",
+      "address": "Address to share",
+      "rotate": "Change the address",
+      "rotateConfirm": "The current address stops working immediately. Existing requests continue. Change it?",
+      "inactive": "The process is paused: nobody can send requests until you resume it.",
+      "message": "Message after sending through the link",
+      "messagePlaceholder": "E.g.: We reply within 1 business day.",
+      "saveMessage": "Save message",
+      "copyLink": "Copy public link",
+      "linkCopied": "Link copied",
+      "show": "What the customer can follow",
+      "never": "Everything starts off. Never shown: team e-mails, instructions, decision rules, notes on the diagram, reassignments, failures and what was filled in on unmarked steps.",
+      "showMap": "Show the map",
+      "showMapHint": "The whole process diagram, with the path taken and where the request is. The customer reads the name of every step, lane and arrow.",
+      "showPeople": "Show who handles it",
+      "showPeopleHint": "Name of who answered and who has it now. With no person set, the team or role is shown.",
+      "showAnswers": "Show the answers",
+      "showAnswersHint": "The option chosen at each step. Fields and comment only from steps marked “The customer can read what is answered” in the diagram.",
+      "shared": "The customer reads the fields and comment of: {list}.",
+      "sharedNone": "No step is marked, so the customer sees only the chosen option. To show fields and comments, open the diagram, pick the step, tick “The customer can read what is answered” and publish. It applies to requests made after that."
+    }
+  },
+  "requests": {
+    "send": "Send request",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "checkFields": "Check the highlighted fields.",
+    "backCatalog": "Services",
+    "backHome": "My requests",
+    "sentAt": "Sent on {when}",
+    "now": "Now at: {list}",
+    "progress": "Progress",
+    "yourData": "What you sent",
+    "yourTurn": "Waiting for you",
+    "reason": "Why it came back",
+    "due": "Reply by {when}",
+    "comment": "Note to the team (optional)",
+    "answer": "Send reply",
+    "status": {
+      "running": "In progress",
+      "waiting": "Waiting for you",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "events": {
+      "received": "Request received",
+      "answered": "You replied",
+      "step": "{name}: done",
+      "finished": "Request completed",
+      "finishedAs": "Completed: {name}",
+      "cancelled": "Request cancelled",
+      "answeredTo": "You replied: {name}",
+      "answer": "Answer: {answer}",
+      "by": "By {name}",
+      "nowAt": "Now at: {name}",
+      "with": "With {name}",
+      "since": "since {when}"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "load": "Could not load. Try again shortly.",
+      "not_found": "This address is no longer valid or is incomplete. Ask whoever sent it for a new one.",
+      "flow_not_active": "This form is not taking requests right now.",
+      "unknown_link": "This address is no longer valid.",
+      "already_done": "This reply was already sent or the team moved the request on. Reload the page.",
+      "daily_limit": "This form received too many requests today. Try tomorrow or contact the team.",
+      "slow_down": "Too many attempts in a short time. Wait a minute and try again.",
+      "comment_required": "Write a note to explain this reply.",
+      "validation_failed": "Check your name and email."
+    },
+    "public": {
+      "who": "Who is asking",
+      "name": "Name",
+      "email": "Email",
+      "company": "Company",
+      "poweredBy": "Powered by",
+      "sent": "Request sent",
+      "keep": "Keep this address: it is how you follow progress and reply if the team needs something. We do not send it by email.",
+      "requestTitle": "New request",
+      "trackTitle": "Follow request"
+    },
+    "map": "Where your request is",
+    "mapLabel": "Map of the {name} process",
+    "trail": {
+      "done": "Where the request has been",
+      "now": "Where it is now"
+    }
+  },
+  "reports": {
+    "statusTime": {
+      "title": "Time by status",
+      "lead": "How long tickets stayed in each status within the period. Resolved, closed and cancelled tickets are not counted.",
+      "from": "From",
+      "to": "To",
+      "team": "Queue",
+      "assignee": "Assignee",
+      "client": "Company",
+      "all": "All",
+      "allTeams": "All",
+      "noTeam": "No queue",
+      "noAssignee": "Unassigned",
+      "unit": "Time",
+      "business": "Business hours",
+      "elapsed": "Elapsed",
+      "measure": "Show",
+      "avg": "Average per ticket",
+      "total": "Total",
+      "status": "Status",
+      "tickets": "Tickets",
+      "byTeam": "By queue",
+      "byAssignee": "By assignee",
+      "empty": "No tickets in progress in this period.",
+      "error": "Could not load the report.",
+      "invalid": "Invalid period: use up to one year, with the end date after the start date.",
+      "forbidden": "This report is for managers and coordinators.",
+      "ticketsCount": "{n, plural, one {# ticket in the period} other {# tickets in the period}}",
+      "ticketsN": "{n, plural, one {# ticket} other {# tickets}}",
+      "ownerNote": "Time counts for whoever held the ticket at that moment. Before this version, it counts for the current queue and assignee."
     }
   }
 }

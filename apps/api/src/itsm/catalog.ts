@@ -161,10 +161,12 @@ export class CatalogService extends ItsmBase {
       if (!mine) throw rows.some((r) => r.approverId === ctx.identityId) ? new ConflictException({ code: "already_decided" }) : new ForbiddenException({ code: "not_approver" });
       await tx.update(ticketApprovals).set({ status: d.decision, comment: d.comment ?? null, decidedAt: new Date() }).where(eq(ticketApprovals.id, mine.id));
       const overall = overallDecision(rows.map((r) => (r.id === mine.id ? d.decision : r.status)));
-      const patch: Partial<typeof tickets.$inferInsert> = { approvalStatus: overall };
-      if (overall === "rejected") patch.status = "cancelled";
+      const [cur] = await tx.select().from(tickets).where(eq(tickets.id, ticketId)).limit(1).for("update");
+      const cancels = overall === "rejected" && cur!.status !== "cancelled";
+      const patch = { approvalStatus: overall, ...(cancels ? await this.tickets.statusPatch(tx, cur!, "cancelled") : {}) };
       const [t] = await tx.update(tickets).set(patch).where(eq(tickets.id, ticketId)).returning({ id: tickets.id, approvalStatus: tickets.approvalStatus, status: tickets.status });
-      await this.log(tx, ctx, `ticket.approval_${d.decision}`, "ticket", ticketId, { comment: d.comment ?? null, overall });
+      await this.log(tx, ctx, `ticket.approval_${d.decision}`, "ticket", ticketId, { comment: d.comment ?? null, overall,
+        changes: cancels ? { status: { from: cur!.status, to: "cancelled" } } : undefined });
       return t!;
     });
   }

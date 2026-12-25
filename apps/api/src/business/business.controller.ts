@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import { ApiScope } from "../auth/api-scope.js";
 import { Ctx, MANAGERS, Roles, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import {
@@ -14,10 +15,10 @@ const uuid = new ParseUUIDPipe({ version: undefined });
 export class ClientsController {
   constructor(private readonly svc: BusinessService) {}
 
-  @Get() list(@Ctx() c: TenantCtx, @Query("q") q?: string) { return this.svc.listClients(c, q?.slice(0, 100)); }
+  @ApiScope("clients:read", "List companies") @Get() list(@Ctx() c: TenantCtx, @Query("q") q?: string) { return this.svc.listClients(c, q?.slice(0, 100)); }
   @Post() @Roles(...MANAGERS, "coordinator")
   create(@Ctx() c: TenantCtx, @Body(new ZodPipe(createClientSchema)) b: CreateClient) { return this.svc.createClient(c, b); }
-  @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.getClient(c, id); }
+  @ApiScope("clients:read", "Get a company") @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.getClient(c, id); }
   @Patch(":id") @Roles(...MANAGERS, "coordinator")
   update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateClientSchema)) b: UpdateClient) { return this.svc.updateClient(c, id, b); }
   @Post(":id/contacts")
@@ -30,8 +31,8 @@ export class ClientsController {
 export class ContactsController {
   constructor(private readonly svc: BusinessService) {}
 
-  @Get() list(@Ctx() c: TenantCtx, @Query(new ZodPipe(listContactsSchema)) q: ListContacts) { return this.svc.listContacts(c, q); }
-  @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.getContact(c, id); }
+  @ApiScope("clients:read", "List people of the companies") @Get() list(@Ctx() c: TenantCtx, @Query(new ZodPipe(listContactsSchema)) q: ListContacts) { return this.svc.listContacts(c, q); }
+  @ApiScope("clients:read", "Get a person") @Get(":id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.getContact(c, id); }
   @Patch(":id")
   update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateContactSchema)) b: UpdateContact) { return this.svc.updateContact(c, id, b); }
   /** Portal do cliente: link de convite (a pessoa cria a senha) e retirada do acesso. */

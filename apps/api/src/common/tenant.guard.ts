@@ -20,7 +20,12 @@ export interface TenantCtx {
   role: Role;
   ip: string | null;
   support?: boolean;
+  /** Chamada feita com token de API, em nome de identityId. */
+  apiToken?: { id: string; name: string };
 }
+
+/** Auditoria de ação feita por token diz qual token foi. */
+export const withToken = (ctx: TenantCtx, metadata?: Record<string, unknown>) => (ctx.apiToken ? { ...metadata, via: "api", apiToken: ctx.apiToken.name, apiTokenId: ctx.apiToken.id } : metadata);
 
 const ROLES_KEY = "axion:roles";
 type Req = Request & { auth?: AuthContext; tenant?: TenantCtx };
@@ -46,7 +51,7 @@ export class TenantGuard implements CanActivate {
     if (trialExpired(m)) throw new ForbiddenException({ code: "trial_expired" });
     const allowed = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (allowed && !allowed.includes(m.role as Role)) throw new ForbiddenException({ code: "forbidden_role" });
-    req.tenant = { tenantId: auth.tenantId, identityId: auth.identityId, role: m.role as Role, ip: req.ip ?? null };
+    req.tenant = { tenantId: auth.tenantId, identityId: auth.identityId, role: m.role as Role, ip: req.ip ?? null, apiToken: auth.apiToken };
     return true;
   }
 

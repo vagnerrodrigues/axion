@@ -8,20 +8,20 @@ import { btn, card, ghostBtn } from "@/components/desk/ui";
 import { EmptyState, Skeleton } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
-import { canManageFlows, type FlowRow, type FlowTemplate } from "@/lib/flow";
+import { canManageFlows, flowBase, type FlowKind, type FlowRow, type FlowTemplate } from "@/lib/flow";
 import { FlowStatusPill, Pending, Shell, useActionError, useResource, useTriggerLabel } from "./common";
 
 export function FlowList() {
   const t = useTranslations("flow.list");
   const me = useMe();
   const manage = canManageFlows(me.role) && !me.support;
-  const { data, error } = useResource<FlowRow[]>("flows", 30_000);
+  const { data, error } = useResource<FlowRow[]>("flows?kind=automation", 30_000);
   const [creating, setCreating] = useState(false);
   return (
     <Shell actions={manage && !creating && (
       <button type="button" className={`${btn} inline-flex items-center gap-2`} onClick={() => setCreating(true)}><Plus aria-hidden className="size-4" />{t("new")}</button>
     )}>
-      {creating && <TemplatePicker onClose={() => setCreating(false)} />}
+      {creating && <TemplatePicker kind="automation" onClose={() => setCreating(false)} />}
       {!data ? <Pending error={error} /> : data.length === 0 ? (
         !creating && <div className={card}><EmptyState icon={Workflow} title={t("empty")} body={t(manage ? "emptyManager" : "emptyStaff")} /></div>
       ) : <ul className="grid gap-3">{data.map((f) => <FlowItem key={f.id} f={f} />)}</ul>}
@@ -29,14 +29,14 @@ export function FlowList() {
   );
 }
 
-function FlowItem({ f }: { f: FlowRow }) {
+export function FlowItem({ f }: { f: FlowRow }) {
   const t = useTranslations("flow.list");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const trigger = useTriggerLabel();
   return (
     <li>
-      <Link href={`/flows/${f.id}`} className={`${card} group flex flex-wrap items-center gap-x-6 gap-y-3 p-5 transition-colors duration-200 hover:border-ax-border-strong hover:bg-ax-surface-2`}>
+      <Link href={`${flowBase(f.kind)}/${f.id}`} className={`${card} group flex flex-wrap items-center gap-x-6 gap-y-3 p-5 transition-colors duration-200 hover:border-ax-border-strong hover:bg-ax-surface-2`}>
         <div className="min-w-[16rem] flex-1">
           <p className="flex flex-wrap items-center gap-2.5 font-medium">{f.name}<FlowStatusPill s={f.status} /></p>
           <p className="mt-1 text-sm text-ax-muted">{f.triggerType ? trigger(f.triggerType) : t("neverPublished")}{f.version ? ` · ${t("version", { n: f.version })}` : ""}</p>
@@ -57,23 +57,23 @@ function Count({ label, n, bad }: { label: string; n: number; bad?: boolean }) {
 }
 
 /** Todo fluxo nasce de um modelo pronto, no idioma de quem cria, e fica em rascunho até publicar. */
-function TemplatePicker({ onClose }: { onClose: () => void }) {
+export function TemplatePicker({ kind, onClose }: { kind: FlowKind; onClose: () => void }) {
   const t = useTranslations("flow.list");
   const locale = useLocale();
   const router = useRouter();
   const errorText = useActionError();
-  const { data, error } = useResource<FlowTemplate[]>(`flows/templates?locale=${locale}`);
+  const { data, error } = useResource<FlowTemplate[]>(`flows/templates?kind=${kind}&locale=${locale}`);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   async function create(key: string) {
     setBusy(key); setErr(null);
-    try { router.push(`/flows/${(await api.post<{ id: string }>("flows", { template: key, locale })).id}`); }
+    try { router.push(`${flowBase(kind)}/${(await api.post<{ id: string }>("flows", { template: key, locale })).id}/edit`); }
     catch (e) { setErr(errorText(e)); setBusy(null); }
   }
   return (
     <section className={`${card} mb-6 p-5`} aria-labelledby="flow-templates">
       <div className="mb-4 flex items-start justify-between gap-4">
-        <div><h2 id="flow-templates" className="font-semibold">{t("pick")}</h2><p className="mt-1 text-sm text-ax-muted">{t("pickLead")}</p></div>
+        <div><h2 id="flow-templates" className="font-semibold">{t("pick")}</h2><p className="mt-1 text-sm text-ax-muted">{t(kind === "process" ? "pickLeadProcess" : "pickLead")}</p></div>
         <button type="button" className={`${ghostBtn} p-2`} onClick={onClose} aria-label={t("close")}><X aria-hidden className="size-4" /></button>
       </div>
       {error && <p role="alert" className="text-sm text-ax-danger">{errorText(null)}</p>}

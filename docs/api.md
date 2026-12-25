@@ -15,13 +15,19 @@ Papéis: `admin`, `manager`, `coordinator`, `technician` (equipe). Valores finan
 | GET | /v1/contracts/:id/usage | equipe | Consumo do período (alerta 80%/100%); receita, custo e margem só para gestão |
 | GET / POST | /v1/sla-policies | equipe / admin, gestor | Políticas de SLA com metas por prioridade e calendário opcional |
 | POST | /v1/sla-policies/standard | admin, gestor | Cria a política padrão (seg–sex 08–18, America/Sao_Paulo) se não houver padrão; `{ locale }` define o nome. Toda organização nova já nasce com ela |
-| GET | /v1/tickets?status=active&assignee=me&q=&before= | equipe | Fila com filtros, busca por `#número` ou texto, paginação por `before` |
+| GET | /v1/tickets?status=active&assignee=me&q=&before= | equipe | Fila com filtros, busca (ADR-034) por número, assunto, descrição, empresa ou pessoa, paginação por `before` |
 | POST | /v1/tickets | equipe | Abre chamado; SLA vem do contrato ou da política padrão, em horas úteis |
 | GET | /v1/tickets/:id | equipe | Chamado com mensagens e horas |
 | PATCH | /v1/tickets/:id | equipe | Altera status, prioridade, responsável etc. Exige `version` (trava otimista). Pausa o SLA em `pending_*`/`on_hold` |
 | POST | /v1/tickets/:id/messages | equipe | Mensagem pública ou interna; a primeira pública marca a primeira resposta. `attachmentIds` liga anexos já enviados; `timeEntry` ({minutes, billable, workDate}) aponta as horas no mesmo envio, com o texto como descrição (tudo ou nada); o apontamento fica ligado à mensagem (`messageId`) |
 | POST | /v1/tickets/:id/attachments?name= | equipe | Envia um anexo (corpo `application/octet-stream`, até 15 MB, tipo em `x-file-type`) |
 | GET | /v1/tickets/:id/attachments/:attachmentId | equipe | Baixa o anexo (sempre como download) |
+| GET | /v1/tickets/:id/attachments/:attachmentId/preview | equipe | A imagem para miniatura e visualização (PNG, JPEG, GIF ou WebP conferido pelos bytes). 415 `not_an_image` para o resto, SVG incluso |
+| GET | /v1/portal/tickets?q= | solicitante | Os chamados da própria pessoa, com `unread`, `lastMessage` e, na busca, `match` (trecho que casou). `q` vê número, assunto, descrição e mensagens públicas |
+| GET | /v1/portal/ticket-options | solicitante | Tipos e categorias em uso para abrir chamado; `POST /v1/portal/tickets` aceita `typeId` e `categoryId` dessa lista |
+| POST | /v1/portal/tickets/:id/messages | solicitante | `{ body?, attachmentIds? }`: texto, anexos ou os dois |
+| POST | /v1/portal/tickets/:id/attachments?name= | solicitante | Como o da equipe, só em chamado da própria pessoa. 409 `ticket_closed`; 429 `daily_limit` acima de 200 MB por pessoa em 24 h |
+| GET | /v1/portal/tickets/:id/attachments/:attachmentId · /preview | solicitante | Baixa / mostra. Só anexo de mensagem pública: o de nota interna responde 404 |
 | POST | /v1/tickets/:id/time-entries | equipe | Aponta horas no chamado (debita o contrato) |
 | GET | /v1/tickets/:id/history | equipe | Trilha de auditoria do chamado (até 200 eventos, mais recente primeiro, com nome de quem fez) |
 | PATCH | /v1/tickets/:id/time-entries/:entryId | quem apontou ou gestor | Corrige tempo, data, descrição ou faturável (custo e valor/hora gravados não mudam) |
@@ -83,7 +89,8 @@ Propostas do assistente usam `/v1/ai/approvals/:id/approve` e `/reject`, só pel
 | GET / POST | /v1/team/invitations | admin, gerente | Convites abertos / novo convite `{ email, role }`. O token volta **uma vez** (7 dias). 409 `already_member` |
 | DELETE | /v1/team/invitations/:id | admin, gerente | Revoga convite |
 | GET / POST / PUT | /v1/teams[/:id] | equipe / gestão | Times com `memberIds` e `leadIds` |
-| GET / POST / PUT | /v1/categories[/:id] | equipe / gestão | Categorias de serviço (pai, time e prioridade padrão) |
+| GET / POST / PUT | /v1/categories[/:id] | equipe / gestão | Árvore Categoria › Serviço › Item (`parentId`, time e prioridade padrão). 400 `too_many_levels` acima de três níveis, `category_cycle` se o pai estiver abaixo dela (ADR-033) |
+| GET / POST / PUT | /v1/ticket-types[/:id] | equipe / gestão | Tipos de chamado: `{ name, description?, baseType, portal, active }`. No chamado, `typeId` define o `type` do sistema |
 | GET | /v1/auth/invitations/:token | público | Prévia do convite. 404 `invitation_not_found`, 410 `invitation_expired` |
 | POST | /v1/auth/invitations/:token/accept | público | Conta nova: `{ name, password ≥12 }`; conta existente: `{ password }`. Devolve sessão já no tenant |
 | PATCH | /v1/auth/me | logado | `{ name?, locale?, timezone? }` |
@@ -155,24 +162,120 @@ retomar: admin e gestor.
 
 | Método | Rota | O quê |
 |---|---|---|
-| GET | /v1/flows/templates?locale= | Modelos prontos com o XML no idioma pedido |
-| GET / POST | /v1/flows | Lista com contagem de execuções / cria de `template` ou `xml` |
+| GET | /v1/flows/templates?locale=&kind= | Modelos prontos com o XML no idioma pedido |
+| GET / POST | /v1/flows | Lista com contagem de execuções e, para a gestão, `linkKey` do link público ligado; `?kind=process\|automation` filtra / cria de `template`, de `xml` (com `kind`) ou de `formId` (processo que começa por um formulário publicado) |
 | GET / PATCH / DELETE | /v1/flows/:id | Detalhe com versões e problemas / salva rascunho (`rev` obrigatório, 409 `version_conflict`) / arquiva |
-| POST | /v1/flows/validate | `{ xml }` → `{ issues: [{ code, nodeId, detail }] }` |
+| POST | /v1/flows/validate | `{ xml, kind }` → `{ issues: [{ code, nodeId, detail }] }` |
 | POST | /v1/flows/:id/publish | `{ rev }`. Congela a versão e liga. 422 `flow_invalid` com `issues` |
 | POST | /v1/flows/:id/pause · /resume · /versions/:n/restore | Pausar não interrompe o que já está rodando. Restaurar copia a versão para o rascunho |
-| POST | /v1/flows/:id/run | `{ ticketId }`. Gatilho manual: equipe; os outros: gestão. 409 `already_running` |
-| GET | /v1/flows/instances?flowId=&ticketId=&status=&before= | Execuções, mais recentes primeiro |
-| GET | /v1/flows/instances/:id | XML da versão, histórico de etapas e o que está em espera |
+| POST | /v1/flows/:id/run | `{ ticketId }`. Gatilho manual: equipe; os outros: gestão. 409 `already_running`, 409 `form_only` em processo |
+| GET | /v1/flows/:id/start | Formulário de início do processo publicado: `{ name, description, form, currency }` |
+| GET | /v1/flows/:id/contract | O que outro processo precisa para iniciar este: `{ start, fields, ends }`. Gestão |
+| POST | /v1/flows/:id/start | `{ data }` → `{ instanceId, number, title }`. 422 `form_invalid`, 409 `flow_not_active` |
+| GET | /v1/flows/instances?kind=&flowId=&ticketId=&status=&q=&late=true&before= | Execuções e casos (`number`, `title`), mais recentes primeiro. `waitingOn` traz etapa, `owner` ou `role`, `since` e `dueAt`; `q` busca número, título ou quem iniciou |
+| GET | /v1/flows/insights?days=30 | Resumo por processo: abertos, atrasados, concluídos, tempo médio (segundos) e a etapa que mais segura. Gestão e coordenação |
+| GET | /v1/flows/:id/insights?days=30 | Um processo: `steps` com média, p90, espera atual e parte do tempo; `owners` com quem está cada tarefa; o desenho em `xml` |
+| GET | /v1/flows/instances/:id | XML da versão, histórico de etapas, o que está em espera e os dados do caso (`data`, `totals`, `fields`). `trail` traz as setas percorridas (`done`), as que levam à etapa em espera (`now`), as etapas visitadas (`nodes`) e as que esperam (`at`). `parent` e `children` são os casos ligados que a pessoa pode ver |
 | POST | /v1/flows/instances/:id/cancel · /retry | Cancelar expira a proposta da IA pendente. Retomar repete a etapa que falhou |
-| GET | /v1/flows/tasks?scope=mine\|all&ticketId= | Tarefas abertas, por prazo |
-| POST | /v1/flows/tasks/:id/complete | `{ outcome, comment }`. 403 `not_your_task`, 400 `invalid_outcome`, 409 `already_done` |
+| GET | /v1/flows/tasks?scope=mine\|all\|done&ticketId= | Tarefas abertas, por prazo. `done`: as que eu concluí, com `answer` e `finishedAt` |
+| GET | /v1/flows/tasks/:id | A tarefa com `form`, o desenho (`xml`, `trail`), os dados já preenchidos e `notes` (recados de quem decidiu ou repassou) |
+| POST | /v1/flows/tasks/:id/complete | `{ outcome, comment, data }`. 422 `form_invalid`, 403 `not_your_task`, 400 `invalid_outcome`, 409 `already_done`, 422 `comment_required`, 403 `own_request` |
+| POST | /v1/flows/tasks/:id/reassign | `{ to, comment? }`; `to`: `me`, `starter`, papel, `team:<id>` ou id da pessoa. 400 `invalid_assignee`, 403 `not_your_task` |
+| POST | /v1/flows/files?name= | Corpo binário de até 15 MB, tipo em `x-file-type` → `{ id, name, size }` para usar em campo `file` |
+| GET | /v1/flows/files/:id | Baixa o arquivo; só quem vê o caso ou quem enviou |
+| GET / POST | /v1/forms | Biblioteca (`?archived=true` para a gestão) / cria de `template` (`blank`, `supplier`, `equipment`, `expense`). Modelos em `/v1/forms/templates?locale=` |
+| GET / PATCH / DELETE | /v1/forms/:id | Campos publicados em `spec`; gestão recebe também `draft`, `issues`, `versions`, `usedBy` / salva rascunho (`rev`) / arquiva, 409 `form_in_use` |
+| POST | /v1/forms/:id/publish · /restore | `{ rev, locale }`. 422 `form_not_ready` com `issues`, 409 `duplicate_record` se o campo único já tiver repetidos / volta como rascunho |
+| GET / POST | /v1/forms/:id/records | `?q=&status=&sort=number\|title\|updated&page=` / `{ data }` → `{ pending: false, recordId }` ou, com aprovação, `{ pending: true, instanceId }`. 409 `duplicate_record` com `record` |
+| GET | /v1/forms/:id/records.csv?q=&status=&locale= | Exporta até 10 mil registros. Gestão e coordenação |
+| GET | /v1/forms/:id/options?q= | Até 50 registros `{ id, number, name }` para o campo `record` |
+| GET / PATCH | /v1/forms/records/:id | Registro com histórico / `{ rev, data }` altera ou, com aprovação, propõe. 409 `change_pending`, `nothing_changed`, `version_conflict` |
+| POST | /v1/forms/records/:id/archive · /restore | Gestão e coordenação |
 | GET / POST | /v1/notifications · /v1/notifications/read | Avisos da própria pessoa / marca como lidos (`ids`, ou todos) |
-| GET / POST / PATCH / DELETE | /v1/webhook-endpoints | Destinos de saída. O segredo aparece só ao criar ou com `rotateSecret` |
+| GET / POST / PATCH / DELETE | /v1/webhook-endpoints | Destinos de saída. `events` escolhe o que recebem. O segredo aparece só ao criar ou com `rotateSecret` |
+| GET | /v1/webhook-endpoints/:id/deliveries?before=&limit= | Envios de eventos, mais recentes primeiro |
+| POST | /v1/webhook-endpoints/:id/ping · /deliveries/:deliveryId/retry | Envia um teste / reenvia o que falhou (409 `not_failed`) |
+| GET / POST / DELETE | /v1/flows/:id/hook | Endereço de entrada: `{ hook }` / cria ou troca, devolve `path` uma vez / remove |
 
 Proposta de IA de um fluxo é decidida em `POST /v1/ai/approvals/:id/approve` (`reply` opcional com o texto revisado) ou `/reject`.
+
+### Formulários de processo (migração 0024, ADR-022)
+
+`data` é um objeto por chave de campo. Tipos: `text`, `textarea`, `number`, `money`, `date` (`AAAA-MM-DD`), `select`,
+`multiselect` (lista), `boolean`, `person` e `client` (id), `table` (lista de linhas) e `info` (só texto na tela).
+O erro 422 traz `errors: [{ field, code, detail }]`, com `field` como `itens.0.valor` e `code` entre `required`, `invalid`,
+`min`, `max`, `too_long` e `unknown`. Condições e textos leem `data.<campo>`, `totals.<tabela>.<coluna>`, `case.number`,
+`case.title` e `starter.name`.
 
 ### Webhook de saída
 `POST` JSON com `X-Axion-Delivery` (igual nas novas tentativas) e `X-Axion-Signature: t=<epoch>,v1=<hex>`, onde `v1` é o
 HMAC-SHA256 de `<epoch>.<corpo>` com o segredo do destino. Responda 2xx em até 10 s. 408, 429 e 5xx são tentados de novo.
 A resposta JSON fica em `steps.<nó>.data` para as condições do fluxo.
+
+Eventos que um destino pode assinar: `ticket.created`, `ticket.status_changed`, `ticket.updated`, `ticket.message_added` e
+`sla.breached`. Corpo: `{ id, type, occurredAt, data, ticket }`.
+
+### Webhook de entrada
+`POST /v1/hooks/<token>`, público, com um objeto JSON de até 64 KB. Os campos ficam em `event.body` no fluxo. Resposta:
+`{ started, instanceId?, reason? }`, com `reason` = `condition`, `already_running` ou `duplicate` (mesma `Idempotency-Key`).
+Erros: 404 `unknown_hook`, 409 `flow_not_active`, 413 `body_too_large`, 422 `ticket_not_found` ou `flow_error`.
+
+### Subprocessos (migração 0028, ADR-027)
+
+Etapa `bpmn:callActivity` com `axion:config`:
+
+```json
+{ "flowId": "<processo>", "map": { "item": "projeto" }, "form": [{ "key": "pedido", "label": "Nº do pedido", "type": "text" }] }
+```
+
+`map` liga cada campo do início do outro processo a um campo deste; `form` são os campos dele que voltam. O resultado fica em
+`steps.<etapa>.outcome` (id do fim alcançado). Problemas ao publicar: `self_call`, `process_only`, `call_field_required`,
+`call_field_type`, `call_return_missing`, `unknown_reference`. Arquivar um processo chamado por outro: 409 `flow_in_use` com
+`usedBy`. Falhas da etapa: `subprocess_cancelled`, `subprocess_unavailable`, `subprocess_data`, `chain_limit`.
+
+### Pedidos de fora: portal e link público (migração 0027, ADR-026)
+Gestão, com o processo publicado:
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET / PUT | /v1/flows/:id/access | `{ portal, link, showSteps, showMap, showPeople, showAnswers, message }`; mapa, pessoas ou respostas ligam `showSteps` junto. A resposta traz `linkKey`, `active`, `issues` e `shared` (etapas que o cliente pode ler). 422 `flow_invalid` se um campo mostrar dado interno |
+| POST | /v1/flows/:id/access/rotate | Troca o endereço público; o antigo para na hora. 409 `link_off` |
+| POST | /v1/flows/instances/:id/tracking | Novo endereço de acompanhamento de um pedido feito pelo link → `{ token }`, mostrado uma vez. Também a coordenação |
+
+Portal (papel `requester`, com sessão):
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET | /v1/portal/processes · /:id | Processos abertos ao portal / formulário de um |
+| POST | /v1/portal/processes/:id/start | `{ data }` → `{ id, number }` |
+| GET | /v1/portal/cases · /:id | Os pedidos da própria pessoa / andamento |
+| POST | /v1/portal/cases/:id/tasks/:task | `{ outcome?, comment?, data? }`: responde a etapa que voltou |
+| POST / GET | /v1/portal/files?name= · /v1/portal/cases/:id/files/:file | Envia (15 MB) / baixa |
+
+Público, sem sessão. O endereço é a credencial:
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET / POST | /v1/public/requests/:key | Formulário / `{ name, email, company?, data }` → `{ token, number }` |
+| POST | /v1/public/requests/:key/files?name= | Arquivo de até 10 MB |
+| GET | /v1/public/track/:token | Andamento |
+| POST | /v1/public/track/:token/tasks/:task | Responde a etapa que voltou |
+| POST / GET | /v1/public/track/:token/files · /files/:file | Envia / baixa |
+
+Andamento (portal e público, migração 0029, ADR-028): `map` (`{ xml, trail }` ou `null`), `current` (`[{ name, since, who?, role? }]`) e
+`events`. Em etapa da equipe, o evento traz `by`, `answer`, `body` (comentário) e `fields`/`data` só com a opção correspondente ligada;
+os três últimos campos, só se a etapa tem `shared: true` na configuração. O XML sai sem configuração, condição nem anotação.
+
+Limites: `PUBLIC_RATE_LIMIT_PER_MIN` por IP, 300 pedidos por dia por processo e 1 GB por dia de arquivos anônimos por
+organização (429 `daily_limit`). Erros: 404 `unknown_link`, 409 `flow_not_active`, 409 `already_done`, 422 `form_invalid`.
+
+## Tokens de API (migração 0023, ADR-021)
+
+| Método | Rota | Quem | O quê |
+|---|---|---|---|
+| GET / POST | /v1/api-tokens | admin | Lista / cria com `{ name, scopes, expiresInDays }` (1 a 730, ou null). O `token` só vem na criação |
+| DELETE | /v1/api-tokens/:id | admin | Revoga na hora |
+| GET | /v1/openapi.json | público | Rotas que aceitam token, com esquemas |
+
+Use `Authorization: Bearer axn_...`. Escopos: `tickets:read`, `tickets:write`, `clients:read`, `flows:read`, `flows:run`.
+Erros: 401 `invalid_token`, 403 `token_not_allowed` (rota fechada para tokens) ou `missing_scope`.

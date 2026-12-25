@@ -155,7 +155,7 @@ describe("Ferramentas do assistente", () => {
       expect(names(role)).not.toContain("profitability");
       expect((await run(A, role, "profitability", { from: "2026-01", to: "2026-12" })).data).toEqual({ error: "unknown_tool" });
     }
-    const t = await ticket(A, { subject: "Horas" });
+    const t = await ticket(A, { subject: "Horas", assigneeId: A.identityId });
     await request(http).post(`/v1/tickets/${t.id}/time-entries`).set(A.auth).send({ minutes: 90, workDate: "2026-12-10" }).expect(201);
     await request(http).post(`/v1/tickets/${t.id}/time-entries`).set(tech.auth).send({ minutes: 30, workDate: "2026-12-10" }).expect(201);
     const period = { from: "2026-12-01", to: "2026-12-31", group_by: "person" };
@@ -205,7 +205,8 @@ describe("Ferramentas do assistente", () => {
 
   it("mudança proposta não aplica se o chamado mudou depois", async () => {
     const A = await signup("Ferramentas mudança");
-    const t = await ticket(A, { subject: "Lento", priority: "low" });
+    const tech = await colleague(A, "technician");
+    const t = await ticket(A, { subject: "Lento", priority: "low", assigneeId: tech.identityId });
     const propose = async () => {
       const { conversationId } = await say(A, "oi");
       const { box } = await run(A, "admin", "propose_ticket_update", { number: 1, priority: "high", assignee_id: A.identityId });

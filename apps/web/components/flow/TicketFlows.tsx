@@ -7,6 +7,7 @@ import { useMe } from "@/components/desk/AppShell";
 import { fieldCls, Menu, primaryBtn, secondaryBtn } from "@/components/desk/ticket/parts";
 import { Card, PanelHeader } from "@/components/ui/primitives";
 import { api, type Category } from "@/lib/desk/api";
+import { pathName } from "@/lib/desk/classification";
 import { canManageFlows, flowApi, type FlowProposal, type FlowRow, type FlowTask, type Runs } from "@/lib/flow";
 import { useActionError, useResource } from "./common";
 import { RunItem } from "./Runs";
@@ -23,13 +24,13 @@ export function TicketFlows({ ticketId, onChanged, notify }: { ticketId: string;
   const runs = useResource<Runs>(`flows/instances?ticketId=${ticketId}&limit=5`, 20_000);
   const tasks = useResource<FlowTask[]>(`flows/tasks?scope=all&ticketId=${ticketId}`, 20_000);
   const ai = useResource<{ flowProposals: FlowProposal[] }>(`tickets/${ticketId}/ai`, 20_000);
-  const flows = useResource<FlowRow[]>("flows");
+  const flows = useResource<FlowRow[]>("flows?kind=automation");
   const refresh = () => Promise.all([runs.reload(), tasks.reload(), ai.reload(), onChanged()]);
   if (!runs.data || !flows.data) return null;
 
   const manage = canManageFlows(me.role);
   const busy = new Set(runs.data.items.filter((r) => r.status === "running").map((r) => r.flowId));
-  const runnable = me.support ? [] : flows.data.filter((f) => f.status === "active" && (f.triggerType === "manual" || manage));
+  const runnable = me.support ? [] : flows.data.filter((f) => f.status === "active" && f.triggerType !== "webhook.received" && (f.triggerType === "manual" || manage));
   const proposals = ai.data?.flowProposals.filter((p) => p.status === "pending") ?? [];
   if (!runs.data.items.length && !tasks.data?.length && !proposals.length && !runnable.length) return null;
   async function run(f: FlowRow) {
@@ -67,7 +68,7 @@ function Proposal({ p, readOnly, onDone, notify }: { p: FlowProposal; readOnly: 
   useEffect(() => {
     if (!changes.categoryId) return;
     let alive = true;
-    api.get<Category[]>("categories").then((c) => alive && setCategory(c.find((x) => x.id === changes.categoryId)?.name ?? null), () => {});
+    api.get<Category[]>("categories").then((c) => alive && setCategory(pathName(c, changes.categoryId) || null), () => {});
     return () => { alive = false; };
   }, [changes.categoryId]);
   async function decide(approve: boolean) {

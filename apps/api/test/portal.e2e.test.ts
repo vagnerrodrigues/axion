@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
@@ -9,6 +12,7 @@ const PASS = "senha-muito-segura-123";
 const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 beforeAll(async () => {
+  process.env.ATTACHMENTS_DIR = await mkdtemp(join(tmpdir(), "axion-prt-"));
   const { createApp } = await import("../dist/app.factory.js");
   app = await createApp();
   await app.init();
@@ -66,6 +70,7 @@ describe("Portal do cliente", () => {
     await request(http).get(`/v1/portal/tickets/${forBruno}`).set(C).expect(404);
     await request(http).post(`/v1/portal/tickets/${forBruno}/messages`).set(C).send({ body: "oi" }).expect(404);
 
+    await request(http).post(`/v1/tickets/${mine}/assume`).set(A).expect(200);
     await request(http).post(`/v1/tickets/${mine}/messages`).set(A).send({ body: "nota interna secreta", visibility: "internal" }).expect(201);
     await request(http).post(`/v1/tickets/${mine}/messages`).set(A).send({ body: "Estamos verificando" }).expect(201);
     const t = (await request(http).get(`/v1/portal/tickets/${mine}`).set(C).expect(200)).body;
@@ -83,6 +88,7 @@ describe("Portal do cliente", () => {
   it("resposta do cliente não conta como primeira resposta e reabre o aguardando cliente", async () => {
     const t0 = (await request(http).get(`/v1/tickets/${forAna}`).set(A).expect(200)).body;
     await request(http).post(`/v1/portal/tickets/${forAna}/messages`).set(C).send({ body: "Alguma novidade?" }).expect(201);
+    await request(http).post(`/v1/tickets/${forAna}/assume`).set(A).expect(200);
     const t1 = (await request(http).get(`/v1/tickets/${forAna}`).set(A).expect(200)).body;
     expect(t1.firstRespondedAt).toBeNull();
     expect(t1.messages.at(-1)).toMatchObject({ body: "Alguma novidade?", authorType: "contact" });
@@ -90,6 +96,87 @@ describe("Portal do cliente", () => {
     await request(http).post(`/v1/portal/tickets/${forAna}/messages`).set(C).send({ body: "Segue o print" }).expect(201);
     expect((await request(http).get(`/v1/tickets/${forAna}`).set(A).expect(200)).body.status).toBe("open");
     expect(t0.status).toBe("new");
+  });
+
+  describe("anexos", () => {
+    const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const send = (who: Record<string, string>, base: string, name: string, type: string, data: Buffer) =>
+      request(http).post(`${base}/attachments?name=${encodeURIComponent(name)}`).set(who).set("Content-Type", "application/octet-stream").set("x-file-type", type).send(data);
+    let base = "", staff = "";
+    beforeAll(() => { base = `/v1/portal/tickets/${mine}`; staff = `/v1/tickets/${mine}`; });
+
+    it("cliente envia um print sem texto; ele e a equipe veem a miniatura e baixam", async () => {
+      const up = await send(C, base, "tela de erro.png", "image/png", PNG).expect(201);
+      expect(up.body).toMatchObject({ fileName: "tela de erro.png", contentType: "image/png", sizeBytes: PNG.length });
+      await request(http).post(`${base}/messages`).set(C).send({ body: "  " }).expect(400);
+      await request(http).post(`${base}/messages`).set(C).send({ attachmentIds: [up.body.id] }).expect(201);
+      // já é de uma mensagem: não entra em outra
+      await request(http).post(`${base}/messages`).set(C).send({ body: "de novo", attachmentIds: [up.body.id] }).expect(400);
+      for (const [who, url] of [[C, base], [A, staff]] as const) {
+        const last = (await request(http).get(url).set(who).expect(200)).body.messages.at(-1);
+        expect(last.body).toBe("");
+        expect(last.attachments).toMatchObject([{ id: up.body.id, contentType: "image/png" }]);
+        const img = await request(http).get(`${url}/attachments/${up.body.id}/preview`).set(who).expect(200);
+        expect(img.headers["content-type"]).toBe("image/png");
+        expect(img.headers["content-security-policy"]).toContain("sandbox");
+        expect(img.headers["x-content-type-options"]).toBe("nosniff");
+        expect(img.body as Buffer).toEqual(PNG);
+        const file = await request(http).get(`${url}/attachments/${up.body.id}`).set(who).expect(200);
+        expect(file.headers["content-disposition"]).toContain("attachment");
+        expect(file.headers["content-type"]).toBe("application/octet-stream");
+      }
+    });
+
+    it("arquivo que só diz ser imagem não vira miniatura", async () => {
+      const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+      const up = await send(C, base, "logo.svg", "image/svg+xml", svg).expect(201);
+      expect(up.body.contentType).toBe("application/octet-stream");
+      await request(http).post(`${base}/messages`).set(C).send({ body: "logo", attachmentIds: [up.body.id] }).expect(201);
+      expect((await request(http).get(`${base}/attachments/${up.body.id}/preview`).set(C).expect(415)).body.code).toBe("not_an_image");
+      await request(http).get(`${base}/attachments/${up.body.id}`).set(C).expect(200);
+    });
+
+    it("anexo da equipe: o da resposta pública aparece, o da nota interna não", async () => {
+      const open = (await send(A, staff, "passo a passo.pdf", "application/pdf", Buffer.from("%PDF-1.4")).expect(201)).body.id;
+      const secret = (await send(A, staff, "margem.png", "image/png", PNG).expect(201)).body.id;
+      await request(http).post(`${staff}/messages`).set(A).send({ body: "Segue", attachmentIds: [open] }).expect(201);
+      await request(http).post(`${staff}/messages`).set(A).send({ body: "só nossa", visibility: "internal", attachmentIds: [secret] }).expect(201);
+      const loose = (await send(A, staff, "rascunho.png", "image/png", PNG).expect(201)).body.id; // ainda sem mensagem
+      const t = JSON.stringify((await request(http).get(base).set(C).expect(200)).body);
+      expect(t).toContain(open);
+      expect(t).not.toContain(secret);
+      await request(http).get(`${base}/attachments/${open}`).set(C).expect(200);
+      for (const id of [secret, loose]) {
+        await request(http).get(`${base}/attachments/${id}`).set(C).expect(404);
+        await request(http).get(`${base}/attachments/${id}/preview`).set(C).expect(404);
+      }
+      // nem dá para o cliente puxar para si o arquivo que a equipe ainda não enviou
+      await request(http).post(`${base}/messages`).set(C).send({ body: "x", attachmentIds: [loose] }).expect(400);
+    });
+
+    it("chamado de outra pessoa, outra organização e chamado encerrado ficam de fora", async () => {
+      await request(http).post(`/v1/tickets/${forBruno}/assume`).set(A).expect(200);
+      const other = (await send(A, `/v1/tickets/${forBruno}`, "bruno.png", "image/png", PNG).expect(201)).body.id;
+      await request(http).post(`/v1/tickets/${forBruno}/messages`).set(A).send({ body: "Bruno", attachmentIds: [other] }).expect(201);
+      await send(C, `/v1/portal/tickets/${forBruno}`, "a.png", "image/png", PNG).expect(404);
+      await request(http).get(`/v1/portal/tickets/${forBruno}/attachments/${other}`).set(C).expect(404);
+      await request(http).get(`${base}/attachments/${other}`).set(C).expect(404);
+      const s = await request(http).post("/v1/auth/signup").send({ tenantName: "Outro Prestador", name: "Beto", email: `prt-${randomUUID()}@test.axion`, password: PASS }).expect(201);
+      await request(http).get(`/v1/tickets/${forBruno}/attachments/${other}/preview`).set(bearer(s.body.token)).expect(404);
+
+      const id = (await request(http).post("/v1/portal/tickets").set(C).send({ subject: "Vai fechar" }).expect(201)).body.id;
+      await request(http).post(`/v1/tickets/${id}/assume`).set(A).expect(200);
+      await request(http).patch(`/v1/tickets/${id}`).set(A).send({ version: 2, status: "cancelled" }).expect(200);
+      expect((await send(C, `/v1/portal/tickets/${id}`, "a.png", "image/png", PNG).expect(409)).body.code).toBe("ticket_closed");
+    });
+
+    it("teto diário por solicitante", async () => {
+      const big = Buffer.alloc(15 * 1024 * 1024);
+      let r = await send(C, base, "g.bin", "", big);
+      for (let i = 0; i < 14 && r.status === 201; i++) r = await send(C, base, "g.bin", "", big);
+      expect(r.status).toBe(429);
+      expect(r.body.code).toBe("daily_limit");
+    });
   });
 
   it("pede pelo catálogo, sem ver o aprovador", async () => {

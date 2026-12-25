@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, BookOpen, Building2, CheckCircle2, ChevronDown, Copy, Ellipsis, FileText, Flag, Hourglass, Link2, ListChecks, MessagesSquare, NotebookPen,
+  ArrowLeft, BookOpen, Building2, CheckCircle2, ChevronDown, Copy, Ellipsis, FileText, Flag, Hourglass, Link2, ListChecks, Lock, MessagesSquare, NotebookPen,
   Paperclip, PanelRightClose, PanelRightOpen, PauseCircle, RefreshCw, Shapes, Timer, User, UserCheck, UserMinus, Users, History, X,
 } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
@@ -9,16 +9,18 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Skeleton } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
 import { DATA_CHANGED } from "@/lib/assistant/api";
-import { api, ApiError, PRIORITIES, type Contact, type Person, type Priority, type Team, type TicketDetail as T, type Usage } from "@/lib/desk/api";
+import { api, ApiError, PRIORITIES, type Contact, type Contract, type Person, type Priority, type Team, type TicketDetail as T, type Usage } from "@/lib/desk/api";
 import { AiPanel } from "./AiPanel";
 import { TicketFlows } from "@/components/flow/TicketFlows";
 import { useMe } from "./AppShell";
-import { formatLeft, Menu, PRIORITY_DOT, PRIORITY_PILL, secondaryBtn, statusTone, Toasts, useToasts } from "./ticket/parts";
+import { formatLeft, Menu, PRIORITY_DOT, PRIORITY_PILL, primaryBtn, secondaryBtn, statusTone, Toasts, useToasts } from "./ticket/parts";
 import { Composer, type ComposerHandle } from "./ticket/Composer";
 import { Conversation } from "./ticket/Conversation";
 import { ItsmPanels } from "./ticket/ItsmPanels";
 import { AssigneePanel, DetailsPanel, ManagementPanel, QuickLinks, RelatedTickets, RelationPanel } from "./ticket/SidePanels";
+import { StatusTimePanel } from "./ticket/StatusTime";
 import { ActivityTab, FilesTab, HistoryTab } from "./ticket/Tabs";
+import { copyText } from "@/lib/copy";
 
 const MANAGERS = ["admin", "manager"];
 const POLL_MS = 20_000;
@@ -36,6 +38,7 @@ export function TicketDetail({ id }: { id: string }) {
   const readOnly = !!me.support;
   const [ticket, setTicket] = useState<T | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -46,6 +49,8 @@ export function TicketDetail({ id }: { id: string }) {
   const [drawer, setDrawer] = useState(false);
   const { toasts, push } = useToasts();
   const composer = useRef<ComposerHandle>(null);
+  /** Pergunta aberta: resolve com sim ou não. */
+  const [asking, setAsking] = useState<((yes: boolean) => void) | null>(null);
   const contactFor = useRef<string | null>(null);
 
   const togglePanel = () => {
@@ -59,6 +64,7 @@ export function TicketDetail({ id }: { id: string }) {
     if (tk.clientOrgId && contactFor.current !== tk.clientOrgId) {
       contactFor.current = tk.clientOrgId;
       api.get<Contact[]>(`contacts?clientId=${tk.clientOrgId}`).then(setContacts, () => {});
+      api.get<Contract[]>(`contracts?clientId=${tk.clientOrgId}`).then(setContracts, () => {});
     }
     if (tk.contractId) api.get<Usage>(`contracts/${tk.contractId}/usage`).then(setUsage, () => {});
     else setUsage(null);
@@ -83,17 +89,36 @@ export function TicketDetail({ id }: { id: string }) {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); removeEventListener(DATA_CHANGED, tick); };
   }, [id, apply]);
 
+  /** Sem responsável, pergunta se a pessoa assume. Devolve o chamado pronto para interagir, ou null se ela não quis. */
+  const ensureOwner = useCallback(async (): Promise<T | null> => {
+    if (!ticket || ticket.assigneeId) return ticket;
+    const yes = await new Promise<boolean>((resolve) => setAsking(() => resolve));
+    setAsking(null);
+    if (!yes) return null;
+    try {
+      await api.post(`tickets/${id}/assume`, {});
+      push("success", t("owner.done"));
+    } catch (e) {
+      if (!(e instanceof ApiError && e.code === "already_assigned")) { push("error", t("owner.error")); return null; }
+      push("success", t("owner.taken", { name: (e.body as { assigneeName: string | null }).assigneeName ?? "—" }));
+    }
+    try { const fresh = await api.get<T>(`tickets/${id}`); apply(fresh); return fresh; }
+    catch { return null; }
+  }, [ticket, id, push, t, apply]);
+
   /** Alteração com trava otimista; em conflito recarrega e avisa. */
   const patch = useCallback(async (change: Record<string, unknown>, key: string) => {
-    if (!ticket) return;
+    // Encaminhar para alguém ou para uma equipe não exige responsável antes.
+    const cur = Object.keys(change).every((k) => k === "assigneeId" || k === "teamId") ? ticket : await ensureOwner();
+    if (!cur) return;
     try {
-      await api.patch(`tickets/${id}`, { version: ticket.version, ...change });
+      await api.patch(`tickets/${id}`, { version: cur.version, ...change });
       push("success", t(`saved.${key as "status"}`));
     } catch (e) {
-      push("error", e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : e instanceof ApiError && e.code === "approval_pending" ? t("approvalPending") : t("saveError"));
+      push("error", e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : e instanceof ApiError && e.code === "approval_pending" ? t("approvalPending") : e instanceof ApiError && e.code === "ticket_closed" ? t("ticketClosed") : t("saveError"));
     }
     await load();
-  }, [ticket, id, push, t, load]);
+  }, [ticket, id, push, t, load, ensureOwner]);
 
   if (error) return (
     <main className="mx-auto max-w-3xl px-4 py-16 text-center">
@@ -104,6 +129,7 @@ export function TicketDetail({ id }: { id: string }) {
   if (!ticket) return <LoadingState />;
 
   const canManage = MANAGERS.includes(me.role ?? "");
+  const locked = readOnly || !ticket.assigneeId;
   const files = ticket.messages.reduce((n, m) => n + (m.attachments?.length ?? 0), 0);
   const tabs: { v: Tab; icon: typeof Timer; count?: number }[] = [
     { v: "chat", icon: MessagesSquare, count: ticket.messages.length + (ticket.description ? 1 : 0) },
@@ -116,11 +142,12 @@ export function TicketDetail({ id }: { id: string }) {
     <>
       <DetailsPanel ticket={ticket} />
       <ManagementPanel ticket={ticket} readOnly={readOnly} onPatch={patch} />
+      <StatusTimePanel ticketId={id} refreshKey={ticket.version} />
       <TicketFlows ticketId={id} onChanged={load} notify={push} />
       <AiPanel ticketId={id} readOnly={readOnly} current={{ priority: ticket.priority, type: ticket.type }} onApplied={load}
-        onUseDraft={(text) => { setTab("chat"); setDrawer(false); composer.current?.applyDraft(text); push("success", t("draftApplied")); }} />
+        onUseDraft={(text) => { setTab("chat"); setDrawer(false); void ensureOwner().then((ok) => { if (ok) setTimeout(() => { composer.current?.applyDraft(text); push("success", t("draftApplied")); }, 50); }); }} />
       <ItsmPanels ticket={ticket} onDone={load} />
-      <RelationPanel ticket={ticket} contacts={contacts} usage={usage} readOnly={readOnly} onPatch={patch} />
+      <RelationPanel ticket={ticket} contacts={contacts} contracts={contracts} usage={usage} readOnly={readOnly} onPatch={patch} />
       <AssigneePanel ticket={ticket} people={people} teams={teams} meId={me.identity.id} readOnly={readOnly} onPatch={patch} />
       <QuickLinks ticket={ticket} canManage={canManage} />
       <RelatedTickets ticket={ticket} />
@@ -131,7 +158,7 @@ export function TicketDetail({ id }: { id: string }) {
     <main className="flex h-[calc(100dvh-3.5rem)] min-h-[560px] flex-col md:h-dvh">
       <Header ticket={ticket} people={people} teams={teams} meId={me.identity.id} readOnly={readOnly} panelOpen={panel}
         onPatch={patch} onReload={load} notify={push} onTogglePanel={togglePanel}
-        onNote={() => { setTab("chat"); composer.current?.focusNote(); }} />
+        onNote={() => { setTab("chat"); void ensureOwner().then((ok) => { if (ok) setTimeout(() => composer.current?.focusNote(), 50); }); }} />
       <Summary ticket={ticket} />
 
       <div className="flex min-h-0 flex-1">
@@ -149,8 +176,8 @@ export function TicketDetail({ id }: { id: string }) {
 
           {/* A conversa e o editor ficam montados para não perder o rascunho ao trocar de aba. */}
           <div className={tab === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-            <Conversation ticket={ticket} meId={me.identity.id} canManage={canManage} readOnly={readOnly} notify={push} onChanged={load} />
-            <Composer ref={composer} ticketId={id} status={ticket.status} people={people} readOnly={readOnly} notify={push}
+            <Conversation ticket={ticket} meId={me.identity.id} canManage={canManage} readOnly={locked} notify={push} onChanged={load} />
+            {!readOnly && !ticket.assigneeId ? <TakeBar onTake={() => { void ensureOwner(); }} /> : <Composer ref={composer} ticketId={id} status={ticket.status} people={people} readOnly={readOnly} notify={push}
               onDone={async (then) => {
                 if (then === "keep") return load();
                 // versão nova: a primeira resposta pública pode ter mudado o chamado
@@ -158,11 +185,11 @@ export function TicketDetail({ id }: { id: string }) {
                 try { await api.patch(`tickets/${id}`, { version: fresh.version, status: then }); push("success", t("saved.status")); }
                 catch { push("error", t("saveError")); }
                 await load();
-              }} />
+              }} />}
           </div>
           {tab !== "chat" && (
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 [scrollbar-width:thin] sm:px-5 xl:px-8">
-              {tab === "activity" && <ActivityTab ticket={ticket} meId={me.identity.id} canManage={canManage} readOnly={readOnly} notify={push} onChanged={load} />}
+              {tab === "activity" && <ActivityTab ticket={ticket} meId={me.identity.id} canManage={canManage} readOnly={locked} notify={push} onChanged={load} />}
               {tab === "files" && <FilesTab ticket={ticket} meId={me.identity.id} />}
               {tab === "history" && <HistoryTab ticketId={id} refreshKey={`${ticket.version}-${ticket.messages.length}-${ticket.timeEntries.length}`} />}
             </div>
@@ -189,6 +216,7 @@ export function TicketDetail({ id }: { id: string }) {
           </aside>
         </div>
       )}
+      {asking && <OwnerDialog onAnswer={asking} />}
       <Toasts toasts={toasts} />
     </main>
   );
@@ -215,6 +243,36 @@ function useSla(ticket: T): SlaState {
   return { key: "ok", tone: "text-ax-success", pct, bar: "bg-ax-accent", left };
 }
 
+/** No lugar da caixa de resposta enquanto ninguém assume. */
+function TakeBar({ onTake }: { onTake: () => void }) {
+  const t = useTranslations("desk.workspace.owner");
+  return (
+    <div className="flex-none border-t border-ax-border bg-ax-surface/95 px-3 py-4 sm:px-5 xl:px-8">
+      <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-3">
+        <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ax-muted"><Lock aria-hidden className="size-4 flex-none" />{t("readOnly")}</p>
+        <button type="button" className={primaryBtn} onClick={onTake}><UserCheck aria-hidden className="size-4" />{t("take")}</button>
+      </div>
+    </div>
+  );
+}
+
+function OwnerDialog({ onAnswer }: { onAnswer: (yes: boolean) => void }) {
+  const t = useTranslations("desk.workspace.owner");
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} aria-labelledby="owner-question" onCancel={(e) => { e.preventDefault(); onAnswer(false); }}
+      className="m-auto w-[min(92vw,460px)] rounded-ax-xl border border-ax-border bg-ax-surface p-6 text-ax-text shadow-ax-pop backdrop:bg-black/60">
+      <h2 id="owner-question" className="text-lg font-semibold">{t("question")}</h2>
+      <p className="mt-2 text-sm text-ax-muted">{t("body")}</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className={secondaryBtn} onClick={() => onAnswer(false)}>{t("no")}</button>
+        <button type="button" autoFocus className={primaryBtn} onClick={() => onAnswer(true)}>{t("yes")}</button>
+      </div>
+    </dialog>
+  );
+}
+
 function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onReload, notify, onTogglePanel, onNote }: {
   ticket: T; people: Person[]; teams: Team[]; meId: string; readOnly: boolean; panelOpen: boolean;
   onPatch: (change: Record<string, unknown>, key: string) => Promise<void>; onReload: () => Promise<void>;
@@ -229,7 +287,7 @@ function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onR
   const tone = statusTone(ticket.status);
   const closed = ["resolved", "closed", "cancelled"].includes(ticket.status);
   const elapsed = (closed && ticket.resolvedAt ? Date.parse(ticket.resolvedAt) : now.getTime()) - Date.parse(ticket.createdAt);
-  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => notify("success", t("actions.copied")), () => notify("error", t("actions.copyError")));
+  const copy = (text: string) => copyText(text).then((ok) => (ok ? notify("success", t("actions.copied")) : notify("error", t("actions.copyError"))));
 
   const toArticle = async () => {
     notify("success", t("actions.articleWorking"));
@@ -290,13 +348,19 @@ function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onR
                     label: <span className="inline-flex items-center gap-2">{t("actions.priorityTo")}<span className={`size-2 rounded-full ${PRIORITY_DOT[p]}`} />{tp(p)}</span>,
                   })),
                   "sep",
-                  ...(!closed ? [{ key: "pending", label: t("actions.pending"), icon: PauseCircle, onSelect: () => onPatch({ status: "pending_customer" }, "status") }] : []),
+                  ...(!closed ? [{ key: "pending", label: t("actions.pending"), icon: PauseCircle, onSelect: () => onPatch({ status: "pending_customer" }, "status") },
+                    { key: "vendor", label: t("actions.vendor"), icon: Hourglass, onSelect: () => onPatch({ status: "pending_vendor" }, "status") }] : []),
                   ...(ticket.status === "resolved" || ticket.status === "closed" ? [{ key: "article", label: t("actions.article"), icon: BookOpen, onSelect: () => { void toArticle(); } }] : []),
                   { key: "copy", label: t("actions.copyLink"), icon: Link2, onSelect: () => copy(location.href) },
                   { key: "copyn", label: t("actions.copyNumber"), icon: Copy, onSelect: () => copy(`#${ticket.number} ${ticket.subject}`) },
                   ...(ticket.client ? [{ key: "client", label: t("actions.openClient"), icon: Building2, onSelect: () => router.push(`/clients/${ticket.client!.id}`) }] : []),
                   { key: "reload", label: t("actions.reload"), icon: RefreshCw, onSelect: () => { void onReload(); } },
                 ]} />
+              {ticket.status === "resolved" && (
+                <button type="button" className={secondaryBtn} onClick={() => onPatch({ status: "closed" }, "status")}>
+                  <Lock aria-hidden className="size-4" />{t("actions.close")}
+                </button>
+              )}
               {closed ? (
                 <button type="button" className={secondaryBtn} onClick={() => onPatch({ status: "open" }, "status")}>
                   <RefreshCw aria-hidden className="size-4" />{t("actions.reopen")}
@@ -336,7 +400,7 @@ function Summary({ ticket }: { ticket: T }) {
         {ticket.contact ? <Link href={`/contacts/${ticket.contact.id}`} className="truncate hover:text-ax-accent">{ticket.contact.name}</Link> : <span className="text-ax-muted">{tw("noContact")}</span>}
       </Cell>
       <Cell className={cell} icon={Shapes} label={t("category")}>
-        {ticket.category ? <span className="truncate">{ticket.category.name}</span> : <span className="text-ax-muted">{t("noCategory")}</span>}
+        {ticket.category ? <span className="line-clamp-2 whitespace-normal" title={ticket.category.name}>{ticket.category.name}</span> : <span className="text-ax-muted">{t("noCategory")}</span>}
       </Cell>
       <Cell className={`${cell} min-w-[13rem]`} icon={Hourglass} label={t("slaTime")}>
         {ticket.resolutionDueAt ? (

@@ -308,6 +308,8 @@ try {
       ticketRows.sort((a, b) => a.created_at.localeCompare(b.created_at));
       meta.sort((a, b) => a.createdAt - b.createdAt);
       const inserted = await tx<{ id: string }[]>`INSERT INTO tickets ${tx(ticketRows)} RETURNING id`;
+      // Chamados nascem prontos aqui: o tempo por status vem das datas de resposta, resolução e fechamento.
+      await tx`SELECT ticket_spans_rebuild(id) FROM tickets WHERE id = ANY(${inserted.map((x) => x.id)}::uuid[])`;
 
       const messages = [];
       const times = [];

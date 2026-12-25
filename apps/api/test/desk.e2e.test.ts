@@ -68,6 +68,8 @@ describe("Desk e Business", () => {
   });
 
   it("primeira resposta pública registra o SLA e abre o chamado", async () => {
+    // responsável direto no banco: o chamado continua "novo" e quem o abre é a resposta
+    await owner`UPDATE tickets SET assignee_id = (SELECT identity_id FROM memberships WHERE tenant_id = ${A.tenantId} AND role = 'admin') WHERE id = ${ticket.id}`;
     await request(http).post(`/v1/tickets/${ticket.id}/messages`).set(A.auth).send({ body: "Nota interna", visibility: "internal" }).expect(201);
     let t = await request(http).get(`/v1/tickets/${ticket.id}`).set(A.auth).expect(200);
     expect(t.body.firstRespondedAt).toBeNull();

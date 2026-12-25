@@ -45,7 +45,7 @@ export class PortalTools {
           return {
             number: t.number, subject: t.subject, description: cut(t.description, 4000), status: t.status, priority: t.priority, approval: t.approvalStatus,
             created_at: t.createdAt, updated_at: t.updatedAt, resolved_at: t.resolvedAt, messages_total: t.messages.length,
-            last_messages: t.messages.slice(-20).map((m) => ({ at: m.createdAt, by: m.mine ? "this_person" : "support_team", body: cut(m.body, 1500) })),
+            last_messages: t.messages.slice(-20).map((m) => ({ at: m.createdAt, by: m.mine ? "this_person" : "support_team", body: cut(m.body, 1500), files: m.attachments.length ? m.attachments.map((a) => a.fileName) : undefined })),
           };
         },
       }),

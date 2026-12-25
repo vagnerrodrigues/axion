@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BookOpen, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, GitBranch, Headset, House, LayoutGrid, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Users, Workflow, type LucideIcon,
+  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, ClipboardList, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Search, Server, Settings, ShieldCheck, Sparkles, Timer, Users, Webhook, Workflow, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -13,9 +13,9 @@ import { AxionLogo } from "./AxionLogo";
 import { NoticesButton, type NoticesState } from "./Notices";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
-  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "flows";
+  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "processes" | "forms" | "statusTime" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
-export interface NavGroup { key: "start" | "manage" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
+export interface NavGroup { key: "start" | "manage" | "flow" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
 /**
  * Navegação por grupos. Business e Central da IA só para admin/gestor; Plataforma para operadores;
@@ -31,10 +31,21 @@ export function navFor(me: Me): NavGroup[] {
         { href: "/tickets", key: "tickets", icon: Headset },
         { href: "/clients", key: "clients", icon: Building2 },
         { href: "/contacts", key: "contacts", icon: Users },
-        { href: "/flows", key: "flows", icon: Workflow },
+        ...(managers || me.role === "coordinator" ? [{ href: "/reports/status-time", key: "statusTime" as const, icon: Timer }] : []),
         ...(managers ? [{ href: "/business", key: "business" as const, icon: ChartPie }] : []),
       ],
     },
+    // Módulo à parte; some do menu quando a organização não o tem ligado.
+    ...(me.tenant.modules?.flow === false ? [] : [{
+      key: "flow" as const, items: [
+        { href: "/processes", key: "processes" as const, icon: Workflow },
+        { href: "/forms", key: "forms" as const, icon: ClipboardList },
+        { href: "/flows/tasks", key: "flowTasks" as const, icon: ListChecks },
+        { href: "/flows/runs", key: "flowRuns" as const, icon: History },
+        { href: "/flows", key: "flows" as const, icon: Zap },
+        ...(managers ? [{ href: "/flows/webhooks", key: "flowWebhooks" as const, icon: Webhook }] : []),
+      ],
+    }]),
     {
       key: "itsm", items: [
         { href: "/catalog", key: "catalog", icon: LayoutGrid },
@@ -58,13 +69,16 @@ export function navFor(me: Me): NavGroup[] {
 
 export const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
-export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen, notices }:
-  { me: Me; notices?: NoticesState; onSignOut: () => void; onNavigate?: () => void; onAssistant?: () => void; assistantOpen?: boolean }) {
+export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen, onSearch, notices }:
+  { me: Me; notices?: NoticesState; onSignOut: () => void; onNavigate?: () => void; onAssistant?: () => void; assistantOpen?: boolean; onSearch?: () => void }) {
   const tas = useTranslations("assistant");
   const t = useTranslations("desk.nav");
   const ta = useTranslations("app");
+  const ts = useTranslations("desk.search");
   const pathname = usePathname();
   const groups = navFor(me);
+  // Vale o endereço mais específico: em /flows/runs acende "Acompanhamento", não "Automações".
+  const current = groups.flatMap((g) => g.items.map((i) => i.href)).filter((h) => isActive(pathname, h)).sort((a, b) => b.length - a.length)[0];
   const role = me.role ? ta(`roles.${me.role}`) : t("master");
 
   return (
@@ -79,6 +93,15 @@ export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen,
         {me.tenant && <p className="mt-2 truncate text-xs text-ax-subtle" title={me.tenant.name}>{me.tenant.name}</p>}
       </div>
 
+      {onSearch && (
+        <div className="px-3 pb-2">
+          <button type="button" onClick={onSearch} aria-keyshortcuts="Control+K Meta+K"
+            className="flex h-11 w-full items-center gap-2.5 rounded-ax border border-ax-border bg-ax-bg px-3 text-sm text-ax-muted transition-colors duration-150 ease-ax hover:border-ax-border-strong hover:text-ax-text">
+            <Search aria-hidden className="size-[18px] flex-none" strokeWidth={1.9} /><span className="whitespace-nowrap">{ts("menu")}</span>
+            <kbd className="ml-auto hidden whitespace-nowrap rounded border border-ax-border px-1 text-[10px] font-medium text-ax-muted md:inline">Ctrl K</kbd>
+          </button>
+        </div>
+      )}
       {onAssistant && (
         <div className="px-3 pb-5">
           <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} aria-keyshortcuts="Control+J Meta+J"
@@ -95,7 +118,7 @@ export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen,
             <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ax-subtle">{t(`groups.${g.key}`)}</p>
             <ul className="space-y-0.5">
               {g.items.map(({ href, key, icon: Icon }) => {
-                const active = isActive(pathname, href);
+                const active = href === current;
                 return (
                   <li key={href}>
                     <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}

@@ -7,7 +7,8 @@ import { useMe } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import { EmptyState } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
-import { api, ApiError } from "@/lib/desk/api";
+import { api, ApiError, type Category } from "@/lib/desk/api";
+import { flatOptions, inUse } from "@/lib/desk/classification";
 
 const STATUSES = ["draft", "published", "archived"] as const;
 type ArticleStatus = (typeof STATUSES)[number];
@@ -20,7 +21,6 @@ type Section = keyof typeof SECTIONS;
 const SECTION_KEYS = Object.keys(SECTIONS) as Section[];
 const MAX: Record<Section, number> = { symptom: 5_000, cause: 5_000, solution: 10_000, steps: 10_000, notes: 30_000 };
 interface Article extends Record<Section, string | null> { id: string; title: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryId: string | null }
-interface Category { id: string; name: string; status: string }
 
 const PUBLISHERS = ["admin", "manager", "coordinator"];
 const TONE: Record<ArticleStatus, string> = { draft: "bg-ax-warning/15 text-ax-warning", published: "bg-ax-success/15 text-ax-success", archived: "bg-ax-surface-2 text-ax-muted" };
@@ -191,7 +191,7 @@ export function ArticleEditor({ id }: { id: string }) {
           <label className="grid min-w-0 content-start gap-1 text-sm">{t("fields.category")}
             <select className={input} name="categoryId" defaultValue={a.categoryId ?? ""}>
               <option value="">{t("fields.noCategory")}</option>
-              {categories.filter((c) => c.status === "active" || c.id === a.categoryId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {flatOptions(categories).filter((o) => o.id === a.categoryId || inUse(categories).some((c) => c.id === o.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
           <label className="grid min-w-0 content-start gap-1 text-sm">{t("fields.locale")}

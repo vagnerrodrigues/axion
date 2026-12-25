@@ -1,32 +1,44 @@
 "use client";
 
-import { ArrowLeft, LayoutGrid, LogOut, MessagesSquare, Plus, Send, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { ArrowLeft, LayoutGrid, LogOut, Lock, MessagesSquare, Paperclip, X, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { usePortalAi } from "@/components/desk/AppShell";
-import { btn, card, Empty, ghostBtn, input, PriorityBadge, StatusBadge } from "@/components/desk/ui";
+import { btn, card, Empty, ghostBtn, input, PriorityBadge } from "@/components/desk/ui";
+import type { OpenProcess } from "@/lib/requests";
+import { categoryOf, ClassificationFields, UNCLASSIFIED, type ClassificationOptions } from "@/components/desk/ClassificationFields";
 import { FieldInput, readAnswers } from "@/components/itsm/Catalog";
 import { AxionLogo } from "@/components/shell/AxionLogo";
 import { LocaleSegment } from "@/components/shell/Sidebar";
 import { Avatar, EmptyState } from "@/components/ui/primitives";
 import { IntakeSummary } from "@/components/desk/IntakeSummary";
+import { AttachmentList } from "@/components/desk/ticket/Attachments";
 import { RichText } from "@/components/desk/ticket/parts";
 import { parseIntake } from "@/lib/desk/intake";
+import { formatBytes, iconBtn } from "@/components/desk/ticket/parts";
+import { MAX_BYTES, MAX_FILES } from "@/components/desk/ticket/useUploads";
+import { pastedFiles } from "@/lib/desk/paste";
+import { PortalStatus } from "./status";
+import { TicketComposer } from "./TicketComposer";
+import { useLatest } from "./useLatest";
+import { useSearchParams } from "next/navigation";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { DATA_CHANGED } from "@/lib/assistant/api";
 import type { Me } from "@/lib/auth/adapter";
-import { api, ApiError, type Priority, type Status } from "@/lib/desk/api";
+import { api, ApiError, type Attachment, type Priority, type Status } from "@/lib/desk/api";
 import type { CatalogField } from "@/lib/itsm";
 
 interface PortalRow { id: string; number: number; subject: string; status: Status; priority: Priority; createdAt: string; updatedAt: string }
 interface PortalTicket extends PortalRow {
+  /** Até quando o próprio cliente pode reabrir; null = não pode (mais). */
+  reopenUntil: string | null;
+  type: string; typeName: string | null; categoryName: string | null;
   description: string | null; approvalStatus: "none" | "pending" | "approved" | "rejected";
   catalog: { name: string; fields: { key: string; label: string; type: string }[]; answers: Record<string, unknown> | null } | null;
-  messages: { id: string; body: string; createdAt: string; mine: boolean; author: string | null; authorType: string }[];
+  messages: { id: string; body: string; createdAt: string; mine: boolean; author: string | null; authorType: string; attachments: Attachment[] }[];
 }
 interface PortalItem { id: string; name: string; description: string | null; fields: CatalogField[]; requiresApproval: boolean }
-const CLOSED: Status[] = ["resolved", "closed", "cancelled"];
 
 /** Moldura do portal do cliente: barra superior simples, sem a navegação da equipe. */
 export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, children }:
@@ -35,33 +47,33 @@ export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, childre
   const tas = useTranslations("assistant");
   const pathname = usePathname();
   const nav = [
-    { href: "/portal", label: t("nav.tickets"), active: pathname === "/portal" || pathname.startsWith("/portal/tickets") },
+    { href: "/portal", label: t("nav.tickets"), active: pathname === "/portal" || pathname.startsWith("/portal/tickets") || (pathname.startsWith("/portal/requests") && !pathname.startsWith("/portal/requests/new")) },
     { href: "/portal/new", label: t("nav.new"), active: pathname.startsWith("/portal/new") },
-    { href: "/portal/catalog", label: t("nav.catalog"), active: pathname.startsWith("/portal/catalog") },
+    { href: "/portal/catalog", label: t("nav.catalog"), active: pathname.startsWith("/portal/catalog") || pathname.startsWith("/portal/requests/new") },
   ];
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-ax-border bg-ax-sidebar/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:gap-x-6">
           <Link href="/portal" className="flex items-center gap-3"><AxionLogo size={22} />
-            <span className="hidden text-sm text-ax-muted sm:inline">{me.tenant?.name}</span></Link>
-          <nav aria-label={t("nav.label")} className="flex gap-1 text-sm">
+            <span className="hidden max-w-32 truncate text-sm text-ax-muted lg:inline">{me.tenant?.name}</span></Link>
+          <nav aria-label={t("nav.label")} className="order-last flex w-full gap-1 text-sm md:order-none md:w-auto">
             {nav.map((n) => (
               <Link key={n.href} href={n.href} aria-current={n.active ? "page" : undefined}
-                className={`rounded-ax-sm px-3 py-1.5 ${n.active ? "bg-ax-surface-2 text-ax-text" : "text-ax-muted hover:text-ax-text"}`}>{n.label}</Link>
+                className={`whitespace-nowrap rounded-ax-sm px-3 py-1.5 ${n.active ? "bg-ax-surface-2 text-ax-text" : "text-ax-muted hover:text-ax-text"}`}>{n.label}</Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
             {onAssistant && (
-              <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} title="Ctrl J"
+              <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} aria-label={tas("open")} title="Ctrl J"
                 className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-3 text-sm font-medium transition-colors duration-150 hover:bg-ax-accent/20">
-                <Sparkles aria-hidden className="size-4 text-ax-accent" />{tas("open")}
+                <Sparkles aria-hidden className="size-4 text-ax-accent" /><span className="hidden sm:inline">{tas("open")}</span>
               </button>
             )}
-            <span className="hidden text-sm md:inline">{me.identity.name}</span>
+            <span className="hidden max-w-28 truncate text-sm lg:inline" title={me.identity.name}>{me.identity.name.split(" ")[0]}</span>
             <LocaleSegment />
-            <button type="button" onClick={onSignOut} className="flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text">
-              <LogOut className="size-4" aria-hidden />{t("signOut")}</button>
+            <button type="button" onClick={onSignOut} aria-label={t("signOut")} className="flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text">
+              <LogOut className="size-4" aria-hidden /><span className="hidden sm:inline">{t("signOut")}</span></button>
           </div>
         </div>
       </header>
@@ -73,55 +85,6 @@ export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, childre
 const Title = ({ children, actions }: { children: ReactNode; actions?: ReactNode }) => (
   <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{children}</h1>{actions}</div>
 );
-
-export function PortalHome() {
-  const t = useTranslations("portal");
-  const format = useFormatter();
-  const now = useNow({ updateInterval: 60_000 });
-  const [rows, setRows] = useState<PortalRow[] | null>(null);
-  const [company, setCompany] = useState<string | null>(null);
-  useEffect(() => {
-    let a = true;
-    const load = () => api.get<PortalRow[]>("portal/tickets").then((r) => a && setRows(r), () => a && setRows((p) => p ?? []));
-    void load();
-    addEventListener(DATA_CHANGED, load);
-    api.get<{ contact: { clientName: string } | null }>("portal/me").then((r) => a && setCompany(r.contact?.clientName ?? null), () => {});
-    return () => { a = false; removeEventListener(DATA_CHANGED, load); };
-  }, []);
-  const open = rows?.filter((r) => !CLOSED.includes(r.status)) ?? [];
-  const done = rows?.filter((r) => CLOSED.includes(r.status)) ?? [];
-  return (
-    <>
-      <Title actions={<Link href="/portal/new" className={`${btn} inline-flex items-center gap-1.5`}><Plus className="size-4" aria-hidden />{t("nav.new")}</Link>}>
-        {t("home.title")}
-      </Title>
-      {company && <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("home.company", { name: company })}</p>}
-      {!rows ? <Empty>{t("loading")}</Empty> : rows.length === 0 ? (
-        <div className={card}><EmptyState icon={LayoutGrid} title={t("home.empty")} body={t("home.emptyBody")} /></div>
-      ) : (
-        <div className="space-y-8">
-          {[{ k: "open", list: open }, { k: "done", list: done }].filter((g) => g.list.length).map((g) => (
-            <section key={g.k} aria-label={t(`home.${g.k as "open"}`)}>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ax-muted">{t(`home.${g.k as "open"}`)} · {g.list.length}</h2>
-              <ul className={`${card} divide-y divide-ax-border`}>
-                {g.list.map((r) => (
-                  <li key={r.id}>
-                    <Link href={`/portal/tickets/${r.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-ax-surface-2">
-                      <span className="text-ax-muted">#{r.number}</span>
-                      <span className="min-w-0 flex-1 truncate font-medium">{r.subject}</span>
-                      <span className="hidden text-xs text-ax-muted sm:inline">{t("home.updated", { date: format.relativeTime(new Date(r.updatedAt), now) })}</span>
-                      <StatusBadge s={r.status} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
 
 /** Abertura como atendimento em conversa. Com a IA desligada, a tela é o próprio formulário. */
 export function PortalNew() {
@@ -143,25 +106,64 @@ export function PortalNewForm() {
   const t = useTranslations("portal");
   const tp = useTranslations("desk.priority");
   const router = useRouter();
+  const params = useSearchParams(); // ?subject= vem da busca sem resultado
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [options, setOptions] = useState<ClassificationOptions | null>(null);
+  const [kind, setKind] = useState(UNCLASSIFIED);
+  // Sem as listas o chamado abre assim mesmo: classificar não pode impedir o cliente de pedir ajuda.
+  useEffect(() => { let a = true; api.get<ClassificationOptions>("portal/ticket-options").then((o) => a && setOptions(o), () => a && setOptions({ types: [], categories: [] })); return () => { a = false; }; }, []);
+  /** Chamado aberto, mas com arquivo que não subiu: a pessoa precisa saber antes de sair daqui. */
+  const [partial, setPartial] = useState<{ id: string; number: number; names: string } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  function add(list: File[]) {
+    const fit = list.filter((f) => f.size <= MAX_BYTES);
+    const room = MAX_FILES - files.length;
+    setError(fit.length < list.length ? `${list.find((f) => f.size > MAX_BYTES)!.name}: ${t("ticket.tooLarge")}` : fit.length > room ? t("ticket.tooMany", { n: MAX_FILES }) : null);
+    setFiles([...files, ...fit.slice(0, room)]);
+  }
+  /** O anexo precisa do chamado para existir: abre, sobe os arquivos e os entrega na primeira mensagem. */
+  async function attach(id: string) {
+    const failed: string[] = [], ids: string[] = [];
+    for (const f of files) {
+      try { ids.push((await api.upload<Attachment>(`portal/tickets/${id}/attachments?name=${encodeURIComponent(f.name)}`, f)).id); }
+      catch { failed.push(f.name); }
+    }
+    if (ids.length) await api.post(`portal/tickets/${id}/messages`, { attachmentIds: ids }).catch(() => failed.splice(0, failed.length, ...files.map((f) => f.name)));
+    return failed;
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true); setError(null);
     try {
-      const r = await api.post<{ id: string }>("portal/tickets", {
+      const r = await api.post<{ id: string; number: number }>("portal/tickets", {
         subject: String(f.get("subject") ?? ""), description: String(f.get("description") ?? "") || undefined, priority: String(f.get("priority")),
+        typeId: kind.typeId || undefined, categoryId: categoryOf(kind),
       });
-      router.push(`/portal/tickets/${r.id}`);
+      const failed = await attach(r.id);
+      if (failed.length) setPartial({ ...r, names: failed.join(", ") });
+      else router.push(`/portal/tickets/${r.id}`);
     } catch { setError(t("error")); setBusy(false); }
   }
+  if (!options) return <Empty>{t("loading")}</Empty>;
+  if (partial) return (
+    <div role="alert" className={`${card} grid gap-4 p-5`}>
+      <p>{t("new.partial", { number: partial.number, names: partial.names })}</p>
+      <div><Link href={`/portal/tickets/${partial.id}`} className={btn}>{t("new.partialLink")}</Link></div>
+    </div>
+  );
   return (
     <>
       <Title actions={ai && <Link href="/portal/new" className={`${ghostBtn} inline-flex items-center gap-1.5`}><Sparkles className="size-4 text-ax-accent" aria-hidden />{t("new.chat")}</Link>}>{t("new.title")}</Title>
       <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("new.lead")} <Link href="/portal/catalog" className="text-ax-accent hover:underline">{t("new.catalogLink")}</Link></p>
-      <form onSubmit={submit} className={`${card} grid gap-4 p-5`}>
-        <label className="grid gap-1 text-sm">{t("new.subject")}<input className={input} name="subject" required minLength={3} maxLength={300} /></label>
+      <form onSubmit={submit} className={`${card} grid gap-4 p-5`}
+        onPaste={(e) => { const pasted = pastedFiles(e.clipboardData); if (pasted.length) { e.preventDefault(); add(pasted); } }}
+        onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); add([...e.dataTransfer.files]); } }}>
+        <ClassificationFields options={options} value={kind} onChange={setKind} />
+        <label className="grid gap-1 text-sm">{t("new.subject")}<input className={input} name="subject" required minLength={3} maxLength={300} defaultValue={params.get("subject") ?? ""} /></label>
         <label className="grid gap-1 text-sm">{t("new.description")}
           <textarea className={`${input} min-h-40`} name="description" maxLength={50_000} placeholder={t("new.descriptionHint")} /></label>
         <label className="grid max-w-xs gap-1 text-sm">{t("new.priority")}
@@ -169,8 +171,28 @@ export function PortalNewForm() {
             {(["low", "medium", "high"] as const).map((p) => <option key={p} value={p}>{tp(p)}</option>)}
           </select>
         </label>
+        <fieldset className="grid gap-2 text-sm"><legend className="mb-1">{t("new.files")}</legend>
+          <input ref={picker} type="file" multiple hidden aria-label={t("new.attach")} onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
+          {files.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {files.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="inline-flex max-w-72 items-center gap-2 rounded-ax-sm border border-ax-border bg-ax-surface-2 px-2 py-1 text-xs">
+                  <Paperclip aria-hidden className="size-3.5 flex-none" /><span className="truncate">{f.name}</span>
+                  <span className="flex-none text-ax-subtle">{formatBytes(f.size)}</span>
+                  <button type="button" disabled={busy} aria-label={t("ticket.removeFile", { name: f.name })} onClick={() => setFiles(files.filter((_, j) => j !== i))}
+                    className={`${iconBtn} size-5!`}><X aria-hidden className="size-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className={`${ghostBtn} inline-flex items-center gap-1.5`} disabled={busy || files.length >= MAX_FILES} onClick={() => picker.current?.click()}>
+              <Paperclip aria-hidden className="size-4" />{t("new.attach")}</button>
+            <span className="text-xs text-ax-muted">{t("new.attachHint", { n: MAX_FILES })}</span>
+          </div>
+        </fieldset>
         {error && <p role="alert" className="text-sm text-ax-danger">{error}</p>}
-        <div><button className={btn} type="submit" disabled={busy}>{t("new.send")}</button></div>
+        <div><button className={btn} type="submit" disabled={busy}>{t(busy ? "new.sending" : "new.send")}</button></div>
       </form>
     </>
   );
@@ -178,13 +200,13 @@ export function PortalNewForm() {
 
 export function PortalTicketView({ id }: { id: string }) {
   const t = useTranslations("portal");
+  const tt = useTranslations("desk.ticket.types");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const [tk, setTk] = useState<PortalTicket | null>(null);
   const [missing, setMissing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const { away, unseen, jump } = useLatest(page, tk?.messages.at(-1)?.id ?? "");
   const load = useCallback(() => api.get<PortalTicket>(`portal/tickets/${id}`).then(setTk, () => setMissing(true)), [id]);
   useEffect(() => {
     let a = true;
@@ -194,14 +216,8 @@ export function PortalTicketView({ id }: { id: string }) {
     const timer = setInterval(() => { if (document.visibilityState === "visible") api.get<PortalTicket>(`portal/tickets/${id}`).then((r) => a && setTk(r), () => {}); }, 20_000);
     return () => { a = false; clearInterval(timer); removeEventListener(DATA_CHANGED, load); };
   }, [id, load]);
-  async function reply(e?: FormEvent) {
-    e?.preventDefault();
-    if (!draft.trim() || busy) return;
-    setBusy(true); setError(null);
-    try { await api.post(`portal/tickets/${id}/messages`, { body: draft.trim() }); setDraft(""); await load(); }
-    catch (err) { setError(err instanceof ApiError && err.code === "ticket_closed" ? t("ticket.closed") : t("error")); }
-    finally { setBusy(false); }
-  }
+  // Quem envia vê a própria mensagem, mesmo que estivesse relendo o começo.
+  async function sent() { await load(); jump(); }
   if (!tk) return <Empty>{missing ? t("ticket.notFound") : t("loading")}</Empty>;
   const when = (d: string) => format.dateTime(new Date(d), { dateStyle: "short", timeStyle: "short" });
   const time = (d: string) => format.dateTime(new Date(d), { timeStyle: "short" });
@@ -215,38 +231,45 @@ export function PortalTicketView({ id }: { id: string }) {
   const canReply = tk.status !== "closed" && tk.status !== "cancelled";
   const intake = parseIntake(tk.description);
   const teamName = (m: PortalTicket["messages"][number]) => m.authorType === "agent" ? t("ticket.assistant") : m.author ?? t("ticket.team");
+  const messages = tk.messages; // em ordem de envio: a mais nova fica junto da caixa
   return (
-    <div className="mx-auto max-w-4xl">
-      <Link href="/portal" className="mb-4 inline-flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text"><ArrowLeft className="size-4" aria-hidden />{t("ticket.back")}</Link>
-      <Title actions={<div className="flex items-center gap-2"><PriorityBadge p={tk.priority} /><StatusBadge s={tk.status} /></div>}>
+    // Ocupa a altura da tela (menos cabeçalho e margens) para a caixa de mensagem ficar sempre no rodapé.
+    <div ref={page} className="mx-auto -mb-8 flex min-h-[calc(100dvh-6rem)] max-w-4xl flex-col">
+      <Link href="/portal" className="mb-4 inline-flex items-center gap-1.5 self-start text-sm text-ax-muted hover:text-ax-text"><ArrowLeft className="size-4" aria-hidden />{t("ticket.back")}</Link>
+      <Title actions={<div className="flex items-center gap-2"><PriorityBadge p={tk.priority} /><PortalStatus s={tk.status} /></div>}>
         <span className="text-ax-muted">#{tk.number}</span> {tk.subject}
       </Title>
-      <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("ticket.opened", { date: when(tk.createdAt) })}</p>
+      <p className="-mt-4 mb-6 text-sm text-ax-muted">{[t("ticket.opened", { date: when(tk.createdAt) }), tk.typeName ?? tt(tk.type as "incident"), tk.categoryName].filter(Boolean).join(" · ")}</p>
+      {!["closed", "cancelled"].includes(tk.status) && tk.approvalStatus !== "pending" && tk.approvalStatus !== "rejected" && (
+        <p className={`mb-4 rounded-ax px-3 py-2 text-sm ${tk.status === "pending_customer" ? "bg-ax-warning/10 text-ax-warning" : "bg-ax-surface text-ax-muted"}`}>{t(`ticket.next.${tk.status as "open"}`)}</p>
+      )}
       {tk.approvalStatus === "pending" && <p className="mb-4 rounded-ax bg-ax-warning/10 px-3 py-2 text-sm text-ax-warning">{t("ticket.awaitingApproval")}</p>}
       {tk.approvalStatus === "rejected" && <p className="mb-4 rounded-ax bg-ax-danger/10 px-3 py-2 text-sm text-ax-danger">{t("ticket.rejected")}</p>}
 
       {/* O que o cliente pediu: destacado, com a borda laranja do lado de quem escreveu. */}
       <section aria-label={t("ticket.yourRequest")} className={`${card} border-l-4 border-l-ax-accent p-5`}>
-        <header className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <header className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-wider text-ax-accent"><UserRound aria-hidden className="size-3.5" />{t("ticket.yourRequest")}</span>
           <time className="text-ax-muted" dateTime={tk.createdAt}>{when(tk.createdAt)}</time>
         </header>
-        {tk.catalog && (
-          <dl className="mb-3 grid gap-3 text-sm sm:grid-cols-2">
-            <div className="font-semibold sm:col-span-2">{t("ticket.request", { name: tk.catalog.name })}</div>
-            {tk.catalog.fields.map((f) => <div key={f.key}><dt className="text-xs text-ax-muted">{f.label}</dt><dd>{show(tk.catalog!.answers?.[f.key])}</dd></div>)}
-          </dl>
-        )}
-        {intake ? <IntakeSummary intake={intake} /> : tk.description ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{tk.description}</p> : null}
+        <div className="mt-3">
+          {tk.catalog && (
+            <dl className="mb-3 grid gap-3 text-sm sm:grid-cols-2">
+              <div className="font-semibold sm:col-span-2">{t("ticket.request", { name: tk.catalog.name })}</div>
+              {tk.catalog.fields.map((f) => <div key={f.key}><dt className="text-xs text-ax-muted">{f.label}</dt><dd>{show(tk.catalog!.answers?.[f.key])}</dd></div>)}
+            </dl>
+          )}
+          {intake ? <IntakeSummary intake={intake} /> : tk.description ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{tk.description}</p> : null}
+        </div>
       </section>
 
-      <h2 className="mb-3 mt-8 flex items-center gap-2 text-sm font-semibold text-ax-muted"><MessagesSquare aria-hidden className="size-4" />{t("ticket.conversation")}</h2>
-      {tk.messages.length === 0 ? (
+      <h2 className="mb-3 mt-6 flex items-center gap-2 text-sm font-semibold text-ax-muted"><MessagesSquare aria-hidden className="size-4" />{t("ticket.conversation")}</h2>
+      {messages.length === 0 ? (
         <p className="rounded-ax-lg border border-dashed border-ax-border px-4 py-6 text-center text-sm text-ax-muted">{t("ticket.noReplies")}</p>
       ) : (
         <ol className="flex flex-col gap-4" aria-live="polite">
-          {tk.messages.map((m, i) => {
-            const sep = i === 0 || new Date(tk.messages[i - 1]!.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
+          {messages.map((m, i) => {
+            const sep = i === 0 || new Date(messages[i - 1]!.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
             return (
               <Fragment key={m.id}>
                 {sep && (
@@ -258,7 +281,8 @@ export function PortalTicketView({ id }: { id: string }) {
                   <li className="flex flex-col items-end">
                     <p className="mb-1 text-xs text-ax-muted"><span className="font-semibold text-ax-text">{t("ticket.you")}</span> · <time dateTime={m.createdAt}>{time(m.createdAt)}</time></p>
                     <div className="max-w-[85%] rounded-2xl rounded-tr-md bg-gradient-to-br from-ax-accent to-ax-accent-2 px-4 py-2.5 text-sm text-ax-accent-contrast shadow-ax-accent">
-                      <RichText text={m.body} onAccent />
+                      {m.body && <RichText text={m.body} onAccent />}
+                      <AttachmentList items={m.attachments} path={`portal/tickets/${id}`} onAccent className={m.body ? "mt-2" : ""} />
                     </div>
                   </li>
                 ) : (
@@ -272,7 +296,8 @@ export function PortalTicketView({ id }: { id: string }) {
                         {m.author && <span> · {t("ticket.team")}</span>} · <time dateTime={m.createdAt}>{time(m.createdAt)}</time>
                       </p>
                       <div className="rounded-2xl rounded-tl-md border border-ax-border bg-ax-surface-2 px-4 py-2.5 text-sm">
-                        <RichText text={m.body} />
+                        {m.body && <RichText text={m.body} />}
+                        <AttachmentList items={m.attachments} path={`portal/tickets/${id}`} className={m.body ? "mt-2" : ""} />
                       </div>
                     </div>
                   </li>
@@ -283,35 +308,69 @@ export function PortalTicketView({ id }: { id: string }) {
         </ol>
       )}
 
-      {canReply ? (
-        <form onSubmit={reply} className={`${card} mt-6 p-3`}
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void reply(); } }}>
-          <textarea className="block min-h-24 w-full resize-y bg-transparent px-2 py-1.5 text-sm placeholder:text-ax-subtle focus:outline-none" value={draft}
-            onChange={(e) => setDraft(e.target.value)} placeholder={t("ticket.replyPlaceholder")} aria-label={t("ticket.reply")} required maxLength={50_000} />
-          {error && <p role="alert" className="px-2 text-sm text-ax-danger">{error}</p>}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-ax-border px-2 pt-2.5">
-            <span className="text-xs text-ax-subtle">{tk.status === "resolved" ? t("ticket.reopenHint") : t("ticket.shortcut")}</span>
-            <button className={`${btn} inline-flex items-center gap-2`} type="submit" disabled={busy || !draft.trim()}><Send aria-hidden className="size-4" />{t("ticket.send")}</button>
-          </div>
-        </form>
-      ) : <p className="mt-6 text-sm text-ax-muted">{t("ticket.closed")}</p>}
+      {canReply
+        ? <TicketComposer ticketId={id} resolved={tk.status === "resolved"} onSent={sent} latest={away ? { unseen, jump } : null} />
+        : <ClosedNotice id={id} ticket={tk} onReopened={sent} />}
     </div>
+  );
+}
+
+/** No lugar da caixa de mensagem: diz que o chamado está travado e, dentro do prazo, deixa o cliente reabrir com o motivo. */
+function ClosedNotice({ id, ticket, onReopened }: { id: string; ticket: PortalTicket; onReopened: () => Promise<void> }) {
+  const t = useTranslations("portal");
+  const format = useFormatter();
+  const [reason, setReason] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try {
+      await api.post(`portal/tickets/${id}/reopen`, { reason });
+      await onReopened();
+    } catch (err) {
+      setError(t(err instanceof ApiError && err.code === "reopen_expired" ? "ticket.reopenExpired" : "error"));
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="sticky bottom-0 z-20 -mx-1 mt-auto bg-gradient-to-t from-ax-bg from-85% to-transparent px-1 pb-4 pt-6">
+      <form onSubmit={submit} className={`${card} grid gap-3 p-4 text-sm`}>
+        <p role="status" className="flex items-start gap-2 text-ax-muted"><Lock aria-hidden className="mt-0.5 size-4 flex-none" />
+          {ticket.status === "cancelled" ? t("ticket.cancelled") : ticket.reopenUntil
+            ? t("ticket.closedReopen", { date: format.dateTime(new Date(ticket.reopenUntil), { dateStyle: "short", timeStyle: "short" }) }) : t("ticket.closed")}</p>
+        {reason !== null && (
+          <label className="grid gap-1">{t("ticket.reopenReason")}
+            <textarea autoFocus className={`${input} min-h-20`} value={reason} minLength={3} maxLength={50_000} required onChange={(e) => setReason(e.target.value)} /></label>
+        )}
+        {error && <p role="alert" className="text-ax-danger">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          {ticket.reopenUntil && (reason === null
+            ? <button key="ask" type="button" className={btn} onClick={() => setReason("")}>{t("ticket.reopen")}</button>
+            : <button key="send" type="submit" className={btn} disabled={busy || reason.trim().length < 3}>{t("ticket.reopen")}</button>)}
+          <Link href="/portal/new" className={ghostBtn}>{t("ticket.newTicket")}</Link>
+        </div>
+      </form>
+    </section>
   );
 }
 
 export function PortalCatalog() {
   const t = useTranslations("portal");
   const router = useRouter();
+  const wanted = useSearchParams().get("item"); // serviço escolhido na busca
   const [items, setItems] = useState<PortalItem[] | null>(null);
+  const [processes, setProcesses] = useState<OpenProcess[]>([]);
   const [open, setOpen] = useState<PortalItem | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let a = true;
-    api.get<PortalItem[]>("portal/catalog").then((r) => a && setItems(r), () => a && setItems([]));
+    // Processos antes dos serviços: a tela só aparece com os dois.
+    Promise.all([api.get<OpenProcess[]>("portal/processes").catch(() => []), api.get<PortalItem[]>("portal/catalog").catch(() => [])]).then(([p, r]) => { if (a) { setProcesses(p); setItems(r); setOpen(r.find((x) => x.id === wanted) ?? null); } });
     return () => { a = false; };
-  }, []);
+  }, [wanted]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!open) return;
@@ -345,10 +404,17 @@ export function PortalCatalog() {
           </div>
         </form>
       )}
-      {!items ? <Empty>{t("loading")}</Empty> : items.length === 0 ? (
+      {!items ? <Empty>{t("loading")}</Empty> : items.length + processes.length === 0 ? (
         <div className={card}><EmptyState icon={LayoutGrid} title={t("catalog.empty")} body={t("catalog.emptyBody")} /></div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {processes.map((p) => (
+            <div key={p.id} className={`${card} flex flex-col gap-3 p-5`}>
+              <h2 className="font-semibold">{p.name}</h2>
+              {p.description && <p className="text-sm text-ax-muted">{p.description}</p>}
+              <div className="mt-auto"><Link className={`${btn} inline-block`} href={`/portal/requests/new/${p.id}`}>{t("catalog.request")}</Link></div>
+            </div>
+          ))}
           {items.map((it) => (
             <div key={it.id} className={`${card} flex flex-col gap-3 p-5`}>
               <h2 className="font-semibold">{it.name}</h2>

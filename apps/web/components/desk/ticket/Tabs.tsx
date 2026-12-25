@@ -1,12 +1,12 @@
 "use client";
 
-import { Bot, CheckCircle2, Clock3, FileText, History, MessageSquare, Paperclip, PenLine, Plus, ShieldCheck, Timer, Trash2, Users, Workflow } from "lucide-react";
+import { Bot, CheckCircle2, Clock3, FileText, History, MessageSquare, Paperclip, PenLine, Plus, RefreshCw, ShieldCheck, Timer, Trash2, Users, Workflow } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Avatar, Card, EmptyState, PanelHeader } from "@/components/ui/primitives";
 import { api, type HistoryEvent, type TicketDetail } from "@/lib/desk/api";
 import { formatTotal } from "@/lib/desk/duration";
-import { AttachmentRow } from "./Conversation";
+import { AttachmentList } from "./Attachments";
 import { TimeEntries, totals } from "./TimeEntries";
 
 /** Indicadores de horas do chamado + lista de apontamentos (mesma tabela time_entries). */
@@ -78,7 +78,7 @@ export function FilesTab({ ticket, meId }: { ticket: TicketDetail; meId: string 
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {files.map(({ a, m }) => (
             <div key={a.id} className="space-y-1">
-              <ul><AttachmentRow a={a} href={api.url(`tickets/${ticket.id}/attachments/${a.id}`)} /></ul>
+              <AttachmentList items={[a]} path={`tickets/${ticket.id}`} />
               <p className="flex items-center gap-1.5 pl-1 text-[11px] text-ax-muted">
                 {m.visibility === "internal" && <span className="font-semibold uppercase text-ax-warning">{t("internal")}</span>}
                 {m.authorId === meId ? t("you") : m.authorName ?? "—"} · {format.dateTime(new Date(m.createdAt), { dateStyle: "short", timeStyle: "short" })}
@@ -95,6 +95,7 @@ const ICONS: Record<string, typeof History> = {
   "ticket.created": Plus, "ticket.updated": PenLine, "ticket.message_added": MessageSquare, "ticket.attachment_uploaded": Paperclip,
   "time_entry.created": Timer, "time_entry.updated": Clock3, "time_entry.deleted": Trash2, "ai.ticket_triage": Bot,
   "ai.approval.approved": CheckCircle2, "ai.approval.rejected": Trash2, "ticket.approval_requested": ShieldCheck,
+  "ticket.approval_approved": ShieldCheck, "ticket.approval_rejected": ShieldCheck, "ticket.reopened": RefreshCw,
   "ticket.sla_breached": Clock3, "ai.flow_proposal": Bot, "flow.started": Workflow, "flow.failed": Workflow, "flow.cancelled": Workflow, "flow.retried": Workflow,
   "flow.task_completed": CheckCircle2, "flow.task_overdue": Clock3,
 };
@@ -117,7 +118,8 @@ export function HistoryTab({ ticketId, refreshKey }: { ticketId: string; refresh
   const detail = (e: HistoryEvent) => {
     const md = e.metadata ?? {};
     if (e.action === "ticket.updated" && md.changes && typeof md.changes === "object") {
-      return Object.entries(md.changes as Record<string, { from: unknown; to: unknown }>).map(([k, v]) => {
+      // O tipo da organização já diz o que mudou; o do sistema só acompanha.
+      return Object.entries(md.changes as Record<string, { from: unknown; to: unknown }>).filter(([k], _, all) => k !== "type" || !all.some(([x]) => x === "typeId")).map(([k, v]) => {
         if (k === "status") return t("changed.status", { from: ts(String(v.from) as "open"), to: ts(String(v.to) as "open") });
         if (k === "priority") return t("changed.priority", { from: tp(String(v.from) as "low"), to: tp(String(v.to) as "low") });
         return t.has(`fields.${k}` as "fields.assigneeId") ? t("changed.field", { field: t(`fields.${k}` as "fields.assigneeId") }) : t("changed.field", { field: k });
@@ -126,7 +128,11 @@ export function HistoryTab({ ticketId, refreshKey }: { ticketId: string; refresh
     // Nome do fluxo e, em tarefa, o que foi feito: textos cadastrados pela organização.
     if (e.action.startsWith("flow.")) return [md.flowName, md.task, md.comment].filter((x) => typeof x === "string" && x).join(" · ") || null;
     if (e.action.startsWith("time_entry") && typeof md.minutes === "number") return formatTotal(md.minutes);
-    if (e.action === "ticket.message_added") return t(md.visibility === "internal" ? "internalNote" : "publicReply");
+    // Mensagem, reabertura e recusa também mudam o status por conta própria.
+    const st = (md.changes as { status?: { from: string; to: string } } | undefined)?.status;
+    const moved = st ? t("changed.status", { from: ts(st.from as "open"), to: ts(st.to as "open") }) : null;
+    if (e.action === "ticket.message_added") return [t(md.visibility === "internal" ? "internalNote" : "publicReply"), moved].filter(Boolean).join(" · ");
+    if (moved) return moved;
     return null;
   };
 

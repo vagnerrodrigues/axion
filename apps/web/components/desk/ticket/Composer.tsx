@@ -6,19 +6,18 @@ import {
 import { useTranslations } from "next-intl";
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Tooltip } from "@/components/ui/primitives";
-import { api, ApiError, type Attachment, type Person, type Status } from "@/lib/desk/api";
+import { api, type Person, type Status } from "@/lib/desk/api";
 import { formatDuration, parseDuration } from "@/lib/desk/duration";
+import { pastedFiles } from "@/lib/desk/paste";
 import { clock, formatBytes, iconBtn, Spinner, usePopover } from "./parts";
+import { MAX_FILES, useUploads } from "./useUploads";
 
-const MAX_FILES = 10;
-const MAX_BYTES = 15 * 1024 * 1024;
 /** Opções rápidas do apontamento, em minutos. */
 const PRESETS = [15, 30, 45, 60, 90, 120];
 const EMOJIS = ["👍", "🙏", "✅", "👏", "🙂", "😉", "😊", "🚀", "🔧", "⚠️", "❗", "📎", "📌", "🕐", "💡", "🔍", "📄", "📊", "🎯", "🤝", "❌", "⏳", "🔒", "🙌"];
 
 type Mode = "public" | "internal" | "hours";
 type Then = "keep" | "pending_customer" | "resolved";
-interface Pending { key: string; name: string; size: number; state: "uploading" | "done" | "error"; att?: Attachment; error?: string }
 
 export interface ComposerHandle { applyDraft: (text: string) => void; focusNote: () => void }
 
@@ -37,9 +36,13 @@ export const Composer = forwardRef<ComposerHandle, {
   onDone: (then: Then) => Promise<void>; notify: (tone: "success" | "error", text: string) => void;
 }>(function Composer({ ticketId, status, people, readOnly, onDone, notify }, ref) {
   const t = useTranslations("desk.workspace.composer");
-  const [mode, setMode] = useState<Mode>("public");
+  const [chosen, setMode] = useState<Mode>("public");
+  // Encerrado: a API recusa resposta ao cliente, então a caixa nem oferece.
+  const locked = status === "closed" || status === "cancelled";
+  const mode: Mode = locked && chosen === "public" ? "internal" : chosen;
   const [body, setBody] = useState("");
-  const [files, setFiles] = useState<Pending[]>([]);
+  const up = useUploads(`tickets/${ticketId}`, () => notify("error", t("tooMany", { n: MAX_FILES })));
+  const { files, uploading } = up;
   const [time, setTime] = useState("");
   const [billable, setBillable] = useState(true);
   const [date, setDate] = useState("");
@@ -88,23 +91,12 @@ export const Composer = forwardRef<ComposerHandle, {
     insert(`${before}${sel}${after}`, [before.length, before.length + sel.length]);
   }
 
-  async function addFiles(list: FileList | null) {
-    if (!list || hoursOnly) return;
-    const room = MAX_FILES - files.length;
-    if (list.length > room) notify("error", t("tooMany", { n: MAX_FILES }));
-    for (const f of [...list].slice(0, Math.max(0, room))) {
-      const key = `${f.name}-${f.size}-${Math.random().toString(36).slice(2)}`;
-      if (f.size > MAX_BYTES) { setFiles((x) => [...x, { key, name: f.name, size: f.size, state: "error", error: t("tooLarge") }]); continue; }
-      setFiles((x) => [...x, { key, name: f.name, size: f.size, state: "uploading" }]);
-      api.upload<Attachment>(`tickets/${ticketId}/attachments?name=${encodeURIComponent(f.name)}`, f).then(
-        (att) => setFiles((x) => x.map((p) => p.key === key ? { ...p, state: "done", att } : p)),
-        (e) => setFiles((x) => x.map((p) => p.key === key ? { ...p, state: "error", error: e instanceof ApiError && e.code === "file_too_large" ? t("tooLarge") : t("uploadError") } : p)),
-      );
-    }
+  function addFiles(list: FileList | File[] | null) {
+    if (!list?.length || hoursOnly) return;
+    up.add([...list]);
     if (picker.current) picker.current.value = "";
   }
 
-  const uploading = files.some((f) => f.state === "uploading");
   async function submit(then: Then = "keep", e?: FormEvent) {
     e?.preventDefault();
     setTouched(true);
@@ -118,18 +110,17 @@ export const Composer = forwardRef<ComposerHandle, {
       if (hoursOnly) {
         await api.post(`tickets/${ticketId}/time-entries`, { ...entry, description: text.slice(0, 2000) });
       } else {
-        const attachmentIds = files.filter((f) => f.state === "done").map((f) => f.att!.id);
         await api.post(`tickets/${ticketId}/messages`, {
-          body: text, visibility: mode, attachmentIds: attachmentIds.length ? attachmentIds : undefined, timeEntry: entry,
+          body: text, visibility: mode, attachmentIds: up.ids.length ? up.ids : undefined, timeEntry: entry,
         });
       }
       const timeText = entry ? t("loggedSuffix", { time: formatDuration(entry.minutes), billing: t(billable ? "billable" : "nonBillable") }) : "";
       notify("success", `${t(hoursOnly ? "doneHours" : internal ? "doneNote" : "doneReply")}${timeText}`);
-      setBody(""); setFiles([]); setTime(""); setTouched(false); setDate(""); setBillable(true);
+      setBody(""); up.clear(); setTime(""); setTouched(false); setDate(""); setBillable(true);
       await onDone(then);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      setError(t(code === "period_closed" ? "periodClosed" : "error"));
+      setError(t(code === "period_closed" ? "periodClosed" : code === "ticket_closed" ? "ticketClosed" : "error"));
     } finally {
       setBusy(false);
       requestAnimationFrame(() => area.current?.focus());
@@ -137,7 +128,7 @@ export const Composer = forwardRef<ComposerHandle, {
   }
 
   const placeholder = t(hoursOnly ? "placeholderHours" : internal ? "placeholderNote" : "placeholderReply");
-  const thenOptions = (["pending_customer", "resolved"] as const).filter((s) => s !== status);
+  const thenOptions = (["pending_customer", "resolved"] as const).filter((s) => s !== status && !locked);
   const ring = textError ? "border-ax-danger/60 focus-within:ring-ax-danger/20"
     : internal ? "border-ax-warning/50 focus-within:ring-ax-warning/20"
     : "border-ax-border focus-within:border-ax-accent/60 focus-within:ring-ax-accent/20";
@@ -150,6 +141,7 @@ export const Composer = forwardRef<ComposerHandle, {
       onDrop={(e) => { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); }}
       className="flex-none border-t border-ax-border bg-ax-surface/95 px-3 pb-3 pt-2.5 backdrop-blur sm:px-5 xl:px-8">
       <div className="mx-auto max-w-[1100px]">
+        {locked && <p role="status" className="mb-2 flex items-center gap-2 text-xs text-ax-muted"><Lock aria-hidden className="size-3.5 flex-none" />{t("closedPublic")}</p>}
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div role="radiogroup" aria-label={t("mode")} className="inline-flex max-w-full overflow-x-auto rounded-ax border border-ax-border bg-ax-bg p-0.5 [scrollbar-width:none]">
             {([
@@ -157,8 +149,8 @@ export const Composer = forwardRef<ComposerHandle, {
               { v: "internal", icon: Lock, on: "bg-ax-warning/15 text-ax-warning ring-1 ring-inset ring-ax-warning/40" },
               { v: "hours", icon: Timer, on: "bg-ax-surface-3 text-ax-text ring-1 ring-inset ring-ax-border-strong" },
             ] as const).map((o) => (
-              <button key={o.v} type="button" role="radio" aria-checked={mode === o.v} onClick={() => { setMode(o.v); setError(null); }}
-                className={`inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-1 text-xs font-medium transition-colors ${mode === o.v ? o.on : "text-ax-muted hover:text-ax-text"}`}>
+              <button key={o.v} type="button" role="radio" aria-checked={mode === o.v} disabled={locked && o.v === "public"} onClick={() => { setMode(o.v); setError(null); }}
+                className={`inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${mode === o.v ? o.on : "text-ax-muted hover:text-ax-text"}`}>
                 <o.icon aria-hidden className="size-3.5" />{t(`modes.${o.v}`)}
               </button>
             ))}
@@ -172,6 +164,7 @@ export const Composer = forwardRef<ComposerHandle, {
         <div className={`relative rounded-ax-lg border bg-ax-bg transition-colors focus-within:ring-2 ${ring} ${dragging ? "border-ax-accent ring-2 ring-ax-accent/30" : ""}`}>
           <textarea ref={area} value={body} disabled={readOnly} rows={2} aria-label={t("text")} aria-invalid={!!textError}
             onChange={(e) => { setBody(e.target.value); if (error) setError(null); }} placeholder={placeholder}
+            onPaste={(e) => { const pasted = hoursOnly ? [] : pastedFiles(e.clipboardData); if (pasted.length) { e.preventDefault(); addFiles(pasted); } }}
             className="block max-h-[40vh] min-h-[52px] w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-ax-subtle focus:outline-none" />
           {files.length > 0 && !hoursOnly && (
             <ul className="flex flex-wrap gap-2 px-3 pb-2">
@@ -179,8 +172,8 @@ export const Composer = forwardRef<ComposerHandle, {
                 <li key={f.key} className={`inline-flex max-w-72 items-center gap-2 rounded-ax-sm border px-2.5 py-1.5 text-xs ${f.state === "error" ? "border-ax-danger/50 text-ax-danger" : "border-ax-border bg-ax-surface-2"}`}>
                   {f.state === "uploading" ? <Spinner className="size-3.5" /> : <Paperclip aria-hidden className="size-3.5 flex-none" />}
                   <span className="truncate">{f.name}</span>
-                  <span className="flex-none text-ax-subtle">{f.error ?? formatBytes(f.size)}</span>
-                  <button type="button" aria-label={t("removeFile", { name: f.name })} onClick={() => setFiles((x) => x.filter((p) => p.key !== f.key))}
+                  <span className="flex-none text-ax-subtle">{f.error ? t(f.error === "tooLarge" ? "tooLarge" : "uploadError") : formatBytes(f.size)}</span>
+                  <button type="button" aria-label={t("removeFile", { name: f.name })} onClick={() => up.remove(f.key)}
                     className="grid size-4 place-items-center rounded text-ax-muted hover:text-ax-text"><X aria-hidden className="size-3" /></button>
                 </li>
               ))}
@@ -189,7 +182,7 @@ export const Composer = forwardRef<ComposerHandle, {
 
           <div className="flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-ax-border px-2 py-1.5">
             <input ref={picker} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
-            <Tool label={t("attach")} icon={Paperclip} disabled={readOnly || hoursOnly || files.length >= MAX_FILES} onClick={() => picker.current?.click()} />
+            <Tool label={t("attach")} icon={Paperclip} disabled={readOnly || hoursOnly || up.full} onClick={() => picker.current?.click()} />
             <EmojiButton disabled={readOnly} onPick={(e) => insert(e)} />
             <MentionButton disabled={readOnly} people={people} onPick={(name) => insert(`@${name} `)} />
             <span className="mx-1 hidden h-5 w-px bg-ax-border sm:block" aria-hidden />

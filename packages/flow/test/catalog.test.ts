@@ -63,6 +63,10 @@ describe("gatilhos", () => {
     expect(m("ticket.created", { filter: { priority: ["high"] } })).toBe(true);
     expect(m("ticket.created", { filter: { priority: ["low"] } })).toBe(false);
     expect(m("ticket.created", { filter: { priority: [] } })).toBe(true);
+    // A categoria escolhida vale para os serviços abaixo dela, e não o contrário.
+    const service = { ...ticket, categoryId: "compras", categoryIds: ["compras", "sap"] };
+    const byCategory = (id: string) => triggerMatches("ticket.created", { filter: { categoryId: [id] } }, { ticket: service, event: {} });
+    expect([byCategory("sap"), byCategory("compras"), byCategory("pedido")]).toEqual([true, true, false]);
     expect(m("ticket.status_changed", { to: ["resolved"] }, { from: "open", to: "closed" })).toBe(false);
     expect(m("ticket.updated", { fields: ["priority"] }, { changes: { teamId: {} } })).toBe(false);
     expect(m("ticket.message_added", { from: "any", visibility: "any" }, { from: "system", visibility: "public" })).toBe(false);
@@ -82,4 +86,17 @@ it("laço que passa por ação sem fim é barrado", () => {
     <bpmn:sequenceFlow id="back" sourceRef="g" targetRef="a"/><bpmn:sequenceFlow id="out" sourceRef="g" targetRef="e"><bpmn:conditionExpression>\${done}</bpmn:conditionExpression></bpmn:sequenceFlow>`));
   let r = startInstance(m);
   expect(() => { for (let i = 0; i < 2000; i++) r = completeToken(m, r.state, r.state.tokens[0]!.id); }).toThrow(FlowEngineError);
+});
+
+describe("fluxo iniciado por webhook", () => {
+  const xml = (config: object, first: "ticket.create" | "notify") => buildBpmn({ id: "p", name: "Hook", nodes: [
+    { id: "S", kind: "start", at: [0, 0], trigger: "webhook.received", config: config as Record<string, unknown> },
+    { id: "A", kind: "action", at: [1, 0], action: first, config: first === "notify" ? { to: ["managers"], title: "x" } : { subject: "{{event.body.title}}" } },
+    { id: "B", kind: "action", at: [2, 0], action: "ticket.comment", config: { body: "oi" } }, { id: "E", kind: "end", at: [3, 0] },
+  ], flows: [{ from: "S", to: "A" }, { from: "A", to: "B" }, { from: "B", to: "E" }] });
+  it("etapa de chamado exige um chamado antes: aberto pelo fluxo ou ligado pelo gatilho", () => {
+    expect(issues(xml({}, "notify"))).toEqual([{ code: "ticket_required", nodeId: "B" }]);
+    expect(issues(xml({}, "ticket.create"))).toEqual([]);
+    expect(issues(xml({ ticketNumber: "{{event.body.ticket}}" }, "notify"))).toEqual([]);
+  });
 });
