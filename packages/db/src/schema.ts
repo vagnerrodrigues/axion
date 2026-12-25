@@ -229,6 +229,19 @@ export const serviceCategories = pgTable("service_categories", {
   createdAt: ts("created_at"),
 });
 
+/** Tipo do chamado como a organização chama. baseType é como o sistema o trata (ADR-033). */
+export const ticketTypes = pgTable("ticket_types", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  baseType: ticketType("base_type").notNull(),
+  portal: boolean("portal").notNull().default(true),
+  status: recordStatus("status").notNull().default("active"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: ts("created_at"),
+});
+
 export const ticketCounters = pgTable("ticket_counters", {
   tenantId: uuid("tenant_id").primaryKey(),
   lastNumber: bigint("last_number", { mode: "number" }).notNull().default(0),
@@ -250,6 +263,7 @@ export const tickets = pgTable("tickets", {
   /** Atribuído pelo banco (contador por tenant). Não informe na inserção. */
   number: bigint("number", { mode: "number" }).notNull().default(0),
   type: ticketType("type").notNull().default("incident"),
+  typeId: uuid("type_id"),
   status: ticketStatus("status").notNull().default("new"),
   priority: ticketPriority("priority").notNull().default("medium"),
   channel: ticketChannel("channel").notNull().default("portal"),

@@ -400,7 +400,7 @@ function Summary({ ticket }: { ticket: T }) {
         {ticket.contact ? <Link href={`/contacts/${ticket.contact.id}`} className="truncate hover:text-ax-accent">{ticket.contact.name}</Link> : <span className="text-ax-muted">{tw("noContact")}</span>}
       </Cell>
       <Cell className={cell} icon={Shapes} label={t("category")}>
-        {ticket.category ? <span className="truncate">{ticket.category.name}</span> : <span className="text-ax-muted">{t("noCategory")}</span>}
+        {ticket.category ? <span className="line-clamp-2 whitespace-normal" title={ticket.category.name}>{ticket.category.name}</span> : <span className="text-ax-muted">{t("noCategory")}</span>}
       </Cell>
       <Cell className={`${cell} min-w-[13rem]`} icon={Hourglass} label={t("slaTime")}>
         {ticket.resolutionDueAt ? (

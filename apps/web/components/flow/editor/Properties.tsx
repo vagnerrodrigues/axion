@@ -7,6 +7,7 @@ import { createContext, use, useEffect, useState } from "react";
 import { iconBtn, secondaryBtn } from "@/components/desk/ticket/parts";
 import { Link } from "@/i18n/navigation";
 import { api, PRIORITIES, STATUSES, type Category, type Client, type Person, type Team } from "@/lib/desk/api";
+import { flatOptions, inUse } from "@/lib/desk/classification";
 import type { Contract, Flow, FlowIssue, FlowKind, FlowRow, WebhookEndpoint } from "@/lib/flow";
 import type { FormInfo, FormRow } from "@/lib/forms";
 import { ACTIONS, AI_FIELDS, EVENTS, fits, formOf, isRef, itemOf, outcomeKey, type FormField, type ItemKey, RECIPIENTS, TASK_ROLES, TICKET_FIELDS, TICKET_TYPES, TRIGGERS, type Config } from "@/lib/flow-editor";
@@ -33,7 +34,7 @@ export function useDirectory(flow: Flow) {
   const opt = (x: { id: string; name: string }): Option => ({ value: x.id, label: x.name });
   return {
     people: people.filter((p) => p.role !== "requester").map((p) => ({ value: p.identityId, label: p.name })), teams: teams.map(opt),
-    categories: cats.filter((c) => c.active).map(opt), clients: clients.map(opt), hooks: hooks.filter((h) => h.enabled).map(opt), forms,
+    categories: flatOptions(inUse(cats)).map(opt), rootCategories: inUse(cats).filter((c) => !c.parentId).map(opt), clients: clients.map(opt), hooks: hooks.filter((h) => h.enabled).map(opt), forms,
     // Quem tem formulário com aprovação começa pelo formulário, não por outro processo.
     processes: flows.filter((f) => f.status === "active" && !f.formId && f.id !== flow.id).map(opt),
   };
@@ -421,6 +422,7 @@ function useTicketSources(dir: Directory): Source[] {
     { path: "ticket.priority", label: t("ticketFields.priority"), values: e.priorities }, { path: "ticket.status", label: t("ticketFields.status"), values: e.statuses }, { path: "ticket.type", label: t("ticketFields.type"), values: e.types },
     { path: "ticket.contactVip", label: t("ticketFields.vip"), values: yesNo }, { path: "ticket.resolutionBreached", label: t("ticketFields.breached"), values: yesNo },
     { path: "ticket.assigneeId", label: t("ticketFields.assigneeId"), values: [{ value: null, label: t("nobody") }, ...dir.people] },
+    { path: "ticket.categoryRootId", label: t("ticketFields.categoryRootId"), values: [{ value: null, label: t("none") }, ...dir.rootCategories] },
     { path: "ticket.categoryId", label: t("ticketFields.categoryId"), values: [{ value: null, label: t("none") }, ...dir.categories] },
     { path: "ticket.teamId", label: t("ticketFields.teamId"), values: [{ value: null, label: t("none") }, ...dir.teams] },
     { path: "ticket.clientOrgId", label: t("ticketFields.clientOrgId"), values: [{ value: null, label: t("none") }, ...dir.clients] },

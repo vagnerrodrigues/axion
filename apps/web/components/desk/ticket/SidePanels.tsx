@@ -1,11 +1,12 @@
 "use client";
 
-import { Building2, CalendarClock, ChevronDown, ChevronRight, Clock3, FileText, History, Hourglass, Info, Link2, Mail, Phone, SlidersHorizontal, Star, Tag, User, UserCheck, Users } from "lucide-react";
+import { Building2, CalendarClock, ChevronDown, ChevronRight, Clock3, FileText, History, Hourglass, Info, Link2, Mail, Phone, Shapes, SlidersHorizontal, Star, Tag, User, UserCheck, Users } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar, Card, PanelHeader, Tooltip } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
-import { api, PRIORITIES, STATUSES, type Category, type Contact, type Contract, type Person, type Priority, type Team, type TicketDetail, type TicketRow, type Usage } from "@/lib/desk/api";
+import { api, PRIORITIES, STATUSES, type Category, type Contact, type Contract, type Person, type Priority, type Team, type TicketDetail, type TicketRow, type TicketType, type Usage } from "@/lib/desk/api";
+import { flatOptions, inUse } from "@/lib/desk/classification";
 import { SlaDue } from "../ui";
 import { PRIORITY_DOT, Spinner, statusTone } from "./parts";
 
@@ -29,6 +30,7 @@ export function ManagementPanel({ ticket, readOnly, onPatch }: {
   const t = useTranslations("desk.workspace.manage");
   const ts = useTranslations("desk.status");
   const tp = useTranslations("desk.priority");
+  const tt = useTranslations("desk.ticket.types");
   const format = useFormatter();
   const [busy, setBusy] = useState<string | null>(null);
   const run = async (key: string, change: Record<string, unknown>) => { setBusy(key); await onPatch(change, key); setBusy(null); };
@@ -39,10 +41,15 @@ export function ManagementPanel({ ticket, readOnly, onPatch }: {
     api.get<Category[]>("categories").then((c) => alive && setCats(c), () => {});
     return () => { alive = false; };
   }, []);
-  // Só as ativas, com o grupo na frente. A atual aparece mesmo se tiver sido desativada.
-  const options = cats.filter((c) => c.active)
-    .map((c) => ({ id: c.id, name: [cats.find((p) => p.id === c.parentId)?.name, c.name].filter(Boolean).join(" › ") }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const [types, setTypes] = useState<TicketType[]>([]);
+  useEffect(() => {
+    let alive = true;
+    api.get<TicketType[]>("ticket-types").then((r) => alive && setTypes(r), () => {});
+    return () => { alive = false; };
+  }, []);
+  const kinds = types.filter((x) => x.active || x.id === ticket.typeId);
+  // Só as em uso, com o caminho completo. A atual aparece mesmo se tiver sido desativada.
+  const options = flatOptions(inUse(cats));
   if (ticket.category && !options.some((o) => o.id === ticket.category!.id)) options.unshift(ticket.category);
 
   return (
@@ -69,10 +76,22 @@ export function ManagementPanel({ ticket, readOnly, onPatch }: {
             <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
           </div>
         </Field>
+        <Field label={t("type")} busy={busy === "type"}>
+          <div className="relative">
+            <Shapes aria-hidden className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-ax-muted" />
+            <select aria-label={t("type")} className={selectCls} value={ticket.typeId ?? ""} disabled={readOnly || !!busy || !kinds.length}
+              onChange={(e) => run("type", { typeId: e.target.value })}>
+              {!ticket.typeId && <option value="" disabled>{tt(ticket.type as "incident")}</option>}
+              {kinds.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              {ticket.typeId && !kinds.some((o) => o.id === ticket.typeId) && <option value={ticket.typeId}>{ticket.typeName}</option>}
+            </select>
+            <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ax-muted" />
+          </div>
+        </Field>
         <Field label={t("category")} busy={busy === "category"}>
           <div className="relative">
             <Tag aria-hidden className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-ax-muted" />
-            <select aria-label={t("category")} className={selectCls} value={ticket.categoryId ?? ""} disabled={readOnly || !!busy}
+            <select aria-label={t("category")} title={ticket.category?.name} className={selectCls} value={ticket.categoryId ?? ""} disabled={readOnly || !!busy}
               onChange={(e) => run("category", { categoryId: e.target.value || null })}>
               <option value="">{t("noCategory")}</option>
               {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -205,9 +224,9 @@ export function DetailsPanel({ ticket }: { ticket: TicketDetail }) {
       <PanelHeader icon={Info} title={t("title")} />
       <dl className="mt-3 space-y-2 text-sm">
         <Field label={t("number")}><span className="font-medium tabular-nums">#{ticket.number}</span></Field>
-        <Field label={t("type")}><span>{tt(ticket.type as "incident")}</span></Field>
+        <Field label={t("type")}><span>{ticket.typeName ?? tt(ticket.type as "incident")}</span></Field>
         <Field label={t("channel")}><span>{t.has(`channels.${ticket.channel}` as "channels.portal") ? t(`channels.${ticket.channel}` as "channels.portal") : ticket.channel}</span></Field>
-        <Field label={t("category")}>{ticket.category ? <span className="truncate">{ticket.category.name}</span> : <span className="text-ax-muted">{t("none")}</span>}</Field>
+        <Field label={t("category")}>{ticket.category ? <span className="break-words">{ticket.category.name}</span> : <span className="text-ax-muted">{t("none")}</span>}</Field>
         {ticket.catalogItem && <Field label={t("catalog")}><span className="truncate">{ticket.catalogItem.name}</span></Field>}
         <Field label={t("opened")}><span className="tabular-nums">{format.dateTime(new Date(ticket.createdAt), { dateStyle: "short", timeStyle: "short" })}</span></Field>
         {ticket.resolvedAt && <Field label={t("resolved")}><span className="tabular-nums">{format.dateTime(new Date(ticket.resolvedAt), { dateStyle: "short", timeStyle: "short" })}</span></Field>}

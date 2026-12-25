@@ -174,7 +174,10 @@ const has = (list: unknown, v: unknown) => !Array.isArray(list) || list.length =
 export function triggerMatches(type: string, config: Record<string, unknown>, vars: { ticket: Record<string, unknown>; event: Record<string, unknown> }): boolean {
   const { ticket, event } = vars;
   const f = (config.filter ?? {}) as Record<string, unknown>;
-  for (const k of ["priority", "type", "categoryId", "teamId", "clientOrgId"]) if (!has(f[k], ticket[k])) return false;
+  for (const k of ["priority", "type", "teamId", "clientOrgId"]) if (!has(f[k], ticket[k])) return false;
+  // Escolher a categoria vale para os serviços e itens abaixo dela.
+  const categories = Array.isArray(ticket.categoryIds) ? ticket.categoryIds : [ticket.categoryId];
+  if (!has(f.categoryId, ticket.categoryId) && !categories.some((id) => has(f.categoryId, id))) return false;
   if (type === "ticket.status_changed" && !(has(config.from, event.from) && has(config.to, event.to))) return false;
   if (type === "ticket.updated" && Array.isArray(config.fields) && config.fields.length
     && !config.fields.some((k) => Object.hasOwn((event.changes ?? {}) as object, k as string))) return false;

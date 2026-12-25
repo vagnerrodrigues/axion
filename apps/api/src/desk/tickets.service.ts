@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable 
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import {
   aiApprovals, aiJobs, aiRuns, tenants, businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contractPeriods, contracts, identities, memberCosts, problemTickets, problems,
-  auditEvents, serviceCategories, slaPolicies, slaTargets, teams, ticketApprovals, ticketAttachments, ticketMessages, ticketReads, tickets, timeEntries,
+  auditEvents, serviceCategories, slaPolicies, slaTargets, teams, ticketApprovals, ticketTypes, ticketAttachments, ticketMessages, ticketReads, tickets, timeEntries,
   withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -11,6 +11,7 @@ import { mapDbError, notFound } from "../common/errors.js";
 import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { resolveModules } from "../platform/modules.js";
+import { defaultTeam, resolveType, ticketCategoryPath } from "./classification.js";
 import { AttachmentStore, imageType } from "./attachment-store.js";
 import { addBusinessMinutes, businessMinutesBetween, computeDueDates, type Calendar, type WeekHours } from "./sla.js";
 import type { CreateMessage, CreateTicket, CreateTimeEntry, ListTickets, UpdateTicket, UpdateTimeEntry } from "./tickets.schemas.js";
@@ -135,11 +136,13 @@ export class TicketsService {
       const [c] = await tx.select({ clientOrgId: contracts.clientOrgId }).from(contracts).where(eq(contracts.id, input.contractId)).limit(1);
       clientOrgId = c?.clientOrgId;
     }
+    const kind = await resolveType(tx, input);
+    const teamId = input.teamId ?? (input.categoryId ? await defaultTeam(tx, input.categoryId) : undefined);
     const sla = await this.resolveSla(tx, input.contractId, input.priority);
     const now = new Date();
     const due = computeDueDates(now, sla.target, sla.calendar);
     const [row] = await tx.insert(tickets).values({
-      ...input, ...extra, clientOrgId, tenantId: ctx.tenantId, status: input.assigneeId ? "open" : "new",
+      ...input, ...extra, ...kind, teamId, clientOrgId, tenantId: ctx.tenantId, status: input.assigneeId ? "open" : "new",
       slaPolicyId: sla.policyId, firstResponseDueAt: due.firstResponseDueAt, resolutionDueAt: due.resolutionDueAt,
       createdByType: system ? "system" : "user", createdById: system ? null : ctx.identityId, createdAt: now,
     }).returning();
@@ -182,10 +185,10 @@ export class TicketsService {
         firstResponseDueAt: tickets.firstResponseDueAt, firstRespondedAt: tickets.firstRespondedAt,
         resolutionBreached: tickets.resolutionBreached, firstResponseBreached: tickets.firstResponseBreached,
         tags: tickets.tags, createdAt: tickets.createdAt, updatedAt: tickets.updatedAt, version: tickets.version,
-        categoryId: tickets.categoryId, categoryName: serviceCategories.name,
+        typeId: tickets.typeId, typeName: ticketTypes.name, categoryId: tickets.categoryId, categoryName: ticketCategoryPath,
         suggestionId: aiApprovals.id, suggestionPayload: aiApprovals.payload, suggestionOutput: aiRuns.output,
       }).from(tickets)
-        .leftJoin(serviceCategories, eq(serviceCategories.id, tickets.categoryId))
+        .leftJoin(ticketTypes, eq(ticketTypes.id, tickets.typeId))
         .leftJoin(aiApprovals, and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, tickets.id),
           eq(aiApprovals.action, "ticket.apply_triage"), eq(aiApprovals.status, "pending")))
         .leftJoin(aiRuns, eq(aiRuns.id, aiApprovals.runId))
@@ -233,7 +236,9 @@ export class TicketsService {
         .leftJoin(identities, eq(identities.id, timeEntries.identityId))
         .where(eq(timeEntries.ticketId, id)).orderBy(asc(timeEntries.createdAt));
       const [client] = t.clientOrgId ? await tx.select({ id: clientOrgs.id, name: clientOrgs.name, taxId: clientOrgs.taxId }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)) : [];
-      const [category] = t.categoryId ? await tx.select({ id: serviceCategories.id, name: serviceCategories.name }).from(serviceCategories).where(eq(serviceCategories.id, t.categoryId)) : [];
+      const [category] = t.categoryId ? await tx.select({ id: serviceCategories.id, name: ticketCategoryPath }).from(tickets)
+        .innerJoin(serviceCategories, eq(serviceCategories.id, tickets.categoryId)).where(eq(tickets.id, id)) : [];
+      const [kind] = t.typeId ? await tx.select({ name: ticketTypes.name }).from(ticketTypes).where(eq(ticketTypes.id, t.typeId)) : [];
       const [team] = t.teamId ? await tx.select({ id: teams.id, name: teams.name }).from(teams).where(eq(teams.id, t.teamId)) : [];
       const [contact] = t.contactId ? await tx.select({ id: clientContacts.id, name: clientContacts.name, email: clientContacts.email, phone: clientContacts.phone,
         jobTitle: clientContacts.jobTitle, isVip: clientContacts.isVip, clientOrgId: clientContacts.clientOrgId, identityId: clientContacts.identityId }).from(clientContacts).where(eq(clientContacts.id, t.contactId)) : [];
@@ -255,7 +260,7 @@ export class TicketsService {
       const linkedProblems = await tx.select({ id: problems.id, number: problems.number, title: problems.title, status: problems.status })
         .from(problemTickets).innerJoin(problems, eq(problems.id, problemTickets.problemId)).where(eq(problemTickets.ticketId, id));
       return {
-        ...ticket, client: client ?? null, contact: contact ?? null, contract: contract ?? null, category: category ?? null, team: team ?? null,
+        ...ticket, client: client ?? null, contact: contact ?? null, contract: contract ?? null, category: category ?? null, typeName: kind?.name ?? null, team: team ?? null,
         requesterReadAt: read?.at ? new Date(read.at).toISOString() : null, catalogItem: catalogItem ?? null, approvals, problems: linkedProblems,
         // Mensagem escrita pelo cliente no portal aparece como "contact" para a equipe.
         messages: messages.map((m) => ({
@@ -306,7 +311,13 @@ export class TicketsService {
       const [cur] = await tx.select().from(tickets).where(eq(tickets.id, id)).limit(1).for("update");
       if (!cur) throw notFound("ticket");
       if (cur.version !== input.version) throw new ConflictException({ code: "version_conflict", currentVersion: cur.version });
-      const { version: _v, ...changes } = input;
+      const { version: _v, ...asked } = input;
+      const changes: Omit<UpdateTicket, "version" | "typeId"> & { typeId?: string | null } = asked;
+      if (asked.typeId ? asked.typeId !== cur.typeId : asked.type && asked.type !== cur.type) {
+        const kind = await resolveType(tx, { typeId: asked.typeId, type: asked.type ?? cur.type });
+        changes.typeId = kind.typeId;
+        if (kind.type !== cur.type) changes.type = kind.type; else delete changes.type;
+      }
       const patch: Record<string, unknown> = { ...changes };
       const now = new Date();
 

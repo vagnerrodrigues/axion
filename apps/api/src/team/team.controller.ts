@@ -2,8 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { Ctx, MANAGERS, Roles, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import {
-  categorySchema, inviteSchema, teamSchema, tenantSchema, updateMemberSchema,
-  type CategoryInput, type Invite, type TeamInput, type TenantInput, type UpdateMember,
+  categorySchema, inviteSchema, teamSchema, tenantSchema, ticketTypeSchema, updateMemberSchema,
+  type CategoryInput, type Invite, type TeamInput, type TenantInput, type TicketTypeInput, type UpdateMember,
 } from "./team.schemas.js";
 import { TeamService } from "./team.service.js";
 
@@ -37,6 +37,12 @@ export class TeamController {
   createTeam(@Ctx() c: TenantCtx, @Body(new ZodPipe(teamSchema)) b: TeamInput) { return this.svc.createTeam(c, b); }
   @Put("teams/:id") @Roles(...MANAGERS, "coordinator")
   updateTeam(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(teamSchema)) b: TeamInput) { return this.svc.updateTeam(c, id, b); }
+
+  @Get("ticket-types") ticketTypes(@Ctx() c: TenantCtx) { return this.svc.ticketTypes(c); }
+  @Post("ticket-types") @Roles(...MANAGERS, "coordinator")
+  createTicketType(@Ctx() c: TenantCtx, @Body(new ZodPipe(ticketTypeSchema)) b: TicketTypeInput) { return this.svc.createTicketType(c, b); }
+  @Put("ticket-types/:id") @Roles(...MANAGERS, "coordinator")
+  updateTicketType(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(ticketTypeSchema)) b: TicketTypeInput) { return this.svc.updateTicketType(c, id, b); }
 
   @Get("categories") categories(@Ctx() c: TenantCtx) { return this.svc.categories(c); }
   @Post("categories") @Roles(...MANAGERS, "coordinator")

@@ -63,6 +63,10 @@ describe("gatilhos", () => {
     expect(m("ticket.created", { filter: { priority: ["high"] } })).toBe(true);
     expect(m("ticket.created", { filter: { priority: ["low"] } })).toBe(false);
     expect(m("ticket.created", { filter: { priority: [] } })).toBe(true);
+    // A categoria escolhida vale para os serviços abaixo dela, e não o contrário.
+    const service = { ...ticket, categoryId: "compras", categoryIds: ["compras", "sap"] };
+    const byCategory = (id: string) => triggerMatches("ticket.created", { filter: { categoryId: [id] } }, { ticket: service, event: {} });
+    expect([byCategory("sap"), byCategory("compras"), byCategory("pedido")]).toEqual([true, true, false]);
     expect(m("ticket.status_changed", { to: ["resolved"] }, { from: "open", to: "closed" })).toBe(false);
     expect(m("ticket.updated", { fields: ["priority"] }, { changes: { teamId: {} } })).toBe(false);
     expect(m("ticket.message_added", { from: "any", visibility: "any" }, { from: "system", visibility: "public" })).toBe(false);

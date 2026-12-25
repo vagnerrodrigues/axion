@@ -40,7 +40,7 @@ erDiagram
 | Equipe | `teams`, `team_members` | Filas e técnicos; só membro do tenant entra |
 | SLA | `business_calendars`, `calendar_holidays`, `sla_policies`, `sla_targets` | Metas em minutos úteis por prioridade; calendário com feriados |
 | Contratos | `contracts` | Banco de horas, mensalidade fixa, horas avulsas, plano de suporte: base da rentabilidade |
-| Catálogo | `service_categories` | Árvore de categorias com equipe e prioridade padrão |
+| Catálogo | `service_categories`, `ticket_types` | Árvore Categoria › Serviço › Item com equipe e prioridade padrão; tipos de chamado da organização (ADR-033) |
 | Chamados | `ticket_counters`, `tickets`, `ticket_messages`, `ticket_attachments` | Número sequencial por tenant, SLA, CSAT, triagem da IA, tags, campos customizados |
 | Horas | `time_entries` | Apontamento com custo/hora e valor/hora: consumo do contrato e margem por cliente |
 | Conhecimento | `kb_articles`, `kb_chunks`, `kb_index` | Base de conhecimento com busca textual e vetorial (1024 dim.) para o RAG. `kb_index` é a fila de indexação, preenchida por gatilho (ADR-013) |

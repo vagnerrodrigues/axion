@@ -13,6 +13,7 @@ import { AiService } from "../ai/ai.service.js";
 import { AuditService } from "../audit/audit.service.js";
 import type { Role, TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
+import { chain } from "../desk/classification.js";
 import { addBusinessMinutes } from "../desk/sla.js";
 import { AttachmentStore } from "../desk/attachment-store.js";
 import { TicketsService } from "../desk/tickets.service.js";
@@ -90,7 +91,8 @@ export class FlowRuntime {
       .leftJoin(serviceCategories, eq(serviceCategories.id, tickets.categoryId)).leftJoin(clientOrgs, eq(clientOrgs.id, tickets.clientOrgId))
       .leftJoin(clientContacts, eq(clientContacts.id, tickets.contactId)).where(eq(tickets.id, ticketId)).limit(1);
     if (!t) throw new ActionError("ticket_missing");
-    return JSON.parse(JSON.stringify(t)) as Record<string, unknown>; // datas em ISO: comparáveis nas condições
+    const up = t.categoryId ? chain(await tx.select({ id: serviceCategories.id, parentId: serviceCategories.parentId }).from(serviceCategories), t.categoryId).map((c) => c.id) : [];
+    return JSON.parse(JSON.stringify({ ...t, categoryIds: up, categoryRootId: up.at(-1) ?? null })) as Record<string, unknown>; // datas em ISO: comparáveis nas condições
   }
 
   // ---------- Eventos ----------

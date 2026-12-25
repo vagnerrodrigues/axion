@@ -8,6 +8,8 @@ export const createTicketSchema = z.object({
   subject: z.string().trim().min(1).max(300),
   description: z.string().max(50_000).optional(),
   type: z.enum(TYPES).default("incident"),
+  /** Tipo cadastrado pela organização; quando vem, define o `type`. */
+  typeId: z.uuid().optional(),
   priority: z.enum(PRIORITIES).default("medium"),
   channel: z.enum(["portal", "email", "phone", "chat", "whatsapp", "api"]).default("portal"),
   clientOrgId: z.uuid().optional(),
@@ -25,6 +27,7 @@ export const updateTicketSchema = z.object({
   status: z.enum(STATUSES).optional(),
   priority: z.enum(PRIORITIES).optional(),
   type: z.enum(TYPES).optional(),
+  typeId: z.uuid().optional(),
   assigneeId: z.uuid().nullable().optional(),
   teamId: z.uuid().nullable().optional(),
   categoryId: z.uuid().nullable().optional(),
