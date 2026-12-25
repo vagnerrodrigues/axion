@@ -77,22 +77,24 @@ export class AiService {
   /** Consumo das últimas 24 h contra o limite diário da organização. */
   async dailyUsage(tx: Tx, ctx: TenantCtx) {
     const lim = await tenantLimits(tx, ctx.tenantId);
-    const limit = lim.aiDailyRuns ?? Number(process.env.AI_DAILY_RUNS_PER_TENANT ?? 500);
+    // Limite da organização (Console). Vazio cai no padrão do servidor e, sem ele, não há limite.
+    const fallback = process.env.AI_DAILY_RUNS_PER_TENANT?.trim();
+    const limit = lim.aiDailyRuns ?? (fallback ? Number(fallback) : null);
     const since = new Date(Date.now() - 24 * 3600_000);
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(aiRuns).where(gte(aiRuns.createdAt, since)) as [{ n: number }];
-    return { moduleEnabled: lim.modules.ai, used: n, limit };
+    return { moduleEnabled: lim.modules.ai, used: n, limit, portalLimit: lim.aiPortalDailyRuns };
   }
 
   /** Módulo ligado e limite diário da organização. Vale para toda execução de IA. */
   async assertAllowed(tx: Tx, ctx: TenantCtx) {
     const u = await this.dailyUsage(tx, ctx);
     if (!u.moduleEnabled) throw new ForbiddenException({ code: "module_disabled", module: "ai" });
-    if (u.used >= u.limit) throw new HttpException({ code: "ai_quota" }, HttpStatus.TOO_MANY_REQUESTS);
+    if (u.limit !== null && u.used >= u.limit) throw new HttpException({ code: "ai_quota" }, HttpStatus.TOO_MANY_REQUESTS);
     // No portal cada cliente tem o próprio teto, para um só não gastar a cota de toda a organização.
-    if (ctx.role === "requester") {
+    if (ctx.role === "requester" && u.portalLimit !== null) {
       const since = new Date(Date.now() - 24 * 3600_000);
       const [mine] = await tx.select({ n: sql<number>`count(*)::int` }).from(aiRuns).where(and(eq(aiRuns.requestedBy, ctx.identityId), gte(aiRuns.createdAt, since)));
-      if (mine!.n >= Number(process.env.AI_PORTAL_DAILY_RUNS_PER_PERSON || 40)) throw new HttpException({ code: "ai_person_quota" }, HttpStatus.TOO_MANY_REQUESTS);
+      if (mine!.n >= u.portalLimit) throw new HttpException({ code: "ai_person_quota" }, HttpStatus.TOO_MANY_REQUESTS);
     }
   }
 

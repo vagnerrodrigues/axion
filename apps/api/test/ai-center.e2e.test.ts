@@ -65,7 +65,7 @@ describe("Central da IA", () => {
       demo: true, days: 7, status: { enabled: true, provider: "mock" }, today: { used: 3 },
       totals: { runs: 3, succeeded: 3, failed: 0, refused: 0, people: 1 }, decisions: { approved: 1, rejected: 0, pending: 1 },
     });
-    expect(o.today.limit).toBeGreaterThan(0);
+    expect(o.today.limit).toBeNull(); // sem limite por padrão
     expect(o.series).toHaveLength(7);
     expect(o.series.at(-1)).toMatchObject({ runs: 3, unsuccessful: 0 });
 

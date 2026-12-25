@@ -249,7 +249,7 @@ function Organization() {
   async function save(e: FormEvent) {
     e.preventDefault(); if (!org) return; setMsg({});
     try {
-      setOrg(await api.patch<TenantInfo>("tenant", { name: org.name.trim(), defaultLocale: org.defaultLocale, timezone: org.timezone, currency: org.currency.toUpperCase(), aiTriageMode: org.aiTriageMode, assistantName: (org.assistantName ?? "").trim() }));
+      setOrg(await api.patch<TenantInfo>("tenant", { name: org.name.trim(), defaultLocale: org.defaultLocale, timezone: org.timezone, currency: org.currency.toUpperCase(), aiTriageMode: org.aiTriageMode, assistantName: (org.assistantName ?? "").trim(), aiPortalDailyRuns: org.aiPortalDailyRuns }));
       setMsg({ ok: t("saved") });
     } catch (x) { setMsg({ err: x instanceof ApiError && x.status === 400 ? t("invalid") : t("error") }); }
   }
@@ -271,6 +271,21 @@ function Organization() {
           <input className={input} value={org.assistantName ?? ""} onChange={set("assistantName")} maxLength={40} placeholder="Lívia" />
           <span className="text-xs text-ax-muted">{t("assistantNameHint")}</span>
         </label>
+        <fieldset className="grid gap-2 text-sm">
+          <legend className="mb-1">{t("portalLimit.title")}</legend>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="accent-ax-accent" checked={org.aiPortalDailyRuns === null}
+              onChange={(e) => setOrg({ ...org, aiPortalDailyRuns: e.target.checked ? null : 40 })} />
+            {t("portalLimit.unlimited")}
+          </label>
+          {org.aiPortalDailyRuns !== null && (
+            <label className={field}>{t("portalLimit.value")}
+              <input className={input} type="number" min={1} max={100000} step={1} required inputMode="numeric" value={org.aiPortalDailyRuns || ""}
+                onChange={(e) => setOrg({ ...org, aiPortalDailyRuns: Number(e.target.value) })} />
+            </label>
+          )}
+          <span className="text-xs text-ax-muted">{t("portalLimit.hint")}</span>
+        </fieldset>
         <fieldset className="grid gap-2 text-sm">
           <legend className="mb-1">{t("triage.title")}</legend>
           {TRIAGE_MODES.map((m) => (

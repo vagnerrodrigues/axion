@@ -44,6 +44,7 @@ Erros seguem `{ code }`: `validation_failed`, `not_found`, `version_conflict`, `
 | GET | /v1/tickets/:id/ai | equipe | Últimas execuções e sugestões do chamado, `job` (triagem automática: `queued`, `running`, `done`, `skipped`, `failed`) e `autoCategory` |
 | GET | /v1/tickets?ai=pending | equipe | Chamados com sugestão esperando decisão. Toda linha da lista traz `categoryName` e `suggestion` |
 | PATCH | /v1/tenant | admin | `aiTriageMode`: `auto_category` (padrão), `suggest` ou `off` (ADR-012) |
+| PATCH | /v1/tenant | admin | `aiPortalDailyRuns`: perguntas à IA por cliente do portal em 24 h; `null` (padrão) = sem limite |
 | POST | /v1/tickets/:id/ai/triage | equipe | Roda a triagem; cria execução + sugestão pendente. 503 `ai_disabled`, 429 `ai_quota` |
 | POST | /v1/tickets/:id/kb-draft | equipe | A IA rascunha um artigo a partir do chamado resolvido; devolve o `id` do rascunho. 409 `ticket_not_resolved`, 502 `ai_failed`, 503 `ai_disabled`, 429 `ai_quota` |
 | GET, POST | /v1/kb/articles | equipe | Lista (`status`, `q`; `index` = `indexed`, `queued`, `retrying` ou null) e cria rascunho `{ title, symptom?, cause?, solution?, steps?, notes?, locale?, visibility?, categoryId? }` |

@@ -1184,7 +1184,13 @@
         "offHint": "A análise só roda quando alguém pedir no chamado."
       },
       "assistantName": "Nome da assistente",
-      "assistantNameHint": "Como a IA se apresenta no sistema e no portal. Vazio = Assistente AXION."
+      "assistantNameHint": "Como a IA se apresenta no sistema e no portal. Vazio = Assistente AXION.",
+      "portalLimit": {
+        "title": "Perguntas à IA por cliente no portal",
+        "unlimited": "Sem limite",
+        "value": "Máximo por pessoa a cada 24 horas",
+        "hint": "Vale para cada solicitante do portal. O limite total da organização é definido no Console da plataforma."
+      }
     },
     "members": {
       "title": "Pessoas",
@@ -2589,7 +2595,8 @@
       "tokensIn": "Tokens lidos",
       "tokensOut": "Tokens escritos",
       "latency": "Tempo médio",
-      "byModel": "Execuções por modelo"
+      "byModel": "Execuções por modelo",
+      "unlimited": "{used, number} (sem limite)"
     },
     "errors": {
       "title": "O que deu errado",

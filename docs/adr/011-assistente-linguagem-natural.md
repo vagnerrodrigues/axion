@@ -35,7 +35,7 @@ palavras, de qualquer tela. Isso dá ao modelo acesso a muito mais dado, então 
    instruções e ferramentas: o solicitante usa `portal-tools.ts`, que só chama o `PortalService` (chamados
    próprios e mensagens públicas) e o catálogo. Pode propor abrir chamado e responder no próprio chamado, sempre
    com confirmação dele. Quem saiu da equipe e virou solicitante não reabre conversas da equipe. Cada cliente
-   tem teto diário próprio (`AI_PORTAL_DAILY_RUNS_PER_PERSON`, padrão 40), dentro do limite da organização.
+   pode ter teto diário próprio (Configurações > Organização; padrão sem limite), dentro do limite da organização.
 
 9. **Abrir chamado no portal é um atendimento.** Pedido do Vagner (2026-12-21): saudação, até 3 perguntas,
    tentativa de resolver e só então o chamado. `/portal/new` é a conversa; `/portal/new/manual` é o formulário,
