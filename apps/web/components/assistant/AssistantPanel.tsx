@@ -59,7 +59,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     return () => clearTimeout(id);
   }, [flash]);
   const heard = useRef<(text: string) => void>(() => {});
-  const voice = useVoice(audience, locale, open, useCallback((text: string) => heard.current(text), []));
+  const voice = useVoice(audience, locale, open, live !== null, useCallback((text: string) => heard.current(text), []));
   const { quiet } = voice;
 
   useEffect(() => {
@@ -166,11 +166,24 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const assistantName = status?.assistantName ?? me.tenant?.assistantName ?? null;
   const title = assistantName ? t("call.title", { name: assistantName }) : t("title");
   const call = inline || !compact;
-  const presence = off ? "offline" : face === "listening" ? "listening" : face === "responding" ? "responding" : face === "thinking" || face === "processing" ? "thinking" : "online";
+  const presence = off ? "offline" : face === "listening" || (face === "idle" && voice.micOpen) ? "listening" : face === "responding" ? "responding" : face === "thinking" || face === "processing" ? "thinking" : "online";
   const muteLabel = t(voice.muted ? "voice.unmute" : "voice.mute");
-  const micLabel = t(voice.phase === "listening" ? "voice.micStop" : "voice.mic");
-  const micOff = !!off || !!live || !!voice.micReason || voice.phase === "transcribing";
+  const micLabel = voice.openMic ? t("voice.closeMic") : t(voice.phase === "listening" ? "voice.micStop" : "voice.mic");
+  const micOff = !voice.openMic && (!!off || !!live || !!voice.micReason || voice.phase === "transcribing");
   const micTitle = voice.micReason ? t(`voice.${voice.micReason}`) : micLabel;
+  // Com o microfone aberto, o botão fecha; fechado, grava uma frase.
+  const onMic = voice.openMic ? () => voice.setOpenMic(false) : voice.toggleMic;
+  const micActive = voice.openMic ? voice.micOpen : voice.phase === "listening";
+  const modeSwitch = (
+    <div role="radiogroup" aria-label={t("voice.mode")} className="flex gap-1 rounded-full bg-black/50 p-1 text-xs text-white">
+      {([false, true] as const).map((v) => (
+        <button key={String(v)} type="button" role="radio" aria-checked={voice.openMic === v} disabled={!!voice.micReason || !!off} onClick={() => voice.setOpenMic(v)}
+          className={`whitespace-nowrap rounded-full px-3 py-1 disabled:opacity-40 ${voice.openMic === v ? "bg-[#087bff] font-medium" : "text-white/70 hover:text-white"}`}>
+          {t(v ? "voice.modeOpen" : "voice.modeClosed")}
+        </button>
+      ))}
+    </div>
+  );
   const MuteIcon = voice.muted ? VolumeX : Volume2;
   const openHistory = () => { setView((v) => (v === "chat" ? "history" : "chat")); setTab("chat"); setMenu(false); };
   const end = () => { show(null, []); if (!inline) onClose?.(); };
@@ -236,6 +249,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const composer = (
     <form className="flex-none border-t border-ax-border p-3" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
       {(error || off) && <p role="alert" className="mb-3 flex gap-2 text-xs text-ax-danger"><CircleAlert aria-hidden className="size-4 flex-none" />{t(`errors.${error ?? (status!.moduleEnabled ? "ai_disabled" : "module_disabled")}`)}</p>}
+      {!call && <div className="mb-2 flex">{modeSwitch}</div>}
       {(voice.phase !== "off" || voice.problem) && (
         <p role="status" className={`mb-2 text-xs ${voice.problem ? "text-ax-warning" : "text-ax-muted"}`}>
           {voice.problem ? t(`voice.${voice.problem}`) : voice.phase === "listening" ? t("voice.listening") : voice.phase === "transcribing" ? t("voice.transcribing") : ""}
@@ -249,8 +263,8 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
           style={{ outline: "none" }} // o foco aparece na moldura (focus-within)
           className="min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm leading-relaxed placeholder:text-ax-subtle disabled:opacity-50" />
         {!call && (
-          <button type="button" aria-label={micLabel} aria-pressed={voice.phase === "listening"} title={micTitle} disabled={micOff} onClick={voice.toggleMic}
-            className={`grid size-9 flex-none place-items-center rounded-ax disabled:opacity-40 ${voice.phase === "listening" ? "bg-ax-danger text-white" : "bg-ax-surface-3 text-ax-text hover:brightness-125"}`}><Mic aria-hidden className="size-4" /></button>
+          <button type="button" aria-label={micLabel} aria-pressed={micActive} title={micTitle} disabled={micOff} onClick={onMic}
+            className={`grid size-9 flex-none place-items-center rounded-ax disabled:opacity-40 ${micActive ? "bg-ax-danger text-white" : "bg-ax-surface-3 text-ax-text hover:brightness-125"}`}><Mic aria-hidden className="size-4" /></button>
         )}
         {live ? (
           <button type="button" aria-label={t("stop")} title={t("stop")} onClick={() => abort.current?.abort()} className="grid size-9 flex-none place-items-center rounded-ax bg-ax-surface-3 text-ax-text hover:brightness-125"><Square aria-hidden className="size-3.5 fill-current" /></button>
@@ -324,8 +338,10 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
             <p className={`${glass} absolute bottom-4 left-4 hidden px-4 py-2.5 text-sm @5xl:block`}><b className="block font-semibold">{title}</b><span className="text-xs text-white/70">{t("call.tagline")}</span></p>
           )}
 
-          <div className={`${glass} absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-2.5 px-3 py-2 @3xl:bottom-4`}>
-            <button type="button" className={`${roundBtn} ${voice.phase === "listening" ? "!bg-[#087bff]" : ""}`} aria-label={micLabel} aria-pressed={voice.phase === "listening"} title={micTitle} disabled={micOff} onClick={voice.toggleMic}><Mic aria-hidden className="size-5" /></button>
+          <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 @3xl:bottom-4">
+          {modeSwitch}
+          <div className={`${glass} flex items-center gap-2.5 px-3 py-2`}>
+            <button type="button" className={`${roundBtn} ${micActive ? "!bg-[#087bff]" : ""}`} aria-label={micLabel} aria-pressed={micActive} title={micTitle} disabled={micOff} onClick={onMic}><Mic aria-hidden className="size-5" /></button>
             <button type="button" className={roundBtn} aria-label={t("call.screenshot")} title={t("call.screenshot")} disabled={!!off} onClick={() => picker.current?.click()}><ScreenShare aria-hidden className="size-5" /></button>
             <div className="relative">
               <button type="button" className={roundBtn} aria-label={t("call.more")} title={t("call.more")} aria-expanded={menu} onClick={() => setMenu((v) => !v)}><MoreVertical aria-hidden className="size-5" /></button>
@@ -337,6 +353,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
               )}
             </div>
             <button type="button" className={`${roundBtn} !bg-[#e5121f]`} aria-label={t("call.end")} title={t("call.end")} onClick={end}><PhoneOff aria-hidden className="size-5" /></button>
+          </div>
           </div>
         </div>
 

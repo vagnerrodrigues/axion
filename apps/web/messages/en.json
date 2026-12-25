@@ -2475,7 +2475,11 @@
       "unavailable": "Voice is unavailable right now. You can keep typing.",
       "mute": "Turn voice off",
       "unmute": "Turn voice on",
-      "avatar": "AXION AI assistant"
+      "avatar": "AXION AI assistant",
+      "mode": "Microphone mode",
+      "modeClosed": "Click to talk",
+      "modeOpen": "Open microphone",
+      "closeMic": "Close the microphone"
     },
     "talkTo": "Talk to {name}",
     "call": {

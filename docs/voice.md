@@ -45,3 +45,8 @@ Para voltar atrás, apague `CADDYFILE`, `AI_STT_URL` e `AI_TTS_URL` e volte o `P
 
 ## Nome da assistente
 Em Configurações > Organização, campo "Nome da assistente" (só administrador). Vale para o sistema e o portal.
+
+## Microfone aberto ou fechado
+Na tela da assistente, escolha **Clicar para falar** ou **Microfone aberto**. A escolha fica lembrada no navegador.
+Aberto, a frase termina com ~1 s de silêncio e dá para interromper a resposta falando. Ele só escuta com o
+assistente na tela e a aba visível. Com caixa de som alta o eco pode atrapalhar: use fone.

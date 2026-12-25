@@ -38,3 +38,20 @@ export function pickVoice<T extends BrowserVoice>(voices: readonly T[], locale: 
   const mine = voices.filter((v) => v.localService && v.lang.toLowerCase().startsWith(lang) && FEMALE.test(v.name));
   return mine.find((v) => v.lang.toLowerCase() === locale.toLowerCase()) ?? mine[0] ?? null;
 }
+
+const words = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) ?? [];
+/** Frases que o reconhecimento inventa a partir de ruído, sem ninguém ter falado. */
+const PHANTOM = /amara\.org|legendas? (pela|por|da)|subt[ií]tulos? (por|de la)|obrigad[oa] por assistir|thanks for watching|inscreva-se/i;
+
+/** Com o microfone aberto, o que não deve virar mensagem: vazio, só pontuação ou frase fantasma. */
+export const isNoise = (heard: string) => !words(heard).length || PHANTOM.test(heard);
+
+/** A própria voz dela voltando pelo microfone: quase todas as palavras já estavam no que acabou de ser dito. */
+export function isEcho(heard: string, said: string) {
+  const mine = words(heard);
+  if (mine.length < 4) return false; // respostas curtas ("sim, pode abrir") sempre passam
+  const spoken = ` ${words(said).join(" ")} `;
+  let pairs = 0;
+  for (let i = 1; i < mine.length; i++) if (spoken.includes(` ${mine[i - 1]} ${mine[i]} `)) pairs++;
+  return pairs / (mine.length - 1) >= 0.7;
+}

@@ -2475,7 +2475,11 @@
       "unavailable": "A voz está indisponível agora. Continue digitando.",
       "mute": "Desligar a voz",
       "unmute": "Ligar a voz",
-      "avatar": "Assistente de IA do AXION"
+      "avatar": "Assistente de IA do AXION",
+      "mode": "Modo do microfone",
+      "modeClosed": "Clicar para falar",
+      "modeOpen": "Microfone aberto",
+      "closeMic": "Fechar o microfone"
     },
     "talkTo": "Falar com {name}",
     "call": {
