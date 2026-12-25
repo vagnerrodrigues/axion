@@ -2365,6 +2365,20 @@
       "sharedPortal": "El equipo de soporte ve esta pregunta, la respuesta y su corrección, aunque borre la conversación.",
       "send": "Enviar corrección",
       "error": "No se pudo guardar la valoración. Inténtelo de nuevo."
+    },
+    "voice": {
+      "mic": "Hablar",
+      "micStop": "Dejar de escuchar",
+      "micInsecure": "El micrófono solo funciona con HTTPS.",
+      "micOff": "La escucha aún no está activada en el servidor.",
+      "micDenied": "El navegador bloqueó el micrófono. Permítalo en los permisos del sitio.",
+      "listening": "Le escucho…",
+      "transcribing": "Entendiendo lo que dijo…",
+      "notHeard": "No escuché nada. Intente de nuevo.",
+      "unavailable": "La voz no está disponible ahora. Puede seguir escribiendo.",
+      "mute": "Desactivar la voz",
+      "unmute": "Activar la voz",
+      "avatar": "Asistente de IA de AXION"
     }
   },
   "aiCenter": {

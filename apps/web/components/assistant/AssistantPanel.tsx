@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUp, CircleAlert, FlaskConical, History, Search, Sparkles, Square, SquarePen, Trash2, X } from "lucide-react";
+import { ArrowUp, CircleAlert, FlaskConical, History, Mic, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AxionAIAvatar, type AvatarState } from "@/components/ai-avatar/AxionAIAvatar";
 import { iconBtn, Spinner } from "@/components/desk/ticket/parts";
 import { useMe } from "@/components/desk/AppShell";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -11,6 +12,7 @@ import { parseText, refHref, type Inline, type Ref } from "@/lib/assistant/text"
 import { api, ApiError } from "@/lib/desk/api";
 import { Feedback } from "./Feedback";
 import { ProposalCard } from "./ProposalCard";
+import { useVoice } from "./useVoice";
 
 const MAX_CHARS = 4000;
 const ERRORS = ["ai_quota", "ai_person_quota", "ai_disabled", "ai_unavailable", "module_disabled", "network", "trial_expired"] as const;
@@ -39,6 +41,16 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const input = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
+  // Sucesso e erro aparecem no rosto por um instante.
+  const [flash, setFlash] = useState<"success" | "error" | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const id = setTimeout(() => setFlash(null), 2500);
+    return () => clearTimeout(id);
+  }, [flash]);
+  const heard = useRef<(text: string) => void>(() => {});
+  const voice = useVoice(audience, locale, open, useCallback((text: string) => heard.current(text), []));
+  const { quiet } = voice;
 
   useEffect(() => {
     if (!open) return;
@@ -55,9 +67,11 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
   }, [live, messages]);
 
-  const send = async (text: string) => {
+  const send = async (text: string, spoken = false) => {
     const message = text.trim();
     if (!message || live) return;
+    voice.quiet();
+    setFlash(null);
     const ctl = new AbortController();
     abort.current = ctl;
     setError(null); setDraft(""); setLive({ text: "", tool: null });
@@ -72,37 +86,45 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
         else if (e.type === "text") { partial += e.delta; setLive({ text: partial, tool: null }); }
         else if (e.type === "done") {
           setMessages((m) => [...m, e.message]);
+          // Quem perguntou falando ouve a resposta.
+          if (spoken) voice.say(e.message.content);
           // O cartão é alto e chega de uma vez: sem isto, os botões ficariam abaixo da dobra.
           if (e.message.proposals.length) requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
         }
-        else setError(errorKey(e.code));
+        else { setError(errorKey(e.code)); setFlash("error"); }
       }, ctl.signal);
     } catch (e) {
       if (abort.current !== ctl) return; // trocou de conversa: esta resposta não interessa mais
       // Resposta interrompida continua visível, marcada como incompleta.
       if (partial || ctl.signal.aborted) setMessages((m) => [...m, { id: `partial-${m.length}`, role: "assistant", content: partial, meta: { status: "failed", error: "aborted" }, proposals: [] }]);
-      if (!ctl.signal.aborted) setError(errorKey(e instanceof ApiError ? e.code : "failed"));
+      if (!ctl.signal.aborted) { setError(errorKey(e instanceof ApiError ? e.code : "failed")); setFlash("error"); }
       if (!started && !ctl.signal.aborted) { setMessages((m) => m.slice(0, -1)); setDraft(message); }
     }
     if (abort.current === ctl) { abort.current = null; setLive(null); input.current?.focus(); }
   };
+
+  useEffect(() => { heard.current = (text) => void send(text, true); });
 
   /** Larga a resposta em andamento (se houver) e troca o que está no painel. */
   const show = useCallback((id: string | null, list: AssistantMessage[]) => {
     const running = abort.current;
     abort.current = null;
     running?.abort();
+    quiet();
     setLive(null); setError(null); setConversationId(id); setMessages(list); setView("chat");
     requestAnimationFrame(() => { input.current?.focus(); if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
-  }, []);
+  }, [quiet]);
 
   const decided = (messageId: string, p: Proposal) => {
+    if (p.status === "approved") setFlash("success");
     setMessages((list) => list.map((m) => (m.id === messageId ? { ...m, proposals: m.proposals.map((x) => (x.id === p.id ? p : x)) } : m)));
     // O fechamento do cartão pode crescer além da tela.
     if (messages.at(-1)?.id === messageId) requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
   };
 
   const mock = status?.provider === "mock";
+  const face: AvatarState = voice.phase === "listening" ? "listening" : voice.phase === "speaking" || live?.text ? "responding"
+    : live?.tool ? "processing" : live || voice.phase === "transcribing" ? "thinking" : flash ?? "idle";
   const off = status && !status.enabled;
   const onTicket = /^\/tickets\/[\w-]+/.test(pathname);
   const suggestions = portal
@@ -114,10 +136,11 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
 
   return (
     <aside aria-label={t("title")} hidden={!open} onKeyDown={(e) => { if (e.key === "Escape") onClose?.(); }}
-      className={inline ? "flex h-[calc(100dvh-20rem)] sm:h-[calc(100dvh-15rem)] min-h-[420px] flex-col overflow-hidden rounded-ax-xl border border-ax-border bg-ax-surface shadow-ax-card" : `${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-50 w-full flex-col border-l border-ax-border bg-ax-sidebar shadow-ax-pop sm:w-[430px] min-[1400px]:sticky min-[1400px]:top-0 min-[1400px]:z-30 min-[1400px]:h-dvh min-[1400px]:shrink-0 min-[1400px]:shadow-none`}>
+      className={inline ? "flex h-[calc(100dvh-20rem)] sm:h-[calc(100dvh-15rem)] min-h-[560px] flex-col overflow-hidden rounded-ax-xl border border-ax-border bg-ax-surface shadow-ax-card" : `${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-50 w-full flex-col border-l border-ax-border bg-ax-sidebar shadow-ax-pop sm:w-[430px] min-[1400px]:sticky min-[1400px]:top-0 min-[1400px]:z-30 min-[1400px]:h-dvh min-[1400px]:shrink-0 min-[1400px]:shadow-none`}>
       <header className="flex h-16 flex-none items-center gap-1 border-b border-ax-border pl-5 pr-3">
         <Sparkles aria-hidden className="size-[18px] text-ax-accent" />
         <h2 className="ml-2 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("title")}</h2>
+        <button type="button" className={iconBtn} title={t(voice.muted ? "voice.unmute" : "voice.mute")} aria-label={t(voice.muted ? "voice.unmute" : "voice.mute")} aria-pressed={voice.muted} onClick={voice.toggleMute}>{voice.muted ? <VolumeX aria-hidden className="size-4" /> : <Volume2 aria-hidden className="size-4" />}</button>
         <button type="button" className={iconBtn} title={t("new")} aria-label={t("new")} onClick={() => show(null, [])}><SquarePen aria-hidden className="size-4" /></button>
         <button type="button" className={iconBtn} title={t("history")} aria-label={t("history")} aria-pressed={view === "history"} onClick={() => setView((v) => (v === "chat" ? "history" : "chat"))}><History aria-hidden className="size-4" /></button>
         {onClose && <button type="button" className={iconBtn} title={t("close")} aria-label={t("close")} onClick={onClose}><X aria-hidden className="size-4" /></button>}
@@ -131,6 +154,11 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
 
       {view === "history" ? <HistoryList audience={audience} current={conversationId} onOpen={show} /> : (
         <>
+          {open && (
+            <div className={`flex-none overflow-hidden bg-[#020817] transition-[height] duration-300 ${inline ? (messages.length ? "h-44" : "h-64") : messages.length ? "h-36" : "h-60"}`}>
+              <AxionAIAvatar state={face} level={voice.level} label={t("voice.avatar")} />
+            </div>
+          )}
           <div ref={scroller} className="flex-1 overflow-y-auto px-5 py-5">
             {inline && <div className="mb-5"><RichText text={t("greeting", { name: firstName })} /></div>}
             {!inline && messages.length === 0 && !live && (
@@ -183,12 +211,21 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
 
           <form className="flex-none border-t border-ax-border p-4" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
             {(error || off) && <p role="alert" className="mb-3 flex gap-2 text-xs text-ax-danger"><CircleAlert aria-hidden className="size-4 flex-none" />{t(`errors.${error ?? (status!.moduleEnabled ? "ai_disabled" : "module_disabled")}`)}</p>}
+            {(voice.phase !== "off" || voice.problem) && (
+              <p role="status" className={`mb-2 text-xs ${voice.problem ? "text-ax-warning" : "text-ax-muted"}`}>
+                {voice.problem ? t(`voice.${voice.problem}`) : voice.phase === "listening" ? t("voice.listening") : voice.phase === "transcribing" ? t("voice.transcribing") : ""}
+              </p>
+            )}
             <div className="flex items-end gap-2 rounded-ax-lg border border-ax-border bg-ax-bg p-2 transition-colors duration-150 focus-within:border-ax-accent/60">
               <textarea ref={input} value={draft} maxLength={MAX_CHARS} disabled={!!off} aria-label={t("placeholder")} placeholder={t("placeholder")}
                 rows={Math.min(6, Math.max(1, draft.split("\n").length, Math.ceil(draft.length / 44)))} onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }}
                 style={{ outline: "none" }} // o foco aparece na moldura (focus-within)
                 className="min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed placeholder:text-ax-subtle disabled:opacity-50" />
+              <button type="button" aria-label={t(voice.phase === "listening" ? "voice.micStop" : "voice.mic")} aria-pressed={voice.phase === "listening"}
+                title={voice.micReason ? t(`voice.${voice.micReason}`) : t(voice.phase === "listening" ? "voice.micStop" : "voice.mic")}
+                disabled={!!off || !!live || !!voice.micReason || voice.phase === "transcribing"} onClick={voice.toggleMic}
+                className={`grid size-9 flex-none place-items-center rounded-ax disabled:opacity-40 ${voice.phase === "listening" ? "bg-ax-danger text-white" : "bg-ax-surface-3 text-ax-text hover:brightness-125"}`}><Mic aria-hidden className="size-4" /></button>
               {live ? (
                 <button type="button" aria-label={t("stop")} title={t("stop")} onClick={() => abort.current?.abort()} className="grid size-9 flex-none place-items-center rounded-ax bg-ax-surface-3 text-ax-text hover:brightness-125"><Square aria-hidden className="size-3.5 fill-current" /></button>
               ) : (
