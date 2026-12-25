@@ -483,8 +483,39 @@ export const aiConversations = pgTable("ai_conversations", {
   tenantId: uuid("tenant_id").notNull(),
   identityId: uuid("identity_id").notNull(),
   title: text("title").notNull(),
+  /** Modo treinamento: o solicitante que o administrador está simulando (null = conversa normal). */
+  trainingContactId: uuid("training_contact_id"),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
+});
+/** Contexto da IA da organização (um por organização). */
+export const aiContext = pgTable("ai_context", {
+  tenantId: uuid("tenant_id").primaryKey(),
+  erp: text("erp").notNull().default(""),
+  addons: text("addons").notNull().default(""),
+  glossary: text("glossary").notNull().default(""),
+  about: text("about").notNull().default(""),
+  internal: text("internal").notNull().default(""),
+  updatedBy: uuid("updated_by"),
+  updatedAt: ts("updated_at"),
+});
+export const aiContextVersions = pgTable("ai_context_versions", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  data: jsonb("data").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+});
+/** Chat de ensino da organização. `proposal` = o que a IA propôs guardar. */
+export const aiTeachMessages = pgTable("ai_teach_messages", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  authorId: uuid("author_id"),
+  role: text("role").$type<"user" | "assistant">().notNull(),
+  content: text("content").notNull(),
+  proposal: jsonb("proposal"),
+  status: text("status").$type<"pending" | "saved" | "discarded">(),
+  createdAt: ts("created_at"),
 });
 export const aiMessages = pgTable("ai_messages", {
   id: uuid("id").primaryKey().default(sql`uuid_v7()`),

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, CircleAlert, FlaskConical, History, Maximize2, Mic, MicOff, Settings, Paperclip, PhoneOff, PictureInPicture2, ScreenShare, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, CircleAlert, FlaskConical, GraduationCap, History, Maximize2, Mic, MicOff, Settings, Paperclip, PhoneOff, PictureInPicture2, ScreenShare, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarState } from "@/components/ai-avatar/AxionAIAvatar";
@@ -66,6 +66,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const { quiet } = voice;
   // Só quem administra mexe no dicionário de pronúncia da organização.
   const canTeach = !portal && me.role === "admin";
+  const canTrain = !portal && !inline && (me.role === "admin" || me.role === "manager");
 
   useEffect(() => {
     if (!open) return;
@@ -329,6 +330,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
       <header className="flex h-16 flex-none items-center gap-1 border-b border-ax-border pl-5 pr-3">
         <Sparkles aria-hidden className="size-[18px] text-ax-accent" />
         <h2 className="ml-2 flex-1 truncate text-[15px] font-semibold tracking-tight">{title}</h2>
+        {canTrain && <Link href="/ai/training" className={iconBtn} title={t("training")} aria-label={t("training")} onClick={onClose}><GraduationCap aria-hidden className="size-4" /></Link>}
         <button type="button" className={iconBtn} title={t("call.expand")} aria-label={t("call.expand")} onClick={() => setCompact(false)}><Maximize2 aria-hidden className="size-4" /></button>
         <button type="button" className={iconBtn} title={muteLabel} aria-label={muteLabel} aria-pressed={voice.muted} onClick={voice.toggleMute}><MuteIcon aria-hidden className="size-4" /></button>
         <button type="button" className={iconBtn} title={t("new")} aria-label={t("new")} onClick={() => show(null, [])}><SquarePen aria-hidden className="size-4" /></button>
@@ -379,6 +381,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
           </div>
 
           <div className="absolute right-2 top-2 flex gap-2 text-white @3xl:right-4 @3xl:top-4">
+            {canTrain && <Link href="/ai/training" className={`${glass} flex h-10 items-center gap-2 px-3 text-xs font-medium hover:bg-white/15`}><GraduationCap aria-hidden className="size-4" /><span className="hidden @xl:inline">{t("training")}</span><span className="sr-only @xl:hidden">{t("training")}</span></Link>}
             <button type="button" className={corner} title={muteLabel} aria-label={muteLabel} aria-pressed={voice.muted} onClick={voice.toggleMute}><MuteIcon aria-hidden className="size-4" /></button>
             {!inline && <button type="button" className={corner} title={t("call.minimize")} aria-label={t("call.minimize")} onClick={() => setCompact(true)}><PictureInPicture2 aria-hidden className="size-4" /></button>}
             {!inline && <button type="button" className={corner} title={t("close")} aria-label={t("close")} onClick={onClose}><X aria-hidden className="size-4" /></button>}

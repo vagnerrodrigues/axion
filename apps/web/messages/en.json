@@ -1016,7 +1016,8 @@
           "ai_flow_proposal": "proposed an action for a flow",
           "ticket_reopened": "reopened the ticket",
           "ticket_approval_approved": "approved the request",
-          "ticket_approval_rejected": "rejected the request"
+          "ticket_approval_rejected": "rejected the request",
+          "ticket_resolved": "marked as resolved"
         }
       },
       "ticketClosed": "The ticket is already closed. Reopen it to reply to the customer.",
@@ -2460,7 +2461,9 @@
       "other": "AXION data",
       "list_services": "service catalog",
       "propose_reply": "reply proposal",
-      "search_knowledge": "knowledge base"
+      "search_knowledge": "knowledge base",
+      "propose_resolve": "mark as resolved",
+      "propose_note": "internal note"
     },
     "proposal": {
       "title": "AI proposal",
@@ -2499,7 +2502,14 @@
       "openedThanks": "Thank you! The team has received it and will reply in the ticket.",
       "follow": "Follow the ticket",
       "another": "Open another ticket",
-      "assigneeRequired": "The ticket has no assignee. Take it or assign it before changing it."
+      "assigneeRequired": "The ticket has no assignee. Take it or assign it before changing it.",
+      "resolve": "Mark ticket as resolved",
+      "note": "Add internal note",
+      "noteLabel": "Note",
+      "resolved": "Ticket resolved:",
+      "noted": "Note added:",
+      "alreadyResolved": "This ticket is already resolved.",
+      "simulated": "Simulation: nothing changed. The customer would see this card to confirm."
     },
     "demoPortal": "Demo mode: only simple requests are recognized.",
     "emptyTitlePortal": "How can I help?",
@@ -2600,7 +2610,8 @@
       "failed": "That did not work. Try again.",
       "full": "The dictionary is full. Remove something in Settings.",
       "invalid": "Use only letters, numbers, spaces, dots, apostrophes, hyphens, & and +."
-    }
+    },
+    "training": "Training mode"
   },
   "aiCenter": {
     "title": "AI Center",
@@ -2615,7 +2626,9 @@
       "skills": "Skills",
       "activity": "Activity",
       "feedback": "Ratings",
-      "guidance": "Guidance"
+      "guidance": "Guidance",
+      "training": "Training",
+      "context": "Context"
     },
     "period": {
       "label": "Period",
@@ -2701,7 +2714,11 @@
       "unused": "Not used in the period",
       "approved": "{pct} approved over {n, plural, one {# decision} other {# decisions}}",
       "since": "Since {date}",
-      "autoApplied": "{n, plural, one {# category set} other {# categories set}} without approval"
+      "autoApplied": "{n, plural, one {# category set} other {# categories set}} without approval",
+      "audiences": {
+        "staff": "Team",
+        "portal": "Portal"
+      }
     },
     "activity": {
       "skill": "Skill",
@@ -2719,7 +2736,8 @@
       "noMatch": "No runs match these filters.",
       "private": "Conversation text is private: only what was looked up and proposed appears here.",
       "autoApplied": "Category set by the AI, without approval",
-      "portalChat": "Client portal conversation"
+      "portalChat": "Client portal conversation",
+      "trainingChat": "Training mode"
     },
     "runStatus": {
       "pending": "Awaiting decision",
@@ -2822,6 +2840,10 @@
       "flow_proposal": {
         "name": "Flow step",
         "desc": "Proposes a reply and ticket changes inside a flow. It only takes effect after a person approves."
+      },
+      "propose_note": {
+        "name": "Propose internal note",
+        "desc": "Drafts a note only the team sees; saved only after confirmation."
       }
     },
     "feedback": {
@@ -2868,6 +2890,116 @@
       "used": "Space used: team {staff} and portal {portal} of {budget} characters.",
       "limit": "Text limit exceeded. Shorten this guidance or disable another one.",
       "saveError": "Could not save. Try again."
+    },
+    "training": {
+      "lead": "Chat as if you were a requester and see why the AI answered. No ticket is changed: actions show only as a simulation.",
+      "as": "Chat as",
+      "nobody": "No requester has portal access. Invite someone from People > Invite to portal.",
+      "examples": "Examples to try",
+      "mine": "Your corrections (test again)",
+      "new": "New conversation",
+      "placeholder": "Write as the customer would",
+      "send": "Send",
+      "thinking": "Thinking…",
+      "example": {
+        "close": "You can close ticket #{n}, it is solved.",
+        "note": "Add a note to ticket #{n} saying it was solved.",
+        "sefaz": "I need the NF-e availability by state."
+      },
+      "needsTicket": "The closing examples need an open ticket from this person.",
+      "expected": "Expected: {tool}",
+      "passed": "Used the right tool",
+      "missed": "Did not use the expected tool ({tool})",
+      "why": "Why it answered this way",
+      "noCalls": "No tool was consulted: it answered from what it already knows.",
+      "input": "Asked",
+      "output": "Got",
+      "refused": "refused",
+      "guidance": "Guidance applied: {list}",
+      "noGuidance": "No active guidance for the portal.",
+      "engine": "Model {model} · {seconds}s · {tokens} tokens",
+      "right": "Correct",
+      "wrong": "Wrong",
+      "correction": "What was the right answer or action?",
+      "asGuidance": "Also make it guidance (applies to all customers)",
+      "guidanceTitle": "Guidance subject",
+      "save": "Save",
+      "saved": "Saved to ratings.",
+      "savedGuidance": "Saved and already applied as guidance.",
+      "again": "Ask again",
+      "error": "Could not finish. Try again.",
+      "limit": "Portal guidance reached its limit. Edit one in the Guidance tab.",
+      "modes": "Mode",
+      "mode": {
+        "teach": "Teach",
+        "test": "Test as a customer"
+      }
+    },
+    "context": {
+      "lead": "Tell the AI what it works with. This goes into every conversation, portal and team. To teach how to act on a specific subject, use Guidance.",
+      "loadError": "Could not load the context.",
+      "used": "{used} of {budget} characters",
+      "save": "Save",
+      "test": "Test in training mode",
+      "saved": "Saved. Applies from the next question.",
+      "limit": "Over the character limit.",
+      "saveError": "Could not save.",
+      "fields": {
+        "erp": {
+          "label": "ERP",
+          "help": "Which ERP, version and database. Visible to the portal AI.",
+          "hint": "SAP Business One 10.0 FP 2405, HANA"
+        },
+        "addons": {
+          "label": "Add-ons and integrations",
+          "help": "One per line: name and purpose. Visible to the portal AI.",
+          "hint": "TaxOne: e-invoices and tax calculation"
+        },
+        "glossary": {
+          "label": "Terms and acronyms",
+          "help": "What customers call things. Visible to the portal AI.",
+          "hint": "NFi = NF-e; BP = business partner"
+        },
+        "about": {
+          "label": "Other information",
+          "help": "Hours, products, what the company supports. Visible to the portal AI.",
+          "hint": "We support SAP B1 users, Monday to Friday."
+        },
+        "internal": {
+          "label": "Team only",
+          "help": "Not sent to the portal. Do not put passwords here.",
+          "hint": "Escalate HANA errors to the infrastructure team."
+        }
+      },
+      "history": "Previous versions",
+      "restore": "Load into editor"
+    },
+    "teach": {
+      "lead": "Tell it about the environment and how the AI should act. Nothing is saved without your approval.",
+      "seeContext": "See what is already saved",
+      "placeholder": "E.g. We run SAP Business One 10 on HANA. TaxOne issues the e-invoices.",
+      "send": "Send",
+      "thinking": "Thinking…",
+      "error": "The AI did not answer. Try again.",
+      "ask": "Here is what I understood. Can I save it?",
+      "where": "Save in",
+      "title": "Subject",
+      "content": "Text",
+      "everyone": "Applies to team and portal: customers may see it in answers.",
+      "staffOnly": "Only the team AI receives it.",
+      "save": "Save",
+      "discard": "Discard",
+      "saved": "Saved in {where}.",
+      "discarded": "Discarded.",
+      "limit": "Over the character limit. Trim the Context or Guidance.",
+      "targets": {
+        "erp": "Context: ERP",
+        "addons": "Context: add-ons",
+        "glossary": "Context: terms",
+        "about": "Context: other information",
+        "internal": "Context: team only",
+        "guidance": "Guidance (how to act)"
+      }
     }
   },
   "knowledge": {

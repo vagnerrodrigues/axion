@@ -275,6 +275,23 @@ export class PortalService {
     });
   }
 
+  /**
+   * Quem pediu avisa que o problema acabou: o chamado fica resolvido (não fechado) e a nota entra na conversa.
+   * Uma mensagem depois disso reabre, e o fechamento segue a automação da organização.
+   */
+  async resolveInTx(tx: Tx, ctx: TenantCtx, id: string, note: string) {
+    const t = await this.openTicket(tx, ctx, id);
+    if (t.status === "resolved") throw new ConflictException({ code: "already_resolved" });
+    if (t.approvalStatus === "pending") throw new ConflictException({ code: "approval_pending" });
+    const [msg] = await tx.insert(ticketMessages).values({
+      tenantId: ctx.tenantId, ticketId: id, visibility: "public", authorType: "user", authorId: ctx.identityId, body: note,
+    }).returning({ id: ticketMessages.id });
+    await tx.update(tickets).set(await this.tickets.statusPatch(tx, t, "resolved")).where(eq(tickets.id, id));
+    await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ticket.resolved",
+      targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, via: "portal", changes: { status: { from: t.status, to: "resolved" } } }, ip: ctx.ip });
+    return msg!;
+  }
+
   async replyInTx(tx: Tx, ctx: TenantCtx, id: string, input: PortalMessage) {
     const t = await this.openTicket(tx, ctx, id);
     const [msg] = await tx.insert(ticketMessages).values({

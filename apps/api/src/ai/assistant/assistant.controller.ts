@@ -4,10 +4,10 @@ import { Ctx, STAFF, Tenant, type TenantCtx } from "../../common/tenant.guard.js
 import { ZodPipe } from "../../common/zod.pipe.js";
 import { AiService } from "../ai.service.js";
 import { AssistantService } from "./assistant.service.js";
-import { feedbackSchema, sendSchema, type AssistantEvent, type FeedbackInput, type SendInput } from "./assistant.types.js";
+import { feedbackSchema, sendSchema, type FeedbackInput, type SendInput } from "./assistant.types.js";
+import { streamEvents } from "./sse.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
-const PING_MS = 15_000;
 
 /** Rotas comuns. O papel da sessão escolhe instruções e ferramentas no serviço; cada pessoa vê só as próprias conversas (RLS). */
 abstract class AssistantRoutes {
@@ -28,24 +28,8 @@ abstract class AssistantRoutes {
   /** Resposta em text/event-stream (eventos start, tool, text, done, error). Fechar a conexão interrompe a IA. */
   @Post("messages")
   async send(@Ctx() c: TenantCtx, @Body(new ZodPipe(sendSchema)) body: SendInput, @Res() res: Response) {
-    const abort = new AbortController();
-    res.on("close", () => { if (!res.writableEnded) abort.abort(); });
     const turn = await this.svc.prepare(c, body);
-    // no-transform: impede o proxy de comprimir (e segurar) o fluxo.
-    res.status(200).set({ "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" });
-    res.flushHeaders();
-    const write = (s: string) => { if (!res.destroyed && !res.writableEnded) res.write(s); };
-    const emit = (e: AssistantEvent) => write(`data: ${JSON.stringify(e)}\n\n`);
-    const ping = setInterval(() => write(": ping\n\n"), PING_MS);
-    try {
-      await this.svc.run(c, turn, emit, abort.signal);
-    } catch (e) {
-      this.log.error("resposta não gravada", e instanceof Error ? e.stack : String(e));
-      emit({ type: "error", code: "failed" });
-    } finally {
-      clearInterval(ping);
-      res.end();
-    }
+    await streamEvents(res, this.log, (emit, signal) => this.svc.run(c, turn, emit, signal));
   }
 }
 

@@ -4,7 +4,7 @@ export type Period = (typeof PERIODS)[number];
 
 /** Mesma ordem do catálogo da API (apps/api/src/ai/center/skills.ts). O teste da API confere os nomes. */
 export const SKILL_KEYS = [
-  "ticket_triage", "propose_ticket", "propose_ticket_update", "operations_overview", "search_tickets", "get_ticket", "ticket_stats",
+  "ticket_triage", "propose_ticket", "propose_ticket_update", "propose_note", "operations_overview", "search_tickets", "get_ticket", "ticket_stats",
   "search_clients", "get_client", "search_people", "list_team", "hours_stats", "list_problems", "list_changes", "hour_banks", "profitability", "sefaz_status",
 ] as const;
 export type SkillKey = (typeof SKILL_KEYS)[number];
@@ -24,7 +24,7 @@ export interface Overview {
 }
 export interface SkillRow {
   key: string; area: (typeof AREAS)[number]; autonomy: "reads" | "proposes" | "acts"; since: string; source: "ticket" | "assistant";
-  managersOnly: boolean; uses: number; autoApplied: number; lastUsedAt: string | null; decisions: { approved: number; rejected: number } | null;
+  managersOnly: boolean; audiences: ("staff" | "portal")[]; uses: number; autoApplied: number; lastUsedAt: string | null; decisions: { approved: number; rejected: number } | null;
 }
 export interface Skills { demo: boolean; days: number; items: SkillRow[] }
 

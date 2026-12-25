@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from "@nestjs/common";
 import { z } from "zod";
 import { Ctx, MANAGERS, Tenant, type TenantCtx } from "../../common/tenant.guard.js";
 import { ZodPipe } from "../../common/zod.pipe.js";
 import { AiCenterService } from "./center.service.js";
 import { SKILL_KEYS } from "./skills.js";
-import { guidancePatchSchema, guidanceSchema, TrainingService, type GuidanceInput, type GuidancePatch } from "./training.service.js";
+import { acceptSchema, contextSchema, guidancePatchSchema, guidanceSchema, TrainingService, type AcceptInput, type ContextInput, type GuidanceInput, type GuidancePatch } from "./training.service.js";
 
 const daysSchema = z.object({ days: z.enum(["7", "30", "90"]).default("30").transform(Number) });
 const runsSchema = z.object({
@@ -29,6 +29,16 @@ export class AiCenterController {
   @Get("feedback") feedback(@Ctx() c: TenantCtx, @Query(new ZodPipe(feedbackFilter)) q: { filter: "pending" | "all" }) { return this.training.feedback(c, q.filter); }
   @Post("feedback/:id/reviewed") @HttpCode(204)
   async reviewed(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { await this.training.reviewed(c, id); }
+
+  @Get("context") context(@Ctx() c: TenantCtx) { return this.training.context(c); }
+  @Put("context") @HttpCode(204)
+  async saveContext(@Ctx() c: TenantCtx, @Body(new ZodPipe(contextSchema)) body: ContextInput) { await this.training.saveContext(c, body); }
+
+  @Get("context/versions") versions(@Ctx() c: TenantCtx) { return this.training.contextVersions(c); }
+  @Post("teach/:id/accept") @HttpCode(204)
+  async accept(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(acceptSchema)) body: AcceptInput) { await this.training.accept(c, id, body); }
+  @Post("teach/:id/discard") @HttpCode(204)
+  async discard(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { await this.training.discard(c, id); }
 
   @Get("guidance") guidance(@Ctx() c: TenantCtx) { return this.training.guidance(c); }
   @Post("guidance") create(@Ctx() c: TenantCtx, @Body(new ZodPipe(guidanceSchema)) body: GuidanceInput) { return this.training.create(c, body); }
