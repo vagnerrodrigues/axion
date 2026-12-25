@@ -1,0 +1,84 @@
+import { randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { INestApplication } from "@nestjs/common";
+
+/** Voz do assistente contra um serviço falso no formato OpenAI: sem rede e sem modelo. */
+let app: INestApplication;
+let http: ReturnType<INestApplication["getHttpServer"]>;
+let fake: Server;
+const seen: { path: string; body: string }[] = [];
+let installed = false;
+type Auth = { Authorization: string };
+let staff: Auth, requester: Auth;
+const PASS = "senha-muito-segura-123";
+
+beforeAll(async () => {
+  fake = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      seen.push({ path: req.url!, body: Buffer.concat(chunks).toString("latin1") });
+      if (req.url!.startsWith("/v1/models/")) { installed = true; res.writeHead(200).end(); }
+      else if (req.url === "/v1/audio/transcriptions" && !installed) res.writeHead(404).end();
+      else if (req.url === "/v1/audio/transcriptions") res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ text: " quantos chamados abertos " }));
+      else res.writeHead(200, { "Content-Type": "audio/mpeg" }).end(Buffer.from("MP3"));
+    });
+  });
+  await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
+  const { createApp } = await import("../dist/app.factory.js");
+  app = await createApp();
+  await app.init();
+  http = app.getHttpServer();
+  const s = await request(http).post("/v1/auth/signup").send({ tenantName: "Voz", name: "Admin", email: `vz-${randomUUID()}@test.axion`, password: PASS }).expect(201);
+  staff = { Authorization: `Bearer ${s.body.token}` };
+  const post = (path: string, body: object) => request(http).post(`/v1/${path}`).set(staff).send(body).expect(201);
+  const cl = await post("clients", { name: "Cliente Voz" });
+  const c = await post(`clients/${cl.body.id}/contacts`, { name: "Ana", email: `${randomUUID()}@cli.test` });
+  const inv = await post(`contacts/${c.body.id}/portal-invite`, {});
+  const r = await request(http).post(`/v1/auth/invitations/${inv.body.token}/accept`).send({ name: "Ana", password: PASS }).expect(201);
+  requester = { Authorization: `Bearer ${r.body.token}` };
+});
+afterAll(async () => {
+  delete process.env.AI_STT_URL;
+  delete process.env.AI_TTS_URL;
+  await app?.close();
+  fake?.close();
+});
+
+const listen = (a: Auth, base = "ai") => request(http).post(`/v1/${base}/voice/transcribe`).set(a).set("Content-Type", "application/octet-stream").set("x-file-type", "audio/webm;codecs=opus");
+
+describe("Voz do assistente", () => {
+  it("fica desligada sem os serviços no servidor", async () => {
+    const s = await request(http).get("/v1/ai/voice/status").set(staff).expect(200);
+    expect(s.body).toEqual({ listen: false, speak: false });
+    await listen(staff).send(Buffer.from("audio")).expect(503);
+    await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "oi" }).expect(503);
+  });
+
+  it("transcreve e fala pelos serviços locais, com voz feminina em português", async () => {
+    const url = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+    process.env.AI_STT_URL = url;
+    process.env.AI_TTS_URL = url;
+    const heard = await listen(staff).send(Buffer.from("audio")).expect(200);
+    expect(heard.body).toEqual({ text: "quantos chamados abertos" });
+    // Primeiro uso: pede a instalação do modelo e repete.
+    expect(seen.map((x) => x.path)).toEqual(["/v1/audio/transcriptions", "/v1/models/Systran/faster-whisper-small", "/v1/audio/transcriptions"]);
+    expect(seen.at(-1)!.body).toContain('filename="fala.webm"');
+    expect(seen.at(-1)!.body).toMatch(/name="language"\r\n\r\npt\r\n/);
+    const mp3 = await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "Há um chamado aberto." }).expect(200);
+    expect(mp3.headers["content-type"]).toContain("audio/mpeg");
+    expect(JSON.parse(Buffer.from(seen.at(-1)!.body, "latin1").toString("utf8"))).toMatchObject({ voice: "pf_dora", input: "Há um chamado aberto." });
+  });
+
+  it("separa equipe e solicitante e recusa entrada ruim", async () => {
+    await request(http).get("/v1/ai/voice/status").expect(401);
+    await request(http).get("/v1/ai/voice/status").set(requester).expect(403);
+    await listen(requester, "portal").send(Buffer.from("audio")).expect(200);
+    await listen(staff, "portal").send(Buffer.from("audio")).expect(403);
+    await listen(staff).send(Buffer.alloc(0)).expect(400);
+    await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "x".repeat(1501) }).expect(400);
+  });
+});

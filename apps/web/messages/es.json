@@ -2352,7 +2352,21 @@
     "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
     "emptyTitlePortal": "¿Cómo puedo ayudar?",
     "emptyBodyPortal": "Cuente el problema con sus palabras. Puedo consultar sus tickets, sugerir los primeros pasos y preparar un ticket para que usted lo confirme. Solo respondo sobre soporte.",
-    "greeting": "¡Hola, {name}! Cuénteme qué le trae por aquí. ¿Cómo puedo ayudarle hoy?"
+    "greeting": "¡Hola, {name}! Cuénteme qué le trae por aquí. ¿Cómo puedo ayudarle hoy?",
+    "voice": {
+      "mic": "Hablar",
+      "micStop": "Dejar de escuchar",
+      "micInsecure": "El micrófono solo funciona con HTTPS.",
+      "micOff": "La escucha aún no está activada en el servidor.",
+      "micDenied": "El navegador bloqueó el micrófono. Permítalo en los permisos del sitio.",
+      "listening": "Le escucho…",
+      "transcribing": "Entendiendo lo que dijo…",
+      "notHeard": "No escuché nada. Intente de nuevo.",
+      "unavailable": "La voz no está disponible ahora. Puede seguir escribiendo.",
+      "mute": "Desactivar la voz",
+      "unmute": "Activar la voz",
+      "avatar": "Asistente de IA de AXION"
+    }
   },
   "aiCenter": {
     "title": "Central de IA",

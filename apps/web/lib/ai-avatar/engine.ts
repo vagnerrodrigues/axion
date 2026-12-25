@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { EYES, frameFor, IMAGE, MOUTH, ORBITS } from "./framing.ts";
 
-export type AvatarState = "idle" | "thinking" | "processing" | "responding" | "success" | "error";
+export type AvatarState = "idle" | "listening" | "thinking" | "processing" | "responding" | "success" | "error";
 export interface AvatarOptions {
   state?: AvatarState;
   /** Brilho geral, 0.3 a 1.8. 1 = idêntico à referência. */
@@ -130,6 +130,7 @@ void main() {
 
 const TARGET: Record<AvatarState, { swirl: number; boost: number; wave: number; error: number }> = {
   idle: { swirl: 0, boost: 0, wave: 0, error: 0 },
+  listening: { swirl: 0.1, boost: 0.4, wave: 0, error: 0 },
   thinking: { swirl: 1, boost: 0.75, wave: 0, error: 0 },
   processing: { swirl: 0.25, boost: 0.25, wave: 1, error: 0 },
   responding: { swirl: 0.05, boost: 0.15, wave: 0, error: 0 },
@@ -279,7 +280,8 @@ export async function createAvatar(canvas: HTMLCanvasElement, initial: AvatarOpt
     const burst = (time - successAt) / 1.4;
     uniforms.uBurst.value = !still && burst >= 0 && burst < 1 ? Math.sin(Math.PI * burst) * 0.6 : 0;
     const breath = still ? 0 : Math.sin(t * 1.5) * 0.025 + voice * 0.12;
-    uniforms.uIntensity.value = o.intensity * (1 + breath);
+    const heard = o.state === "listening" && !still ? Math.max(0, Math.min(1, o.level?.() ?? 0)) : 0;
+    uniforms.uIntensity.value = o.intensity * (1 + breath + heard * 0.3);
     // piscar rápido a cada ~5 s
     const blink = still ? 1 : (t % 5.3) / 0.2;
     uniforms.uBlink.value = blink < 1 ? Math.sin(Math.PI * blink) : 0;
