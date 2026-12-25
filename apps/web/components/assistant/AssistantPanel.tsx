@@ -195,7 +195,8 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   );
 
   const conversation = (
-    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+    // `relative`: sem isto os textos `sr-only` (absolutos) escapam desta rolagem e esticam a página inteira.
+    <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto px-5 py-5">
             {inline && <div className="mb-5"><RichText text={assistantName ? t("call.greeting", { name: firstName, assistant: assistantName }) : t("greeting", { name: firstName })} /></div>}
             {!inline && messages.length === 0 && !live && (
               <div className="flex min-h-full flex-col justify-end">
@@ -282,7 +283,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
 
   if (!call) return (
     <aside aria-label={title} hidden={!open} onKeyDown={(e) => { if (e.key === "Escape") onClose?.(); }}
-      className={`${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-50 w-full flex-col border-l border-ax-border bg-ax-sidebar shadow-ax-pop sm:w-[430px] min-[1400px]:sticky min-[1400px]:top-0 min-[1400px]:z-30 min-[1400px]:h-dvh min-[1400px]:shrink-0 min-[1400px]:shadow-none`}>
+      className={`${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-50 w-full flex-col overflow-hidden border-l border-ax-border bg-ax-sidebar shadow-ax-pop sm:w-[430px] min-[1400px]:sticky min-[1400px]:top-0 min-[1400px]:z-30 min-[1400px]:h-dvh min-[1400px]:shrink-0 min-[1400px]:shadow-none`}>
       {fileInput}
       <header className="flex h-16 flex-none items-center gap-1 border-b border-ax-border pl-5 pr-3">
         <Sparkles aria-hidden className="size-[18px] text-ax-accent" />
@@ -420,7 +421,7 @@ function HistoryList({ audience, current, onOpen }: { audience: Audience; curren
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-3">
+    <div className="relative min-h-0 flex-1 overflow-y-auto p-3">
       <p className="px-3 pb-3 pt-1 text-xs text-ax-muted">{t("private")}</p>
       {failed && <p role="alert" className="px-3 pb-3 text-xs text-ax-danger">{t("errors.failed")}</p>}
       {!rows && !failed && <p className="grid place-items-center py-10"><Spinner /></p>}
