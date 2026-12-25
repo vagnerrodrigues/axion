@@ -1175,9 +1175,9 @@
       "triage": {
         "title": "Triaje automático de tickets nuevos",
         "auto_category": "Guardar la categoría y sugerir el resto",
-        "auto_categoryHint": "Con 85% o más de confianza, la IA guarda la categoría. La prioridad y el tipo esperan aprobación.",
+        "auto_categoryHint": "Con 85% o más de confianza, la IA guarda la categoría. La prioridad y el tipo esperan aprobación. Sin seguridad, deja una nota interna para que N1 la revise.",
         "suggest": "Solo sugerir",
-        "suggestHint": "Nada cambia hasta que alguien del equipo apruebe.",
+        "suggestHint": "Nada cambia hasta que alguien del equipo apruebe. Sin seguridad, deja una nota interna para que N1 la revise.",
         "off": "Desactivado",
         "offHint": "El análisis solo se ejecuta cuando alguien lo pide en el ticket."
       }
