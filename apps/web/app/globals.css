@@ -53,3 +53,15 @@ body {
   scrollbar-width: thin;
   scrollbar-color: var(--ax-border-strong) transparent;
 }
+
+/* Impressão e "salvar como PDF": papel claro, sem a moldura do aplicativo. */
+@media print {
+  :root {
+    --ax-bg: #ffffff; --ax-surface: #ffffff; --ax-surface-2: #f1f1f3; --ax-surface-3: #e2e3e7;
+    --ax-border: #d5d6da; --ax-text: #0b0d10; --ax-text-muted: #45474e; --ax-text-subtle: #5b5c63;
+    --ax-shadow-card: none;
+  }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  [role="status"], [role="alert"], aside { display: none !important; }
+  @page { margin: 12mm; }
+}
