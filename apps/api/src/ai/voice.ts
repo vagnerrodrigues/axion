@@ -11,7 +11,8 @@ import { AiService } from "./ai.service.js";
  */
 export const speakSchema = z.object({ text: z.string().trim().min(1).max(1500), locale: z.enum(["pt-BR", "en", "es"]).default("pt-BR") });
 export const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
-const PER_MINUTE = 40;
+/** A resposta é falada frase a frase, então cada uma vira várias chamadas. */
+const PER_MINUTE = 150;
 const TIMEOUT_MS = 60_000;
 /** O primeiro uso baixa o modelo de escuta (~460 MB). */
 const INSTALL_MS = 300_000;

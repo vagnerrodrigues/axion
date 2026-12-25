@@ -50,3 +50,7 @@ Em Configurações > Organização, campo "Nome da assistente" (só administrado
 Na tela da assistente, escolha **Clicar para falar** ou **Microfone aberto**. A escolha fica lembrada no navegador.
 Aberto, a frase termina com ~1 s de silêncio e dá para interromper a resposta falando. Ele só escuta com o
 assistente na tela e a aba visível. Com caixa de som alta o eco pode atrapalhar: use fone.
+
+## Como o texto é falado
+A resposta vai para a voz uma frase por vez, para começar a falar logo. Em português, siglas (SLA, NF-e,
+SAP B1, TI), valores, horas e datas são reescritos antes, em `apps/web/lib/assistant/voice-text.ts`.

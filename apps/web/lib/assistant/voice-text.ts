@@ -55,3 +55,40 @@ export function isEcho(heard: string, said: string) {
   for (let i = 1; i < mine.length; i++) if (spoken.includes(` ${mine[i - 1]} ${mine[i]} `)) pairs++;
   return pairs / (mine.length - 1) >= 0.7;
 }
+
+const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** Siglas e formatos que a voz em português lê errado. Só o que não tem duplo sentido. */
+const PT: [RegExp, string | ((...m: string[]) => string)][] = [
+  [/\bSAP\s*B1\b/g, "sap bê um"],
+  [/\bB1\b/g, "bê um"],
+  [/\bNFS-?e\b/gi, "nota fiscal de serviço"],
+  [/\bNF-?e\b/gi, "nota fiscal eletrônica"],
+  [/\bSLAs\b/g, "esse ele ás"],
+  [/\bSLA\b/g, "esse ele á"],
+  [/\bTI\b/g, "tê i"],
+  [/R\$\s?(\d[\d.]*)(?:,(\d{2}))?/g, (_, whole, cents) => `${whole} ${whole === "1" ? "real" : "reais"}${cents && cents !== "00" ? ` e ${Number(cents)} centavos` : ""}`],
+  [/\b([01]?\d|2[0-3])(?:h|:)([0-5]\d)\b/g, (_, h, m) => `${Number(h)} horas${m === "00" ? "" : ` e ${Number(m)}`}`],
+  [/\b(0?[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])(?:\/(\d{4}))?\b/g, (_, d, m, y) => `${Number(d)} de ${MONTHS[Number(m) - 1]}${y ? ` de ${y}` : ""}`],
+  [/\bn[º°]\s*/gi, "número "],
+  [/\bex\.:?\s/gi, "por exemplo, "],
+];
+
+/**
+ * Prepara o texto para soar falado: pronúncia (pt-BR), pausa no fim de cada linha e um pedaço por frase,
+ * para a fala começar sem esperar a resposta inteira. Recebe a saída de `speakable`.
+ */
+export function sentences(plain: string, locale = "pt-BR") {
+  let text = plain;
+  if (locale.startsWith("pt")) for (const [re, to] of PT) text = text.replace(re, to as string);
+  const parts = text.split("\n").map((l) => l.trim()).filter(Boolean)
+    .map((l) => (/[.!?:;,…]$/.test(l) ? l : `${l}.`))
+    .flatMap((l) => l.split(/(?<=[.!?…])\s+/));
+  // o primeiro pedaço sai curto para começar logo; os seguintes juntam frases curtas, com melhor entonação
+  const out: string[] = [];
+  for (const part of parts) {
+    const last = out.length - 1;
+    if (last > 0 && out[last].length + part.length < 200) out[last] += ` ${part}`;
+    else out.push(part);
+  }
+  return out;
+}
