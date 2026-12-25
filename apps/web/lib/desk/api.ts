@@ -59,6 +59,9 @@ export interface TicketRow {
   contactId?: string | null; clientName?: string | null; contactName?: string | null;
   resolutionDueAt: string | null; firstResponseDueAt: string | null; firstRespondedAt: string | null;
   resolutionBreached: boolean; firstResponseBreached: boolean; createdAt: string; version: number;
+  /** Tipo cadastrado pela organização; sem ele vale o nome padrão de `type`. */
+  typeId?: string | null; typeName?: string | null;
+  /** Caminho completo: "SAP › Compras". */
   categoryName?: string | null;
   /** Sugestão da triagem esperando decisão. */
   suggestion?: { approvalId: string; priority: Priority; type: string; category: string | null; confidence: number } | null;
@@ -171,6 +174,8 @@ export interface Member { identityId: string; name: string; email: string; role:
 export interface Invitation { id: string; email: string; role: Role; expiresAt: string; createdAt: string; token?: string }
 export interface Team { id: string; name: string; description: string | null; members: { identityId: string; isLead: boolean }[] }
 export interface Category { id: string; name: string; description: string | null; parentId: string | null; defaultTeamId: string | null; defaultPriority: Priority | null; active: boolean }
+export const BASE_TYPES = ["incident", "service_request", "question", "problem", "change"] as const;
+export interface TicketType { id: string; name: string; description: string | null; baseType: (typeof BASE_TYPES)[number]; portal: boolean; active: boolean }
 export interface TenantInfo { id: string; name: string; defaultLocale: string; timezone: string; currency: string; aiTriageMode: TriageMode }
 export const TRIAGE_MODES = ["auto_category", "suggest", "off"] as const;
 export type TriageMode = (typeof TRIAGE_MODES)[number];

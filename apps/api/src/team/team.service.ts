@@ -1,15 +1,16 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
-  identities, invitations, memberships, serviceCategories, sessions, teamMembers, teams, tenants, withContext, type Db, type Tx,
+  identities, invitations, memberships, serviceCategories, sessions, teamMembers, teams, tenants, ticketTypes, withContext, type Db, type Tx,
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { hashToken, newSessionToken } from "../auth/tokens.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import type { TenantCtx } from "../common/tenant.guard.js";
+import { assertPlacement } from "../desk/classification.js";
 import { InjectDb } from "../db/db.module.js";
 import { tenantLimits } from "../platform/modules.js";
-import type { CategoryInput, Invite, TeamInput, TenantInput, UpdateMember } from "./team.schemas.js";
+import type { CategoryInput, Invite, TeamInput, TenantInput, TicketTypeInput, UpdateMember } from "./team.schemas.js";
 
 const INVITE_TTL_MS = 7 * 24 * 3_600_000;
 
@@ -182,7 +183,38 @@ export class TeamService {
     });
   }
 
-  // ---- Categorias ----
+  // ---- Tipos de chamado (ADR-033) ----
+  ticketTypes(ctx: TenantCtx) {
+    return this.tx(ctx, async (tx) => {
+      const rows = await tx.select().from(ticketTypes).orderBy(asc(ticketTypes.sortOrder), asc(ticketTypes.name));
+      return rows.map((r) => ({ ...r, active: r.status === "active" }));
+    });
+  }
+
+  createTicketType(ctx: TenantCtx, input: TicketTypeInput) {
+    return this.tx(ctx, async (tx) => {
+      const [r] = await tx.insert(ticketTypes).values({
+        tenantId: ctx.tenantId, name: input.name, description: input.description || null, baseType: input.baseType, portal: input.portal,
+        status: input.active ? "active" : "inactive", sortOrder: sql`(SELECT coalesce(max(sort_order), 0) + 1 FROM ticket_types)`,
+      }).returning();
+      await this.log(tx, ctx, "ticket_type.created", "ticket_type", r!.id, { name: input.name, baseType: input.baseType });
+      return r;
+    });
+  }
+
+  /** Mudar o comportamento vale daqui para a frente: chamado já aberto fica como está. */
+  updateTicketType(ctx: TenantCtx, id: string, input: TicketTypeInput) {
+    return this.tx(ctx, async (tx) => {
+      const [r] = await tx.update(ticketTypes).set({
+        name: input.name, description: input.description || null, baseType: input.baseType, portal: input.portal, status: input.active ? "active" : "inactive",
+      }).where(eq(ticketTypes.id, id)).returning();
+      if (!r) throw notFound("ticket_type");
+      await this.log(tx, ctx, "ticket_type.updated", "ticket_type", id, { name: input.name, baseType: input.baseType, active: input.active });
+      return r;
+    });
+  }
+
+  // ---- Categorias, serviços e itens ----
   categories(ctx: TenantCtx) {
     return this.tx(ctx, async (tx) => {
       const rows = await tx.select().from(serviceCategories).orderBy(asc(serviceCategories.sortOrder), asc(serviceCategories.name));
@@ -192,6 +224,7 @@ export class TeamService {
 
   createCategory(ctx: TenantCtx, input: CategoryInput) {
     return this.tx(ctx, async (tx) => {
+      await assertPlacement(tx, null, input.parentId);
       const [c] = await tx.insert(serviceCategories).values({
         tenantId: ctx.tenantId, name: input.name, description: input.description ?? null, parentId: input.parentId ?? null,
         defaultTeamId: input.defaultTeamId ?? null, defaultPriority: input.defaultPriority ?? null,
@@ -205,6 +238,7 @@ export class TeamService {
   updateCategory(ctx: TenantCtx, id: string, input: CategoryInput) {
     if (input.parentId === id) throw new BadRequestException({ code: "validation_failed" });
     return this.tx(ctx, async (tx) => {
+      await assertPlacement(tx, id, input.parentId);
       const [c] = await tx.update(serviceCategories).set({
         name: input.name, description: input.description ?? null, parentId: input.parentId ?? null,
         defaultTeamId: input.defaultTeamId ?? null, defaultPriority: input.defaultPriority ?? null,

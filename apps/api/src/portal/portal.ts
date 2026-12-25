@@ -1,8 +1,8 @@
-import { Body, ConflictException, Controller, Get, Headers, HttpException, Injectable, Module, Param, ParseUUIDPipe, Post, Query, Req, Res } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, Headers, HttpException, Injectable, Module, Param, ParseUUIDPipe, Post, Query, Req, Res } from "@nestjs/common";
 import { and, asc, desc, eq, ilike, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { catalogItems, clientContacts, clientOrgs, identities, ticketAttachments, ticketMessages, ticketReads, tickets, withContext, type Db, type Tx } from "@axion/db";
+import { catalogItems, clientContacts, clientOrgs, identities, ticketAttachments, ticketMessages, ticketReads, tickets, ticketTypes, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthModule } from "../auth/auth.module.js";
 import { mapDbError, notFound } from "../common/errors.js";
@@ -10,6 +10,7 @@ import { Ctx, Tenant, TenantGuard, type TenantCtx } from "../common/tenant.guard
 import { ZodPipe } from "../common/zod.pipe.js";
 import { InjectDb } from "../db/db.module.js";
 import { readUpload, sendDownload, sendImage } from "../desk/attachment-http.js";
+import { portalOptions, ticketCategoryPath } from "../desk/classification.js";
 import { DeskModule } from "../desk/desk.module.js";
 import { uploadNameSchema } from "../desk/tickets.schemas.js";
 import { isLocked, TicketsService } from "../desk/tickets.service.js";
@@ -26,6 +27,8 @@ export const portalTicketSchema = z.object({
   description: z.string().trim().max(50_000).optional(),
   priority: z.enum(["high", "medium", "low"]).default("medium"),
 });
+/** Abertura pela tela: além do texto, o que o cliente escolheu nas listas (ADR-033). */
+export const portalFormSchema = portalTicketSchema.extend({ typeId: z.uuid().optional(), categoryId: z.uuid().optional() });
 export const portalMessageSchema = z.object({ body: z.string().trim().min(1).max(50_000) });
 /** Pela tela, a mensagem também pode ser só o anexo (um print colado, por exemplo). */
 export const portalReplySchema = z.object({
@@ -41,7 +44,7 @@ const reopenUntil = (t: { status: string; closedAt: Date | null }) => {
   return until && until > new Date() ? until : null;
 };
 export const portalRequestSchema = requestSchema.pick({ answers: true, details: true });
-export type PortalTicket = z.infer<typeof portalTicketSchema>;
+export type PortalTicket = z.infer<typeof portalFormSchema>;
 export type PortalMessage = z.infer<typeof portalReplySchema>;
 type PortalRequest = z.infer<typeof portalRequestSchema>;
 
@@ -76,6 +79,9 @@ export class PortalService {
     return this.tx(ctx, async (tx) => ({ contact: await this.contact(tx, ctx) }));
   }
 
+  /** Tipos e categorias para a abertura do chamado. */
+  options(ctx: TenantCtx) { return this.tx(ctx, portalOptions); }
+
   list(ctx: TenantCtx, f: { number?: number; words?: string[]; onlyOpen?: boolean } = {}) {
     return this.tx(ctx, async (tx) => tx.select({
       id: tickets.id, number: tickets.number, subject: tickets.subject, status: tickets.status, priority: tickets.priority,
@@ -95,7 +101,8 @@ export class PortalService {
         id: tickets.id, number: tickets.number, subject: tickets.subject, description: tickets.description, status: tickets.status,
         priority: tickets.priority, type: tickets.type, createdAt: tickets.createdAt, updatedAt: tickets.updatedAt, resolvedAt: tickets.resolvedAt, closedAt: tickets.closedAt,
         approvalStatus: tickets.approvalStatus, customFields: tickets.customFields, catalogItemId: tickets.catalogItemId,
-      }).from(tickets).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1);
+        typeName: ticketTypes.name, categoryName: ticketCategoryPath,
+      }).from(tickets).leftJoin(ticketTypes, eq(ticketTypes.id, tickets.typeId)).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1);
       if (!t) throw notFound("ticket");
       // Marca a leitura da conversa: a equipe vê "Lida às" nas respostas públicas.
       if (markRead) await tx.insert(ticketReads).values({ tenantId: ctx.tenantId, ticketId: id, identityId: ctx.identityId })
@@ -130,8 +137,13 @@ export class PortalService {
 
   async createInTx(tx: Tx, ctx: TenantCtx, input: PortalTicket, type: "incident" | "service_request" | "question" = "incident") {
     const c = await this.contact(tx, ctx);
+    if (input.typeId || input.categoryId) {
+      const o = await portalOptions(tx);
+      for (const [field, list] of [["typeId", o.types], ["categoryId", o.categories]] as const)
+        if (input[field] && !list.some((x) => x.id === input[field])) throw new BadRequestException({ code: "invalid_reference", field });
+    }
     const t = await this.tickets.createInTx(tx, ctx, {
-      subject: input.subject, description: input.description, priority: input.priority, type, channel: "portal",
+      subject: input.subject, description: input.description, priority: input.priority, type, typeId: input.typeId, categoryId: input.categoryId, channel: "portal",
       contactId: c?.id, contractId: await this.tickets.soleContract(tx, c?.clientOrgId),
     }, { requesterIdentityId: ctx.identityId });
     return { id: t.id, number: t.number };
@@ -234,8 +246,9 @@ export class PortalController {
   constructor(private readonly svc: PortalService) {}
 
   @Get("me") me(@Ctx() c: TenantCtx) { return this.svc.me(c); }
+  @Get("ticket-options") options(@Ctx() c: TenantCtx) { return this.svc.options(c); }
   @Get("tickets") list(@Ctx() c: TenantCtx) { return this.svc.list(c); }
-  @Post("tickets") create(@Ctx() c: TenantCtx, @Body(new ZodPipe(portalTicketSchema)) b: PortalTicket) { return this.svc.create(c, b); }
+  @Post("tickets") create(@Ctx() c: TenantCtx, @Body(new ZodPipe(portalFormSchema)) b: PortalTicket) { return this.svc.create(c, b); }
   @Get("tickets/:id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.get(c, id); }
   @Post("tickets/:id/messages") reply(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(portalReplySchema)) b: PortalMessage) { return this.svc.reply(c, id, b); }
   @Post("tickets/:id/reopen") reopen(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(portalReopenSchema)) b: { reason: string }) { return this.svc.reopen(c, id, b.reason); }

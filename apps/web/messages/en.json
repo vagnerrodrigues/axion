@@ -684,7 +684,8 @@
         "contact": "Ticket person updated.",
         "team": "Team updated.",
         "category": "Category updated.",
-        "contract": "Ticket contract updated."
+        "contract": "Ticket contract updated.",
+        "type": "Type updated."
       },
       "actions": {
         "more": "More actions",
@@ -766,7 +767,8 @@
         "team": "Team",
         "noTeam": "No team",
         "category": "Category",
-        "noCategory": "No category"
+        "noCategory": "No category",
+        "type": "Type"
       },
       "relation": {
         "title": "Customer information",
@@ -980,7 +982,8 @@
           "contactId": "Person",
           "subject": "Subject",
           "type": "Type",
-          "tags": "Tags"
+          "tags": "Tags",
+          "typeId": "Type"
         },
         "actions": {
           "ticket_created": "opened the ticket",
@@ -1029,6 +1032,14 @@
         "taken": "{name} took this ticket first. You can still interact with it.",
         "error": "Could not take the ticket. Try again."
       }
+    },
+    "classification": {
+      "type": "Type",
+      "category": "Category",
+      "service": "Service",
+      "item": "Item",
+      "choose": "Choose…",
+      "unknown": "I'm not sure"
     }
   },
   "settings": {
@@ -1038,7 +1049,7 @@
       "organization": "Organization",
       "members": "People",
       "teams": "Teams",
-      "categories": "Categories",
+      "classification": "Classification",
       "privacy": "Support and data",
       "api": "API"
     },
@@ -1135,22 +1146,66 @@
       "duplicate": "A team with this name already exists.",
       "error": "Couldn't save."
     },
-    "categories": {
-      "title": "Categories",
-      "lead": "Ticket classification, with default team and priority.",
-      "new": "New category",
+    "classification": {
       "name": "Name",
-      "parent": "Parent category",
-      "team": "Default team",
-      "priority": "Default priority",
-      "none": "None",
       "active": "Active",
+      "inactive": "Inactive",
+      "activeNode": "Active. Deactivating also removes what is below it; existing tickets do not change.",
       "save": "Save",
       "cancel": "Cancel",
-      "edit": "Edit",
-      "empty": "No categories yet.",
-      "duplicate": "A category with this name already exists.",
-      "error": "Couldn't save."
+      "edit": "Edit {name}",
+      "editShort": "Edit",
+      "addTo": "Add {what} to {name}",
+      "onePerLine": "One name per line. You can add several at once.",
+      "none": "None",
+      "inherit": "Same as the level above",
+      "team": "Default team",
+      "teamHint": "The ticket goes straight to this team's queue.",
+      "priority": "Default priority",
+      "priorityHint": "Suggested when the team opens the ticket. In the portal, the customer's urgency applies.",
+      "duplicate": "An entry with that name already exists.",
+      "duplicates": "Already here: {names}.",
+      "notSaved": "Could not save: {names}.",
+      "error": "Could not save.",
+      "types": {
+        "title": "Ticket types",
+        "lead": "The first question for whoever opens a ticket.",
+        "new": "New type",
+        "base": "How the system treats it",
+        "baseHint": "This is what the AI, automations and reports read. Something that stopped working is an Incident.",
+        "description": "Explanation for whoever opens it",
+        "descriptionHint": "E.g. something that used to work and stopped",
+        "portal": "Customers can choose it in the portal",
+        "treatedAs": "Treated as {type}",
+        "teamOnly": "Team only",
+        "empty": "No types yet."
+      },
+      "tree": {
+        "title": "Categories and services",
+        "lead": "Category › Service › Item. They appear in sequence when a ticket is opened, in the portal and by the team. The item is optional.",
+        "empty": "No categories yet. Start with SAP or Portal, for example."
+      },
+      "levels": {
+        "category": {
+          "new": "New category",
+          "names": "Category names",
+          "example": "SAP\nPortal"
+        },
+        "service": {
+          "new": "New service",
+          "name": "Service",
+          "names": "Service names",
+          "example": "Purchasing\nSales\nAdd-on",
+          "count": "{n, plural, one {# service} other {# services}}"
+        },
+        "item": {
+          "new": "New item",
+          "name": "Item",
+          "names": "Item names",
+          "example": "User creation\nPassword reset",
+          "count": "{n, plural, one {# item} other {# items}}"
+        }
+      }
     },
     "roles": {
       "admin": "Administrator",
@@ -1770,7 +1825,10 @@
       "required": "Required",
       "removeField": "Remove field",
       "addField": "Add field",
-      "save": "Save"
+      "save": "Save",
+      "category": "Ticket category",
+      "noCategory": "No category",
+      "categoryHint": "Every request for this service starts with this classification."
     },
     "problems": {
       "title": "Problems",
@@ -3185,10 +3243,11 @@
         "type": "Type",
         "assigneeId": "Assignee",
         "teamId": "Team",
-        "categoryId": "Category",
+        "categoryId": "Category or service",
         "clientOrgId": "Company",
         "vip": "VIP customer",
-        "breached": "Resolution SLA breached"
+        "breached": "Resolution SLA breached",
+        "categoryRootId": "Main category (includes its services)"
       },
       "tokens": {
         "number": "Number",

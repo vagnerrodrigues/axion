@@ -5,19 +5,20 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import QRCode from "qrcode";
 import { useMe } from "@/components/desk/AppShell";
 import { ApiTokens } from "./ApiTokens";
+import { Classification } from "./Classification";
 import { Privacy } from "./Privacy";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import { copyText } from "@/lib/copy";
 import {
-  api, ApiError, PRIORITIES, ROLES,
-  TRIAGE_MODES, type Category, type Invitation, type Member, type Person, type Role, type Team, type TenantInfo,
+  api, ApiError, ROLES,
+  TRIAGE_MODES, type Invitation, type Member, type Person, type Role, type Team, type TenantInfo,
 } from "@/lib/desk/api";
 
-type Tab = "profile" | "organization" | "members" | "teams" | "categories" | "api" | "privacy";
+type Tab = "profile" | "organization" | "members" | "teams" | "classification" | "api" | "privacy";
 const MANAGERS: Role[] = ["admin", "manager"];
 const LOCALES = ["pt-BR", "en", "es"] as const;
 
-/** Configurações: meu perfil, organização, pessoas e convites, times e categorias. Cada aba aparece só para quem pode usá-la. */
+/** Configurações: meu perfil, organização, pessoas e convites, times e classificação dos chamados. Cada aba aparece só para quem pode usá-la. */
 export function Settings() {
   const t = useTranslations("settings");
   const me = useMe();
@@ -25,7 +26,7 @@ export function Settings() {
   const tabs: Tab[] = ["profile"];
   if (role === "admin") tabs.push("organization");
   if (MANAGERS.includes(role)) tabs.push("members");
-  if (role !== "requester") tabs.push("teams", "categories");
+  if (role !== "requester") tabs.push("teams", "classification");
   if (role === "admin") tabs.push("api", "privacy");
   const [tab, setTab] = useState<Tab>("profile");
 
@@ -44,7 +45,7 @@ export function Settings() {
         {tab === "organization" && <Organization />}
         {tab === "members" && <Members />}
         {tab === "teams" && <Teams canEdit={role !== "technician"} />}
-        {tab === "categories" && <Categories canEdit={role !== "technician"} />}
+        {tab === "classification" && <Classification canEdit={role !== "technician"} />}
         {tab === "api" && <ApiTokens />}
         {tab === "privacy" && <Privacy />}
       </div>
@@ -485,85 +486,6 @@ function Teams({ canEdit }: { canEdit: boolean }) {
             </li>
           ))}
         </ul>
-      )}
-    </Section>
-  );
-}
-
-// ---------------- Categorias ----------------
-function Categories({ canEdit }: { canEdit: boolean }) {
-  const t = useTranslations("settings.categories");
-  const tp = useTranslations("desk.priority");
-  const [cats, setCats] = useState<Category[] | null>(null);
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [edit, setEdit] = useState<{ id?: string; name: string; parentId: string; defaultTeamId: string; defaultPriority: string; active: boolean } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  const load = useCallback(() => api.get<Category[]>("categories").then(setCats, () => setErr(t("error"))), [t]);
-  useEffect(() => {
-    let alive = true;
-    Promise.all([api.get<Category[]>("categories"), api.get<Team[]>("teams")])
-      .then(([c, tm]) => { if (alive) { setCats(c); setTeams(tm); } }, () => alive && setErr(t("error")));
-    return () => { alive = false; };
-  }, [t]);
-
-  async function save(e: FormEvent) {
-    e.preventDefault(); if (!edit) return; setErr(null);
-    const body = { name: edit.name.trim(), parentId: edit.parentId || null, defaultTeamId: edit.defaultTeamId || null, defaultPriority: edit.defaultPriority || null, active: edit.active };
-    try {
-      if (edit.id) await api.put(`categories/${edit.id}`, body); else await api.post("categories", body);
-      setEdit(null); await load();
-    } catch (x) { setErr(x instanceof ApiError && x.code === "duplicate" ? t("duplicate") : t("error")); }
-  }
-
-  const nameOf = (id: string | null) => cats?.find((c) => c.id === id)?.name;
-  const teamOf = (id: string | null) => teams.find((x) => x.id === id)?.name;
-  return (
-    <Section title={t("title")} lead={t("lead")}>
-      {canEdit && !edit && <button className={`${btn} mb-4`} type="button" onClick={() => setEdit({ name: "", parentId: "", defaultTeamId: "", defaultPriority: "", active: true })}>{t("new")}</button>}
-      {err && <Status err={err} />}
-      {edit && (
-        <form onSubmit={save} className="mb-6 grid gap-4 rounded-ax border border-ax-border p-4 sm:grid-cols-2">
-          <label className={field}>{t("name")}<input className={input} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required /></label>
-          <label className={field}>{t("parent")}
-            <select className={input} value={edit.parentId} onChange={(e) => setEdit({ ...edit, parentId: e.target.value })}>
-              <option value="">{t("none")}</option>
-              {cats?.filter((c) => c.id !== edit.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
-          <label className={field}>{t("team")}
-            <select className={input} value={edit.defaultTeamId} onChange={(e) => setEdit({ ...edit, defaultTeamId: e.target.value })}>
-              <option value="">{t("none")}</option>
-              {teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
-          </label>
-          <label className={field}>{t("priority")}
-            <select className={input} value={edit.defaultPriority} onChange={(e) => setEdit({ ...edit, defaultPriority: e.target.value })}>
-              <option value="">{t("none")}</option>
-              {PRIORITIES.map((p) => <option key={p} value={p}>{tp(p)}</option>)}
-            </select>
-          </label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} />{t("active")}</label>
-          <div className="flex gap-2 sm:col-span-2"><button className={btn} type="submit">{t("save")}</button><button className={ghostBtn} type="button" onClick={() => setEdit(null)}>{t("cancel")}</button></div>
-        </form>
-      )}
-      {cats === null ? null : cats.length === 0 ? <Empty>{t("empty")}</Empty> : (
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs text-ax-muted">
-            <tr><th className="py-2 font-normal">{t("name")}</th><th className="py-2 font-normal">{t("team")}</th><th className="py-2 font-normal">{t("priority")}</th><th /></tr>
-          </thead>
-          <tbody>
-            {cats.map((c) => (
-              <tr key={c.id} className={`border-t border-ax-border ${c.active ? "" : "opacity-60"}`}>
-                <td className="py-2">{c.parentId && <span className="text-ax-muted">{nameOf(c.parentId)} › </span>}{c.name}</td>
-                <td className="py-2 text-ax-muted">{teamOf(c.defaultTeamId) ?? "—"}</td>
-                <td className="py-2 text-ax-muted">{c.defaultPriority ? tp(c.defaultPriority) : "—"}</td>
-                <td className="py-2 text-right">{canEdit && <button className="text-xs text-ax-accent hover:underline" type="button"
-                  onClick={() => setEdit({ id: c.id, name: c.name, parentId: c.parentId ?? "", defaultTeamId: c.defaultTeamId ?? "", defaultPriority: c.defaultPriority ?? "", active: c.active })}>{t("edit")}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       )}
     </Section>
   );

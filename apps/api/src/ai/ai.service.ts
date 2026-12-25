@@ -1,10 +1,11 @@
 import { BadRequestException, ForbiddenException, ConflictException, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { and, asc, desc, eq, gt, gte, lte, ne, sql } from "drizzle-orm";
-import { aiApprovals, aiConversations, aiJobs, aiMessages, aiRuns, identities, clientOrgs, serviceCategories, tenants, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
+import { aiApprovals, aiConversations, aiJobs, aiMessages, aiRuns, identities, clientOrgs, tenants, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import type { TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
+import { activeCategories, chain } from "../desk/classification.js";
 import { TicketsService } from "../desk/tickets.service.js";
 import { PortalService } from "../portal/portal.js";
 import { tenantLimits } from "../platform/modules.js";
@@ -107,12 +108,11 @@ export class AiService {
 
   /** Categorias que a IA pode escolher, pelo nome. */
   private async categoryOptions(tx: Tx) {
-    const active = await tx.select({ id: serviceCategories.id, name: serviceCategories.name, parentId: serviceCategories.parentId }).from(serviceCategories)
-      .where(eq(serviceCategories.status, "active")).orderBy(asc(serviceCategories.sortOrder), asc(serviceCategories.name)).limit(100);
-    // Mesmo nome em grupos diferentes ("Fiscal > Notas" e "Vendas > Notas"): vai com o grupo na frente para não trocar uma pela outra.
+    const active = (await activeCategories(tx)).slice(0, 300);
+    // Mesmo nome em grupos diferentes ("Fiscal > Notas" e "Vendas > Notas"): vai o caminho inteiro para não trocar uma pela outra.
     return active.map((c) => {
-      const parent = active.filter((x) => x.name === c.name).length > 1 && active.find((x) => x.id === c.parentId);
-      return { id: c.id, name: parent ? `${parent.name} > ${c.name}` : c.name };
+      const repeated = active.some((x) => x.name === c.name && x.id !== c.id);
+      return { id: c.id, name: repeated ? chain(active, c.id).reverse().map((n) => n.name).join(" > ") : c.name };
     });
   }
 

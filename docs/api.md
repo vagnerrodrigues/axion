@@ -23,6 +23,7 @@ Papéis: `admin`, `manager`, `coordinator`, `technician` (equipe). Valores finan
 | POST | /v1/tickets/:id/attachments?name= | equipe | Envia um anexo (corpo `application/octet-stream`, até 15 MB, tipo em `x-file-type`) |
 | GET | /v1/tickets/:id/attachments/:attachmentId | equipe | Baixa o anexo (sempre como download) |
 | GET | /v1/tickets/:id/attachments/:attachmentId/preview | equipe | A imagem para miniatura e visualização (PNG, JPEG, GIF ou WebP conferido pelos bytes). 415 `not_an_image` para o resto, SVG incluso |
+| GET | /v1/portal/ticket-options | solicitante | Tipos e categorias em uso para abrir chamado; `POST /v1/portal/tickets` aceita `typeId` e `categoryId` dessa lista |
 | POST | /v1/portal/tickets/:id/messages | solicitante | `{ body?, attachmentIds? }`: texto, anexos ou os dois |
 | POST | /v1/portal/tickets/:id/attachments?name= | solicitante | Como o da equipe, só em chamado da própria pessoa. 409 `ticket_closed`; 429 `daily_limit` acima de 200 MB por pessoa em 24 h |
 | GET | /v1/portal/tickets/:id/attachments/:attachmentId · /preview | solicitante | Baixa / mostra. Só anexo de mensagem pública: o de nota interna responde 404 |
@@ -87,7 +88,8 @@ Propostas do assistente usam `/v1/ai/approvals/:id/approve` e `/reject`, só pel
 | GET / POST | /v1/team/invitations | admin, gerente | Convites abertos / novo convite `{ email, role }`. O token volta **uma vez** (7 dias). 409 `already_member` |
 | DELETE | /v1/team/invitations/:id | admin, gerente | Revoga convite |
 | GET / POST / PUT | /v1/teams[/:id] | equipe / gestão | Times com `memberIds` e `leadIds` |
-| GET / POST / PUT | /v1/categories[/:id] | equipe / gestão | Categorias de serviço (pai, time e prioridade padrão) |
+| GET / POST / PUT | /v1/categories[/:id] | equipe / gestão | Árvore Categoria › Serviço › Item (`parentId`, time e prioridade padrão). 400 `too_many_levels` acima de três níveis, `category_cycle` se o pai estiver abaixo dela (ADR-033) |
+| GET / POST / PUT | /v1/ticket-types[/:id] | equipe / gestão | Tipos de chamado: `{ name, description?, baseType, portal, active }`. No chamado, `typeId` define o `type` do sistema |
 | GET | /v1/auth/invitations/:token | público | Prévia do convite. 404 `invitation_not_found`, 410 `invitation_expired` |
 | POST | /v1/auth/invitations/:token/accept | público | Conta nova: `{ name, password ≥12 }`; conta existente: `{ password }`. Devolve sessão já no tenant |
 | PATCH | /v1/auth/me | logado | `{ name?, locale?, timezone? }` |
