@@ -1,4 +1,4 @@
-# ADR-039 — Modo treinamento, Contexto da IA e encerramento pelo portal
+# ADR-040 — Modo treinamento, Contexto da IA e encerramento pelo portal
 
 ## Problema
 No portal a IA não tinha ferramenta para encerrar chamado nem para consultar a SEFAZ; respondia que faria (ou que não podia)

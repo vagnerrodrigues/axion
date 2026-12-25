@@ -1,4 +1,4 @@
--- Modo treinamento: conversa em que o administrador testa a IA no lugar de um solicitante (ADR-039).
+-- Modo treinamento: conversa em que o administrador testa a IA no lugar de um solicitante (ADR-040).
 -- A conversa continua privada de quem treina (RLS por identidade); a coluna só a separa das conversas normais.
 ALTER TABLE ai_conversations ADD COLUMN training_contact_id uuid;
 ALTER TABLE ai_conversations ADD CONSTRAINT ai_conversations_training_contact_fk
