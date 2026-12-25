@@ -852,7 +852,10 @@
         "send": "Enviar",
         "sendOptions": "Enviar e mudar o status",
         "closedPublic": "Chamado encerrado: a conversa com o cliente está travada. Reabra para responder. Nota interna e apontamento continuam liberados.",
-        "ticketClosed": "O chamado foi encerrado: nada foi enviado. Reabra para responder ao cliente."
+        "ticketClosed": "O chamado foi encerrado: nada foi enviado. Reabra para responder ao cliente.",
+        "willNotify": "Serão avisados: {names}",
+        "mentioned": " · {names} será avisado(a) no app e por e-mail",
+        "mentionedNoEmail": " · {names} avisado(a) só no app (e-mail não configurado)"
       },
       "conversation": "Conversa do chamado",
       "openPanel": "Mostrar painel de contexto",
@@ -2826,7 +2829,8 @@
       "task": "Tarefa para você",
       "overdue": "Tarefa atrasada",
       "failed": "Fluxo parou por erro",
-      "approval": "IA aguarda sua decisão"
+      "approval": "IA aguarda sua decisão",
+      "mention": "Citação"
     }
   },
   "flow": {

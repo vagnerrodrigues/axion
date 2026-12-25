@@ -852,7 +852,10 @@
         "send": "Send",
         "sendOptions": "Send and change status",
         "closedPublic": "Ticket closed: the conversation with the customer is locked. Reopen it to reply. Internal notes and time entries are still available.",
-        "ticketClosed": "The ticket was closed, so nothing was sent. Reopen it to reply to the customer."
+        "ticketClosed": "The ticket was closed, so nothing was sent. Reopen it to reply to the customer.",
+        "willNotify": "Will be notified: {names}",
+        "mentioned": " · {names} will be notified in the app and by e-mail",
+        "mentionedNoEmail": " · {names} notified in the app only (e-mail not configured)"
       },
       "conversation": "Ticket conversation",
       "openPanel": "Show context panel",
@@ -2826,7 +2829,8 @@
       "task": "Task for you",
       "overdue": "Overdue task",
       "failed": "Flow stopped on an error",
-      "approval": "AI is waiting for your decision"
+      "approval": "AI is waiting for your decision",
+      "mention": "Mention"
     }
   },
   "flow": {

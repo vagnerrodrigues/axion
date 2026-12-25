@@ -1085,3 +1085,17 @@ export const flowSteps = pgTable("flow_steps", {
   actorId: uuid("actor_id"),
   createdAt: tsNull("created_at").notNull().default(sql`clock_timestamp()`),
 });
+
+export const emailOutbox = pgTable("email_outbox", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  identityId: uuid("identity_id").notNull(),
+  kind: text("kind").notNull(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  status: text("status").$type<"pending" | "sending" | "sent" | "failed" | "skipped">().notNull().default("pending"),
+  attempts: smallint("attempts").notNull().default(0),
+  runAfter: ts("run_after"),
+  lastError: text("last_error"),
+  sentAt: tsNull("sent_at"),
+  createdAt: ts("created_at"),
+});

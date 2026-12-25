@@ -23,6 +23,8 @@ export default defineConfig({
       SEFAZ_MONITOR: "off",
       // A fila de indexação é exercitada chamando runOnce; kb-search.e2e liga EMBEDDINGS_URL num servidor de teste.
       KB_INDEXER: "off",
+      // A fila de e-mail é exercitada chamando MailWorker.runOnce.
+      MAIL_WORKER: "off",
       // Chave só de teste (32 bytes em hex). Produção gera a própria.
       APP_ENCRYPTION_KEY: "0f".repeat(32),
     },

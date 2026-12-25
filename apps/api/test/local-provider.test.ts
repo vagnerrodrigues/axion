@@ -181,7 +181,7 @@ describe("conversa com o modelo próprio", () => {
 });
 
 describe("triagem e disponibilidade", () => {
-  const input = { subject: "s", description: null, customerMessages: [], clientName: null, categories: ["Fiscal"] };
+  const input = { subject: "s", description: null, customerMessages: [], intake: null, clientName: null, categories: ["Fiscal"] };
   const good = { summary: "r", priority: "high", type: "incident", category: "Fiscal", categoryConfidence: 7, language: "pt-BR", suggestedReply: "Olá", confidence: 0.8, rationale: "x" };
   it("pede JSON no formato da triagem e recusa o que não bate com ele", async () => {
     replies = [{ deltas: [say(JSON.stringify(good))] }];

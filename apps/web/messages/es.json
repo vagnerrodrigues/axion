@@ -852,7 +852,10 @@
         "send": "Enviar",
         "sendOptions": "Enviar y cambiar el estado",
         "closedPublic": "Ticket cerrado: la conversación con el cliente está bloqueada. Reábralo para responder. Las notas internas y las horas siguen disponibles.",
-        "ticketClosed": "El ticket fue cerrado: no se envió nada. Reábralo para responder al cliente."
+        "ticketClosed": "El ticket fue cerrado: no se envió nada. Reábralo para responder al cliente.",
+        "willNotify": "Se avisará a: {names}",
+        "mentioned": " · se avisará a {names} en la app y por correo",
+        "mentionedNoEmail": " · {names} avisado(a) solo en la app (correo sin configurar)"
       },
       "conversation": "Conversación del ticket",
       "openPanel": "Mostrar panel de contexto",
@@ -2826,7 +2829,8 @@
       "task": "Tarea para usted",
       "overdue": "Tarea atrasada",
       "failed": "El flujo se detuvo por un error",
-      "approval": "La IA espera su decisión"
+      "approval": "La IA espera su decisión",
+      "mention": "Mención"
     }
   },
   "flow": {

@@ -92,6 +92,16 @@ services:
       AI_TTS_VOICE: ${AI_TTS_VOICE:-}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      # E-mail de saída (ADR-037). Sem SMTP_HOST e MAIL_FROM fica desligado.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_GROUP_SECONDS: ${MAIL_GROUP_SECONDS:-}
+      MAIL_EXCERPT: ${MAIL_EXCERPT:-}
       # Versão mostrada em Console > Sistema (ex.: hash do commit; update.ps1/update.sh podem preencher).
       APP_VERSION: ${APP_VERSION:-}
       # Cadastro público: approval (pedido aprovado no Console), open ou closed.
