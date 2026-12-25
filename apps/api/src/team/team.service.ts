@@ -108,7 +108,7 @@ export class TeamService {
   // ---- Convites ----
   invitations(ctx: TenantCtx) {
     return this.tx(ctx, (tx) =>
-      tx.select({ id: invitations.id, email: invitations.email, role: invitations.role, expiresAt: invitations.expiresAt,
+      tx.select({ id: invitations.id, email: invitations.email, role: invitations.role, contactId: invitations.contactId, expiresAt: invitations.expiresAt,
         acceptedAt: invitations.acceptedAt, revokedAt: invitations.revokedAt, createdAt: invitations.createdAt })
         .from(invitations).where(and(isNull(invitations.acceptedAt), isNull(invitations.revokedAt)))
         .orderBy(desc(invitations.createdAt)).limit(200));

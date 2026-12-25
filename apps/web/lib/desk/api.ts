@@ -105,8 +105,9 @@ export interface Contract {
 /** Pessoa de uma empresa cliente (solicitante/contato). */
 export interface Contact {
   id: string; clientOrgId: string; name: string; email: string | null; phone: string | null; jobTitle: string | null; isVip: boolean;
-  locale: "pt-BR" | "en" | "es" | null; status: "active" | "inactive"; openTickets: number; clientName?: string;
+  locale: "pt-BR" | "en" | "es" | null; status: "active" | "inactive"; openTickets: number; clientName?: string; portalAccess?: "active" | "invited" | "none";
 }
+export interface UnlinkedRequester { identityId: string; name: string; email: string; deactivatedAt: string | null; mfa: boolean }
 export interface ContactDetail extends Contact {
   portal: { status: "none" | "invited" | "active"; invitedAt?: string; expiresAt?: string };
   clientName: string;
@@ -171,7 +172,7 @@ export type Role = "admin" | "manager" | "coordinator" | "technician" | "request
 export const ROLES: Role[] = ["admin", "manager", "coordinator", "technician", "requester"];
 export interface Person { identityId: string; name: string; role: Role }
 export interface Member { identityId: string; name: string; email: string; role: Role; deactivatedAt: string | null; createdAt: string; mfa: boolean }
-export interface Invitation { id: string; email: string; role: Role; expiresAt: string; createdAt: string; token?: string }
+export interface Invitation { id: string; email: string; role: Role; contactId?: string | null; expiresAt: string; createdAt: string; token?: string }
 export interface Team { id: string; name: string; description: string | null; members: { identityId: string; isLead: boolean }[] }
 export interface Category { id: string; name: string; description: string | null; parentId: string | null; defaultTeamId: string | null; defaultPriority: Priority | null; active: boolean }
 export const BASE_TYPES = ["incident", "service_request", "question", "problem", "change"] as const;

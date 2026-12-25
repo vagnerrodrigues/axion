@@ -221,3 +221,49 @@ describe("Portal do cliente", () => {
     expect((await request(http).get(`/v1/contacts/${ana}`).set(A).expect(200)).body.portal.status).toBe("none");
   });
 });
+
+describe("Pessoas: solicitante sem empresa", () => {
+  const signup = async () => bearer((await request(http).post("/v1/auth/signup")
+    .send({ tenantName: "Pessoas", name: "Admin", email: `pes-${randomUUID()}@test.axion`, password: PASS }).expect(201)).body.token);
+
+  it("aparece como não vinculado, é vinculado a uma empresa e passa a ver o portal dela", async () => {
+    const A = await signup();
+    const org = (await request(http).post("/v1/clients").set(A).send({ name: "Cliente Um" }).expect(201)).body.id;
+    const email = `camila-${randomUUID()}@cliente.com`;
+    const inv = await request(http).post("/v1/team/invitations").set(A).send({ email, role: "requester" }).expect(201);
+    const C = bearer((await request(http).post(`/v1/auth/invitations/${inv.body.token}/accept`).send({ name: "Camila", password: PASS }).expect(201)).body.token);
+    expect((await request(http).get("/v1/portal/me").set(C).expect(200)).body.contact).toBeFalsy();
+
+    const [orphan] = (await request(http).get("/v1/contacts/unlinked").set(A).expect(200)).body;
+    expect(orphan).toMatchObject({ email, name: "Camila" });
+    await request(http).get("/v1/contacts/unlinked").set(C).expect(403);
+
+    // outro prestador não enxerga nem vincula
+    const B = await signup();
+    const orgB = (await request(http).post("/v1/clients").set(B).send({ name: "Outro" }).expect(201)).body.id;
+    expect((await request(http).get("/v1/contacts/unlinked").set(B).expect(200)).body).toEqual([]);
+    await request(http).post("/v1/contacts/link").set(B).send({ identityId: orphan.identityId, clientOrgId: orgB }).expect(404);
+    await request(http).post("/v1/contacts/link").set(A).send({ identityId: orphan.identityId, clientOrgId: orgB }).expect(400);
+
+    // cadastro que já existia com o mesmo e-mail é reaproveitado, sem duplicar
+    const existing = (await request(http).post(`/v1/clients/${org}/contacts`).set(A).send({ name: "Camila R.", email }).expect(201)).body.id;
+    const linked = await request(http).post("/v1/contacts/link").set(A).send({ identityId: orphan.identityId, clientOrgId: org }).expect(201);
+    expect(linked.body.id).toBe(existing);
+    const list = (await request(http).get("/v1/contacts").set(A).expect(200)).body;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ portalAccess: "active", clientName: "Cliente Um" });
+    expect((await request(http).get("/v1/contacts/unlinked").set(A).expect(200)).body).toEqual([]);
+    expect((await request(http).get("/v1/portal/me").set(C).expect(200)).body.contact).toMatchObject({ id: existing, clientName: "Cliente Um" });
+    await request(http).post("/v1/contacts/link").set(A).send({ identityId: orphan.identityId, clientOrgId: org }).expect(409);
+  });
+
+  it("lista mostra convite pendente e sem acesso", async () => {
+    const A = await signup();
+    const org = (await request(http).post("/v1/clients").set(A).send({ name: "Cliente Dois" }).expect(201)).body.id;
+    const make = async (name: string) => (await request(http).post(`/v1/clients/${org}/contacts`).set(A).send({ name, email: `${name}-${randomUUID()}@c.com` }).expect(201)).body.id;
+    const a = await make("a"); await make("b");
+    await request(http).post(`/v1/contacts/${a}/portal-invite`).set(A).expect(201);
+    const list = (await request(http).get("/v1/contacts").set(A).expect(200)).body;
+    expect(list.map((p: { portalAccess: string }) => p.portalAccess)).toEqual(["invited", "none"]);
+  });
+});
