@@ -1,4 +1,4 @@
-# ADR-035: A IA classifica na árvore ou pede ao N1 para conferir
+# ADR-036: A IA classifica na árvore ou pede ao N1 para conferir
 
 Status: aceito (2026-12-25, pedido do Vagner). Complementa o [ADR-012](012-triagem-automatica.md) e o [ADR-033](033-classificacao-do-chamado.md).
 
