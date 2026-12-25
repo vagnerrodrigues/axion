@@ -101,19 +101,11 @@ const ICONS: Record<string, typeof History> = {
 };
 const KNOWN = Object.keys(ICONS);
 
-/** Trilha de auditoria do chamado (append-only), mais recente primeiro. */
-export function HistoryTab({ ticketId, refreshKey }: { ticketId: string; refreshKey: string }) {
+/** Como um evento da auditoria aparece na tela: quem, o que fez e o detalhe. */
+export function useEventText() {
   const t = useTranslations("desk.workspace.audit");
   const ts = useTranslations("desk.status");
   const tp = useTranslations("desk.priority");
-  const format = useFormatter();
-  const [events, setEvents] = useState<HistoryEvent[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    api.get<HistoryEvent[]>(`tickets/${ticketId}/history`).then((e) => alive && setEvents(e), () => alive && setFailed(true));
-    return () => { alive = false; };
-  }, [ticketId, refreshKey]);
 
   const detail = (e: HistoryEvent) => {
     const md = e.metadata ?? {};
@@ -136,6 +128,27 @@ export function HistoryTab({ ticketId, refreshKey }: { ticketId: string; refresh
     return null;
   };
 
+  return {
+    detail,
+    actor: (e: HistoryEvent) => e.actorName ?? t(e.actorType === "agent" ? "ai" : "system"),
+    action: (e: HistoryEvent) => (KNOWN.includes(e.action) ? t(`actions.${e.action.replaceAll(".", "_")}` as "actions.ticket_created") : e.action),
+    icon: (e: HistoryEvent) => ICONS[e.action] ?? FileText,
+  };
+}
+
+/** Trilha de auditoria do chamado (append-only), mais recente primeiro. */
+export function HistoryTab({ ticketId, refreshKey }: { ticketId: string; refreshKey: string }) {
+  const t = useTranslations("desk.workspace.audit");
+  const text = useEventText();
+  const format = useFormatter();
+  const [events, setEvents] = useState<HistoryEvent[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.get<HistoryEvent[]>(`tickets/${ticketId}/history`).then((e) => alive && setEvents(e), () => alive && setFailed(true));
+    return () => { alive = false; };
+  }, [ticketId, refreshKey]);
+
   if (failed) return <p className="text-center text-sm text-ax-muted">{t("error")}</p>;
   return (
     <div className="mx-auto max-w-[1100px]">
@@ -145,15 +158,15 @@ export function HistoryTab({ ticketId, refreshKey }: { ticketId: string; refresh
           : events.length === 0 ? <EmptyState compact icon={History} title={t("empty")} /> : (
           <ol className="relative mt-4 space-y-4 before:absolute before:bottom-2 before:left-[15px] before:top-2 before:w-px before:bg-ax-border">
             {events.map((e) => {
-              const Icon = ICONS[e.action] ?? FileText;
-              const d = detail(e);
+              const Icon = text.icon(e);
+              const d = text.detail(e);
               return (
                 <li key={e.id} className="relative flex gap-3">
                   <span className="z-10 grid size-8 flex-none place-items-center rounded-full border border-ax-border bg-ax-surface-2 text-ax-muted"><Icon aria-hidden className="size-4" /></span>
                   <div className="min-w-0 flex-1 pt-1 text-sm">
                     <p>
-                      <b className="font-semibold">{e.actorName ?? t(e.actorType === "agent" ? "ai" : "system")}</b>{" "}
-                      <span className="text-ax-muted">{KNOWN.includes(e.action) ? t(`actions.${e.action.replaceAll(".", "_")}` as "actions.ticket_created") : e.action}</span>
+                      <b className="font-semibold">{text.actor(e)}</b>{" "}
+                      <span className="text-ax-muted">{text.action(e)}</span>
                     </p>
                     {d && <p className="mt-0.5 text-xs text-ax-text/85">{d}</p>}
                     <time className="text-[11px] tabular-nums text-ax-subtle">{format.dateTime(new Date(e.createdAt), { dateStyle: "short", timeStyle: "medium" })}</time>

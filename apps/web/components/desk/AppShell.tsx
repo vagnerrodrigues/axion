@@ -130,7 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen">
-        <aside className="sticky top-0 z-30 hidden h-dvh w-[var(--ax-sidebar-w)] shrink-0 border-r border-ax-border bg-ax-sidebar md:block">
+        <aside className="sticky top-0 z-30 hidden print:!hidden h-dvh w-[var(--ax-sidebar-w)] shrink-0 border-r border-ax-border bg-ax-sidebar md:block">
           <Sidebar me={me} notices={master ? undefined : notices} onSearch={master ? undefined : openSearch} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant} />
         </aside>
         {drawer && (
@@ -143,7 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-ax-border bg-ax-sidebar/90 px-4 backdrop-blur md:hidden">
+          <div className="sticky top-0 z-40 flex h-14 print:!hidden items-center gap-3 border-b border-ax-border bg-ax-sidebar/90 px-4 backdrop-blur md:hidden">
             <button type="button" aria-label={t("menu")} aria-expanded={drawer} onClick={() => setDrawer(true)}
               className="grid size-9 place-items-center rounded-ax-sm text-ax-muted hover:bg-ax-surface-2 hover:text-ax-text">
               {drawer ? <X className="size-5" /> : <Menu className="size-5" />}
