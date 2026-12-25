@@ -184,6 +184,8 @@ export type TriageMode = (typeof TRIAGE_MODES)[number];
 export interface TicketStatusTime {
   hasCalendar: boolean;
   statuses: { status: Status; minutes: number; businessMinutes: number; entries: number; current: boolean; estimated: boolean }[];
+  /** Trechos em ordem: com quem o chamado estava em cada um. */
+  spans: { status: Status; enteredAt: string; leftAt: string | null; assigneeName: string | null; teamName: string | null; minutes: number; businessMinutes: number }[];
 }
 export interface StatusSum { tickets: number; minutes: number; businessMinutes: number; avgMinutes: number | null; avgBusinessMinutes: number | null }
 export type RunningStatus = "new" | "open" | "pending_customer" | "pending_vendor" | "on_hold";

@@ -20,3 +20,9 @@ manuais de status, mas não as automáticas, e somar tempo a partir dela a cada 
 - No histórico antigo, fila e responsável são os atuais, porque o passado deles não é reconstruído.
 - A mesma migração religa o relógio de SLA dos chamados que o defeito corrigido no ADR-030 deixou parados. Quem já estava marcado como estourado continua.
 - A numeração pula de 0029 para 0040: 0030 a 0039 estão reservadas para a IA própria.
+
+## Atualização (2026-12-25): resumo do chamado
+
+- O relatório agregado saiu do menu; fica acessível por um botão em Chamados (gestão e coordenação).
+- A pergunta do dia a dia é sobre um chamado: `/tickets/:id/summary` junta dados, SLA, tempo por status, responsáveis, horas, mensagens, anexos e linha do tempo, a partir das rotas que já existiam.
+- "Copiar para o cliente" nunca leva nota interna nem horas por pessoa. A impressão/PDF é o relatório interno.

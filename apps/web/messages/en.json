@@ -266,8 +266,7 @@
       "flowRuns": "Tracking",
       "flowWebhooks": "Webhooks",
       "processes": "Processes",
-      "forms": "Forms",
-      "statusTime": "Time by status"
+      "forms": "Forms"
     },
     "priority": {
       "critical": "Critical",
@@ -338,7 +337,8 @@
         "applyTo": "Apply the suggestion to ticket #{n}",
         "error": "Could not apply."
       },
-      "searchAll": "Search all tickets"
+      "searchAll": "Search all tickets",
+      "statusReport": "Time in status"
     },
     "ticket": {
       "title": "Ticket",
@@ -711,7 +711,9 @@
         "articleQuota": "The daily AI limit has been reached.",
         "articleError": "Couldn't create the article. Try again.",
         "close": "Close ticket",
-        "vendor": "Wait for third party"
+        "vendor": "Wait for third party",
+        "summary": "Summary",
+        "summaryHint": "Ticket report to read, copy or save as PDF"
       },
       "history": {
         "role": {
@@ -1050,6 +1052,77 @@
       "clear": "Clear classification",
       "close": "Close",
       "required": "Pick a classification or “I don't know”."
+    },
+    "report": {
+      "title": "Ticket summary",
+      "back": "Back to ticket",
+      "print": "Print / PDF",
+      "copy": "Copy for client",
+      "copyHint": "Text without internal notes, to paste into e-mail or chat",
+      "copied": "Summary copied.",
+      "copyError": "Could not copy.",
+      "generated": "Generated {at}",
+      "loading": "Building the summary…",
+      "error": "Could not build the summary.",
+      "duration": "Duration",
+      "open": "still running",
+      "done": "until resolution",
+      "firstResponse": "First response",
+      "solution": "Resolution",
+      "onTime": "On time",
+      "late": "Late",
+      "pending": "Pending",
+      "noTarget": "No target",
+      "due": "Due {at}",
+      "hours": "Logged hours",
+      "billable": "{time} billable",
+      "messages": "Messages",
+      "messagesDetail": "{team} team · {client} client · {notes} internal",
+      "reopenings": "Reopens",
+      "info": "Ticket data",
+      "client": "Company",
+      "requester": "Requester",
+      "assignee": "Assignee",
+      "team": "Team",
+      "type": "Type",
+      "category": "Category",
+      "contract": "Contract",
+      "channel": "Channel",
+      "priority": "Priority",
+      "status": "Status",
+      "opened": "Opened",
+      "resolved": "Resolved",
+      "approval": "Approvals",
+      "problems": "Linked problems",
+      "description": "Description",
+      "statusTime": "Time in each status",
+      "handlers": "Who had it",
+      "noAssignee": "Unassigned",
+      "business": "Business hours (elapsed time in parentheses).",
+      "elapsed": "Elapsed time: no business hours configured.",
+      "work": "Work done",
+      "noWork": "No time logged.",
+      "lastMessage": "Latest message to or from the client",
+      "conversation": "Conversation",
+      "showConversation": "Include the full conversation",
+      "internal": "Internal note",
+      "attachments": "Attachments",
+      "timeline": "Timeline",
+      "truncated": "Showing the 200 most recent events.",
+      "text": {
+        "title": "Ticket #{number} - {subject}",
+        "status": "Status: {value}",
+        "priority": "Priority: {value}",
+        "client": "Company: {value}",
+        "requester": "Requester: {value}",
+        "assignee": "Assignee: {value}",
+        "opened": "Opened: {value}",
+        "resolved": "Resolved: {value}",
+        "duration": "Duration: {value}",
+        "waiting": "Waiting on client: {value}",
+        "hours": "Logged hours: {value}",
+        "last": "Latest message ({who}, {at}):"
+      }
     }
   },
   "settings": {
@@ -2133,17 +2206,14 @@
     "yes": "Yes",
     "no": "No",
     "home": {
-      "hello": "Hi, {name}. How can we help?",
-      "lead": "Search for a ticket, follow what is in progress or open a new one.",
-      "leadCompany": "Your tickets and requests at {name}.",
+      "title": "My tickets",
       "filter": "Filter by status",
       "bucket": {
         "waiting": "Waiting for you",
         "active": "In progress",
         "done": "Finished"
       },
-      "waitingHint": "The team needs your reply to continue.",
-      "seeAll": "See all {n}",
+      "seeAll": "See all {n} finished",
       "empty": "No tickets yet",
       "emptyBody": "When you open a ticket or request a service, it shows up here.",
       "seeServices": "See services",
@@ -2374,7 +2444,21 @@
     "demoPortal": "Demo mode: only simple requests are recognized.",
     "emptyTitlePortal": "How can I help?",
     "emptyBodyPortal": "Describe the problem in your own words. I can check your tickets, suggest first steps and prepare a ticket for you to confirm. I only answer about support.",
-    "greeting": "Hello, {name}! Tell me what brings you here. How can I help today?"
+    "greeting": "Hello, {name}! Tell me what brings you here. How can I help today?",
+    "voice": {
+      "mic": "Speak",
+      "micStop": "Stop listening",
+      "micInsecure": "The microphone only works over HTTPS.",
+      "micOff": "Listening is not enabled on the server yet.",
+      "micDenied": "The browser blocked the microphone. Allow it in the site permissions.",
+      "listening": "Listening…",
+      "transcribing": "Understanding what you said…",
+      "notHeard": "I did not hear anything. Try again.",
+      "unavailable": "Voice is unavailable right now. You can keep typing.",
+      "mute": "Turn voice off",
+      "unmute": "Turn voice on",
+      "avatar": "AXION AI assistant"
+    }
   },
   "aiCenter": {
     "title": "AI Center",

@@ -1,0 +1,44 @@
+# Voz do assistente
+
+Tudo roda no seu servidor. Precisa de duas coisas: os serviços de voz e HTTPS (só para o microfone).
+
+## 1. Ligar a voz
+No `.env.prod`:
+
+```
+COMPOSE_PROFILES=voice        # se já usa a IA local: llm,voice
+AI_STT_URL=http://stt:8000
+AI_TTS_URL=http://tts:8880
+```
+
+## 2. Ligar o HTTPS (microfone)
+No mesmo arquivo, trocando o IP pelo do servidor:
+
+```
+CADDYFILE=Caddyfile.https
+LAN_HOST=192.168.0.50
+PUBLIC_URL=https://192.168.0.50
+```
+
+Libere a porta 443 no firewall do servidor e publique como de costume (`deploy/update.ps1`).
+Na primeira subida os modelos são baixados (precisa de internet e de espaço em disco).
+
+## 3. Confiar no certificado (uma vez por computador ou celular)
+Copie a raiz do Caddy e instale como **autoridade confiável**:
+
+```
+docker compose -f docker-compose.prod.yml --env-file .env.prod cp proxy:/data/caddy/pki/authorities/local/root.crt .
+```
+
+No Windows: `certutil -addstore -f Root root.crt` (como administrador). Na nuvem, com domínio próprio, o
+certificado é público e este passo some.
+
+## Se algo não funcionar
+| Sintoma | Causa provável |
+| --- | --- |
+| Microfone apagado: "só funciona em HTTPS" | Abriu por `http://` |
+| Microfone apagado: "ainda não está ligada" | `AI_STT_URL` vazio |
+| "A voz está indisponível" | Serviço subindo ou sem memória: `docker compose ... logs stt tts` |
+| Navegador alerta certificado | Falta o passo 3 |
+
+Para voltar atrás, apague `CADDYFILE`, `AI_STT_URL` e `AI_TTS_URL` e volte o `PUBLIC_URL` para `http://`.

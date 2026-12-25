@@ -266,8 +266,7 @@
       "flowRuns": "Acompanhamento",
       "flowWebhooks": "Webhooks",
       "processes": "Processos",
-      "forms": "Formulários",
-      "statusTime": "Tempo por status"
+      "forms": "Formulários"
     },
     "priority": {
       "critical": "Crítica",
@@ -338,7 +337,8 @@
         "applyTo": "Aplicar a sugestão no chamado #{n}",
         "error": "Não foi possível aplicar."
       },
-      "searchAll": "Buscar em todos os chamados"
+      "searchAll": "Buscar em todos os chamados",
+      "statusReport": "Tempo por status"
     },
     "ticket": {
       "title": "Chamado",
@@ -711,7 +711,9 @@
         "articleQuota": "O limite diário da IA foi atingido.",
         "articleError": "Não foi possível criar o artigo. Tente de novo.",
         "close": "Fechar chamado",
-        "vendor": "Aguardar terceiros"
+        "vendor": "Aguardar terceiros",
+        "summary": "Resumo",
+        "summaryHint": "Relatório do chamado para ler, copiar ou salvar em PDF"
       },
       "history": {
         "role": {
@@ -1050,6 +1052,77 @@
       "clear": "Limpar classificação",
       "close": "Fechar",
       "required": "Escolha a classificação ou “Não sei informar”."
+    },
+    "report": {
+      "title": "Resumo do chamado",
+      "back": "Voltar ao chamado",
+      "print": "Imprimir / PDF",
+      "copy": "Copiar para o cliente",
+      "copyHint": "Texto sem notas internas, para colar em e-mail ou WhatsApp",
+      "copied": "Resumo copiado.",
+      "copyError": "Não foi possível copiar.",
+      "generated": "Gerado em {at}",
+      "loading": "Montando o resumo…",
+      "error": "Não foi possível montar o resumo.",
+      "duration": "Duração",
+      "open": "em andamento",
+      "done": "até a solução",
+      "firstResponse": "1ª resposta",
+      "solution": "Solução",
+      "onTime": "No prazo",
+      "late": "Fora do prazo",
+      "pending": "Pendente",
+      "noTarget": "Sem prazo",
+      "due": "Prazo {at}",
+      "hours": "Horas apontadas",
+      "billable": "{time} faturáveis",
+      "messages": "Mensagens",
+      "messagesDetail": "{team} da equipe · {client} do cliente · {notes} internas",
+      "reopenings": "Reaberturas",
+      "info": "Dados do chamado",
+      "client": "Empresa",
+      "requester": "Solicitante",
+      "assignee": "Responsável",
+      "team": "Equipe",
+      "type": "Tipo",
+      "category": "Categoria",
+      "contract": "Contrato",
+      "channel": "Canal",
+      "priority": "Prioridade",
+      "status": "Status",
+      "opened": "Aberto em",
+      "resolved": "Resolvido em",
+      "approval": "Aprovações",
+      "problems": "Problemas ligados",
+      "description": "Descrição",
+      "statusTime": "Tempo em cada status",
+      "handlers": "Com quem ficou",
+      "noAssignee": "Sem responsável",
+      "business": "Em horário de atendimento (entre parênteses, o tempo corrido).",
+      "elapsed": "Tempo corrido: não há horário de atendimento cadastrado.",
+      "work": "Trabalho realizado",
+      "noWork": "Nenhuma hora apontada.",
+      "lastMessage": "Última mensagem ao cliente ou dele",
+      "conversation": "Conversa",
+      "showConversation": "Incluir a conversa completa",
+      "internal": "Nota interna",
+      "attachments": "Anexos",
+      "timeline": "Linha do tempo",
+      "truncated": "Mostrando os 200 eventos mais recentes.",
+      "text": {
+        "title": "Chamado #{number} - {subject}",
+        "status": "Status: {value}",
+        "priority": "Prioridade: {value}",
+        "client": "Empresa: {value}",
+        "requester": "Solicitante: {value}",
+        "assignee": "Responsável: {value}",
+        "opened": "Aberto em: {value}",
+        "resolved": "Resolvido em: {value}",
+        "duration": "Duração: {value}",
+        "waiting": "Aguardando cliente: {value}",
+        "hours": "Horas apontadas: {value}",
+        "last": "Última mensagem ({who}, {at}):"
+      }
     }
   },
   "settings": {
@@ -2133,17 +2206,14 @@
     "yes": "Sim",
     "no": "Não",
     "home": {
-      "hello": "Olá, {name}. Como podemos ajudar?",
-      "lead": "Busque um chamado, acompanhe o que está em andamento ou abra um novo.",
-      "leadCompany": "Seus chamados e solicitações na {name}.",
+      "title": "Meus chamados",
       "filter": "Filtrar por situação",
       "bucket": {
         "waiting": "Esperando você",
         "active": "Em andamento",
         "done": "Encerrados"
       },
-      "waitingHint": "A equipe precisa da sua resposta para continuar.",
-      "seeAll": "Ver todos os {n}",
+      "seeAll": "Ver todos os {n} encerrados",
       "empty": "Nenhum chamado ainda",
       "emptyBody": "Quando você abrir um chamado ou pedir um serviço, ele aparece aqui.",
       "seeServices": "Ver serviços",
@@ -2374,7 +2444,21 @@
     "demoPortal": "Modo de demonstração: só pedidos simples são reconhecidos.",
     "emptyTitlePortal": "Como posso ajudar?",
     "emptyBodyPortal": "Conte o problema com suas palavras. Posso consultar seus chamados, sugerir os primeiros passos e preparar um chamado para você confirmar. Só respondo sobre suporte.",
-    "greeting": "Olá, {name}! Me conte o que te traz aqui. Como posso apoiar hoje?"
+    "greeting": "Olá, {name}! Me conte o que te traz aqui. Como posso apoiar hoje?",
+    "voice": {
+      "mic": "Falar",
+      "micStop": "Parar de ouvir",
+      "micInsecure": "O microfone só funciona em HTTPS.",
+      "micOff": "A escuta ainda não está ligada no servidor.",
+      "micDenied": "O navegador bloqueou o microfone. Libere o acesso nas permissões do site.",
+      "listening": "Estou ouvindo…",
+      "transcribing": "Entendendo o que você disse…",
+      "notHeard": "Não ouvi nada. Tente de novo.",
+      "unavailable": "A voz está indisponível agora. Continue digitando.",
+      "mute": "Desligar a voz",
+      "unmute": "Ligar a voz",
+      "avatar": "Assistente de IA do AXION"
+    }
   },
   "aiCenter": {
     "title": "Central da IA",

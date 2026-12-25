@@ -12,6 +12,7 @@ import { AiController } from "./ai.controller.js";
 import { AiGateway } from "./ai.gateway.js";
 import { AiService } from "./ai.service.js";
 import { AiWorker } from "./ai.worker.js";
+import { PortalVoiceController, VoiceController, VoiceService } from "./voice.js";
 import { AssistantController, PortalAssistantController } from "./assistant/assistant.controller.js";
 import { AssistantService } from "./assistant/assistant.service.js";
 import { AssistantQueries } from "./assistant/queries.js";
@@ -24,8 +25,8 @@ import { AiCenterService } from "./center/center.service.js";
 
 @Module({
   imports: [AuthModule, DeskModule, BusinessModule, InsightsModule, ItsmModule, TeamModule, OpsModule, PortalModule, KbModule],
-  controllers: [AiController, AssistantController, PortalAssistantController, AiCenterController, ArticleDraftController],
-  providers: [AiGateway, AiService, AiWorker, AssistantService, AssistantTools, PortalTools, AssistantQueries, AiCenterService, ArticleDraftService, TenantGuard],
+  controllers: [AiController, AssistantController, PortalAssistantController, AiCenterController, ArticleDraftController, VoiceController, PortalVoiceController],
+  providers: [AiGateway, AiService, AiWorker, AssistantService, AssistantTools, PortalTools, AssistantQueries, AiCenterService, ArticleDraftService, VoiceService, TenantGuard],
   exports: [AiService],
 })
 export class AiModule {}
