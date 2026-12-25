@@ -1184,7 +1184,13 @@
         "offHint": "El análisis solo se ejecuta cuando alguien lo pide en el ticket."
       },
       "assistantName": "Nombre de la asistente",
-      "assistantNameHint": "Cómo se presenta la IA en el sistema y en el portal. Vacío = Asistente AXION."
+      "assistantNameHint": "Cómo se presenta la IA en el sistema y en el portal. Vacío = Asistente AXION.",
+      "portalLimit": {
+        "title": "Preguntas a la IA por cliente en el portal",
+        "unlimited": "Sin límite",
+        "value": "Máximo por persona cada 24 horas",
+        "hint": "Se aplica a cada solicitante del portal. El límite total de la organización se define en la Consola de la plataforma."
+      }
     },
     "members": {
       "title": "Personas",
@@ -2589,7 +2595,8 @@
       "tokensIn": "Tokens leídos",
       "tokensOut": "Tokens escritos",
       "latency": "Tiempo medio",
-      "byModel": "Ejecuciones por modelo"
+      "byModel": "Ejecuciones por modelo",
+      "unlimited": "{used, number} (sin límite)"
     },
     "errors": {
       "title": "Qué salió mal",

@@ -34,7 +34,8 @@ function Panels({ d }: { d: Data }) {
   const compact = (n: number) => format.number(n, { notation: "compact", maximumFractionDigits: 1 });
   const date = (day: string) => new Date(`${day}T00:00:00Z`);
   const state = d.status.provider === "off" ? "off" : !d.status.moduleEnabled ? "module" : d.demo ? "demo" : !d.status.available ? "down" : "on";
-  const used = Math.min(1, d.today.limit ? d.today.used / d.today.limit : 1);
+  const limit = d.today.limit;
+  const used = limit === null ? 0 : Math.min(1, limit ? d.today.used / limit : 1);
 
   return (
     <>
@@ -75,12 +76,14 @@ function Panels({ d }: { d: Data }) {
           <div>
             <div className="flex justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 text-ax-muted"><Gauge aria-hidden className="size-3.5" />{t("engine.daily")}</span>
-              <span className="font-medium tabular-nums">{t("engine.of", { used: d.today.used, limit: d.today.limit })}</span>
+              <span className="font-medium tabular-nums">{limit === null ? t("engine.unlimited", { used: d.today.used }) : t("engine.of", { used: d.today.used, limit })}</span>
             </div>
-            <div role="meter" aria-label={t("engine.daily")} aria-valuemin={0} aria-valuemax={d.today.limit} aria-valuenow={Math.min(d.today.used, d.today.limit)}
-              className="mt-2 h-1.5 overflow-hidden rounded-full bg-ax-surface-3">
-              <div className={`h-full rounded-full ${used >= 0.9 ? "bg-ax-danger" : "bg-ax-accent"}`} style={{ width: `${used * 100}%` }} />
-            </div>
+            {limit !== null && (
+              <div role="meter" aria-label={t("engine.daily")} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(d.today.used, limit)}
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-ax-surface-3">
+                <div className={`h-full rounded-full ${used >= 0.9 ? "bg-ax-danger" : "bg-ax-accent"}`} style={{ width: `${used * 100}%` }} />
+              </div>
+            )}
           </div>
           <dl className="grid gap-2.5 text-sm">
             <Line icon={Coins} label={t("engine.tokensIn")} value={compact(d.totals.inputTokens)} />

@@ -21,7 +21,7 @@ se souber o que a IA fez, com que modelo, quanto custou e quem aprovou.
 5. **Conteúdo do cliente é dado, não instrução** (prompt declara isso); a IA não tem ferramentas que
    alterem dados, então injeção de prompt não muda nada sozinha.
 6. Chamada ao modelo fica **fora** da transação do banco. Limite diário por tenant
-   (`AI_DAILY_RUNS_PER_TENANT`, padrão 500).
+   (Console da plataforma; `AI_DAILY_RUNS_PER_TENANT` é o padrão do servidor; sem nenhum dos dois, não há limite).
 
 ## Consequências
 - Primeiro caso: triagem do chamado (prioridade, tipo, categoria, resumo, rascunho de resposta).

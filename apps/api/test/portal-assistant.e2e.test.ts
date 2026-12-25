@@ -158,15 +158,17 @@ describe("Assistente no portal do cliente", () => {
     expect(r.text).not.toContain("SEGREDO-DA-CONVERSA");
   });
 
-  it("cada cliente tem o próprio teto diário", async () => {
-    const prev = process.env.AI_PORTAL_DAILY_RUNS_PER_PERSON;
-    process.env.AI_PORTAL_DAILY_RUNS_PER_PERSON = "1";
+  it("o admin define o teto diário por cliente, e sem teto não bloqueia", async () => {
+    await request(http).patch("/v1/tenant").set(staff).send({ aiPortalDailyRuns: 0 }).expect(400);
+    await request(http).patch("/v1/tenant").set(ana).send({ aiPortalDailyRuns: 1 }).expect(403);
     try {
+      expect((await request(http).patch("/v1/tenant").set(staff).send({ aiPortalDailyRuns: 1 }).expect(200)).body.aiPortalDailyRuns).toBe(1);
       await say(bruno, "meus chamados");
       expect((await post(bruno, "portal/assistant/messages", { message: "de novo" }).expect(429)).body.code).toBe("ai_person_quota");
       await post(staff, "ai/assistant/messages", { message: "resumo" }).expect(200);
     } finally {
-      if (prev === undefined) delete process.env.AI_PORTAL_DAILY_RUNS_PER_PERSON; else process.env.AI_PORTAL_DAILY_RUNS_PER_PERSON = prev;
+      await request(http).patch("/v1/tenant").set(staff).send({ aiPortalDailyRuns: null }).expect(200);
     }
+    await say(bruno, "de novo");
   });
 });

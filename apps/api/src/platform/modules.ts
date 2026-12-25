@@ -23,9 +23,9 @@ export const PLAN_PRESETS = {
 
 /** Lê plano, limites e módulos da organização do contexto (RLS: só a própria). */
 export async function tenantLimits(tx: Tx, tenantId: string) {
-  const [t] = await tx.select({ plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, maxUsers: tenants.maxUsers, aiDailyRuns: tenants.aiDailyRuns, modules: tenants.modules })
+  const [t] = await tx.select({ plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, maxUsers: tenants.maxUsers, aiDailyRuns: tenants.aiDailyRuns, aiPortalDailyRuns: tenants.aiPortalDailyRuns, modules: tenants.modules })
     .from(tenants).where(eq(tenants.id, tenantId)).limit(1);
-  return { plan: t?.plan ?? "trial", trialEndsAt: t?.trialEndsAt ?? null, maxUsers: t?.maxUsers ?? null, aiDailyRuns: t?.aiDailyRuns ?? null, modules: resolveModules(t?.modules) };
+  return { plan: t?.plan ?? "trial", trialEndsAt: t?.trialEndsAt ?? null, maxUsers: t?.maxUsers ?? null, aiDailyRuns: t?.aiDailyRuns ?? null, aiPortalDailyRuns: t?.aiPortalDailyRuns ?? null, modules: resolveModules(t?.modules) };
 }
 
 export async function requireModule(tx: Tx, tenantId: string, key: ModuleKey) {

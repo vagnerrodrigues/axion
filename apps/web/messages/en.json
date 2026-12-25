@@ -1184,7 +1184,13 @@
         "offHint": "The analysis only runs when someone asks for it on the ticket."
       },
       "assistantName": "Assistant name",
-      "assistantNameHint": "How the AI introduces itself in the app and the portal. Empty = AXION Assistant."
+      "assistantNameHint": "How the AI introduces itself in the app and the portal. Empty = AXION Assistant.",
+      "portalLimit": {
+        "title": "AI questions per client in the portal",
+        "unlimited": "No limit",
+        "value": "Maximum per person every 24 hours",
+        "hint": "Applies to each portal requester. The organization's total limit is set in the platform Console."
+      }
     },
     "members": {
       "title": "People",
@@ -2589,7 +2595,8 @@
       "tokensIn": "Tokens read",
       "tokensOut": "Tokens written",
       "latency": "Average time",
-      "byModel": "Runs by model"
+      "byModel": "Runs by model",
+      "unlimited": "{used, number} (no limit)"
     },
     "errors": {
       "title": "What went wrong",
