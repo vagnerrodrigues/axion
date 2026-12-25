@@ -1,3 +1,4 @@
+import { geminiSpeak, geminiVoiceOn } from "./gemini-voice.js";
 import { BadRequestException, Body, Controller, Get, Headers, HttpCode, HttpException, HttpStatus, Injectable, Logger, Post, Res, ServiceUnavailableException, ForbiddenException } from "@nestjs/common";
 import type { Response } from "express";
 import { z } from "zod";
@@ -28,12 +29,12 @@ export class VoiceService {
 
   async status(c: TenantCtx) {
     const { moduleEnabled } = await this.ai.tenantStatus(c);
-    return { listen: moduleEnabled && !!url("AI_STT_URL"), speak: moduleEnabled && !!url("AI_TTS_URL") };
+    return { listen: moduleEnabled && !!url("AI_STT_URL"), speak: moduleEnabled && (!!url("AI_TTS_URL") || geminiVoiceOn()) };
   }
 
-  private async allow(c: TenantCtx, service: "AI_STT_URL" | "AI_TTS_URL") {
+  private async allow(c: TenantCtx, on: boolean) {
     if (!(await this.ai.tenantStatus(c)).moduleEnabled) throw new ForbiddenException({ code: "module_disabled", module: "ai" });
-    if (!url(service)) throw new ServiceUnavailableException({ code: "voice_off" });
+    if (!on) throw new ServiceUnavailableException({ code: "voice_off" });
     const now = Date.now(), recent = (this.hits.get(c.identityId) ?? []).filter((t) => now - t < 60_000);
     if (recent.length >= PER_MINUTE) throw new HttpException({ code: "voice_rate" }, HttpStatus.TOO_MANY_REQUESTS);
     this.hits.set(c.identityId, [...recent, now]);
@@ -57,7 +58,7 @@ export class VoiceService {
   }
 
   async transcribe(c: TenantCtx, audio: unknown, type: string, locale: string) {
-    await this.allow(c, "AI_STT_URL");
+    await this.allow(c, !!url("AI_STT_URL"));
     if (!Buffer.isBuffer(audio) || !audio.length || audio.length > MAX_AUDIO_BYTES) throw new BadRequestException({ code: "invalid_audio" });
     const mime = /^audio\/[\w.+-]+/.exec(type)?.[0] ?? "audio/webm";
     const form = new FormData();
@@ -71,13 +72,21 @@ export class VoiceService {
   }
 
   async speak(c: TenantCtx, input: z.infer<typeof speakSchema>) {
-    await this.allow(c, "AI_TTS_URL");
+    await this.allow(c, !!url("AI_TTS_URL") || geminiVoiceOn());
+    if (geminiVoiceOn()) {
+      try {
+        return { audio: await geminiSpeak(input.text), type: "audio/wav" };
+      } catch (e) {
+        this.log.warn(`voz do Gemini indisponível: ${e instanceof Error ? e.message : e}`);
+        if (!url("AI_TTS_URL")) throw new ServiceUnavailableException({ code: "voice_unavailable" });
+      }
+    }
     const voice = (input.locale === "pt-BR" && process.env.AI_TTS_VOICE) || VOICES[input.locale];
     const res = await this.call(`${url("AI_TTS_URL")}/v1/audio/speech`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: "kokoro", input: input.text, voice, response_format: "mp3" }),
     });
-    return Buffer.from(await res.arrayBuffer());
+    return { audio: Buffer.from(await res.arrayBuffer()), type: "audio/mpeg" };
   }
 }
 
@@ -90,8 +99,8 @@ abstract class VoiceRoutes {
   }
   @Post("speak") @HttpCode(200)
   async speak(@Ctx() c: TenantCtx, @Body(new ZodPipe(speakSchema)) body: z.infer<typeof speakSchema>, @Res() res: Response) {
-    const mp3 = await this.voice.speak(c, body);
-    res.set({ "Content-Type": "audio/mpeg", "Cache-Control": "no-store" }).send(mp3);
+    const { audio, type } = await this.voice.speak(c, body);
+    res.set({ "Content-Type": type, "Cache-Control": "no-store" }).send(audio);
   }
 }
 

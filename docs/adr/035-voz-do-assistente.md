@@ -23,3 +23,8 @@ Teste com as imagens reais (4 núcleos, sem GPU): escuta ~4–6 s e fala ~2 s pa
 ~0,6 GB (escuta, int8) + ~1,2 GB (voz); imagens de ~3 GB e ~4,9 GB em disco, mais ~0,5 GB de modelo.
 No hardware final não foi medido. Trocar de motor é trocar a URL, desde que
 fale o formato OpenAI.
+
+## Adendo (2026-12-25) — voz do Gemini como opção
+A pedido do dono do produto (voz local soou robotizada), `AI_TTS_PROVIDER=gemini` troca só a **fala** para a
+API do Gemini. É exceção à regra de não usar IA externa: desligado por padrão, escuta continua local, voz
+local de reserva. Antes de vender para terceiros: plano pago, aviso ao cliente (LGPD) e opção por tenant.

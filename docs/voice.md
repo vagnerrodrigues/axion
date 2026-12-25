@@ -60,3 +60,20 @@ SAP B1, TI), valores, horas e datas são reescritos antes, em `apps/web/lib/assi
 - O microfone aberto usa o detector Silero no próprio navegador (arquivos em `/vad`, copiados no build). Ruído
   que não é voz não dispara, e voz distante é descartada. Em **Sensibilidade**: Baixa (ambiente barulhento),
   Normal, Alta (quem fala baixo).
+
+## Voz do Gemini (opcional)
+No `.env.prod`, nunca no código ou no chat:
+
+```
+AI_TTS_PROVIDER=gemini
+GEMINI_API_KEY=sua-chave
+AI_TTS_GEMINI_VOICE=Kore      # outras femininas: Aoede, Leda, Zephyr
+```
+
+- Sai para o Google só o **texto da resposta** (que pode citar clientes e chamados). O áudio do microfone é
+  transcrito no seu servidor.
+- No plano gratuito o Google pode usar o conteúdo e revisores podem lê-lo; os termos pedem para não enviar
+  dado pessoal ou confidencial. Com cliente real, use o plano pago.
+- Cota estourada ou chave recusada: 10 minutos sem tentar, e a voz local (`AI_TTS_URL`) atende.
+- Vale para todos os tenants do servidor.
+- Precisa que o servidor alcance `generativelanguage.googleapis.com`.

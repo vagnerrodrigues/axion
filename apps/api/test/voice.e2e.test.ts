@@ -11,6 +11,7 @@ let http: ReturnType<INestApplication["getHttpServer"]>;
 let fake: Server;
 const seen: { path: string; body: string }[] = [];
 let installed = false;
+let geminiStatus = 200;
 type Auth = { Authorization: string };
 let staff: Auth, requester: Auth;
 const PASS = "senha-muito-segura-123";
@@ -24,6 +25,10 @@ beforeAll(async () => {
       if (req.url!.startsWith("/v1/models/")) { installed = true; res.writeHead(200).end(); }
       else if (req.url === "/v1/audio/transcriptions" && !installed) res.writeHead(404).end();
       else if (req.url === "/v1/audio/transcriptions") res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ text: " quantos chamados abertos " }));
+      else if (req.url!.includes(":generateContent")) {
+        if (geminiStatus !== 200) res.writeHead(geminiStatus).end();
+        else res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from("WAV").toString("base64") } }] } }] }));
+      }
       else res.writeHead(200, { "Content-Type": "audio/mpeg" }).end(Buffer.from("MP3"));
     });
   });
@@ -44,6 +49,7 @@ beforeAll(async () => {
 afterAll(async () => {
   delete process.env.AI_STT_URL;
   delete process.env.AI_TTS_URL;
+  for (const k of ["AI_TTS_PROVIDER", "GEMINI_API_KEY", "GEMINI_API_URL"]) delete process.env[k];
   await app?.close();
   fake?.close();
 });
@@ -93,5 +99,20 @@ describe("Voz do assistente", () => {
     await listen(staff, "portal").send(Buffer.from("audio")).expect(403);
     await listen(staff).send(Buffer.alloc(0)).expect(400);
     await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "x".repeat(1501) }).expect(400);
+  });
+
+  it("usa o Gemini quando ligado e volta para a voz local quando ele recusa", async () => {
+    const address = fake.address() as AddressInfo;
+    Object.assign(process.env, { AI_TTS_URL: `http://127.0.0.1:${address.port}`, AI_TTS_PROVIDER: "gemini", GEMINI_API_KEY: "chave-teste", GEMINI_API_URL: `http://127.0.0.1:${address.port}` });
+    const say = () => request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "Olá <sigh> Ana" }).expect(200);
+    const ok = await say();
+    expect(ok.headers["content-type"]).toContain("audio/wav");
+    expect(seen.at(-1)!.path).toContain("gemini-3.8-flash-lite-tts:generateContent");
+    expect(seen.at(-1)!.body).not.toContain("<sigh>");
+    geminiStatus = 429;
+    expect((await say()).headers["content-type"]).toContain("audio/mpeg");
+    const calls = seen.filter((x) => x.path.includes(":generateContent")).length;
+    await say(); // em pausa: nem tenta o Google de novo
+    expect(seen.filter((x) => x.path.includes(":generateContent")).length).toBe(calls);
   });
 });
