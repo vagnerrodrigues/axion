@@ -33,7 +33,7 @@ interface PortalRow { id: string; number: number; subject: string; status: Statu
 interface PortalTicket extends PortalRow {
   /** Até quando o próprio cliente pode reabrir; null = não pode (mais). */
   reopenUntil: string | null;
-  typeName: string | null; categoryName: string | null;
+  type: string; typeName: string | null; categoryName: string | null;
   description: string | null; approvalStatus: "none" | "pending" | "approved" | "rejected";
   catalog: { name: string; fields: { key: string; label: string; type: string }[]; answers: Record<string, unknown> | null } | null;
   messages: { id: string; body: string; createdAt: string; mine: boolean; author: string | null; authorType: string; attachments: Attachment[] }[];
@@ -200,6 +200,7 @@ export function PortalNewForm() {
 
 export function PortalTicketView({ id }: { id: string }) {
   const t = useTranslations("portal");
+  const tt = useTranslations("desk.ticket.types");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const [tk, setTk] = useState<PortalTicket | null>(null);
@@ -238,7 +239,7 @@ export function PortalTicketView({ id }: { id: string }) {
       <Title actions={<div className="flex items-center gap-2"><PriorityBadge p={tk.priority} /><PortalStatus s={tk.status} /></div>}>
         <span className="text-ax-muted">#{tk.number}</span> {tk.subject}
       </Title>
-      <p className="-mt-4 mb-6 text-sm text-ax-muted">{[t("ticket.opened", { date: when(tk.createdAt) }), tk.typeName, tk.categoryName].filter(Boolean).join(" · ")}</p>
+      <p className="-mt-4 mb-6 text-sm text-ax-muted">{[t("ticket.opened", { date: when(tk.createdAt) }), tk.typeName ?? tt(tk.type as "incident"), tk.categoryName].filter(Boolean).join(" · ")}</p>
       {!["closed", "cancelled"].includes(tk.status) && tk.approvalStatus !== "pending" && tk.approvalStatus !== "rejected" && (
         <p className={`mb-4 rounded-ax px-3 py-2 text-sm ${tk.status === "pending_customer" ? "bg-ax-warning/10 text-ax-warning" : "bg-ax-surface text-ax-muted"}`}>{t(`ticket.next.${tk.status as "open"}`)}</p>
       )}

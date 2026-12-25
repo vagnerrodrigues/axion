@@ -81,7 +81,7 @@ export function ManagementPanel({ ticket, readOnly, onPatch }: {
             <Shapes aria-hidden className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-ax-muted" />
             <select aria-label={t("type")} className={selectCls} value={ticket.typeId ?? ""} disabled={readOnly || !!busy || !kinds.length}
               onChange={(e) => run("type", { typeId: e.target.value })}>
-              {!ticket.typeId && <option value="" disabled>{tt(ticket.type as "incident")}</option>}
+              {!ticket.typeId && <option value="" disabled hidden>{tt(ticket.type as "incident")}</option>}
               {kinds.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               {ticket.typeId && !kinds.some((o) => o.id === ticket.typeId) && <option value={ticket.typeId}>{ticket.typeName}</option>}
             </select>

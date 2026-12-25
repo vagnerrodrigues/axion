@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, tenants, tickets, ticketTypes, withContext } from "../src/index.js";
 import { APP_URL } from "./env.js";
 
-/** 0041: tipos de chamado cadastráveis, com os padrões criados junto da organização e isolados por tenant. */
+/** 0041 e 0043: tipos de chamado cadastráveis, com os padrões criados junto da organização e isolados por tenant. */
 const { db, close } = createDb(APP_URL, { max: 2 });
 afterAll(() => close());
 
@@ -19,9 +19,10 @@ describe("tipos de chamado (0041)", () => {
   let A: string, B: string;
   beforeAll(async () => { A = await org("pt-BR"); B = await org("en"); });
 
-  it("organização nova nasce com os dois tipos, no idioma dela", async () => {
-    expect((await types(A)).map((t) => [t.name, t.baseType])).toEqual([["Problema", "incident"], ["Requisição", "service_request"]]);
-    expect((await types(B)).map((t) => t.name)).toEqual(["Problem", "Request"]);
+  it("organização nova nasce com um tipo para cada comportamento, no idioma dela; no portal, só os dois primeiros", async () => {
+    expect((await types(A)).map((t) => [t.name, t.baseType, t.portal])).toEqual([["Problema", "incident", true], ["Requisição", "service_request", true],
+      ["Dúvida", "question", false], ["Mudança", "change", false], ["Causa raiz", "problem", false]]);
+    expect((await types(B)).map((t) => t.name)).toEqual(["Problem", "Request", "Question", "Change", "Root cause"]);
   });
 
   it("um tenant não lê, não muda e não usa o tipo do outro", async () => {
