@@ -41,6 +41,9 @@ export const listContactsSchema = z.object({
   status: z.enum(["active", "inactive", "all"]).default("active"),
 });
 
+/** Liga um solicitante que já tem conta, mas não está em nenhuma empresa. */
+export const linkRequesterSchema = z.object({ identityId: z.uuid(), clientOrgId: z.uuid() });
+
 export const createContractSchema = z.object({
   clientOrgId: z.uuid(),
   code: z.string().trim().min(1).max(40),
@@ -98,5 +101,6 @@ export type CreateContact = z.infer<typeof createContactSchema>;
 export type CreateContract = z.infer<typeof createContractSchema>;
 export type UpdateContract = z.infer<typeof updateContractSchema>;
 export type CreateSlaPolicy = z.infer<typeof createSlaPolicySchema>;
+export type LinkRequester = z.infer<typeof linkRequesterSchema>;
 export type UpdateContact = z.infer<typeof updateContactSchema>;
 export type ListContacts = z.infer<typeof listContactsSchema>;

@@ -10,7 +10,7 @@ import { mapDbError, notFound } from "../common/errors.js";
 import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { insertSlaPolicy, standardSlaPolicy } from "./sla-defaults.js";
-import type { CreateClient, CreateContact, CreateContract, CreateSlaPolicy, ListContacts, UpdateClient, UpdateContact, UpdateContract } from "./business.schemas.js";
+import type { CreateClient, CreateContact, CreateContract, CreateSlaPolicy, LinkRequester, ListContacts, UpdateClient, UpdateContact, UpdateContract } from "./business.schemas.js";
 
 const CLOSED_STATUSES = ["resolved", "closed", "cancelled"] as const;
 
@@ -92,13 +92,55 @@ export class BusinessService {
       AND t.status NOT IN ('resolved', 'closed', 'cancelled'))`;
   }
 
+  /** Mesma regra de portalStatus, em SQL para a lista (colunas qualificadas à mão, como acima). */
+  private portalAccessOf() {
+    return sql<"active" | "invited" | "none">`CASE
+      WHEN EXISTS (SELECT 1 FROM memberships m WHERE m.tenant_id = client_contacts.tenant_id AND m.identity_id = client_contacts.identity_id
+        AND m.deactivated_at IS NULL) THEN 'active'
+      WHEN EXISTS (SELECT 1 FROM invitations i WHERE i.tenant_id = client_contacts.tenant_id AND i.contact_id = client_contacts.id
+        AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()) THEN 'invited'
+      ELSE 'none' END`;
+  }
+
+  unlinkedRequesters(ctx: TenantCtx) {
+    return this.tx(ctx, (tx) =>
+      tx.select({ identityId: memberships.identityId, name: identities.name, email: identities.email,
+        deactivatedAt: memberships.deactivatedAt, mfa: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL` })
+        .from(memberships).innerJoin(identities, eq(identities.id, memberships.identityId))
+        .where(and(eq(memberships.tenantId, ctx.tenantId), eq(memberships.role, "requester"),
+          sql`NOT EXISTS (SELECT 1 FROM client_contacts c WHERE c.tenant_id = memberships.tenant_id AND c.identity_id = memberships.identity_id)`))
+        .orderBy(asc(identities.name)));
+  }
+
+  /** Vincula a conta a uma empresa, reaproveitando o cadastro da pessoa com o mesmo e-mail se já existir. */
+  linkRequester(ctx: TenantCtx, input: LinkRequester) {
+    return this.tx(ctx, async (tx) => {
+      const [m] = await tx.select({ name: identities.name, email: identities.email }).from(memberships)
+        .innerJoin(identities, eq(identities.id, memberships.identityId))
+        .where(and(eq(memberships.tenantId, ctx.tenantId), eq(memberships.identityId, input.identityId), eq(memberships.role, "requester"))).limit(1);
+      if (!m) throw notFound("member");
+      const [org] = await tx.select({ id: clientOrgs.id }).from(clientOrgs).where(eq(clientOrgs.id, input.clientOrgId)).limit(1);
+      if (!org) throw new BadRequestException({ code: "invalid_reference" });
+      const [linked] = await tx.select({ id: clientContacts.id }).from(clientContacts).where(eq(clientContacts.identityId, input.identityId)).limit(1);
+      if (linked) throw new ConflictException({ code: "already_linked" });
+      const [same] = await tx.select().from(clientContacts).where(eq(clientContacts.email, m.email)).limit(1).for("update");
+      if (same?.identityId) throw new ConflictException({ code: "duplicate" });
+      const [row] = same
+        ? await tx.update(clientContacts).set({ identityId: input.identityId, clientOrgId: org.id, status: "active" }).where(eq(clientContacts.id, same.id)).returning()
+        : await tx.insert(clientContacts).values({ tenantId: ctx.tenantId, clientOrgId: org.id, name: m.name, email: m.email, identityId: input.identityId }).returning();
+      await this.log(tx, ctx, "contact.requester_linked", "client_contact", row!.id,
+        { clientOrgId: org.id, identityId: input.identityId, ...(same ? { from: same.clientOrgId } : {}) });
+      return row!;
+    });
+  }
+
   listContacts(ctx: TenantCtx, f: ListContacts) {
     return this.tx(ctx, (tx) => {
       const where: SQL[] = [];
       if (f.status !== "all") where.push(eq(clientContacts.status, f.status));
       if (f.clientId) where.push(eq(clientContacts.clientOrgId, f.clientId));
       if (f.q) where.push(or(ilike(clientContacts.name, `%${f.q}%`), ilike(clientContacts.email, `%${f.q}%`), ilike(clientContacts.phone, `%${f.q}%`), ilike(clientOrgs.name, `%${f.q}%`))!);
-      return tx.select({ ...getTableColumns(clientContacts), clientName: clientOrgs.name, openTickets: this.openTicketsOf() })
+      return tx.select({ ...getTableColumns(clientContacts), clientName: clientOrgs.name, openTickets: this.openTicketsOf(), portalAccess: this.portalAccessOf() })
         .from(clientContacts).innerJoin(clientOrgs, eq(clientOrgs.id, clientContacts.clientOrgId))
         .where(and(...where)).orderBy(asc(clientContacts.name)).limit(300);
     });
