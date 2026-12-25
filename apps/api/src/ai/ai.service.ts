@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, ConflictException, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from "@nestjs/common";
-import { and, asc, desc, eq, gt, gte, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, like, lte, ne, or, sql } from "drizzle-orm";
 import { aiApprovals, aiConversations, aiJobs, aiMessages, aiRuns, identities, clientOrgs, tenants, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
@@ -10,6 +10,7 @@ import { TicketsService } from "../desk/tickets.service.js";
 import { PortalService } from "../portal/portal.js";
 import { tenantLimits } from "../platform/modules.js";
 import { AiGateway } from "./ai.gateway.js";
+import { classificationNote, type ClassificationDoubt, type NoteLocale } from "./classification-note.js";
 import type { ProposalField } from "./flow-proposal.js";
 import type { Triage } from "./triage.js";
 import { createTicketPayload, portalCreatePayload, portalReplyPayload, updateTicketPayload } from "./assistant/assistant.types.js";
@@ -27,6 +28,7 @@ interface TriagePayload {
 /** Confiança mínima na categoria para gravar sem aprovação (decisão do produto, ADR-012). */
 export const AUTO_CATEGORY_MIN = 0.85;
 const CLOSED = ["resolved", "closed", "cancelled"];
+const MAX_CATEGORIES = 500;
 /** Proposta de uma etapa de IA de um fluxo (payload de ai_approvals). */
 export const FLOW_ACTION = "flow.apply";
 export interface FlowProposalPayload {
@@ -112,14 +114,12 @@ export class AiService {
     return { outcome: "done", reason: run.status === "refused" ? "refused" : undefined };
   }
 
-  /** Categorias que a IA pode escolher, pelo nome. */
+  /** Categorias que a IA pode escolher: o caminho inteiro, para ela ver a árvore e não trocar nomes repetidos. */
   private async categoryOptions(tx: Tx) {
-    const active = (await activeCategories(tx)).slice(0, 300);
-    // Mesmo nome em grupos diferentes ("Fiscal > Notas" e "Vendas > Notas"): vai o caminho inteiro para não trocar uma pela outra.
-    return active.map((c) => {
-      const repeated = active.some((x) => x.name === c.name && x.id !== c.id);
-      return { id: c.id, name: repeated ? chain(active, c.id).reverse().map((n) => n.name).join(" > ") : c.name };
-    });
+    const active = await activeCategories(tx);
+    return active.slice(0, MAX_CATEGORIES).map((c) => ({
+      id: c.id, name: chain(active, c.id).reverse().map((n) => n.name).join(" > "), hasChildren: active.some((x) => x.parentId === c.id),
+    }));
   }
 
   /**
@@ -199,6 +199,11 @@ export class AiService {
       const msgs = await tx.select({ body: ticketMessages.body }).from(ticketMessages)
         .where(and(eq(ticketMessages.ticketId, ticketId), eq(ticketMessages.visibility, "public")))
         .orderBy(asc(ticketMessages.createdAt)).limit(5);
+      // A conversa com o assistente fica no chamado como nota interna: é o melhor contexto para classificar.
+      const [intake] = await tx.select({ body: ticketMessages.body }).from(ticketMessages)
+        .where(and(eq(ticketMessages.ticketId, ticketId), eq(ticketMessages.visibility, "internal"), eq(ticketMessages.authorType, "agent"),
+          or(...Object.values(INTAKE_TITLE).map((title) => like(ticketMessages.body, `${title}%`)))))
+        .orderBy(asc(ticketMessages.createdAt)).limit(1);
       const cats = await this.categoryOptions(tx);
       const [client] = t.clientOrgId
         ? await tx.select({ name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)).limit(1)
@@ -209,6 +214,7 @@ export class AiService {
           subject: t.subject,
           description: t.description?.slice(0, MAX_MSG) ?? null,
           customerMessages: msgs.map((m) => m.body.slice(0, MAX_MSG)),
+          intake: intake?.body.slice(-MAX_MSG * 2) ?? null,
           clientName: client?.name ?? null,
           categories: cats.map((c) => c.name),
         },
@@ -228,18 +234,29 @@ export class AiService {
         tenantId: ctx.tenantId, actorType: "agent", actorId: null, action: "ai.ticket_triage", targetType: "ticket", targetId: ticketId,
         metadata: { runId: run!.id, status: r.status, model: r.model, ...(auto ? { auto: true } : { requestedBy: ctx.identityId }) }, ip: ctx.ip,
       });
-      if (r.status !== "succeeded" || !r.output) return { run: run!, approval: null };
+      if (r.status !== "succeeded" || !r.output) {
+        // Falha comum é tentada de novo pelo worker; recusa do modelo é definitiva.
+        if (auto && r.status === "refused") await this.askToCheckCategory(tx, ctx, ticketId, { kind: "unavailable", quota: false }, run!.id);
+        return { run: run!, approval: null };
+      }
 
       // Trava o chamado: duas análises ao mesmo tempo (automática e pedida) não deixam duas sugestões pendentes.
       await tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.id, ticketId)).for("update");
       // Sugestão nova substitui a pendente anterior do mesmo chamado.
       await tx.update(aiApprovals).set({ status: "expired", decidedAt: new Date() })
         .where(and(eq(aiApprovals.targetType, "ticket"), eq(aiApprovals.targetId, ticketId), eq(aiApprovals.action, "ticket.apply_triage"), eq(aiApprovals.status, "pending")));
-      const catId = input.cats.find((c) => c.name === r.output!.category)?.id ?? null;
+      const chosen = input.cats.find((c) => c.name === r.output!.category);
+      const catId = chosen?.id ?? null;
       const payload: TriagePayload = { priority: r.output.priority, type: r.output.type, categoryId: catId, base: input.base };
       if (auto) {
         const applied = catId ? await this.autoCategory(tx, ctx, ticketId, catId, run!, r.output) : false;
         if (applied) payload.categoryId = null; // já gravada: a aprovação trata só do resto
+        const confidence = r.output.categoryConfidence;
+        const doubt: ClassificationDoubt | null = !chosen ? { kind: "none" }
+          : confidence < AUTO_CATEGORY_MIN ? { kind: "low", category: chosen.name, confidence }
+          : applied && chosen.hasChildren ? { kind: "partial", category: chosen.name, confidence }
+          : null; // confiança alta: já gravada, ou esperando aprovação no modo "suggest"
+        if (doubt && input.cats.length) await this.askToCheckCategory(tx, ctx, ticketId, doubt, run!.id, r.output.language, applied ? chosen!.id : null);
         const [cur] = await tx.select({ priority: tickets.priority, type: tickets.type, categoryId: tickets.categoryId }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
         // Nada diferente do que o chamado já tem: não cria uma aprovação só para clicar.
         if (!cur || (payload.priority === cur.priority && payload.type === cur.type && (!payload.categoryId || payload.categoryId === cur.categoryId)))
@@ -270,6 +287,28 @@ export class AiService {
         applied: true, autoCategory: true, at: new Date().toISOString() },
     }).where(eq(tickets.id, ticketId));
     return true;
+  }
+
+  /**
+   * Nota interna pedindo ao N1 para conferir a categoria. Não sai se alguém já classificou (ou trocou o que a IA
+   * gravou), se o chamado fechou ou se a organização não tem categorias.
+   */
+  private async askToCheckCategory(tx: Tx, ctx: TenantCtx, ticketId: string, doubt: ClassificationDoubt, runId: string | null,
+    locale?: NoteLocale, expected: string | null = null) {
+    const [cur] = await tx.select({ status: tickets.status, categoryId: tickets.categoryId }).from(tickets).where(eq(tickets.id, ticketId)).limit(1).for("update");
+    if (!cur || cur.categoryId !== expected || CLOSED.includes(cur.status)) return;
+    if (!(await activeCategories(tx)).length) return;
+    const [msg] = await tx.insert(ticketMessages).values({
+      tenantId: ctx.tenantId, ticketId, visibility: "internal", authorType: "agent", body: classificationNote(doubt, locale),
+    }).returning({ id: ticketMessages.id });
+    await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "agent", actorId: null, action: "ticket.message_added", targetType: "ticket", targetId: ticketId,
+      metadata: { messageId: msg!.id, visibility: "internal", via: "ai_classification", doubt: doubt.kind, runId }, ip: ctx.ip });
+  }
+
+  /** A triagem automática desistiu do chamado (limite diário ou falhas seguidas): avisa o N1. */
+  async noteUnclassified(tenantId: string, ticketId: string, quota: boolean) {
+    const ctx = this.systemCtx(tenantId);
+    await this.tx(ctx, (tx) => this.askToCheckCategory(tx, ctx, ticketId, { kind: "unavailable", quota }, null));
   }
 
   forTicket(ctx: TenantCtx, ticketId: string) {

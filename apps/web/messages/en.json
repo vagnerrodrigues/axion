@@ -1174,9 +1174,9 @@
       "triage": {
         "title": "Automatic triage of new tickets",
         "auto_category": "Save the category and suggest the rest",
-        "auto_categoryHint": "At 85% confidence or more, AI saves the category. Priority and type wait for approval.",
+        "auto_categoryHint": "At 85% confidence or more, AI saves the category. Priority and type wait for approval. When unsure, it leaves an internal note for L1 to check.",
         "suggest": "Suggest only",
-        "suggestHint": "Nothing changes until someone on the team approves.",
+        "suggestHint": "Nothing changes until someone on the team approves. When unsure, it leaves an internal note for L1 to check.",
         "off": "Off",
         "offHint": "The analysis only runs when someone asks for it on the ticket."
       }

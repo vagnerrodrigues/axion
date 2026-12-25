@@ -61,5 +61,6 @@ export class AiWorker implements OnApplicationBootstrap, OnApplicationShutdown {
       : job.attempts >= MAX_ATTEMPTS ? { status: "failed" as const, reason: r.reason?.slice(0, 200) ?? null, finishedAt: new Date() }
       : { status: "queued" as const, reason: r.reason?.slice(0, 200) ?? null, runAfter: new Date(Date.now() + 60_000 * 5 ** (job.attempts - 1)) };
     await withContext(this.db, { tenantId: job.tenant_id }, (tx) => tx.update(aiJobs).set(set).where(eq(aiJobs.id, job.id)));
+    if (set.status === "failed" || r.reason === "ai_quota") await this.ai.noteUnclassified(job.tenant_id, job.ticket_id, r.reason === "ai_quota");
   }
 }

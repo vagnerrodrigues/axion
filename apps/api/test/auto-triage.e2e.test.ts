@@ -23,6 +23,7 @@ const get = async (o: Org, id: string) => (await request(http).get(`/v1/tickets/
 const ai = async (o: Org, id: string) => (await request(http).get(`/v1/tickets/${id}/ai`).set(o.auth).expect(200)).body;
 const job = async (id: string) => (await owner`SELECT status, reason, attempts FROM ai_jobs WHERE ticket_id = ${id}`)[0];
 async function drain() { while (await worker.runOnce()); }
+const notes = async (id: string) => (await owner`SELECT body FROM ticket_messages WHERE ticket_id = ${id} AND visibility = 'internal' AND author_type = 'agent' ORDER BY created_at`).map((r) => r.body as string);
 
 /** Resposta do modelo com a confiança que o teste quer. */
 const answer = (o: Record<string, unknown>) => vi.spyOn(gateway, "triage").mockResolvedValueOnce({
@@ -175,5 +176,91 @@ describe("triagem automática na abertura", () => {
     await drain();
     expect((await get(B, t.id)).categoryId).toBeNull();
     expect((await request(http).get("/v1/tickets?ai=pending").set(A.auth).expect(200)).body.items).toEqual([]);
+  });
+
+  it("oferece a árvore por caminho inteiro e grava o nível mais fundo sem nota", async () => {
+    const A = await signup("Nota A");
+    const sap = await category(A, "SAP");
+    const addons = await category(A, "Addons", { parentId: sap });
+    const t = await open(A, { subject: "Addon travado" });
+    const spy = answer({ category: "SAP > Addons", categoryConfidence: 0.95 });
+    await drain();
+    expect((spy.mock.calls[0]![0] as { categories: string[] }).categories.sort()).toEqual(["SAP", "SAP > Addons"]);
+    expect((await get(A, t.id)).categoryId).toBe(addons);
+    expect(await notes(t.id)).toEqual([]);
+  });
+
+  it("confiança baixa, nada que sirva ou nome inventado: nota interna pede ao N1 para conferir", async () => {
+    const A = await signup("Nota B");
+    await category(A, "Rede");
+    const low = await open(A, { subject: "Algo estranho" });
+    answer({ category: "Rede", categoryConfidence: 0.6 });
+    await drain();
+    expect((await get(A, low.id)).categoryId).toBeNull();
+    expect((await notes(low.id))[0]).toMatch(/Verificar a classificação[\s\S]*Rede \(confiança 60%\)[\s\S]*N1/);
+    const invented = await open(A, { subject: "Outra coisa" });
+    answer({ category: "Impressora", categoryConfidence: 0.99, language: "en" });
+    await drain();
+    expect((await get(A, invented.id)).categoryId).toBeNull();
+    expect((await notes(invented.id))[0]).toContain("no registered category");
+    const hist = (await request(http).get(`/v1/tickets/${invented.id}/history`).set(A.auth).expect(200)).body as { action: string; actorType: string; metadata: Record<string, unknown> }[];
+    expect(hist.find((h) => h.action === "ticket.message_added")).toMatchObject({ actorType: "agent", metadata: { via: "ai_classification", doubt: "none" } });
+  });
+
+  it("parou num nível com itens abaixo: grava e pede para conferir o resto", async () => {
+    const A = await signup("Nota C");
+    const sap = await category(A, "SAP");
+    await category(A, "Addons", { parentId: sap });
+    const t = await open(A, { subject: "SAP lento" });
+    answer({ category: "SAP", categoryConfidence: 0.9 });
+    await drain();
+    expect((await get(A, t.id)).categoryId).toBe(sap);
+    expect((await notes(t.id))[0]).toContain("há níveis abaixo");
+  });
+
+  it("sem categorias cadastradas ou já classificado por alguém, não há nota", async () => {
+    const A = await signup("Nota D");
+    const empty = await open(A, { subject: "x" });
+    await drain();
+    expect(await notes(empty.id)).toEqual([]);
+    const rede = await category(A, "Rede");
+    const t = await open(A, { subject: "y" });
+    await request(http).post(`/v1/tickets/${t.id}/assume`).set(A.auth).expect(200);
+    await request(http).patch(`/v1/tickets/${t.id}`).set(A.auth).send({ version: (await get(A, t.id)).version, categoryId: rede }).expect(200);
+    await drain();
+    expect(await notes(t.id)).toEqual([]);
+  });
+
+  it("limite diário, recusa ou falhas seguidas deixam a nota uma vez só", async () => {
+    const A = await signup("Nota E");
+    await category(A, "Rede");
+    const fail = { provider: "mock", model: "m", promptVersion: "t", status: "failed", output: null, error: "api_529", inputTokens: 0, outputTokens: 0, latencyMs: 1 };
+    const t = await open(A, { subject: "x" });
+    vi.spyOn(gateway, "triage").mockResolvedValue(fail);
+    await drain();
+    expect(await notes(t.id)).toEqual([]);
+    for (let i = 0; i < 2; i++) { await owner`UPDATE ai_jobs SET run_after = now()`; await drain(); }
+    expect(await notes(t.id)).toHaveLength(1);
+
+    vi.restoreAllMocks();
+    const refused = await open(A, { subject: "z" });
+    vi.spyOn(gateway, "triage").mockResolvedValueOnce({ ...fail, status: "refused", error: "refusal" });
+    await drain();
+    expect(await notes(refused.id)).toHaveLength(1);
+
+    await owner`UPDATE tenants SET ai_daily_runs = 1 WHERE id = ${A.tenantId}`;
+    const q = await open(A, { subject: "y" });
+    await drain();
+    expect((await notes(q.id))[0]).toContain("limite diário");
+  });
+
+  it("usa a conversa com o assistente, guardada como nota interna, para classificar", async () => {
+    const A = await signup("Nota F");
+    const t = await open(A, { subject: "Problema na tela" });
+    await owner`INSERT INTO ticket_messages (tenant_id, ticket_id, visibility, author_type, body)
+      VALUES (${A.tenantId}, ${t.id}, 'internal', 'agent', ${"Conversa com o assistente antes da abertura:\n\nCliente: é no BankPlus"})`;
+    const spy = answer({});
+    await drain();
+    expect((spy.mock.calls[0]![0] as { intake: string }).intake).toContain("BankPlus");
   });
 });
