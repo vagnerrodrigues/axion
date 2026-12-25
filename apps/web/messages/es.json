@@ -2497,18 +2497,18 @@
     "call": {
       "title": "{name} | Asistente AXION",
       "greeting": "¡Hola, {name}! Soy {assistant}. Cuénteme qué le trae por aquí. ¿Cómo puedo ayudar hoy?",
-      "tagline": "Siempre a su lado.",
       "expand": "Abrir en pantalla completa",
       "minimize": "Volver al panel lateral",
       "screenshot": "Enviar captura de pantalla",
       "attach": "Adjuntar archivo",
-      "more": "Más opciones",
       "end": "Terminar conversación",
       "presence": {
-        "online": "Conectada",
         "listening": "Escuchando",
-        "thinking": "Pensando",
+        "processing": "Procesando",
+        "speaking": "Hablando",
         "responding": "Respondiendo",
+        "micOff": "Micrófono apagado",
+        "lost": "Conexión interrumpida",
         "offline": "No disponible"
       },
       "tabs": {
@@ -2535,6 +2535,12 @@
         "approved": "Hecho",
         "rejected": "Descartado",
         "expired": "Vencido"
+      },
+      "controls": {
+        "mic": "Micrófono",
+        "screen": "Compartir pantalla",
+        "settings": "Configuración",
+        "end": "Finalizar"
       }
     }
   },

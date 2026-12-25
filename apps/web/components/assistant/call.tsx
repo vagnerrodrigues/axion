@@ -2,13 +2,30 @@
 
 import { FileText, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { iconBtn } from "@/components/desk/ticket/parts";
 import { Link } from "@/i18n/navigation";
 import type { AssistantMessage, Proposal } from "@/lib/assistant/api";
 import { refHref } from "@/lib/assistant/text";
 
 export interface QueuedFile { id: string; file: File; state: "waiting" | "sending" | "sent" | "failed" }
+
+/** Barrinhas de áudio: paradas, ou se mexendo quando há voz. */
+export function Bars({ live, className = "" }: { live?: boolean; className?: string }) {
+  return (
+    <span aria-hidden data-live={live || undefined} className={`ax-bars inline-flex h-4 items-center gap-[2px] ${className}`}>
+      {[0.55, 1, 0.75, 0.45].map((h, i) => <i key={i} style={{ height: `${h * 100}%`, animationDelay: `${i * -0.23}s` }} />)}
+    </span>
+  );
+}
+
+/** Sem rede no aparelho. */
+export function useOnline() {
+  return useSyncExternalStore(
+    (l) => { addEventListener("online", l); addEventListener("offline", l); return () => { removeEventListener("online", l); removeEventListener("offline", l); }; },
+    () => navigator.onLine, () => true,
+  );
+}
 
 /** Tempo da conversa na tela, contado desde que ela foi aberta. */
 export function CallClock() {

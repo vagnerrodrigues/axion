@@ -12,6 +12,10 @@ relevo (`lib/ai-avatar`), que continua como plano B sem WebGL.
 - `lib/ai-assistant/behavior.ts`: estados idle, listening, thinking, speaking, alert (sem desenho, testável).
 - `lib/ai-assistant/engine.ts`: cena. `components/ai-assistant/AxionAssistant.tsx`: recebe só estado, volume e formato da boca.
 
+## Cenário do AI CALL
+Halo, luz azul, ombros e reflexo laranja são desenhados atrás da personagem, na mesma cena (`engine.ts`, `SKY_FRAG`),
+por isso acompanham o enquadramento. A tela de chamada usa a classe `ax-call` (sempre escura).
+
 ## Animação
 - Olhar: foco sorteado por estado, microssacadas e um tremor próprio de cada olho; piscadas irregulares, com atraso
   entre os olhos, pausas e piscadas lentas.

@@ -64,12 +64,44 @@ void main() {
   float front = smoothstep(-0.9, 0.35, vP.z);
   gl_FragColor = vec4(mix(vec3(0.0, 0.006, 0.012), vec3(0.075, 0.15, 0.2), front * front), 1.0);
 }`;
+// o ambiente atrás da personagem, desenhado nas unidades do modelo para halo e ombros ficarem no lugar certo
+const SKY_VERT = /* glsl */ `
+uniform vec3 uView; varying vec2 vP;
+void main() {
+  vP = vec2(position.x * 0.5 * uView.y * uView.z, uView.x + position.y * 0.5 * uView.y);
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+const SKY_FRAG = /* glsl */ `
+uniform float uLight, uRings, uTime; varying vec2 vP;
+float glow(vec2 at, vec2 size) { vec2 d = (vP - at) / size; return exp(-dot(d, d)); }
+void main() {
+  float x = abs(vP.x);
+  vec3 col = vec3(0.006, 0.014, 0.033);
+  // luz azul difusa nas laterais
+  col += vec3(0.0, 0.07, 0.19) * glow(vec2(vP.x < 0.0 ? -11.5 : 11.5, -1.5), vec2(5.5, 9.0));
+  // halo atrás da cabeça e dois círculos quase apagados, para dar profundidade
+  float r = length(vP - vec2(0.0, 0.9));
+  col += vec3(0.0, 0.085, 0.21) * exp(-pow(r / 6.4, 2.0)) * (1.0 + uLight * 1.2);
+  col += vec3(0.02, 0.17, 0.4) * (exp(-pow((r - 8.1) * 3.2, 2.0)) * 0.3 + exp(-pow((r - 10.4) * 4.0, 2.0)) * 0.14) * smoothstep(-7.0, 0.0, vP.y);
+  // luz volumétrica atrás dos ombros, com feixes que se abrem para baixo
+  float beam = 0.75 + 0.25 * sin((vP.x / (vP.y - 4.0)) * 26.0 + uTime * 0.05);
+  col += vec3(0.0, 0.16, 0.42) * glow(vec2(vP.x < 0.0 ? -5.6 : 5.6, -6.8), vec2(3.6, 3.4)) * beam;
+  col += vec3(0.0, 0.05, 0.14) * glow(vec2(0.0, -8.0), vec2(14.0, 3.5));
+  // reflexo laranja discreto nas pontas dos ombros
+  col += vec3(0.26, 0.075, 0.004) * glow(vec2(vP.x < 0.0 ? -6.3 : 6.3, -6.4), vec2(1.7, 0.9)) * (0.7 + uRings * 0.6);
+  // vinheta e granulado (evita faixas no degradê)
+  col *= 1.0 - 0.45 * smoothstep(9.0, 17.0, x);
+  col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  gl_FragColor = vec4(col, 1.0);
+}`;
 const BODY_FRAG = /* glsl */ `
 uniform sampler2D uMap; varying vec2 vUv;
 void main() {
   vec2 q = vec2(vUv.x, 1.0 - vUv.y);
   float a = smoothstep(0.71, 0.84, q.y) * smoothstep(0.0, 0.1, q.x) * smoothstep(1.0, 0.9, q.x) * smoothstep(1.0, 0.95, q.y);
-  gl_FragColor = vec4(texture2D(uMap, vUv).rgb, a);
+  float side = smoothstep(0.08, 0.42, abs(vUv.x - 0.5));
+  vec3 col = texture2D(uMap, vUv).rgb + vec3(0.0, 0.035, 0.09) * side + vec3(0.02, 0.004, 0.0) * side * side;
+  gl_FragColor = vec4(col, a);
 }`;
 const PLAIN_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const BODY_VERT = /* glsl */ `
@@ -121,7 +153,7 @@ export async function createAssistant(canvas: HTMLCanvasElement, initial: Assist
   const camera = new THREE.PerspectiveCamera(16, 1, 1, 400);
   const uniforms = {
     uMap: { value: map }, uMouthAt: { value: new THREE.Vector2(meta.mouth[0], meta.mouth[1]) }, uRings: { value: 0.35 }, uLight: { value: 0 }, uTime: { value: 0 }, uGazeL: { value: new THREE.Vector2() }, uGazeR: { value: new THREE.Vector2() },
-    uShoulders: { value: new THREE.Vector2() }, uSway: { value: 0 },
+    uShoulders: { value: new THREE.Vector2() }, uSway: { value: 0 }, uView: { value: new THREE.Vector3(0, 15.5, 1) },
     uEyeA: { value: new THREE.Vector3(...meta.eyes[0]![0]) }, uEyeB: { value: new THREE.Vector3(...meta.eyes[1]![0]) }, uRadius: { value: meta.eyes[0]![1] },
   };
   const material = (vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) => {
@@ -153,6 +185,13 @@ export async function createAssistant(canvas: HTMLCanvasElement, initial: Assist
     inner.add(mesh);
     trash.push(mesh.geometry);
   }
+
+  const skyGeo = new THREE.PlaneGeometry(2, 2);
+  const sky = new THREE.Mesh(skyGeo, material(SKY_VERT, SKY_FRAG, { depthWrite: false, depthTest: false }));
+  sky.renderOrder = -1;
+  sky.frustumCulled = false;
+  scene.add(sky);
+  trash.push(skyGeo);
 
   const world = (x: number, y: number) => [(x - meta.image[0] / 2) / 100, (meta.image[1] / 2 - y) / 100] as const;
   // ombros: a parte de baixo da referência, atrás do pescoço
@@ -235,6 +274,7 @@ export async function createAssistant(canvas: HTMLCanvasElement, initial: Assist
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(w, h, false);
     const view = framing(w, h);
+    uniforms.uView.value.set(view.cy, view.h, w / h);
     camera.aspect = w / h;
     camera.position.set(0, view.cy, view.h / 2 / Math.tan((camera.fov * Math.PI) / 360));
     camera.lookAt(0, view.cy, 0);

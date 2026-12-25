@@ -65,3 +65,15 @@ body {
   [role="status"], [role="alert"], aside { display: none !important; }
   @page { margin: 12mm; }
 }
+
+/* AXION AI CALL: sempre escuro, em azul-marinho, qualquer que seja o tema do resto da tela. */
+.ax-call {
+  --ax-bg: #0a1220; --ax-surface: #070c17; --ax-surface-2: #0d1626; --ax-surface-3: #152238;
+  --ax-border: #1a2740; --ax-border-strong: #26385a; --ax-text-muted: #94a3bd; --ax-text-subtle: #6c7b96;
+  color: var(--ax-text); background: #03070f;
+}
+.ax-bars i { display: block; width: 3px; border-radius: 2px; background: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .ax-bars[data-live] i { animation: ax-bar 0.9s ease-in-out infinite alternate; }
+}
+@keyframes ax-bar { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }

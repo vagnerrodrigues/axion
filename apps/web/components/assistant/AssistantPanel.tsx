@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, CircleAlert, FlaskConical, History, Maximize2, Mic, MoreVertical, Paperclip, PhoneOff, PictureInPicture2, ScreenShare, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, CircleAlert, FlaskConical, History, Maximize2, Mic, MicOff, Settings, Paperclip, PhoneOff, PictureInPicture2, ScreenShare, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarState } from "@/components/ai-avatar/AxionAIAvatar";
@@ -12,7 +12,7 @@ import { ROUTES, sendMessage, type AiStatus, type AssistantMessage, type Audienc
 import { parseText, refHref, type Inline, type Ref } from "@/lib/assistant/text";
 import { api, ApiError } from "@/lib/desk/api";
 import { Feedback } from "./Feedback";
-import { Attached, CallClock, type QueuedFile } from "./call";
+import { Attached, Bars, CallClock, useOnline, type QueuedFile } from "./call";
 import { ProposalCard } from "./ProposalCard";
 import { SENSITIVITIES, type Sensitivity } from "@/lib/assistant/vad";
 import { useVoice } from "./useVoice";
@@ -181,7 +181,14 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const assistantName = status?.assistantName ?? me.tenant?.assistantName ?? null;
   const title = assistantName ? t("call.title", { name: assistantName }) : t("title");
   const call = inline || !compact;
-  const presence = off ? "offline" : face === "listening" || (face === "idle" && voice.micOpen) ? "listening" : face === "responding" ? "responding" : face === "thinking" || face === "processing" ? "thinking" : "online";
+  // O estado mostrado é o que está acontecendo de verdade: rede, microfone, resposta e voz.
+  const online = useOnline();
+  const presence = !online || error === "network" ? "lost" : off ? "offline"
+    : voice.phase === "listening" ? "listening" : voice.phase === "speaking" ? "speaking"
+    : voice.phase === "transcribing" || (live && (!live.text || live.tool)) ? "processing" : live ? "responding"
+    : voice.micOpen ? "listening" : "micOff";
+  const tone = { listening: "text-ax-success", speaking: "text-[#38d6ff]", responding: "text-[#38d6ff]", processing: "text-ax-warning", micOff: "text-white/60", offline: "text-ax-danger", lost: "text-ax-danger" }[presence];
+  const lively = presence === "listening" || presence === "speaking";
   const muteLabel = t(voice.muted ? "voice.unmute" : "voice.mute");
   const micLabel = voice.openMic ? t("voice.closeMic") : t(voice.phase === "listening" ? "voice.micStop" : "voice.mic");
   const micOff = !voice.openMic && (!!off || !!live || !!voice.micReason || voice.phase === "transcribing");
@@ -241,10 +248,12 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
               {messages.map((m) => (
                 <li key={m.id}>
                   {m.role === "user" ? (
-                    <p className="ml-auto w-fit max-w-[88%] whitespace-pre-wrap break-words rounded-ax-lg bg-ax-surface-3 px-3.5 py-2.5 text-sm leading-relaxed"><span className="sr-only">{t("you")}: </span>{m.content}</p>
+                    <p className="ml-auto w-fit max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-ax-border-strong bg-ax-surface-3 px-3.5 py-2.5 text-sm leading-relaxed"><span className="sr-only">{t("you")}: </span>{m.content}</p>
                   ) : (
-                    <div>
-                      <RichText text={m.content} refs={m.meta.refs} base={routes.base} />
+                    <div className="flex items-start gap-2.5">
+                      <Face />
+                      <div className="min-w-0 flex-1">
+                      <div className="rounded-2xl rounded-tl-md bg-ax-surface-2 px-3.5 py-2.5"><RichText text={m.content} refs={m.meta.refs} base={routes.base} /></div>
                       {m.meta.status && m.meta.status !== "ok" && (
                         <p className="mt-2 flex items-center gap-1.5 text-xs text-ax-warning"><CircleAlert aria-hidden className="size-3.5" />{t(m.meta.status === "refused" ? "refused" : m.meta.error === "aborted" ? "stopped" : "incomplete")}</p>
                       )}
@@ -254,14 +263,18 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
                       {m.proposals.map((p) => <ProposalCard key={p.id} audience={audience} proposal={p} onDecided={(x) => decided(m.id, x)} onNew={() => show(null, [])} />)}
                       {/* Resposta cortada no navegador não tem registro para avaliar. */}
                       {!/^(partial|local)-/.test(m.id) && <Feedback audience={audience} messageId={m.id} value={m.feedback ?? null} />}
+                      </div>
                     </div>
                   )}
                 </li>
               ))}
               {live && (
-                <li>
-                  {live.text && <RichText text={live.text} />}
-                  {(!live.text || live.tool) && <p className="mt-1 flex items-center gap-2 text-sm text-ax-muted"><Spinner className="size-3.5" />{live.tool ? t("consulting", { what: toolLabel(t, live.tool) }) : t("thinking")}</p>}
+                <li className="flex items-start gap-2.5">
+                  <Face />
+                  <div className="min-w-0 flex-1">
+                    {live.text && <div className="rounded-2xl rounded-tl-md bg-ax-surface-2 px-3.5 py-2.5"><RichText text={live.text} /></div>}
+                    {(!live.text || live.tool) && <p className="mt-1 flex items-center gap-2 text-sm text-ax-muted"><Spinner className="size-3.5" />{live.tool ? t("consulting", { what: toolLabel(t, live.tool) }) : t("thinking")}</p>}
+                  </div>
                 </li>
               )}
             </ol>
@@ -279,7 +292,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
           {voice.problem ? t(`voice.${voice.problem}`) : voice.phase === "listening" ? t("voice.listening") : voice.phase === "transcribing" ? t("voice.transcribing") : ""}
         </p>
       )}
-      <div className="flex items-end gap-1.5 rounded-ax-lg border border-ax-border bg-ax-bg p-2 transition-colors duration-150 focus-within:border-ax-accent/60">
+      <div className="flex items-end gap-1.5 rounded-2xl border border-ax-border-strong bg-ax-bg p-2 transition-colors duration-150 focus-within:border-ax-accent/60">
         <button type="button" className={`${iconBtn} flex-none`} title={t("call.attach")} aria-label={t("call.attach")} disabled={!!off} onClick={() => picker.current?.click()}><Paperclip aria-hidden className="size-4" /></button>
         <textarea ref={input} value={draft} maxLength={MAX_CHARS} disabled={!!off} aria-label={t("placeholder")} placeholder={t("placeholder")}
           rows={Math.min(6, Math.max(1, draft.split("\n").length, Math.ceil(draft.length / 36)))} onChange={(e) => setDraft(e.target.value)}
@@ -301,7 +314,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   );
 
   const fileInput = <input ref={picker} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />;
-  const roundBtn = "grid size-11 flex-none place-items-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 disabled:opacity-40";
+  const roundBtn = "grid size-12 flex-none place-items-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 disabled:opacity-40";
   const glass = "rounded-ax-lg border border-white/10 bg-[#081228]/80 text-white backdrop-blur";
 
   if (!call) return (
@@ -334,54 +347,71 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   );
 
   const tabs = ["chat", "notes", "files"] as const;
+  const corner = `${glass} grid size-10 place-items-center transition-colors duration-150 hover:bg-white/15`;
+  const control = (label: string, button: React.ReactNode) => (
+    <span className="flex flex-col items-center gap-1.5 px-1.5 @xl:w-24 @xl:px-0">{button}<span aria-hidden className="hidden whitespace-nowrap @xl:block text-center text-[10px] text-white/80 @3xl:text-[11px]">{label}</span></span>
+  );
+  const item = "flex w-full items-center gap-2 rounded-ax px-3 py-2 text-left hover:bg-white/10";
   return (
-    <aside aria-label={title} hidden={!open} onKeyDown={(e) => { if (e.key === "Escape") { if (menu) setMenu(false); else onClose?.(); } }}
-      className={`@container overflow-hidden bg-ax-sidebar ${inline ? "h-[calc(100dvh-16rem)] min-h-[560px] rounded-ax-xl border border-ax-border shadow-ax-card" : `fixed inset-0 z-50 ${open ? "" : "hidden"}`}`}>
+    <aside data-theme="dark" aria-label={title} hidden={!open} onKeyDown={(e) => { if (e.key === "Escape") { if (menu) setMenu(false); else onClose?.(); } }}
+      className={`ax-call @container overflow-hidden ${inline ? "h-[calc(100dvh-16rem)] min-h-[560px] rounded-ax-xl border border-ax-border shadow-ax-card" : `fixed inset-0 z-50 ${open ? "" : "hidden"}`}`}>
       {fileInput}
       <div className="flex h-full flex-col @3xl:flex-row">
-        <div className="relative h-[42%] flex-none bg-[#020817] @3xl:h-auto @3xl:min-w-0 @3xl:flex-1">
+        <div className="relative h-[46%] flex-none bg-[#03070f] @3xl:h-auto @3xl:min-w-0 @3xl:flex-1">
           {open && <div className="absolute inset-0"><AxionAssistant state={face} level={voice.level} viseme={voice.viseme} label={title} /></div>}
 
-          <div className="absolute left-3 top-3 flex flex-col items-start gap-2 @3xl:left-4 @3xl:top-4">
-            <p className="flex items-center gap-3 text-white">
-              <span className="text-sm font-bold tracking-[0.18em]">AXION</span>
-              <span role="status" className="flex items-center gap-1.5 rounded-full bg-black/40 px-2.5 py-1 text-xs">
-                <i className={`size-2 rounded-full ${presence === "offline" ? "bg-ax-danger" : "bg-ax-success"}`} />{t(`call.presence.${presence}`)}
+          <div className="absolute left-3 top-3 flex flex-col items-start gap-3 @3xl:left-6 @3xl:top-5">
+            <p className="flex items-center gap-4 text-white">
+              <span className="text-base font-bold tracking-[0.3em]">AXION</span>
+              <span className="hidden items-center gap-2 text-sm @xl:flex">
+                <i className={`size-2.5 rounded-full bg-current ${tone}`} />{t(`call.presence.${presence}`)}
               </span>
             </p>
-            <p className={`${glass} hidden px-4 py-2 text-xs @3xl:block`}><b className="block font-semibold">{t("title")}</b>{open && <CallClock />}</p>
+            <p className={`${glass} hidden items-center gap-5 px-4 py-2 text-xs @3xl:flex`}>
+              <span><b className="block font-semibold">{t("title")}</b>{open && <CallClock />}</span>
+              <Bars live={lively} className="text-[#087bff]" />
+            </p>
           </div>
 
-          <div className="absolute right-2 top-2 flex gap-1 text-white">
-            <button type="button" className={`${glass} grid size-9 place-items-center`} title={muteLabel} aria-label={muteLabel} aria-pressed={voice.muted} onClick={voice.toggleMute}><MuteIcon aria-hidden className="size-4" /></button>
-            {!inline && <button type="button" className={`${glass} grid size-9 place-items-center`} title={t("call.minimize")} aria-label={t("call.minimize")} onClick={() => setCompact(true)}><PictureInPicture2 aria-hidden className="size-4" /></button>}
-            {!inline && <button type="button" className={`${glass} grid size-9 place-items-center`} title={t("close")} aria-label={t("close")} onClick={onClose}><X aria-hidden className="size-4" /></button>}
+          <div className="absolute right-2 top-2 flex gap-2 text-white @3xl:right-4 @3xl:top-4">
+            <button type="button" className={corner} title={muteLabel} aria-label={muteLabel} aria-pressed={voice.muted} onClick={voice.toggleMute}><MuteIcon aria-hidden className="size-4" /></button>
+            {!inline && <button type="button" className={corner} title={t("call.minimize")} aria-label={t("call.minimize")} onClick={() => setCompact(true)}><PictureInPicture2 aria-hidden className="size-4" /></button>}
+            {!inline && <button type="button" className={corner} title={t("close")} aria-label={t("close")} onClick={onClose}><X aria-hidden className="size-4" /></button>}
           </div>
 
-          {assistantName && (
-            <p className={`${glass} absolute bottom-4 left-4 hidden px-4 py-2.5 text-sm @5xl:block`}><b className="block font-semibold">{title}</b><span className="text-xs text-white/70">{t("call.tagline")}</span></p>
-          )}
-
-          <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 @3xl:bottom-4">
-          <div className="flex flex-wrap items-center justify-center gap-2">{modeSwitch}{sensitivity}</div>
-          <div className={`${glass} flex items-center gap-2.5 px-3 py-2`}>
-            <button type="button" className={`${roundBtn} ${micActive ? "!bg-[#087bff]" : ""}`} aria-label={micLabel} aria-pressed={micActive} title={micTitle} disabled={micOff} onClick={onMic}><Mic aria-hidden className="size-5" /></button>
-            <button type="button" className={roundBtn} aria-label={t("call.screenshot")} title={t("call.screenshot")} disabled={!!off} onClick={() => picker.current?.click()}><ScreenShare aria-hidden className="size-5" /></button>
+          <div className="absolute bottom-1 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 @3xl:bottom-3">
+            <p role="status" className={`${glass} flex items-center gap-3 whitespace-nowrap !rounded-full px-4 py-1.5 text-sm`}>
+              <span className={`flex items-center gap-2 font-medium ${tone}`}><Bars live={lively} />{t(`call.presence.${presence}`)}</span>
+              <span aria-hidden className="h-4 w-px bg-white/20" />
+              <span className="max-w-48 truncate text-white/75">{assistantName ? title : t("title")}</span>
+            </p>
             <div className="relative">
-              <button type="button" className={roundBtn} aria-label={t("call.more")} title={t("call.more")} aria-expanded={menu} onClick={() => setMenu((v) => !v)}><MoreVertical aria-hidden className="size-5" /></button>
               {menu && (
-                <ul className={`${glass} absolute bottom-full left-1/2 mb-3 w-44 -translate-x-1/2 p-1 text-sm`}>
-                  <li><button type="button" className="flex w-full items-center gap-2 rounded-ax px-3 py-2 hover:bg-white/10" onClick={() => show(null, [])}><SquarePen aria-hidden className="size-4" />{t("new")}</button></li>
-                  <li><button type="button" className="flex w-full items-center gap-2 rounded-ax px-3 py-2 hover:bg-white/10" onClick={openHistory}><History aria-hidden className="size-4" />{t("history")}</button></li>
-                </ul>
+                <div id="ax-call-settings" className={`${glass} absolute bottom-full left-1/2 z-10 mb-12 w-72 -translate-x-1/2 space-y-3 !bg-[#081228]/95 p-3 text-sm`}>
+                  <p className="text-xs text-white/60">{t("voice.mode")}</p>
+                  {modeSwitch}
+                  {sensitivity}
+                  <ul className="border-t border-white/10 pt-2">
+                    <li><button type="button" className={item} onClick={() => show(null, [])}><SquarePen aria-hidden className="size-4" />{t("new")}</button></li>
+                    <li><button type="button" className={item} onClick={openHistory}><History aria-hidden className="size-4" />{t("history")}</button></li>
+                  </ul>
+                </div>
               )}
+              <div className={`${glass} flex items-start !rounded-[2rem] px-2 pb-2 pt-2.5 @3xl:px-3`}>
+                {control(t("call.controls.mic"), (
+                  <button type="button" className={`${roundBtn} ${micActive ? "!bg-[#087bff] shadow-[0_0_18px_#087bff99]" : ""}`} aria-label={micLabel} aria-pressed={micActive} title={micTitle} disabled={micOff} onClick={onMic}>
+                    {micActive ? <Mic aria-hidden className="size-5" /> : <MicOff aria-hidden className="size-5" />}
+                  </button>
+                ))}
+                {control(t("call.controls.screen"), <button type="button" className={roundBtn} aria-label={t("call.screenshot")} title={t("call.screenshot")} disabled={!!off} onClick={() => picker.current?.click()}><ScreenShare aria-hidden className="size-5" /></button>)}
+                {control(t("call.controls.settings"), <button type="button" className={`${roundBtn} ${menu ? "!bg-white/25" : ""}`} aria-label={t("call.controls.settings")} title={t("call.controls.settings")} aria-expanded={menu} aria-controls="ax-call-settings" onClick={() => setMenu((v) => !v)}><Settings aria-hidden className="size-5" /></button>)}
+                {control(t("call.controls.end"), <button type="button" className={`${roundBtn} !bg-[#e5121f] hover:brightness-110`} aria-label={t("call.end")} title={t("call.end")} onClick={end}><PhoneOff aria-hidden className="size-5" /></button>)}
+              </div>
             </div>
-            <button type="button" className={`${roundBtn} !bg-[#e5121f]`} aria-label={t("call.end")} title={t("call.end")} onClick={end}><PhoneOff aria-hidden className="size-5" /></button>
-          </div>
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col border-ax-border bg-ax-surface @3xl:w-[390px] @3xl:flex-none @3xl:border-l">
+        <div className="flex min-h-0 flex-1 flex-col border-ax-border bg-ax-surface @3xl:w-[26%] @3xl:min-w-[340px] @3xl:max-w-[560px] @3xl:flex-none @3xl:border-l">
           <div role="tablist" aria-label={title} className="flex flex-none border-b border-ax-border">
             {tabs.map((k) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setView("chat"); }}
@@ -400,6 +430,10 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     </aside>
   );
 }
+
+/** O rosto da assistente ao lado das respostas. */
+// eslint-disable-next-line @next/next/no-img-element -- arquivo pequeno e fixo, sem otimização a fazer
+const Face = () => <img src="/ai-assistant/avatar.jpg" alt="" width={32} height={32} className="mt-1 size-8 flex-none rounded-full border border-ax-accent/60 object-cover" />;
 
 /** Fontes da resposta; propor uma ação não é consultar. */
 const consulted = (m: AssistantMessage) => (m.meta.tools ?? []).filter((n) => !n.startsWith("propose_"));
