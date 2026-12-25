@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
   aiApprovals, aiJobs, aiRuns, tenants, businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contractPeriods, contracts, identities, memberCosts, problemTickets, problems,
   auditEvents, serviceCategories, slaPolicies, slaTargets, teams, ticketApprovals, ticketAttachments, ticketMessages, ticketReads, tickets, timeEntries,
@@ -8,7 +8,7 @@ import {
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
-import { matches, searchNumber } from "../common/search.js";
+import { has, matches, searchNumber } from "../common/search.js";
 import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { resolveModules } from "../platform/modules.js";
@@ -168,7 +168,9 @@ export class TicketsService {
       if (f.clientId) where.push(eq(tickets.clientOrgId, f.clientId));
       if (f.contactId) where.push(eq(tickets.contactId, f.contactId));
       if (f.contractId) where.push(eq(tickets.contractId, f.contractId));
-      const found = f.q && matches(f.q, tickets.number, [tickets.subject, tickets.description, clientOrgs.name, clientContacts.name]);
+      const found = f.q && matches(f.q, (w) => or(
+        inArray(tickets.clientOrgId, tx.select({ id: clientOrgs.id }).from(clientOrgs).where(has(clientOrgs.name, w))),
+        inArray(tickets.contactId, tx.select({ id: clientContacts.id }).from(clientContacts).where(has(clientContacts.name, w)))));
       if (found) where.push(found);
       // Buscou um número: o chamado com esse número vem primeiro, e só na primeira página.
       const exact = f.q ? searchNumber(f.q) : null;

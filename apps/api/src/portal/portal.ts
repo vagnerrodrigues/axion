@@ -92,7 +92,7 @@ export class PortalService {
 
   /** Busca do solicitante: número, assunto, descrição e o que foi dito na conversa pública (nota interna nunca). */
   private found(q: string) {
-    return matches(q, tickets.number, [tickets.subject, tickets.description], (w) => sql`exists (select 1 from ${ticketMessages}
+    return matches(q, (w) => sql`exists (select 1 from ${ticketMessages}
       where ${ticketMessages.ticketId} = ${tickets.id} and ${ticketMessages.visibility} = 'public' and ${has(ticketMessages.body, w)})`);
   }
 

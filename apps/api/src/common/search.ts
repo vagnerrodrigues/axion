@@ -1,4 +1,5 @@
 import { and, eq, or, sql, type Column, type SQL } from "drizzle-orm";
+import { tickets } from "@axion/db";
 
 /**
  * Busca de chamados igual para a equipe e para o portal (ADR-034): sem diferença de acento ou maiúscula,
@@ -19,16 +20,20 @@ export function searchNumber(q: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-export const has = (col: Column, word: string): SQL => sql`${folded(col)} like ${`%${word.replace(/[\\%_]/g, "\\$&")}%`}`;
+const pattern = (word: string) => `%${word.replace(/[\\%_]/g, "\\$&")}%`;
+export const has = (col: Column, word: string): SQL => sql`${folded(col)} like ${pattern(word)}`;
 
-/** Cada palavra precisa aparecer em algum lugar; `extra` acrescenta lugares além das colunas. */
-export function matches(q: string, number: Column, cols: Column[], extra?: (word: string) => SQL): SQL | undefined {
+/** Assunto e descrição já dobrados, gravados pelo banco (coluna gerada, migração 0042). */
+const inTicket = (word: string) => sql`${tickets}.search_text like ${pattern(word)}`;
+
+/** Condição sobre `tickets`: cada palavra precisa aparecer no assunto, na descrição ou em um dos lugares de `also`. */
+export function matches(q: string, also: (word: string) => SQL | undefined): SQL | undefined {
   const n = searchNumber(q);
   const words = searchWords(q);
   if (!words.length) return undefined;
-  const text = and(...words.map((w) => or(...cols.map((c) => has(c, w)), extra?.(w))));
-  if (n !== null && /#\s*\d+$/.test(q)) return eq(number, n); // "#3" é o número e mais nada
-  return n === null ? text : or(eq(number, n), text);
+  const text = and(...words.map((w) => or(inTicket(w), also(w))));
+  if (n !== null && /#\s*\d+$/.test(q)) return eq(tickets.number, n); // "#3" é o número e mais nada
+  return n === null ? text : or(eq(tickets.number, n), text);
 }
 
 /** Trecho em volta da palavra, para mostrar por que o resultado apareceu. */
