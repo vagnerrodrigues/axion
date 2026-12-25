@@ -9,3 +9,5 @@ coverage
 *.log
 .DS_Store
 .data
+# gerado por apps/web/scripts/vad-assets.mjs
+apps/web/public/vad/

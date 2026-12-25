@@ -1,28 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { vadStart, vadStep, type Vad, type VadAction } from "./vad.ts";
+import { bargeIn, loudEnough, wav } from "./vad.ts";
 
-/** Alimenta trechos [volume, ms] em passos de 50 ms e devolve as ações que saíram. */
-function run(mode: "listen" | "speaking", parts: [number, number][]) {
-  let s: Vad = vadStart();
-  const out: VadAction[] = [];
-  for (const [level, ms] of parts) for (let t = 0; t < ms; t += 50) {
-    const r = vadStep(s, level, 50, mode);
-    s = r.state;
-    if (r.action !== "none") out.push(r.action);
-  }
-  return out;
-}
+const tone = (amp: number, n = 16000) => Float32Array.from({ length: n }, (_, i) => Math.sin(i / 5) * amp);
 
-test("fala seguida de silêncio vira uma frase", () => {
-  assert.deepEqual(run("listen", [[0, 500], [0.3, 900], [0, 600], [0.3, 500], [0, 1300]]), ["emit"]);
+test("voz baixa ao fundo não passa; a sensibilidade muda o corte", () => {
+  assert.ok(loudEnough(tone(0.1), "low"));
+  assert.ok(!loudEnough(tone(0.01), "normal"));
+  assert.ok(loudEnough(tone(0.01), "high"));
+  assert.ok(!loudEnough(new Float32Array(), "high"));
 });
-test("estalo e silêncio longo são descartados", () => {
-  assert.deepEqual(run("listen", [[0.5, 100], [0, 1300]]), ["discard"]);
-  assert.deepEqual(run("listen", [[0, 8100]]), ["discard"]);
+test("só fala alta, certa e contínua interrompe a resposta", () => {
+  const run = (probability: number, level: number, frames: number) => {
+    let held = 0, hit = false;
+    for (let i = 0; i < frames; i++) { const r = bargeIn(held, probability, level, 32, "normal"); held = r.held; hit ||= r.interrupt; }
+    return hit;
+  };
+  assert.ok(run(0.95, 0.1, 12));
+  assert.ok(!run(0.95, 0.1, 6));
+  assert.ok(!run(0.7, 0.1, 40));
+  assert.ok(!run(0.95, 0.02, 40));
 });
-test("enquanto ela fala, só voz alta e contínua interrompe", () => {
-  assert.equal(run("speaking", [[0.1, 2000]]).length, 0);
-  assert.equal(run("speaking", [[0.3, 200], [0, 100], [0.3, 200]]).length, 0);
-  assert.equal(run("speaking", [[0.3, 400]])[0], "interrupt");
+test("gera WAV de 16 bits", () => {
+  const out = new DataView(wav(Float32Array.from([0, 1, -1])));
+  assert.equal(out.byteLength, 50);
+  assert.equal(out.getInt16(46, true), 32767);
 });

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import type { Audience } from "@/lib/assistant/api";
 import { micSupported, openMic, record, speak, transcribe, voiceStatus, type OpenMic, type Recording, type Speech, type VoiceStatus } from "@/lib/assistant/voice";
 import { isEcho, isNoise, speakable } from "@/lib/assistant/voice-text";
+import { SENSITIVITIES, type Sensitivity } from "@/lib/assistant/vad";
 
 export type VoicePhase = "off" | "listening" | "transcribing" | "speaking";
 export type VoiceProblem = "micDenied" | "notHeard" | "unavailable";
@@ -23,6 +24,12 @@ function preference(key: string) {
 }
 const muting = preference("axion:voice-muted");
 const openness = preference("axion:voice-open-mic");
+const listeningTo = new Set<() => void>();
+const sensitivityStore = {
+  read: (): Sensitivity => { try { const v = localStorage.getItem("axion:voice-sensitivity") as Sensitivity; return SENSITIVITIES.includes(v) ? v : "normal"; } catch { return "normal"; } },
+  write: (v: Sensitivity) => { try { localStorage.setItem("axion:voice-sensitivity", v); } catch { /* armazenamento bloqueado */ } listeningTo.forEach((l) => l()); },
+  watch: (l: () => void) => { listeningTo.add(l); return () => void listeningTo.delete(l); },
+};
 const watchVisibility = (l: () => void) => { document.addEventListener("visibilitychange", l); return () => document.removeEventListener("visibilitychange", l); };
 
 /** Microfone e voz do assistente. O que a pessoa diz vira uma mensagem comum: voz não confirma ação. */
@@ -33,6 +40,7 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   const muted = useSyncExternalStore(muting.watch, muting.read, () => false);
   const openMicOn = useSyncExternalStore(openness.watch, openness.read, () => false);
   const shown = useSyncExternalStore(watchVisibility, () => !document.hidden, () => true);
+  const sensitivity = useSyncExternalStore(sensitivityStore.watch, sensitivityStore.read, () => "normal" as const);
   const [live, setLive] = useState<OpenMic | null>(null);
   const [hearing, setHearing] = useState(false);
   const said = useRef({ text: "", at: 0 });
@@ -95,7 +103,7 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   useEffect(() => {
     if (!wanted) return;
     let alive = true, mic: OpenMic | null = null;
-    openMic({
+    openMic(sensitivity, {
       voice: (v) => alive && setHearing(v),
       interrupt: () => {
         speech.current?.stop();
@@ -125,20 +133,27 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
       setProblem(e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "NotFoundError") ? "micDenied" : "unavailable");
     });
     return () => { alive = false; mic?.close(); setLive(null); setHearing(false); };
-  }, [wanted, audience, locale]);
+  }, [wanted, audience, locale, sensitivity]);
   // Ela falando: o microfone segue atento à interrupção. Pensando ou transcrevendo: pausa.
   useEffect(() => {
     live?.setMode(phase === "speaking" ? "speaking" : busy || phase === "transcribing" ? "paused" : "listen");
   }, [live, phase, busy]);
 
-  const say = (text: string) => {
-    if (!visible.current || muting.read()) return;
+  /** Abre uma resposta falada, alimentada enquanto o texto chega. Null se o som está desligado. */
+  const startSpeech = () => {
+    if (!visible.current || muting.read()) return null;
     speech.current?.stop();
-    said.current = { text: speakable(text, undefined, locale), at: Date.now() };
-    const s = speak(audience, text, locale, !!status?.speak);
+    const s = speak(audience, locale, !!status?.speak);
     speech.current = s;
+    said.current = { text: "", at: Date.now() };
     setPhase("speaking");
     void s.done.catch(() => {}).then(() => { said.current.at = Date.now(); if (speech.current === s) { speech.current = null; setPhase("off"); } });
+    return {
+      push: (text: string, last?: boolean) => {
+        said.current = { text: speakable(text, undefined, locale), at: Date.now() };
+        s.push(text, last);
+      },
+    };
   };
 
   const toggleMute = () => {
@@ -156,5 +171,5 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   useEffect(() => { micLevel.current = live; }, [live]);
   const level = useCallback(() => recording.current?.level() ?? speech.current?.level() ?? micLevel.current?.level() ?? 0, []);
   const micReason = !micSupported() ? "micInsecure" as const : status && !status.listen ? "micOff" as const : null;
-  return { phase: phase === "off" && hearing ? "listening" as const : phase, problem, muted, micReason, level, quiet, say, toggleMic, toggleMute, openMic: openMicOn, micOpen: !!live, setOpenMic };
+  return { phase: phase === "off" && hearing ? "listening" as const : phase, problem, muted, micReason, level, quiet, startSpeech, sensitivity, setSensitivity: sensitivityStore.write, toggleMic, toggleMute, openMic: openMicOn, micOpen: !!live, setOpenMic };
 }

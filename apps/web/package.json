@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3000",
-    "build": "next build",
+    "dev": "node scripts/vad-assets.mjs && next dev --port 3000",
+    "build": "node scripts/vad-assets.mjs && next build",
     "start": "next start",
     "lint": "eslint && node scripts/check-messages.mjs",
     "typecheck": "next typegen && tsc --noEmit",
@@ -13,10 +13,12 @@
   "dependencies": {
     "@axion/ui": "workspace:*",
     "@react-three/fiber": "9.8.2",
+    "@ricky0123/vad-web": "0.0.31",
     "bpmn-js": "18.33.1",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",
     "next-intl": "^4.17.4",
+    "onnxruntime-web": "1.31.1",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",

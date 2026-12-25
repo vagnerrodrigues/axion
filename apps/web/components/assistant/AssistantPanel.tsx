@@ -13,6 +13,7 @@ import { api, ApiError } from "@/lib/desk/api";
 import { Feedback } from "./Feedback";
 import { Attached, CallClock, type QueuedFile } from "./call";
 import { ProposalCard } from "./ProposalCard";
+import { SENSITIVITIES, type Sensitivity } from "@/lib/assistant/vad";
 import { useVoice } from "./useVoice";
 
 const MAX_CHARS = 4000;
@@ -79,7 +80,14 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
 
   const send = async (text: string, spoken = false) => {
     const message = text.trim();
-    if (!message || live) return;
+    if (!message || (live && !spoken)) return;
+    if (live) {
+      // Falou por cima enquanto a resposta ainda chegava: ela para onde está e a nova pergunta segue.
+      const running = abort.current;
+      abort.current = null;
+      running?.abort();
+      if (live.text) setMessages((m) => [...m, { id: `partial-${m.length}`, role: "assistant", content: live.text, meta: { status: "failed", error: "aborted" }, proposals: [] }]);
+    }
     voice.quiet();
     setFlash(null);
     const ctl = new AbortController();
@@ -89,23 +97,29 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     setMessages((m) => [...m, { id: `local-${m.length}`, role: "user", content: message, meta: {}, proposals: [] }]);
     requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
     let partial = "", started = false;
+    // Quem perguntou falando ouve a resposta, frase a frase, enquanto ela é escrita.
+    let speech = null as ReturnType<typeof voice.startSpeech>;
     try {
       await sendMessage(audience, { message, conversationId: conversationId ?? undefined, locale, page: /^\/[\w\-/]*$/.test(pathname) ? pathname : undefined }, (e) => {
         if (ctl.signal.aborted) return;
         if (e.type === "start") { started = true; setConversationId(e.conversationId); }
         else if (e.type === "tool") setLive((l) => l && { ...l, tool: e.name });
-        else if (e.type === "text") { partial += e.delta; setLive({ text: partial, tool: null }); }
+        else if (e.type === "text") {
+          partial += e.delta;
+          setLive({ text: partial, tool: null });
+          if (spoken) (speech ??= voice.startSpeech())?.push(partial);
+        }
         else if (e.type === "done") {
           setMessages((m) => [...m, e.message]);
-          // Quem perguntou falando ouve a resposta.
-          if (spoken) voice.say(e.message.content);
+          if (spoken) (speech ??= voice.startSpeech())?.push(partial || e.message.content, true);
           // O cartão é alto e chega de uma vez: sem isto, os botões ficariam abaixo da dobra.
           if (e.message.proposals.length) requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
         }
-        else { setError(errorKey(e.code)); setFlash("error"); }
+        else { speech?.push(partial, true); setError(errorKey(e.code)); setFlash("error"); }
       }, ctl.signal);
     } catch (e) {
       if (abort.current !== ctl) return; // trocou de conversa: esta resposta não interessa mais
+      speech?.push(partial, true);
       // Resposta interrompida continua visível, marcada como incompleta.
       if (partial || ctl.signal.aborted) setMessages((m) => [...m, { id: `partial-${m.length}`, role: "assistant", content: partial, meta: { status: "failed", error: "aborted" }, proposals: [] }]);
       if (!ctl.signal.aborted) { setError(errorKey(e instanceof ApiError ? e.code : "failed")); setFlash("error"); }
@@ -174,6 +188,14 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   // Com o microfone aberto, o botão fecha; fechado, grava uma frase.
   const onMic = voice.openMic ? () => voice.setOpenMic(false) : voice.toggleMic;
   const micActive = voice.openMic ? voice.micOpen : voice.phase === "listening";
+  const sensitivity = voice.openMic && (
+    <label className="flex items-center gap-1.5 rounded-full bg-black/50 py-1 pl-3 pr-1 text-xs text-white">
+      <span className="text-white/70">{t("voice.sensitivity")}</span>
+      <select value={voice.sensitivity} onChange={(e) => voice.setSensitivity(e.target.value as Sensitivity)} className="rounded-full bg-black/60 px-2 py-1">
+        {SENSITIVITIES.map((v) => <option key={v} value={v}>{t(`voice.sensitivities.${v}`)}</option>)}
+      </select>
+    </label>
+  );
   const modeSwitch = (
     <div role="radiogroup" aria-label={t("voice.mode")} className="flex gap-1 rounded-full bg-black/50 p-1 text-xs text-white">
       {([false, true] as const).map((v) => (
@@ -250,7 +272,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const composer = (
     <form className="flex-none border-t border-ax-border p-3" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
       {(error || off) && <p role="alert" className="mb-3 flex gap-2 text-xs text-ax-danger"><CircleAlert aria-hidden className="size-4 flex-none" />{t(`errors.${error ?? (status!.moduleEnabled ? "ai_disabled" : "module_disabled")}`)}</p>}
-      {!call && <div className="mb-2 flex">{modeSwitch}</div>}
+      {!call && <div className="mb-2 flex flex-wrap gap-2">{modeSwitch}{sensitivity}</div>}
       {(voice.phase !== "off" || voice.problem) && (
         <p role="status" className={`mb-2 text-xs ${voice.problem ? "text-ax-warning" : "text-ax-muted"}`}>
           {voice.problem ? t(`voice.${voice.problem}`) : voice.phase === "listening" ? t("voice.listening") : voice.phase === "transcribing" ? t("voice.transcribing") : ""}
@@ -340,7 +362,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
           )}
 
           <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 @3xl:bottom-4">
-          {modeSwitch}
+          <div className="flex flex-wrap items-center justify-center gap-2">{modeSwitch}{sensitivity}</div>
           <div className={`${glass} flex items-center gap-2.5 px-3 py-2`}>
             <button type="button" className={`${roundBtn} ${micActive ? "!bg-[#087bff]" : ""}`} aria-label={micLabel} aria-pressed={micActive} title={micTitle} disabled={micOff} onClick={onMic}><Mic aria-hidden className="size-5" /></button>
             <button type="button" className={roundBtn} aria-label={t("call.screenshot")} title={t("call.screenshot")} disabled={!!off} onClick={() => picker.current?.click()}><ScreenShare aria-hidden className="size-5" /></button>

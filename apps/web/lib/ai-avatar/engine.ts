@@ -19,6 +19,8 @@ export interface Avatar { update(o: AvatarOptions): void; dispose(): void }
 
 /** Profundidade do relevo, em pixels da imagem. */
 const RELIEF = 190;
+/** Quanto a mandíbula desce com a boca toda aberta, em pixels da imagem. */
+const JAW = 24;
 
 const COMMON = /* glsl */ `
 uniform float uTime, uWave, uError, uIntensity, uBurst, uBoost, uMouth;
@@ -69,11 +71,14 @@ void main() {
       dark = max(dark, smoothstep(3.5, 0.5, abs(vPx.y - edge)) * arc * step(0.05, uBlink));
     }
   }
-  // boca: lábio inferior e queixo descem
-  float m = exp(-pow((vPx.x - ${MOUTH.x}.0) / ${Math.round(MOUTH.half * 0.8)}.0, 2.0));
-  float below = smoothstep(${MOUTH.y - 2}.0, ${MOUTH.y + 2}.0, vPx.y) * (1.0 - smoothstep(${MOUTH.y + 40}.0, ${MOUTH.y + 110}.0, vPx.y));
-  float shift = uMouth * 8.0 * m * below;
-  if (shift > 0.0) { q.y -= shift; if (q.y < ${MOUTH.y}.0) { q.y = ${MOUTH.y}.0; dark = max(dark, 0.75 * m); } }
+  // boca: a mandíbula desce e o lábio de cima sobe um pouco; a abertura tem forma de lente, escura por dentro
+  float m = exp(-pow((vPx.x - ${MOUTH.x}.0) / ${Math.round(MOUTH.half * 0.75)}.0, 2.0));
+  float gap = uMouth * ${JAW}.0 * m * m;
+  float lower = smoothstep(${MOUTH.y - 1}.0, ${MOUTH.y + 1}.0, vPx.y);
+  float down = gap * lower * (1.0 - smoothstep(${MOUTH.y + 45}.0, ${MOUTH.y + 120}.0, vPx.y));
+  float up = gap * 0.28 * (1.0 - lower) * smoothstep(${MOUTH.y - 48}.0, ${MOUTH.y - 6}.0, vPx.y);
+  q.y += up - down;
+  if (down > 0.0 && q.y < ${MOUTH.y}.0) { dark = max(dark, 0.85 * smoothstep(0.0, 5.0, ${MOUTH.y}.0 - q.y)); q.y = ${MOUTH.y}.0; }
   // azul da pele em volta, com o granulado da própria imagem (só o brilho dela, para não mudar de cor)
   float grain = dot(pick(skin), vec3(0.2, 0.5, 0.3));
   vec3 flesh = vec3(0.012, 0.15, 0.45) * (0.45 + min(grain, 0.6) * 1.3) * shade;
@@ -276,7 +281,9 @@ export async function createAvatar(canvas: HTMLCanvasElement, initial: AvatarOpt
     uniforms.uTime.value = t;
     ease(uniforms.uSwirl, still ? 0 : S.swirl, dt); ease(uniforms.uBoost, S.boost, dt); ease(uniforms.uWave, still ? 0 : S.wave, dt); ease(uniforms.uError, S.error, dt);
     const voice = o.state === "responding" && !still ? Math.max(0, Math.min(1, o.level?.() ?? Math.abs(Math.sin(t * 7.5) * Math.sin(t * 2.9)))) : 0;
-    uniforms.uMouth.value += (voice * 0.8 - uniforms.uMouth.value) * Math.min(1, dt * 18);
+    // o volume da fala é baixo na maior parte do tempo: ganho com teto, abre rápido e fecha mais suave
+    const mouth = Math.min(1, Math.max(0, voice - 0.03) * 2.1) ** 0.8;
+    uniforms.uMouth.value += (mouth - uniforms.uMouth.value) * Math.min(1, dt * (mouth > uniforms.uMouth.value ? 24 : 13));
     const burst = (time - successAt) / 1.4;
     uniforms.uBurst.value = !still && burst >= 0 && burst < 1 ? Math.sin(Math.PI * burst) * 0.6 : 0;
     const breath = still ? 0 : Math.sin(t * 1.5) * 0.025 + voice * 0.12;
