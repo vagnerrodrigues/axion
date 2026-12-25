@@ -17,6 +17,7 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | 3 | Conhecimento | base de conhecimento (3 idiomas), CSAT ao fechar | ○ |
 | — | Assistente em linguagem natural | conversa com a IA em qualquer tela, com consulta aos dados e propostas de chamado com confirmação (antecipado do bloco 11) | ✓ |
 | — | Central da IA | visão geral, habilidades e atividade da IA para a gestão (`/ai`) | ✓ |
+| — | Modelo próprio | IA sem provedor externo, em CPU ou placa, em qualquer host (ADR-015) ✓; nota e correção por resposta, playbooks por categoria, conjunto de avaliação, chamado bem avaliado vira artigo ○ | ▶ |
 | 4 | IA com fontes | RAG nos artigos ✓ (modelo local, ADR-013); chamados resolvidos como fonte, resposta com fontes, resumo, custo por tenant, conjunto de avaliação ○ | ▶ |
 | 5 | Automação | Flow persistido ✓ (gatilhos do Desk, ações, IA com aprovação, webhook de saída, SLA por etapa, ADR-014), telas ✓, editor visual ✓ (ADR-020); tokens de API, webhook de entrada, eventos de saída e OpenAPI ✓ (ADR-021) | ✓ |
 | 6 | Insights e governança | tempo em cada status, no chamado e em relatório ✓ (ADR-031); relatório mensal por cliente, margem, tela de auditoria ○ | ▶ |
@@ -33,5 +34,5 @@ de deploy publica no servidor. Status: ✓ feito · ▶ em andamento · ○ a fa
 | 13 | Enterprise | Ops/AIOps, ESM, Security/Governance, billing e planos SaaS | ▶ Ops: Observabilidade com monitor da SEFAZ NF-e e página pública de status (2026-12-21) |
 
 ## Dependências externas (pedir na hora do bloco)
-- Chave da API da Anthropic no `.env.prod` (IA real).
+- Máquina para o modelo de IA (ver "Modelo de IA" em `docs/deploy.md`): o servidor atual em CPU, ou a nuvem.
 - Conta de e-mail (IMAP/SMTP ou provedor transacional) para o bloco 2.

@@ -40,6 +40,7 @@ const owner = (o: Partial<Owner>): Owner => ({ assigneeId: null, assigneeRole: n
 const LEADS: Role[] = ["admin", "manager"];
 
 /** Falha de negócio: tentar de novo não resolve. */
+const AI_DOWN_RETRY_MS = 2 * 60_000;
 class ActionError extends Error { constructor(readonly code: string) { super(code); } }
 
 function describe(e: unknown): { code: string; retryable: boolean } {
@@ -289,8 +290,17 @@ export class FlowRuntime {
         await this.finish(tenantId, jobId, { endpoint: target.name, ...res });
       } else await this.askAi(tenantId, external.l, external.config, external.vars);
     } catch (e) {
-      await this.fail(tenantId, jobId, attempts, describe(e));
+      const err = describe(e);
+      // Modelo próprio fora do ar (ADR-015): a etapa espera, sem gastar tentativa nem derrubar o fluxo.
+      if (err.code === "ai_unavailable") return this.postpone(tenantId, jobId, AI_DOWN_RETRY_MS);
+      await this.fail(tenantId, jobId, attempts, err);
     }
+  }
+
+  private postpone(tenantId: string, jobId: string, ms: number) {
+    return this.sys(tenantId, async (tx) => {
+      if (await this.lock(tx, jobId, ["running"])) await tx.update(flowJobs).set({ status: "queued", attempts: 0, runAfter: new Date(Date.now() + ms) }).where(eq(flowJobs.id, jobId));
+    });
   }
 
   // ---------- Subprocesso ----------

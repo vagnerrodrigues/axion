@@ -10,11 +10,12 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { ROUTES, sendMessage, type AiStatus, type AssistantMessage, type Audience, type ConversationSummary, type Proposal } from "@/lib/assistant/api";
 import { parseText, refHref, type Inline, type Ref } from "@/lib/assistant/text";
 import { api, ApiError } from "@/lib/desk/api";
+import { Feedback } from "./Feedback";
 import { ProposalCard } from "./ProposalCard";
 import { useVoice } from "./useVoice";
 
 const MAX_CHARS = 4000;
-const ERRORS = ["ai_quota", "ai_person_quota", "ai_disabled", "module_disabled", "network", "trial_expired"] as const;
+const ERRORS = ["ai_quota", "ai_person_quota", "ai_disabled", "ai_unavailable", "module_disabled", "network", "trial_expired"] as const;
 type ErrorKey = (typeof ERRORS)[number] | "failed";
 const errorKey = (code: string): ErrorKey => (ERRORS as readonly string[]).includes(code) ? (code as ErrorKey) : "failed";
 
@@ -191,6 +192,8 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
                         <p className="mt-2 flex items-start gap-1.5 text-xs text-ax-muted"><Search aria-hidden className="mt-0.5 size-3 flex-none" />{t("consulted", { list: [...new Set(consulted(m).map((n) => toolLabel(t, n)))].join(", ") })}</p>
                       )}
                       {m.proposals.map((p) => <ProposalCard key={p.id} audience={audience} proposal={p} onDecided={(x) => decided(m.id, x)} onNew={() => show(null, [])} />)}
+                      {/* Resposta cortada no navegador não tem registro para avaliar. */}
+                      {!/^(partial|local)-/.test(m.id) && <Feedback audience={audience} messageId={m.id} value={m.feedback ?? null} />}
                     </div>
                   )}
                 </li>

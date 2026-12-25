@@ -55,7 +55,7 @@ export function AiPanel({ ticketId, current, onApplied, onUseDraft, readOnly }: 
       if (r.run.status !== "succeeded") setError(t(r.run.status === "refused" ? "refused" : "failed"));
       await refresh();
     } catch (e) {
-      setError(e instanceof ApiError && e.code === "ai_quota" ? t("quota") : e instanceof ApiError && e.code === "ai_disabled" ? t("disabled") : t("failed"));
+      setError(e instanceof ApiError && e.code === "ai_quota" ? t("quota") : e instanceof ApiError && e.code === "ai_disabled" ? t("disabled") : e instanceof ApiError && e.code === "ai_unavailable" ? t("unavailable") : t("failed"));
     }
     setBusy(false);
   }

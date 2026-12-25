@@ -339,6 +339,26 @@ describe("IA com aprovação humana", () => {
     expect((await runs(A, `ticketId=${u.id}`))[0]!.status).toBe("cancelled");
   });
 
+  it("modelo de IA fora do ar: a etapa espera e segue sozinha quando ele volta", async () => {
+    const A = await signup("Fluxo IA fora");
+    const { AiGateway } = await import("../dist/ai/ai.gateway.js");
+    const { AiService } = await import("../dist/ai/ai.service.js");
+    const gateway = (app.get(AiService, { strict: false }) as unknown as { gateway: InstanceType<typeof AiGateway> }).gateway;
+    const down = vi.spyOn(gateway, "available").mockResolvedValue(false);
+    try {
+      await publish(A, { template: "ai_first_reply" });
+      const t = await open(A);
+      await drain();
+      expect((await runs(A, `ticketId=${t.id}`))[0]).toMatchObject({ status: "running", error: null });
+      const [job] = await owner`SELECT status, attempts, run_after > now() AS later FROM flow_jobs WHERE tenant_id = ${A.tenantId}`;
+      expect(job).toMatchObject({ status: "queued", attempts: 0, later: true });
+      down.mockRestore();
+      await elapse(A); await drain();
+      const [after] = await owner`SELECT kind, status FROM flow_jobs WHERE tenant_id = ${A.tenantId}`;
+      expect(after).toMatchObject({ kind: "approval", status: "waiting" });
+    } finally { down.mockRestore(); }
+  });
+
   it("limite diário da IA para a execução com o motivo", async () => {
     const A = await signup("Flow IA cota");
     await owner`UPDATE tenants SET ai_daily_runs = 0 WHERE id = ${A.tenantId}`.catch(() => owner`UPDATE tenants SET modules = '{"ai": false}' WHERE id = ${A.tenantId}`);

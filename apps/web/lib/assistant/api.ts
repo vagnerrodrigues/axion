@@ -22,13 +22,15 @@ export type Proposal = ProposalBase & (
       names: { assigneeFrom: string | null; assigneeTo: string | null };
     };
   });
+export interface AssistantFeedback { helped: boolean; correction: string | null }
 export interface AssistantMessage {
+  feedback?: AssistantFeedback | null;
   id: string; role: "user" | "assistant"; content: string; createdAt?: string;
   meta: { status?: "ok" | "failed" | "refused"; error?: string; tools?: string[]; refs?: Ref[] };
   proposals: Proposal[];
 }
 export interface ConversationSummary { id: string; title: string; updatedAt: string }
-export interface AiStatus { enabled: boolean; moduleEnabled: boolean; provider: "anthropic" | "mock" | "off" }
+export interface AiStatus { enabled: boolean; moduleEnabled: boolean; /** false = ligada, mas o modelo não responde agora. */ available: boolean; provider: "local" | "anthropic" | "mock" | "off" }
 
 export type AssistantEvent =
   | { type: "start"; conversationId: string; title: string }

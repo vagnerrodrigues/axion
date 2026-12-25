@@ -94,3 +94,6 @@ export type AssistantEvent =
   | { type: "text"; delta: string }
   | { type: "done"; message: unknown }
   | { type: "error"; code: string };
+
+export const feedbackSchema = z.object({ helped: z.boolean(), correction: z.string().trim().max(2000).optional() });
+export type FeedbackInput = z.infer<typeof feedbackSchema>;

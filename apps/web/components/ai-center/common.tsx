@@ -9,7 +9,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
 import { PERIODS, type Period } from "@/lib/ai-center/api";
 
-const TABS = [{ href: "/ai", key: "overview" }, { href: "/ai/skills", key: "skills" }, { href: "/ai/activity", key: "activity" }] as const;
+const TABS = [{ href: "/ai", key: "overview" }, { href: "/ai/skills", key: "skills" }, { href: "/ai/activity", key: "activity" }, { href: "/ai/feedback", key: "feedback" }, { href: "/ai/guidance", key: "guidance" }] as const;
 
 /** Moldura da Central da IA: só admin e gestor (a API também recusa os demais). */
 export function Shell({ children, actions }: { children: ReactNode; actions?: ReactNode }) {

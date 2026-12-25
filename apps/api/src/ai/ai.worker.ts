@@ -8,7 +8,6 @@ import { AiService } from "./ai.service.js";
 interface Job { id: string; tenant_id: string; ticket_id: string; attempts: number }
 
 const POLL_MS = 3_000;
-const BATCH = 4;
 const MAX_ATTEMPTS = 3;
 
 /**
@@ -36,12 +35,14 @@ export class AiWorker implements OnApplicationBootstrap, OnApplicationShutdown {
 
   private async loop() {
     const n = await this.runOnce().catch((e) => { this.log.warn(`fila de IA: ${(e as Error).message}`); return 0; });
-    this.schedule(n === BATCH ? 0 : POLL_MS);
+    this.schedule(n === this.gateway.batch ? 0 : POLL_MS);
   }
 
   /** Reserva e processa um lote. Devolve quantos trabalhos pegou. */
   async runOnce(): Promise<number> {
-    const jobs = (await withContext(this.db, {}, (tx) => tx.execute(sql`SELECT * FROM ai_jobs_claim(${BATCH})`))) as unknown as Job[];
+    // Modelo fora do ar: os chamados esperam na fila sem gastar tentativa.
+    if (!(await this.gateway.available())) return 0;
+    const jobs = (await withContext(this.db, {}, (tx) => tx.execute(sql`SELECT * FROM ai_jobs_claim(${this.gateway.batch})`))) as unknown as Job[];
     await Promise.all(jobs.map((j) => this.process(j).catch((e) => this.log.warn(`triagem ${j.id}: ${(e as Error).message}`))));
     return jobs.length;
   }

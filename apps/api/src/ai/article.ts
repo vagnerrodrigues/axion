@@ -1,4 +1,4 @@
-import { ConflictException, Controller, HttpCode, HttpException, HttpStatus, Injectable, Param, ParseUUIDPipe, Post, ServiceUnavailableException } from "@nestjs/common";
+import { ConflictException, Controller, HttpCode, HttpException, HttpStatus, Injectable, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import { asc, eq } from "drizzle-orm";
 import { aiRuns, ticketMessages, tickets, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
@@ -20,7 +20,7 @@ export class ArticleDraftService {
   }
 
   async fromTicket(ctx: TenantCtx, ticketId: string) {
-    if (!this.gateway.enabled) throw new ServiceUnavailableException({ code: "ai_disabled" });
+    await this.ai.assertAvailable();
     const input = await this.tx(ctx, async (tx) => {
       await this.ai.assertAllowed(tx, ctx);
       const [t] = await tx.select({ subject: tickets.subject, description: tickets.description, status: tickets.status, categoryId: tickets.categoryId })

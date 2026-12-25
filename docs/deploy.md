@@ -102,6 +102,59 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod --profile seed ru
 - `migrate` define a senha do papel `axion_app` a partir de `APP_DB_PASSWORD`. Em ambiente
   gerenciado (RDS etc.), provisione o papel fora daqui.
 
+## Modelo de IA
+
+A IA é da própria plataforma (ADR-015): a API fala com um servidor de modelo em `AI_LOCAL_URL`, em qualquer host. Sem esse
+endereço, a IA fica desligada. Nenhum texto sai para provedor externo.
+
+### Neste servidor, em CPU
+No `.env.prod`, troque a linha `AI_PROVIDER=mock` por estas e rode o `update.ps1`:
+
+```
+COMPOSE_PROFILES=llm
+AI_LOCAL_URL=http://llm:8080
+AI_PROVIDER=local
+```
+
+- Na primeira subida, o serviço `llm` baixa o S5-nano (2,8 GB) para o volume `axion_models`. Confira o disco antes. Até terminar,
+  a tela avisa que a IA está fora do ar e o portal mostra o formulário de chamado.
+- Memória: usa de 5 a 6 GB, com teto de 7 GB (`LLM_MEMORY`). No Docker Desktop, o WSL2 costuma ficar com metade da memória da máquina:
+  em um servidor de 16 GB, aumente para 12 GB no `.wslconfig` antes de ligar.
+- `LLM_THREADS` (padrão 6): use o número de núcleos físicos, menos os que o banco e a API precisam.
+- Atende 2 conversas ao mesmo tempo; as outras esperam. `LLM_CTX` dividido por `LLM_PARALLEL` tem de ser igual a `AI_LOCAL_CONTEXT`.
+- Ao subir, a API manda o modelo ler as instruções. Em CPU, isso leva de um a três minutos, e nesse tempo as respostas demoram mais.
+- Acompanhar: `docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f llm`.
+
+### Com placa NVIDIA
+`COMPOSE_PROFILES=llm-gpu` no lugar de `llm`. Exige driver NVIDIA 570 ou mais novo e os contêineres enxergando a placa. O modelo inteiro
+cabe em 6 GB de memória de vídeo com folga pequena; o que não couber fica na CPU. **Ainda não testado em placa.**
+
+### Em outra máquina ou na nuvem
+Suba lá qualquer servidor no formato da API da OpenAI e, no `.env.prod` do AXION, deixe `COMPOSE_PROFILES` sem `llm` e informe
+`AI_LOCAL_URL`, `AI_LOCAL_MODEL` e `AI_LOCAL_API_KEY`. Exemplo com llama.cpp:
+
+```bash
+docker run -d --restart unless-stopped -p 8080:8080 -v models:/models -e LLAMA_CACHE=/models -e HF_HOME=/models \
+  -e LLAMA_API_KEY="$CHAVE" ghcr.io/ggml-org/llama.cpp:server \
+  --hf-repo maritaca-ai/S5-nano-GGUF:Q4_K_M --no-mmproj --alias S5-nano --jinja --ctx-size 32768 --parallel 2
+```
+
+As conversas passam por esse caminho: use rede privada ou HTTPS, sempre com chave, e nunca deixe a porta aberta na internet.
+
+| Onde | Custo aproximado | Quando |
+|---|---|---|
+| Servidor atual, CPU | sem custo extra | validar e começar a treinar |
+| AWS São Paulo, `c7i.2xlarge` (8 vCPU, 16 GB, sem placa) | US$ 0,55/h, ~US$ 402/mês | poucos usuários ao mesmo tempo |
+| AWS São Paulo, `g4dn.xlarge` (placa T4 de 16 GB) | US$ 0,894/h, ~US$ 653/mês | produção: resposta rápida e modelo maior |
+| Placa alugada por hora (RunPod, A5000 de 24 GB) | US$ 0,27/h, ~US$ 197/mês | mais barato; confira o país antes, por causa da LGPD |
+
+Preços sob demanda consultados em dezembro de 2026, mês de 730 horas, sem disco nem tráfego.
+
+### O que foi medido
+S5-nano Q4_K_M em 4 núcleos de nuvem, sem placa: lê cerca de 50 tokens por segundo e escreve 4 a 5. Resposta simples: 5 a 30 s.
+Resposta que consulta a base ou os chamados: 45 s a mais de 2 min. O texto aparece enquanto é escrito, em geral a partir de 2 a 5 s.
+Outro servidor muda esses números: meça antes de decidir a máquina.
+
 ## Modelo da busca semântica
 
 O serviço `embeddings` (llama.cpp + BGE-M3) roda no próprio servidor. Na primeira subida ele baixa o modelo do
