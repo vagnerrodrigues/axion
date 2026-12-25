@@ -2899,7 +2899,10 @@
       "overdue": "Tarea atrasada",
       "failed": "El flujo se detuvo por un error",
       "approval": "La IA espera su decisión",
-      "mention": "Mención"
+      "mention": "Mención",
+      "opened": "Ticket abierto en tu nombre",
+      "reply": "Nueva respuesta",
+      "status": "Estado cambiado"
     }
   },
   "flow": {
@@ -4237,6 +4240,107 @@
       "ticketsCount": "{n, plural, one {# ticket en el período} other {# tickets en el período}}",
       "ticketsN": "{n, plural, one {# ticket} other {# tickets}}",
       "ownerNote": "El tiempo cuenta para quien tenía el ticket en ese momento. Antes de esta versión, cuenta para la cola y el responsable actuales."
+    }
+  },
+  "account": {
+    "menu": {
+      "open": "Menú de la cuenta de {name}",
+      "account": "Mi cuenta",
+      "settings": "Configuración",
+      "notifications": "Notificaciones",
+      "signOut": "Salir"
+    },
+    "profile": {
+      "title": "Mi cuenta",
+      "lead": "Tus datos en el portal.",
+      "name": "Nombre completo",
+      "email": "Correo",
+      "phone": "Teléfono",
+      "jobTitle": "Cargo",
+      "company": "Empresa",
+      "notInformed": "Sin informar",
+      "locked": "Lo gestiona el equipo de soporte. Pide el cambio mediante un ticket.",
+      "emailLocked": "Es tu usuario; solo el equipo de soporte puede cambiarlo.",
+      "phoneUnavailable": "No disponible: tu cuenta no está vinculada a un contacto.",
+      "phoneHint": "Ej.: +34 600 000 000",
+      "invalidName": "Escribe tu nombre completo.",
+      "invalidPhone": "Teléfono no válido. Usa de 6 a 30 números.",
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
+      "saved": "Datos actualizados.",
+      "error": "No se pudo guardar. Inténtalo de nuevo.",
+      "loadError": "No se pudo cargar tu cuenta."
+    },
+    "photo": {
+      "title": "Foto de perfil",
+      "hint": "PNG, JPG o WEBP, hasta 10 MB. La imagen se recorta en cuadrado y se muestra en círculo.",
+      "choose": "Subir foto",
+      "change": "Cambiar foto",
+      "remove": "Quitar",
+      "adjust": "Arrastra la foto (o usa las flechas) para encuadrarla.",
+      "preview": "Vista previa del recorte",
+      "zoom": "Zoom",
+      "save": "Guardar foto",
+      "cancel": "Cancelar",
+      "saving": "Enviando…",
+      "saved": "Foto actualizada.",
+      "removed": "Foto eliminada.",
+      "badType": "Formato no admitido. Usa PNG, JPG o WEBP.",
+      "tooLarge": "La imagen supera los 10 MB.",
+      "tooSmall": "La imagen debe tener al menos 64 × 64 píxeles.",
+      "broken": "No se pudo abrir esta imagen.",
+      "error": "No se pudo guardar la foto."
+    },
+    "settings": {
+      "title": "Configuración",
+      "lead": "Preferencias de tu cuenta.",
+      "saved": "Preferencia guardada.",
+      "error": "No se pudo guardar. Inténtalo de nuevo.",
+      "appearance": "Apariencia",
+      "themes": {
+        "dark": "Tema oscuro",
+        "light": "Tema claro",
+        "system": "Igual que el sistema"
+      },
+      "language": "Idioma",
+      "languageLead": "Se aplica al portal y a los correos que recibas.",
+      "security": "Seguridad",
+      "password": "Contraseña",
+      "passwordLead": "Tu cuenta entra con correo y contraseña de AXION. Al cambiar la contraseña se cierran las otras sesiones.",
+      "mfaUnavailable": "Verificación en dos pasos: no disponible en este servidor.",
+      "info": "Información de la cuenta",
+      "created": "Cuenta creada el",
+      "mfa": "Verificación en dos pasos",
+      "on": "Activada",
+      "off": "Desactivada"
+    },
+    "notifications": {
+      "title": "Notificaciones",
+      "lead": "Elige de qué avisarte y por dónde.",
+      "event": "Cuándo",
+      "portal": "En el portal",
+      "email": "Por correo",
+      "events": {
+        "opened": "Se abre un ticket en mi nombre",
+        "reply": "El equipo responde un ticket mío",
+        "status": "Cambia el estado de un ticket mío"
+      },
+      "channel": "{event}: {channel}",
+      "emailUnavailable": "Correo no disponible: el envío aún no está configurado en este servidor.",
+      "history": "Tus avisos",
+      "preferences": "Preferencias de notificación"
+    },
+    "sessions": {
+      "title": "Sesiones activas",
+      "current": "Esta sesión",
+      "unknown": "Dispositivo no identificado",
+      "since": "Inició el {when}",
+      "lastSeen": "Último uso {when}",
+      "end": "Cerrar",
+      "endOthers": "Cerrar las otras sesiones",
+      "ended": "Sesión cerrada.",
+      "error": "No se pudo completar.",
+      "browserOn": "{browser} en {os}"
     }
   }
 }

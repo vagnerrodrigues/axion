@@ -178,7 +178,8 @@ export class AuthService {
   async me(identityId: string, tenantId: string | null, supportGrantId: string | null = null) {
     const [identity] = await this.db
       .select({ id: identities.id, email: identities.email, name: identities.name, locale: identities.locale, timezone: identities.timezone,
-        mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL`, mustChangePassword: identities.mustChangePassword })
+        mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL`, mustChangePassword: identities.mustChangePassword, theme: identities.theme,
+        avatarVersion: sql<string | null>`CASE WHEN ${identities.avatarKey} IS NULL THEN NULL ELSE (extract(epoch from ${identities.avatarUpdatedAt}) * 1000)::bigint::text END` })
       .from(identities).where(eq(identities.id, identityId)).limit(1);
     const platformAdmin = await this.isPlatformAdmin(identityId);
     const platformRole = platformAdmin ? await this.platformRole(identityId) : null;

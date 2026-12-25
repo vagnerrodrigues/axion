@@ -12,6 +12,7 @@ import { has, matches, searchNumber } from "../common/search.js";
 import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { MentionService } from "../mail/mention.service.js";
+import { RequesterNotices } from "../mail/requester-notices.js";
 import { resolveModules } from "../platform/modules.js";
 import { defaultTeam, resolveType, ticketCategoryPath } from "./classification.js";
 import { AttachmentStore, imageType } from "./attachment-store.js";
@@ -32,7 +33,7 @@ type Actor = "user" | "agent" | "system";
 
 @Injectable()
 export class TicketsService {
-  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly files: AttachmentStore, private readonly mentions: MentionService) {}
+  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly files: AttachmentStore, private readonly mentions: MentionService, readonly requester: RequesterNotices) {}
 
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
@@ -150,6 +151,8 @@ export class TicketsService {
     }).returning();
     await this.log(tx, ctx, "ticket.created", row!.id, { number: row!.number, priority: row!.priority, channel: row!.channel, ...system?.metadata }, system ? "system" : "user");
     if (!row!.categoryId) await this.enqueueTriage(tx, ctx, row!.id);
+    // Aberto pela equipe (ou por um fluxo) em nome do cliente: ele fica sabendo. Aberto por ele mesmo, não há aviso.
+    await this.requester.opened(tx, ctx.tenantId, row!, system ? null : ctx.identityId);
     return row!;
   }
 
@@ -353,6 +356,7 @@ export class TicketsService {
           ...(status !== cur.status ? { status: { from: cur.status, to: status } } : {}),
         },
       }, actor);
+      if (status !== cur.status) await this.requester.status(tx, ctx.tenantId, row, actor === "system" ? null : ctx.identityId);
       const { search: _s, ...ticket } = row as typeof row & { search?: unknown };
       return ticket;
     }
@@ -386,6 +390,7 @@ export class TicketsService {
       const mentioned = await this.mentions.notify(tx, ctx, {
         ticketId, ticketNumber: t.number, subject: t.subject, messageId: msg!.id, body: input.body, internal: input.visibility === "internal", chosen: input.mentionIds,
       });
+      if (input.visibility === "public") await this.requester.reply(tx, ctx.tenantId, t, input.body, msg!.id, ctx.identityId);
       return { ...msg!, timeEntry, mentioned };
     }
   }

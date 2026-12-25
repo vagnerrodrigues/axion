@@ -46,7 +46,8 @@ export class NotificationsService {
 const readSchema = z.object({ ids: z.array(z.uuid()).min(1).max(100).optional() });
 
 @Controller("notifications")
-@Tenant("admin", "manager", "coordinator", "technician")
+// Cada pessoa só lê e marca os próprios avisos, então o solicitante do portal também entra.
+@Tenant("admin", "manager", "coordinator", "technician", "requester")
 export class NotificationsController {
   constructor(private readonly svc: NotificationsService) {}
   @Get() list(@Ctx() c: TenantCtx) { return this.svc.list(c); }

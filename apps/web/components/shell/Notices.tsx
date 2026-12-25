@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Clock3, Inbox, ListTodo, Megaphone, Sparkles, TriangleAlert, type LucideIcon } from "lucide-react";
+import { AtSign, Bell, CircleDot, Clock3, FilePlus2, Inbox, MessageSquareReply, ListTodo, Megaphone, Sparkles, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { usePopover } from "@/components/desk/ticket/parts";
@@ -9,10 +9,12 @@ import { useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
 import type { Notice, Notices as Data } from "@/lib/flow";
 
-const KINDS: Record<string, { key: "notify" | "task" | "overdue" | "failed" | "approval" | "mention"; icon: LucideIcon; tone: string }> = {
+const KINDS: Record<string, { key: "notify" | "task" | "overdue" | "failed" | "approval" | "mention" | "opened" | "reply" | "status"; icon: LucideIcon; tone: string }> = {
   "flow.notify": { key: "notify", icon: Megaphone, tone: "text-ax-info" }, "flow.task": { key: "task", icon: ListTodo, tone: "text-ax-accent" },
   "flow.task_overdue": { key: "overdue", icon: Clock3, tone: "text-ax-warning" }, "flow.failed": { key: "failed", icon: TriangleAlert, tone: "text-ax-danger" },
   mention: { key: "mention", icon: AtSign, tone: "text-ax-accent" },
+  "ticket.opened": { key: "opened", icon: FilePlus2, tone: "text-ax-info" }, "ticket.reply": { key: "reply", icon: MessageSquareReply, tone: "text-ax-accent" },
+  "ticket.status": { key: "status", icon: CircleDot, tone: "text-ax-success" },
   "flow.approval": { key: "approval", icon: Sparkles, tone: "text-ax-accent" },
 };
 
@@ -35,8 +37,8 @@ export function useNotices(on: boolean): NoticesState {
   return { data, markRead, reload };
 }
 
-/** Caixa de avisos (barra lateral e topo do celular). `readOnly`: no modo suporte nada é marcado como lido. */
-export function NoticesButton({ state, side, readOnly, onNavigate }: { state: NoticesState; side: "left" | "right"; readOnly?: boolean; onNavigate?: () => void }) {
+/** Caixa de avisos (barra lateral, topo do celular e cabeçalho do portal). `readOnly`: no modo suporte nada é marcado como lido. */
+export function NoticesButton({ state, side, readOnly, onNavigate }: { state: NoticesState; side: "left" | "right" | "end"; readOnly?: boolean; onNavigate?: () => void }) {
   const t = useTranslations("notices");
   const [open, setOpen, box] = usePopover();
   const router = useRouter();
@@ -51,31 +53,33 @@ export function NoticesButton({ state, side, readOnly, onNavigate }: { state: No
       <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={n ? t("labelN", { n }) : t("title")} title={t("title")}
         onClick={() => { if (!open) state.reload(); setOpen(!open); }}
         className="relative grid size-9 place-items-center rounded-ax-sm text-ax-muted transition-colors hover:bg-ax-surface-2 hover:text-ax-text">
-        <Inbox aria-hidden className="size-[18px]" />
+        {side === "end" ? <Bell aria-hidden className="size-[19px]" /> : <Inbox aria-hidden className="size-[18px]" />}
         {n > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-ax-accent px-1 text-[10px] font-bold tabular-nums text-ax-accent-contrast">{n > 99 ? "99+" : n}</span>}
       </button>
       {open && (
-        <div role="dialog" aria-label={t("title")} className={`ax-enter z-50 overflow-hidden rounded-ax-lg border border-ax-border bg-ax-surface shadow-ax-pop ${side === "left" ? "absolute left-0 top-full mt-2 w-[min(80vw,380px)]" : "fixed inset-x-3 top-14"}`}>
+        <div role="dialog" aria-label={t("title")} className={`ax-enter z-50 overflow-hidden rounded-ax-lg border border-ax-border bg-ax-surface shadow-ax-pop ${side === "left" ? "absolute left-0 top-full mt-2 w-[min(80vw,380px)]" : side === "end" ? "fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[380px]" : "fixed inset-x-3 top-14"}`}>
           <div className="flex items-center justify-between gap-3 border-b border-ax-border px-4 py-3">
             <p className="text-sm font-semibold">{t("title")}</p>
             {n > 0 && !readOnly && <button type="button" className="text-xs text-ax-accent hover:underline" onClick={() => state.markRead()}>{t("readAll")}</button>}
           </div>
           {!state.data?.items.length ? <p className="px-4 py-6 text-sm text-ax-muted">{t("empty")}</p>
-            : <ul className="max-h-[60vh] overflow-y-auto p-1.5">{state.data.items.map((x) => <li key={x.id}><Item x={x} onOpen={() => go(x)} /></li>)}</ul>}
+            : <ul className="max-h-[60vh] overflow-y-auto p-1.5">{state.data.items.map((x) => <li key={x.id}><NoticeItem x={x} onOpen={() => go(x)} /></li>)}</ul>}
         </div>
       )}
     </div>
   );
 }
 
-function Item({ x, onOpen }: { x: Notice; onOpen: () => void }) {
+export function NoticeItem({ x, onOpen }: { x: Notice; onOpen: () => void }) {
   const t = useTranslations("notices");
+  const ts = useTranslations("portal.status");
   const failure = useFailure();
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const K = KINDS[x.kind] ?? KINDS["flow.notify"]!;
   const where = [x.data.caseNumber != null ? `#${x.data.caseNumber}` : x.data.ticketNumber != null ? `#${x.data.ticketNumber}` : null, x.data.flowName !== x.title ? x.data.flowName : null].filter(Boolean).join(" · ");
-  const body = x.kind === "flow.failed" ? [x.body, x.data.error && failure(x.data.error)].filter(Boolean).join(": ") : x.body;
+  const status = (x.data as { status?: string }).status;
+  const body = x.kind === "ticket.status" && status ? ts(status as "open") : x.kind === "flow.failed" ? [x.body, x.data.error && failure(x.data.error)].filter(Boolean).join(": ") : x.body;
   return (
     <button type="button" onClick={onOpen} className={`flex w-full gap-3 rounded-ax-sm px-3 py-2.5 text-left hover:bg-ax-surface-2 ${x.readAt ? "opacity-65" : ""}`}>
       <K.icon aria-hidden className={`mt-0.5 size-4 flex-none ${K.tone}`} />

@@ -2899,7 +2899,10 @@
       "overdue": "Overdue task",
       "failed": "Flow stopped on an error",
       "approval": "AI is waiting for your decision",
-      "mention": "Mention"
+      "mention": "Mention",
+      "opened": "Ticket opened for you",
+      "reply": "New reply",
+      "status": "Status changed"
     }
   },
   "flow": {
@@ -4237,6 +4240,107 @@
       "ticketsCount": "{n, plural, one {# ticket in the period} other {# tickets in the period}}",
       "ticketsN": "{n, plural, one {# ticket} other {# tickets}}",
       "ownerNote": "Time counts for whoever held the ticket at that moment. Before this version, it counts for the current queue and assignee."
+    }
+  },
+  "account": {
+    "menu": {
+      "open": "Account menu for {name}",
+      "account": "My account",
+      "settings": "Settings",
+      "notifications": "Notifications",
+      "signOut": "Sign out"
+    },
+    "profile": {
+      "title": "My account",
+      "lead": "Your details in the portal.",
+      "name": "Full name",
+      "email": "E-mail",
+      "phone": "Phone",
+      "jobTitle": "Job title",
+      "company": "Company",
+      "notInformed": "Not provided",
+      "locked": "Managed by the support team. Open a ticket to change it.",
+      "emailLocked": "This is your login; only the support team can change it.",
+      "phoneUnavailable": "Unavailable: your account is not linked to a contact.",
+      "phoneHint": "E.g. +1 415 555 0100",
+      "invalidName": "Enter your full name.",
+      "invalidPhone": "Invalid phone number. Use 6 to 30 digits.",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saved": "Details updated.",
+      "error": "Could not save. Try again.",
+      "loadError": "Could not load your account."
+    },
+    "photo": {
+      "title": "Profile photo",
+      "hint": "PNG, JPG or WEBP, up to 10 MB. The image is cropped to a square and shown as a circle.",
+      "choose": "Upload photo",
+      "change": "Change photo",
+      "remove": "Remove",
+      "adjust": "Drag the photo (or use the arrow keys) to frame it.",
+      "preview": "Crop preview",
+      "zoom": "Zoom",
+      "save": "Save photo",
+      "cancel": "Cancel",
+      "saving": "Uploading…",
+      "saved": "Photo updated.",
+      "removed": "Photo removed.",
+      "badType": "Unsupported format. Use PNG, JPG or WEBP.",
+      "tooLarge": "The image is larger than 10 MB.",
+      "tooSmall": "The image must be at least 64 × 64 pixels.",
+      "broken": "Could not open this image.",
+      "error": "Could not save the photo."
+    },
+    "settings": {
+      "title": "Settings",
+      "lead": "Your account preferences.",
+      "saved": "Preference saved.",
+      "error": "Could not save. Try again.",
+      "appearance": "Appearance",
+      "themes": {
+        "dark": "Dark theme",
+        "light": "Light theme",
+        "system": "Match system"
+      },
+      "language": "Language",
+      "languageLead": "Applies to the portal and to the e-mails you receive.",
+      "security": "Security",
+      "password": "Password",
+      "passwordLead": "Your account signs in with an AXION e-mail and password. Changing the password ends your other sessions.",
+      "mfaUnavailable": "Two-step verification: unavailable on this server.",
+      "info": "Account information",
+      "created": "Account created on",
+      "mfa": "Two-step verification",
+      "on": "On",
+      "off": "Off"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "lead": "Choose what to be told about and where.",
+      "event": "When",
+      "portal": "In the portal",
+      "email": "By e-mail",
+      "events": {
+        "opened": "A ticket is opened on my behalf",
+        "reply": "The team replies on my ticket",
+        "status": "The status of my ticket changes"
+      },
+      "channel": "{event}: {channel}",
+      "emailUnavailable": "E-mail unavailable: sending has not been set up on this server yet.",
+      "history": "Your notices",
+      "preferences": "Notification preferences"
+    },
+    "sessions": {
+      "title": "Active sessions",
+      "current": "This session",
+      "unknown": "Unidentified device",
+      "since": "Signed in {when}",
+      "lastSeen": "Last used {when}",
+      "end": "End",
+      "endOthers": "End all other sessions",
+      "ended": "Session ended.",
+      "error": "Could not complete.",
+      "browserOn": "{browser} on {os}"
     }
   }
 }

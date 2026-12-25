@@ -1,7 +1,7 @@
 "use client";
 
-import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { hasLocale, useFormatter, useLocale, useNow, useTranslations } from "next-intl";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Menu, Sparkles, X } from "lucide-react";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { AxionMark } from "@/components/auth/AxionMark";
@@ -9,15 +9,20 @@ import { AxionLogo } from "@/components/shell/AxionLogo";
 import { NoticesButton, useNotices } from "@/components/shell/Notices";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { routing } from "@/i18n/routing";
 import { ROUTES, type AiStatus } from "@/lib/assistant/api";
 import { AuthError, authAdapter, type Me } from "@/lib/auth/adapter";
 import { api } from "@/lib/desk/api";
 import { CommandSearch, openSearch } from "@/components/dashboard/CommandSearch";
 import { PortalShell } from "@/components/portal/Portal";
 import { AnnouncementBar } from "./AnnouncementBar";
+import { applyTheme, restoreTheme, watchSystemTheme } from "@/lib/theme";
 
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext)!;
+const UpdateMeContext = createContext<(patch: Partial<Me["identity"]>) => void>(() => {});
+/** Depois de salvar perfil ou preferência: o cabeçalho e as telas refletem na hora. */
+export const useUpdateMe = () => useContext(UpdateMeContext);
 /** IA no portal: null enquanto confere, depois se está ligada para a organização. */
 const PortalAiContext = createContext<boolean | null>(null);
 export const usePortalAi = () => useContext(PortalAiContext);
@@ -43,7 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // No portal, o cliente só vê o botão quando a IA está ligada para a organização; em "Abrir chamado" a conversa já é a tela.
   const isPortal = !!me?.tenant && me.role === "requester";
   const [portalAi, setPortalAi] = useState<boolean | null>(null);
-  const notices = useNotices(!!me?.tenant && !isPortal);
+  const notices = useNotices(!!me?.tenant);
   const hasAssistant = isPortal ? portalAi === true && pathname !== "/portal/new" : !!me?.tenant && !me.support;
 
   useEffect(() => {
@@ -55,6 +60,27 @@ export function AppShell({ children }: { children: ReactNode }) {
     }, (e) => alive && setFailed(e instanceof AuthError && e.code === "rate_limited" ? "busy" : "error"));
     return () => { alive = false; };
   }, [router]);
+
+  const updateMe = useCallback((patch: Partial<Me["identity"]>) => setMe((m) => m && { ...m, identity: { ...m.identity, ...patch } }), []);
+
+  useLayoutEffect(restoreTheme, [locale]);
+
+  // Aparência escolhida pela pessoa; em "sistema", acompanha a troca do computador.
+  const theme = me?.identity.theme;
+  useEffect(() => {
+    if (!theme) return;
+    applyTheme(theme);
+    return theme === "system" ? watchSystemTheme() : undefined;
+  }, [theme, locale]);
+
+  // Portal: o idioma salvo vale em qualquer aparelho. Só ao entrar; depois quem troca é a tela de configurações.
+  const entered = useRef(false);
+  useEffect(() => {
+    if (!me || entered.current) return;
+    entered.current = true;
+    const saved = me.identity.locale;
+    if (me.role === "requester" && saved && saved !== locale && hasLocale(routing.locales, saved)) router.replace(pathname, { locale: saved });
+  }, [me, locale, pathname, router]);
 
   useEffect(() => {
     if (!isPortal) return;
@@ -114,21 +140,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Conta master (sem organização) só usa o Console.
   const master = !me.tenant;
   if (master && !MASTER_PATHS.some((x) => pathname.startsWith(x))) return null; // o efeito acima leva ao Console
-  const signOut = async () => { await authAdapter.signOut(); router.replace("/login"); };
+  const signOut = async () => { await authAdapter.signOut(); applyTheme("dark"); router.replace("/login"); };
   if (me.role === "requester") {
     if (!pathname.startsWith("/portal")) return null; // o efeito acima leva ao portal
-    return <MeContext.Provider value={me}><PortalAiContext.Provider value={portalAi}>
+    return <MeContext.Provider value={me}><UpdateMeContext.Provider value={updateMe}><PortalAiContext.Provider value={portalAi}>
       <div className="flex min-h-screen">
         <div className="min-w-0 flex-1">
-          <PortalShell me={me} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant}><AnnouncementBar />{children}</PortalShell>
+          <PortalShell me={me} notices={notices} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant}><AnnouncementBar />{children}</PortalShell>
         </div>
         {hasAssistant && <AssistantPanel audience="portal" open={assistant} onClose={() => setAssistant(false)} />}
       </div>
-    </PortalAiContext.Provider></MeContext.Provider>;
+    </PortalAiContext.Provider></UpdateMeContext.Provider></MeContext.Provider>;
   }
   if (pathname.startsWith("/portal")) return null; // equipe não usa o portal: o efeito acima leva ao início
   return (
-    <MeContext.Provider value={me}>
+    <MeContext.Provider value={me}><UpdateMeContext.Provider value={updateMe}>
       <div className="flex min-h-screen">
         <aside className="sticky top-0 z-30 hidden print:!hidden h-dvh w-[var(--ax-sidebar-w)] shrink-0 border-r border-ax-border bg-ax-sidebar md:block">
           <Sidebar me={me} notices={master ? undefined : notices} onSearch={master ? undefined : openSearch} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant} />
@@ -174,6 +200,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         {hasAssistant && <AssistantPanel open={assistant} onClose={() => setAssistant(false)} />}
         {!master && <CommandSearch />}
       </div>
-    </MeContext.Provider>
+    </UpdateMeContext.Provider></MeContext.Provider>
   );
 }

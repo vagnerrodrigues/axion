@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, LayoutGrid, LogOut, Lock, MessagesSquare, Paperclip, X, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { ArrowLeft, LayoutGrid, Lock, MessagesSquare, Paperclip, X, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
@@ -10,7 +10,8 @@ import type { OpenProcess } from "@/lib/requests";
 import { categoryOf, ClassificationFields, UNCLASSIFIED, type ClassificationOptions } from "@/components/desk/ClassificationFields";
 import { FieldInput, readAnswers } from "@/components/itsm/Catalog";
 import { AxionLogo } from "@/components/shell/AxionLogo";
-import { LocaleSegment } from "@/components/shell/Sidebar";
+import { UserMenu } from "@/components/account/UserMenu";
+import { NoticesButton, type NoticesState } from "@/components/shell/Notices";
 import { Avatar, EmptyState } from "@/components/ui/primitives";
 import { IntakeSummary } from "@/components/desk/IntakeSummary";
 import { AttachmentList } from "@/components/desk/ticket/Attachments";
@@ -41,8 +42,8 @@ interface PortalTicket extends PortalRow {
 interface PortalItem { id: string; name: string; description: string | null; fields: CatalogField[]; requiresApproval: boolean }
 
 /** Moldura do portal do cliente: barra superior simples, sem a navegação da equipe. */
-export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, children }:
-  { me: Me; onSignOut: () => void; onAssistant?: () => void; assistantOpen?: boolean; children: ReactNode }) {
+export function PortalShell({ me, notices, onSignOut, onAssistant, assistantOpen, children }:
+  { me: Me; notices: NoticesState; onSignOut: () => void; onAssistant?: () => void; assistantOpen?: boolean; children: ReactNode }) {
   const t = useTranslations("portal");
   const tas = useTranslations("assistant");
   const pathname = usePathname();
@@ -70,10 +71,9 @@ export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, childre
                 <Sparkles aria-hidden className="size-4 text-ax-accent" /><span className="hidden sm:inline">{me?.tenant?.assistantName ? tas("talkTo", { name: me.tenant.assistantName }) : tas("open")}</span>
               </button>
             )}
-            <span className="hidden max-w-28 truncate text-sm lg:inline" title={me.identity.name}>{me.identity.name.split(" ")[0]}</span>
-            <LocaleSegment />
-            <button type="button" onClick={onSignOut} aria-label={t("signOut")} className="flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text">
-              <LogOut className="size-4" aria-hidden /><span className="hidden sm:inline">{t("signOut")}</span></button>
+            <NoticesButton state={notices} side="end" />
+            <span aria-hidden className="h-6 w-px bg-ax-border" />
+            <UserMenu me={me} onSignOut={onSignOut} />
           </div>
         </div>
       </header>

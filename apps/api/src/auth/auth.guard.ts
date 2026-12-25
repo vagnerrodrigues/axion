@@ -36,11 +36,12 @@ export class AuthGuard implements CanActivate {
     if (candidates[0]!.via === "bearer" && candidates[0]!.token.startsWith(API_TOKEN_PREFIX)) return this.byApiToken(ctx, req, candidates[0]!.token);
     if (candidates[0]!.via === "cookie" && !["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers[CSRF_HEADER] !== "1")
       throw new ForbiddenException({ code: "csrf" });
-    let s: { id: string; identityId: string; tenantId: string | null; mfaPending: boolean; supportGrantId: string | null } | undefined;
+    let s: { id: string; identityId: string; tenantId: string | null; mfaPending: boolean; supportGrantId: string | null; lastSeenAt: Date | null } | undefined;
     let token = "";
     for (const c of candidates) {
       [s] = await this.db
-        .select({ id: sessions.id, identityId: sessions.identityId, tenantId: sessions.tenantId, mfaPending: sessions.mfaPending, supportGrantId: sessions.supportGrantId })
+        .select({ id: sessions.id, identityId: sessions.identityId, tenantId: sessions.tenantId, mfaPending: sessions.mfaPending, supportGrantId: sessions.supportGrantId,
+          lastSeenAt: sessions.lastSeenAt })
         .from(sessions)
         .where(and(eq(sessions.tokenHash, hashToken(c.token)), isNull(sessions.revokedAt), gt(sessions.expiresAt, new Date())))
         .limit(1);
@@ -51,6 +52,10 @@ export class AuthGuard implements CanActivate {
     if (!s) throw new UnauthorizedException({ code: "unauthenticated" });
     if (s.mfaPending && !this.reflector.getAllAndOverride<boolean>(MFA_PENDING_KEY, [ctx.getHandler(), ctx.getClass()]))
       throw new UnauthorizedException({ code: "mfa_required" });
+    // "Sessões ativas": de onde veio e último uso, gravado no máximo a cada 5 minutos.
+    if (!s.lastSeenAt || Date.now() - s.lastSeenAt.getTime() > 300_000)
+      await this.db.update(sessions).set({ lastSeenAt: new Date(), userAgent: req.headers["user-agent"]?.slice(0, 400) ?? null, ip: req.ip ?? null })
+        .where(eq(sessions.id, s.id));
     req.auth = { sessionId: s.id, token, identityId: s.identityId, tenantId: s.tenantId, mfaPending: s.mfaPending, supportGrantId: s.supportGrantId };
     return true;
   }
