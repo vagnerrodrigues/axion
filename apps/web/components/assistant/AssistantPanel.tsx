@@ -3,7 +3,8 @@
 import { ArrowUp, CircleAlert, FlaskConical, History, Maximize2, Mic, MoreVertical, Paperclip, PhoneOff, PictureInPicture2, ScreenShare, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AxionAIAvatar, type AvatarState } from "@/components/ai-avatar/AxionAIAvatar";
+import type { AvatarState } from "@/components/ai-avatar/AxionAIAvatar";
+import { AxionAssistant } from "@/components/ai-assistant/AxionAssistant";
 import { iconBtn, Spinner } from "@/components/desk/ticket/parts";
 import { useMe } from "@/components/desk/AppShell";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -321,7 +322,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
         <>
           {open && (
             <div className={`flex-none overflow-hidden bg-[#020817] transition-[height] duration-300 ${messages.length ? "h-36" : "h-60"}`}>
-              <AxionAIAvatar state={face} level={voice.level} label={title} />
+              <AxionAssistant state={face} level={voice.level} label={title} />
             </div>
           )}
           {conversation}
@@ -339,7 +340,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
       {fileInput}
       <div className="flex h-full flex-col @3xl:flex-row">
         <div className="relative h-[42%] flex-none bg-[#020817] @3xl:h-auto @3xl:min-w-0 @3xl:flex-1">
-          {open && <div className="absolute inset-0"><AxionAIAvatar state={face} level={voice.level} label={title} /></div>}
+          {open && <div className="absolute inset-0"><AxionAssistant state={face} level={voice.level} label={title} /></div>}
 
           <div className="absolute left-3 top-3 flex flex-col items-start gap-2 @3xl:left-4 @3xl:top-4">
             <p className="flex items-center gap-3 text-white">
