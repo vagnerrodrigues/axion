@@ -43,7 +43,7 @@ export function flowUserContent(i: FlowProposalInput) {
 
 /** Provedor de demonstração: mesmas regras simples da triagem, só com os campos permitidos. */
 export function mockFlowProposal(i: FlowProposalInput): FlowProposal {
-  const t = mockTriage({ subject: i.subject, description: i.description, customerMessages: i.messages, clientName: i.clientName, categories: i.categories });
+  const t = mockTriage({ subject: i.subject, description: i.description, customerMessages: i.messages, intake: null, clientName: i.clientName, categories: i.categories });
   const ok = (f: ProposalField) => i.allow.includes(f);
   return { summary: t.summary, reply: ok("reply") ? t.suggestedReply : null, priority: ok("priority") ? t.priority : null, type: ok("type") ? t.type : null,
     category: ok("category") ? t.category : null, confidence: t.confidence, rationale: t.rationale };

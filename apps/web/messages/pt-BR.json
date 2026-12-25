@@ -1091,9 +1091,9 @@
       "triage": {
         "title": "Triagem automática de chamados novos",
         "auto_category": "Gravar a categoria e sugerir o resto",
-        "auto_categoryHint": "Com 85% ou mais de confiança, a IA grava a categoria. Prioridade e tipo esperam aprovação.",
+        "auto_categoryHint": "Com 85% ou mais de confiança, a IA grava a categoria. Prioridade e tipo esperam aprovação. Sem segurança, deixa uma nota interna para o N1 conferir.",
         "suggest": "Só sugerir",
-        "suggestHint": "Nada muda até alguém da equipe aprovar.",
+        "suggestHint": "Nada muda até alguém da equipe aprovar. Sem segurança, deixa uma nota interna para o N1 conferir.",
         "off": "Desligada",
         "offHint": "A análise só roda quando alguém pedir no chamado."
       }
