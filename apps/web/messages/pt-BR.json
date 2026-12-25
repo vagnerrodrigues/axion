@@ -1182,7 +1182,9 @@
         "suggestHint": "Nada muda até alguém da equipe aprovar. Sem segurança, deixa uma nota interna para o N1 conferir.",
         "off": "Desligada",
         "offHint": "A análise só roda quando alguém pedir no chamado."
-      }
+      },
+      "assistantName": "Nome da assistente",
+      "assistantNameHint": "Como a IA se apresenta no sistema e no portal. Vazio = Assistente AXION."
     },
     "members": {
       "title": "Pessoas",
@@ -2474,6 +2476,50 @@
       "mute": "Desligar a voz",
       "unmute": "Ligar a voz",
       "avatar": "Assistente de IA do AXION"
+    },
+    "talkTo": "Falar com {name}",
+    "call": {
+      "title": "{name} | Assistente AXION",
+      "greeting": "Olá, {name}! Eu sou {assistant}. Me conte o que te traz aqui. Como posso apoiar hoje?",
+      "tagline": "Sempre ao seu lado.",
+      "expand": "Abrir em tela cheia",
+      "minimize": "Voltar ao painel lateral",
+      "screenshot": "Enviar print da tela",
+      "attach": "Anexar arquivo",
+      "more": "Mais opções",
+      "end": "Encerrar conversa",
+      "presence": {
+        "online": "Conectada",
+        "listening": "Ouvindo",
+        "thinking": "Pensando",
+        "responding": "Respondendo",
+        "offline": "Indisponível"
+      },
+      "tabs": {
+        "chat": "Conversa",
+        "notes": "Apontamentos",
+        "files": "Arquivos"
+      },
+      "filesHint": "Os arquivos vão para o chamado quando você confirmar a abertura ou a resposta. A IA não lê o conteúdo deles.",
+      "noFiles": "Nenhum arquivo ainda.",
+      "filesCount": "{n, plural, one {# arquivo aguardando} other {# arquivos aguardando}}",
+      "removeFile": "Remover {name}",
+      "fileState": {
+        "waiting": "Aguardando o chamado",
+        "sending": "Enviando…",
+        "sent": "Anexado ao chamado",
+        "failed": "Não foi anexado. Envie pelo chamado."
+      },
+      "noNotes": "O que for preparado e consultado na conversa aparece aqui.",
+      "prepared": "Preparado nesta conversa",
+      "cited": "Registros citados",
+      "consultedList": "Consultado: {list}",
+      "proposalState": {
+        "pending": "Aguardando sua confirmação",
+        "approved": "Feito",
+        "rejected": "Descartado",
+        "expired": "Expirado"
+      }
     }
   },
   "aiCenter": {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, CircleAlert, FlaskConical, History, Mic, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, CircleAlert, FlaskConical, History, Maximize2, Mic, MoreVertical, Paperclip, PhoneOff, PictureInPicture2, ScreenShare, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AxionAIAvatar, type AvatarState } from "@/components/ai-avatar/AxionAIAvatar";
@@ -11,6 +11,7 @@ import { ROUTES, sendMessage, type AiStatus, type AssistantMessage, type Audienc
 import { parseText, refHref, type Inline, type Ref } from "@/lib/assistant/text";
 import { api, ApiError } from "@/lib/desk/api";
 import { Feedback } from "./Feedback";
+import { Attached, CallClock, type QueuedFile } from "./call";
 import { ProposalCard } from "./ProposalCard";
 import { useVoice } from "./useVoice";
 
@@ -20,8 +21,8 @@ type ErrorKey = (typeof ERRORS)[number] | "failed";
 const errorKey = (code: string): ErrorKey => (ERRORS as readonly string[]).includes(code) ? (code as ErrorKey) : "failed";
 
 /**
- * Conversa com a IA ao lado de qualquer tela. Em telas largas divide o espaço com o conteúdo; nas menores,
- * abre por cima. Fica montada ao navegar, então a conversa acompanha a pessoa de uma tela para outra.
+ * Conversa com a IA em formato de chamada: a assistente ocupa a tela e a conversa fica ao lado. Minimizada,
+ * vira um painel junto de qualquer tela. Fica montada ao navegar, então a conversa acompanha a pessoa.
  * `inline` = a conversa é o conteúdo da tela (abertura de chamado no portal), com a saudação no lugar das sugestões.
  */
 export function AssistantPanel({ open, onClose, audience = "staff", inline = false }: { open: boolean; onClose?: () => void; audience?: Audience; inline?: boolean }) {
@@ -29,8 +30,17 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const portal = audience === "portal";
   const routes = ROUTES[audience];
   const locale = useLocale();
-  const firstName = useMe().identity.name.trim().split(/\s+/)[0]!;
+  const me = useMe();
+  const firstName = me.identity.name.trim().split(/\s+/)[0]!;
   const pathname = usePathname();
+  const [compact, setCompact] = useState(false);
+  const [tab, setTab] = useState<"chat" | "notes" | "files">("chat");
+  const [menu, setMenu] = useState(false);
+  const [files, setFiles] = useState<QueuedFile[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
+  // Abrir um link da conversa leva para outra tela: a chamada encolhe para o painel e a pessoa vê a tela.
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) { setSeenPath(pathname); if (open) setCompact(true); }
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [view, setView] = useState<"chat" | "history">("chat");
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -75,6 +85,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     const ctl = new AbortController();
     abort.current = ctl;
     setError(null); setDraft(""); setLive({ text: "", tool: null });
+    setTab("chat"); setView("chat"); setMenu(false);
     setMessages((m) => [...m, { id: `local-${m.length}`, role: "user", content: message, meta: {}, proposals: [] }]);
     requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
     let partial = "", started = false;
@@ -106,17 +117,35 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   useEffect(() => { heard.current = (text) => void send(text, true); });
 
   /** Larga a resposta em andamento (se houver) e troca o que está no painel. */
-  const show = useCallback((id: string | null, list: AssistantMessage[]) => {
+  const show = (id: string | null, list: AssistantMessage[]) => {
     const running = abort.current;
     abort.current = null;
     running?.abort();
     quiet();
-    setLive(null); setError(null); setConversationId(id); setMessages(list); setView("chat");
+    setLive(null); setError(null); setConversationId(id); setMessages(list); setView("chat"); setTab("chat"); setFiles([]); setMenu(false);
     requestAnimationFrame(() => { input.current?.focus(); if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
-  }, [quiet]);
+  };
+
+  /** Os arquivos juntados na conversa vão para o chamado assim que a pessoa confirma a ação. */
+  const attach = async (ticketId: string) => {
+    for (const f of files.filter((x) => x.state !== "sent")) {
+      const set = (state: QueuedFile["state"]) => setFiles((list) => list.map((x) => (x.id === f.id ? { ...x, state } : x)));
+      set("sending");
+      try {
+        await api.upload(`${portal ? "portal/tickets" : "tickets"}/${ticketId}/attachments?name=${encodeURIComponent(f.file.name)}`, f.file);
+        set("sent");
+      } catch { set("failed"); }
+    }
+  };
+  const addFiles = (list: FileList | null) => {
+    if (!list?.length) return;
+    const added = Array.from(list, (file) => ({ id: crypto.randomUUID?.() ?? `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, file, state: "waiting" as const }));
+    setFiles((f) => [...f, ...added]);
+    setTab("files");
+  };
 
   const decided = (messageId: string, p: Proposal) => {
-    if (p.status === "approved") setFlash("success");
+    if (p.status === "approved") { setFlash("success"); if (p.result) void attach(p.result.ticketId); }
     setMessages((list) => list.map((m) => (m.id === messageId ? { ...m, proposals: m.proposals.map((x) => (x.id === p.id ? p : x)) } : m)));
     // O fechamento do cartão pode crescer além da tela.
     if (messages.at(-1)?.id === messageId) requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; });
@@ -134,33 +163,27 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     : onTicket ? (["ticketSummary", "ticketReply", "ticketSimilar"] as const)
     : (["overview", "breached", "month", "create"] as const);
 
-  return (
-    <aside aria-label={t("title")} hidden={!open} onKeyDown={(e) => { if (e.key === "Escape") onClose?.(); }}
-      className={inline ? "flex h-[calc(100dvh-20rem)] sm:h-[calc(100dvh-15rem)] min-h-[560px] flex-col overflow-hidden rounded-ax-xl border border-ax-border bg-ax-surface shadow-ax-card" : `${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-50 w-full flex-col border-l border-ax-border bg-ax-sidebar shadow-ax-pop sm:w-[430px] min-[1400px]:sticky min-[1400px]:top-0 min-[1400px]:z-30 min-[1400px]:h-dvh min-[1400px]:shrink-0 min-[1400px]:shadow-none`}>
-      <header className="flex h-16 flex-none items-center gap-1 border-b border-ax-border pl-5 pr-3">
-        <Sparkles aria-hidden className="size-[18px] text-ax-accent" />
-        <h2 className="ml-2 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("title")}</h2>
-        <button type="button" className={iconBtn} title={t(voice.muted ? "voice.unmute" : "voice.mute")} aria-label={t(voice.muted ? "voice.unmute" : "voice.mute")} aria-pressed={voice.muted} onClick={voice.toggleMute}>{voice.muted ? <VolumeX aria-hidden className="size-4" /> : <Volume2 aria-hidden className="size-4" />}</button>
-        <button type="button" className={iconBtn} title={t("new")} aria-label={t("new")} onClick={() => show(null, [])}><SquarePen aria-hidden className="size-4" /></button>
-        <button type="button" className={iconBtn} title={t("history")} aria-label={t("history")} aria-pressed={view === "history"} onClick={() => setView((v) => (v === "chat" ? "history" : "chat"))}><History aria-hidden className="size-4" /></button>
-        {onClose && <button type="button" className={iconBtn} title={t("close")} aria-label={t("close")} onClick={onClose}><X aria-hidden className="size-4" /></button>}
-      </header>
+  const assistantName = status?.assistantName ?? me.tenant?.assistantName ?? null;
+  const title = assistantName ? t("call.title", { name: assistantName }) : t("title");
+  const call = inline || !compact;
+  const presence = off ? "offline" : face === "listening" ? "listening" : face === "responding" ? "responding" : face === "thinking" || face === "processing" ? "thinking" : "online";
+  const muteLabel = t(voice.muted ? "voice.unmute" : "voice.mute");
+  const micLabel = t(voice.phase === "listening" ? "voice.micStop" : "voice.mic");
+  const micOff = !!off || !!live || !!voice.micReason || voice.phase === "transcribing";
+  const micTitle = voice.micReason ? t(`voice.${voice.micReason}`) : micLabel;
+  const MuteIcon = voice.muted ? VolumeX : Volume2;
+  const openHistory = () => { setView((v) => (v === "chat" ? "history" : "chat")); setTab("chat"); setMenu(false); };
+  const end = () => { show(null, []); if (!inline) onClose?.(); };
 
-      {mock && (
-        <p role="status" className="flex flex-none gap-2.5 border-b border-ax-warning/30 bg-ax-warning/10 px-5 py-2.5 text-xs leading-relaxed">
-          <FlaskConical aria-hidden className="mt-0.5 size-4 flex-none text-ax-warning" />{t(portal ? "demoPortal" : "demo")}
-        </p>
-      )}
+  const demo = mock && (
+    <p role="status" className="flex flex-none gap-2.5 border-b border-ax-warning/30 bg-ax-warning/10 px-5 py-2.5 text-xs leading-relaxed">
+      <FlaskConical aria-hidden className="mt-0.5 size-4 flex-none text-ax-warning" />{t(portal ? "demoPortal" : "demo")}
+    </p>
+  );
 
-      {view === "history" ? <HistoryList audience={audience} current={conversationId} onOpen={show} /> : (
-        <>
-          {open && (
-            <div className={`flex-none overflow-hidden bg-[#020817] transition-[height] duration-300 ${inline ? (messages.length ? "h-44" : "h-64") : messages.length ? "h-36" : "h-60"}`}>
-              <AxionAIAvatar state={face} level={voice.level} label={t("voice.avatar")} />
-            </div>
-          )}
-          <div ref={scroller} className="flex-1 overflow-y-auto px-5 py-5">
-            {inline && <div className="mb-5"><RichText text={t("greeting", { name: firstName })} /></div>}
+  const conversation = (
+    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+            {inline && <div className="mb-5"><RichText text={assistantName ? t("call.greeting", { name: firstName, assistant: assistantName }) : t("greeting", { name: firstName })} /></div>}
             {!inline && messages.length === 0 && !live && (
               <div className="flex min-h-full flex-col justify-end">
                 <p className="text-lg font-semibold tracking-tight">{t(portal ? "emptyTitlePortal" : "emptyTitle")}</p>
@@ -207,35 +230,132 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
             </ol>
             {/* Leitor de tela ouve a resposta pronta, não cada pedaço. */}
             <p className="sr-only" aria-live="polite">{live ? t("thinking") : messages.at(-1)?.role === "assistant" ? messages.at(-1)!.content : ""}</p>
-          </div>
+    </div>
+  );
 
-          <form className="flex-none border-t border-ax-border p-4" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
-            {(error || off) && <p role="alert" className="mb-3 flex gap-2 text-xs text-ax-danger"><CircleAlert aria-hidden className="size-4 flex-none" />{t(`errors.${error ?? (status!.moduleEnabled ? "ai_disabled" : "module_disabled")}`)}</p>}
-            {(voice.phase !== "off" || voice.problem) && (
-              <p role="status" className={`mb-2 text-xs ${voice.problem ? "text-ax-warning" : "text-ax-muted"}`}>
-                {voice.problem ? t(`voice.${voice.problem}`) : voice.phase === "listening" ? t("voice.listening") : voice.phase === "transcribing" ? t("voice.transcribing") : ""}
-              </p>
-            )}
-            <div className="flex items-end gap-2 rounded-ax-lg border border-ax-border bg-ax-bg p-2 transition-colors duration-150 focus-within:border-ax-accent/60">
-              <textarea ref={input} value={draft} maxLength={MAX_CHARS} disabled={!!off} aria-label={t("placeholder")} placeholder={t("placeholder")}
-                rows={Math.min(6, Math.max(1, draft.split("\n").length, Math.ceil(draft.length / 44)))} onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }}
-                style={{ outline: "none" }} // o foco aparece na moldura (focus-within)
-                className="min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed placeholder:text-ax-subtle disabled:opacity-50" />
-              <button type="button" aria-label={t(voice.phase === "listening" ? "voice.micStop" : "voice.mic")} aria-pressed={voice.phase === "listening"}
-                title={voice.micReason ? t(`voice.${voice.micReason}`) : t(voice.phase === "listening" ? "voice.micStop" : "voice.mic")}
-                disabled={!!off || !!live || !!voice.micReason || voice.phase === "transcribing"} onClick={voice.toggleMic}
-                className={`grid size-9 flex-none place-items-center rounded-ax disabled:opacity-40 ${voice.phase === "listening" ? "bg-ax-danger text-white" : "bg-ax-surface-3 text-ax-text hover:brightness-125"}`}><Mic aria-hidden className="size-4" /></button>
-              {live ? (
-                <button type="button" aria-label={t("stop")} title={t("stop")} onClick={() => abort.current?.abort()} className="grid size-9 flex-none place-items-center rounded-ax bg-ax-surface-3 text-ax-text hover:brightness-125"><Square aria-hidden className="size-3.5 fill-current" /></button>
-              ) : (
-                <button type="submit" aria-label={t("send")} title={t("send")} disabled={!draft.trim() || !!off} className="grid size-9 flex-none place-items-center rounded-ax bg-ax-accent text-ax-accent-contrast transition-[filter] duration-150 hover:brightness-110 disabled:opacity-40"><ArrowUp aria-hidden className="size-4" strokeWidth={2.4} /></button>
-              )}
+  const composer = (
+    <form className="flex-none border-t border-ax-border p-3" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
+      {(error || off) && <p role="alert" className="mb-3 flex gap-2 text-xs text-ax-danger"><CircleAlert aria-hidden className="size-4 flex-none" />{t(`errors.${error ?? (status!.moduleEnabled ? "ai_disabled" : "module_disabled")}`)}</p>}
+      {(voice.phase !== "off" || voice.problem) && (
+        <p role="status" className={`mb-2 text-xs ${voice.problem ? "text-ax-warning" : "text-ax-muted"}`}>
+          {voice.problem ? t(`voice.${voice.problem}`) : voice.phase === "listening" ? t("voice.listening") : voice.phase === "transcribing" ? t("voice.transcribing") : ""}
+        </p>
+      )}
+      <div className="flex items-end gap-1.5 rounded-ax-lg border border-ax-border bg-ax-bg p-2 transition-colors duration-150 focus-within:border-ax-accent/60">
+        <button type="button" className={`${iconBtn} flex-none`} title={t("call.attach")} aria-label={t("call.attach")} disabled={!!off} onClick={() => picker.current?.click()}><Paperclip aria-hidden className="size-4" /></button>
+        <textarea ref={input} value={draft} maxLength={MAX_CHARS} disabled={!!off} aria-label={t("placeholder")} placeholder={t("placeholder")}
+          rows={Math.min(6, Math.max(1, draft.split("\n").length, Math.ceil(draft.length / 36)))} onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }}
+          style={{ outline: "none" }} // o foco aparece na moldura (focus-within)
+          className="min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm leading-relaxed placeholder:text-ax-subtle disabled:opacity-50" />
+        {!call && (
+          <button type="button" aria-label={micLabel} aria-pressed={voice.phase === "listening"} title={micTitle} disabled={micOff} onClick={voice.toggleMic}
+            className={`grid size-9 flex-none place-items-center rounded-ax disabled:opacity-40 ${voice.phase === "listening" ? "bg-ax-danger text-white" : "bg-ax-surface-3 text-ax-text hover:brightness-125"}`}><Mic aria-hidden className="size-4" /></button>
+        )}
+        {live ? (
+          <button type="button" aria-label={t("stop")} title={t("stop")} onClick={() => abort.current?.abort()} className="grid size-9 flex-none place-items-center rounded-ax bg-ax-surface-3 text-ax-text hover:brightness-125"><Square aria-hidden className="size-3.5 fill-current" /></button>
+        ) : (
+          <button type="submit" aria-label={t("send")} title={t("send")} disabled={!draft.trim() || !!off} className="grid size-9 flex-none place-items-center rounded-ax bg-ax-accent text-ax-accent-contrast transition-[filter] duration-150 hover:brightness-110 disabled:opacity-40"><ArrowUp aria-hidden className="size-4" strokeWidth={2.4} /></button>
+        )}
+      </div>
+      <p className="mt-2 text-[11px] text-ax-muted">{t("footer")}</p>
+    </form>
+  );
+
+  const fileInput = <input ref={picker} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />;
+  const roundBtn = "grid size-11 flex-none place-items-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 disabled:opacity-40";
+  const glass = "rounded-ax-lg border border-white/10 bg-[#081228]/80 text-white backdrop-blur";
+
+  if (!call) return (
+    <aside aria-label={title} hidden={!open} onKeyDown={(e) => { if (e.key === "Escape") onClose?.(); }}
+      className={`${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-50 w-full flex-col border-l border-ax-border bg-ax-sidebar shadow-ax-pop sm:w-[430px] min-[1400px]:sticky min-[1400px]:top-0 min-[1400px]:z-30 min-[1400px]:h-dvh min-[1400px]:shrink-0 min-[1400px]:shadow-none`}>
+      {fileInput}
+      <header className="flex h-16 flex-none items-center gap-1 border-b border-ax-border pl-5 pr-3">
+        <Sparkles aria-hidden className="size-[18px] text-ax-accent" />
+        <h2 className="ml-2 flex-1 truncate text-[15px] font-semibold tracking-tight">{title}</h2>
+        <button type="button" className={iconBtn} title={t("call.expand")} aria-label={t("call.expand")} onClick={() => setCompact(false)}><Maximize2 aria-hidden className="size-4" /></button>
+        <button type="button" className={iconBtn} title={muteLabel} aria-label={muteLabel} aria-pressed={voice.muted} onClick={voice.toggleMute}><MuteIcon aria-hidden className="size-4" /></button>
+        <button type="button" className={iconBtn} title={t("new")} aria-label={t("new")} onClick={() => show(null, [])}><SquarePen aria-hidden className="size-4" /></button>
+        <button type="button" className={iconBtn} title={t("history")} aria-label={t("history")} aria-pressed={view === "history"} onClick={openHistory}><History aria-hidden className="size-4" /></button>
+        {onClose && <button type="button" className={iconBtn} title={t("close")} aria-label={t("close")} onClick={onClose}><X aria-hidden className="size-4" /></button>}
+      </header>
+      {demo}
+      {view === "history" ? <HistoryList audience={audience} current={conversationId} onOpen={show} /> : (
+        <>
+          {open && (
+            <div className={`flex-none overflow-hidden bg-[#020817] transition-[height] duration-300 ${messages.length ? "h-36" : "h-60"}`}>
+              <AxionAIAvatar state={face} level={voice.level} label={title} />
             </div>
-            <p className="mt-2 text-[11px] text-ax-muted">{t("footer")}</p>
-          </form>
+          )}
+          {conversation}
+          {files.length > 0 && <p className="flex-none px-5 pb-2 text-xs text-ax-muted">{t("call.filesCount", { n: files.length })}</p>}
+          {composer}
         </>
       )}
+    </aside>
+  );
+
+  const tabs = ["chat", "notes", "files"] as const;
+  return (
+    <aside aria-label={title} hidden={!open} onKeyDown={(e) => { if (e.key === "Escape") { if (menu) setMenu(false); else onClose?.(); } }}
+      className={`@container overflow-hidden bg-ax-sidebar ${inline ? "h-[calc(100dvh-16rem)] min-h-[560px] rounded-ax-xl border border-ax-border shadow-ax-card" : `fixed inset-0 z-50 ${open ? "" : "hidden"}`}`}>
+      {fileInput}
+      <div className="flex h-full flex-col @3xl:flex-row">
+        <div className="relative h-[42%] flex-none bg-[#020817] @3xl:h-auto @3xl:min-w-0 @3xl:flex-1">
+          {open && <div className="absolute inset-0"><AxionAIAvatar state={face} level={voice.level} label={title} /></div>}
+
+          <div className="absolute left-3 top-3 flex flex-col items-start gap-2 @3xl:left-4 @3xl:top-4">
+            <p className="flex items-center gap-3 text-white">
+              <span className="text-sm font-bold tracking-[0.18em]">AXION</span>
+              <span role="status" className="flex items-center gap-1.5 rounded-full bg-black/40 px-2.5 py-1 text-xs">
+                <i className={`size-2 rounded-full ${presence === "offline" ? "bg-ax-danger" : "bg-ax-success"}`} />{t(`call.presence.${presence}`)}
+              </span>
+            </p>
+            <p className={`${glass} hidden px-4 py-2 text-xs @3xl:block`}><b className="block font-semibold">{t("title")}</b>{open && <CallClock />}</p>
+          </div>
+
+          <div className="absolute right-2 top-2 flex gap-1 text-white">
+            <button type="button" className={`${glass} grid size-9 place-items-center`} title={muteLabel} aria-label={muteLabel} aria-pressed={voice.muted} onClick={voice.toggleMute}><MuteIcon aria-hidden className="size-4" /></button>
+            {!inline && <button type="button" className={`${glass} grid size-9 place-items-center`} title={t("call.minimize")} aria-label={t("call.minimize")} onClick={() => setCompact(true)}><PictureInPicture2 aria-hidden className="size-4" /></button>}
+            {!inline && <button type="button" className={`${glass} grid size-9 place-items-center`} title={t("close")} aria-label={t("close")} onClick={onClose}><X aria-hidden className="size-4" /></button>}
+          </div>
+
+          {assistantName && (
+            <p className={`${glass} absolute bottom-4 left-4 hidden px-4 py-2.5 text-sm @5xl:block`}><b className="block font-semibold">{title}</b><span className="text-xs text-white/70">{t("call.tagline")}</span></p>
+          )}
+
+          <div className={`${glass} absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-2.5 px-3 py-2 @3xl:bottom-4`}>
+            <button type="button" className={`${roundBtn} ${voice.phase === "listening" ? "!bg-[#087bff]" : ""}`} aria-label={micLabel} aria-pressed={voice.phase === "listening"} title={micTitle} disabled={micOff} onClick={voice.toggleMic}><Mic aria-hidden className="size-5" /></button>
+            <button type="button" className={roundBtn} aria-label={t("call.screenshot")} title={t("call.screenshot")} disabled={!!off} onClick={() => picker.current?.click()}><ScreenShare aria-hidden className="size-5" /></button>
+            <div className="relative">
+              <button type="button" className={roundBtn} aria-label={t("call.more")} title={t("call.more")} aria-expanded={menu} onClick={() => setMenu((v) => !v)}><MoreVertical aria-hidden className="size-5" /></button>
+              {menu && (
+                <ul className={`${glass} absolute bottom-full left-1/2 mb-3 w-44 -translate-x-1/2 p-1 text-sm`}>
+                  <li><button type="button" className="flex w-full items-center gap-2 rounded-ax px-3 py-2 hover:bg-white/10" onClick={() => show(null, [])}><SquarePen aria-hidden className="size-4" />{t("new")}</button></li>
+                  <li><button type="button" className="flex w-full items-center gap-2 rounded-ax px-3 py-2 hover:bg-white/10" onClick={openHistory}><History aria-hidden className="size-4" />{t("history")}</button></li>
+                </ul>
+              )}
+            </div>
+            <button type="button" className={`${roundBtn} !bg-[#e5121f]`} aria-label={t("call.end")} title={t("call.end")} onClick={end}><PhoneOff aria-hidden className="size-5" /></button>
+          </div>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col border-ax-border bg-ax-surface @3xl:w-[390px] @3xl:flex-none @3xl:border-l">
+          <div role="tablist" aria-label={title} className="flex flex-none border-b border-ax-border">
+            {tabs.map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setView("chat"); }}
+                className={`-mb-px flex-1 border-b-2 px-2 py-3 text-sm ${tab === k ? "border-ax-accent font-medium text-ax-accent" : "border-transparent text-ax-muted hover:text-ax-text"}`}>
+                {t(`call.tabs.${k}`)}{k === "files" && files.length > 0 ? ` (${files.length})` : ""}
+              </button>
+            ))}
+          </div>
+          {demo}
+          {view === "history" ? <HistoryList audience={audience} current={conversationId} onOpen={show} />
+            : tab === "chat" ? conversation
+            : <Attached tab={tab} messages={messages} files={files} base={routes.base} toolLabel={(n) => toolLabel(t, n)} onRemove={(id) => setFiles((f) => f.filter((x) => x.id !== id))} />}
+          {composer}
+        </div>
+      </div>
     </aside>
   );
 }

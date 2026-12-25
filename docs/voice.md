@@ -42,3 +42,6 @@ certificado é público e este passo some.
 | Navegador alerta certificado | Falta o passo 3 |
 
 Para voltar atrás, apague `CADDYFILE`, `AI_STT_URL` e `AI_TTS_URL` e volte o `PUBLIC_URL` para `http://`.
+
+## Nome da assistente
+Em Configurações > Organização, campo "Nome da assistente" (só administrador). Vale para o sistema e o portal.

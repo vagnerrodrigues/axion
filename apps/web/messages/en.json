@@ -1182,7 +1182,9 @@
         "suggestHint": "Nothing changes until someone on the team approves. When unsure, it leaves an internal note for L1 to check.",
         "off": "Off",
         "offHint": "The analysis only runs when someone asks for it on the ticket."
-      }
+      },
+      "assistantName": "Assistant name",
+      "assistantNameHint": "How the AI introduces itself in the app and the portal. Empty = AXION Assistant."
     },
     "members": {
       "title": "People",
@@ -2474,6 +2476,50 @@
       "mute": "Turn voice off",
       "unmute": "Turn voice on",
       "avatar": "AXION AI assistant"
+    },
+    "talkTo": "Talk to {name}",
+    "call": {
+      "title": "{name} | AXION Assistant",
+      "greeting": "Hi, {name}! I am {assistant}. Tell me what brings you here. How can I help today?",
+      "tagline": "Always by your side.",
+      "expand": "Open full screen",
+      "minimize": "Back to side panel",
+      "screenshot": "Send a screenshot",
+      "attach": "Attach file",
+      "more": "More options",
+      "end": "End conversation",
+      "presence": {
+        "online": "Connected",
+        "listening": "Listening",
+        "thinking": "Thinking",
+        "responding": "Answering",
+        "offline": "Unavailable"
+      },
+      "tabs": {
+        "chat": "Chat",
+        "notes": "Notes",
+        "files": "Files"
+      },
+      "filesHint": "Files go to the ticket when you confirm opening it or replying. The AI does not read their content.",
+      "noFiles": "No files yet.",
+      "filesCount": "{n, plural, one {# file waiting} other {# files waiting}}",
+      "removeFile": "Remove {name}",
+      "fileState": {
+        "waiting": "Waiting for the ticket",
+        "sending": "Sending…",
+        "sent": "Attached to the ticket",
+        "failed": "Not attached. Send it from the ticket."
+      },
+      "noNotes": "What is prepared and looked up in this conversation shows up here.",
+      "prepared": "Prepared in this conversation",
+      "cited": "Records mentioned",
+      "consultedList": "Looked up: {list}",
+      "proposalState": {
+        "pending": "Waiting for your confirmation",
+        "approved": "Done",
+        "rejected": "Discarded",
+        "expired": "Expired"
+      }
     }
   },
   "aiCenter": {

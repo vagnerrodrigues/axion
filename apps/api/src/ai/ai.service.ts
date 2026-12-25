@@ -60,9 +60,12 @@ export class AiService {
 
   /** Status visto pela organização: IA do servidor ligada E módulo ligado pelo operador. */
   async tenantStatus(ctx: TenantCtx) {
-    const lim = await this.tx(ctx, (tx) => tenantLimits(tx, ctx.tenantId));
+    const [lim, org] = await this.tx(ctx, async (tx) => [
+      await tenantLimits(tx, ctx.tenantId),
+      (await tx.select({ assistantName: tenants.assistantName }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1))[0],
+    ] as const);
     const base = this.status();
-    return { ...base, enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, available: await this.gateway.available() };
+    return { ...base, assistantName: org?.assistantName ?? null, enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, available: await this.gateway.available() };
   }
 
   /** Desligada e fora do ar são avisos diferentes: o segundo passa sozinho, e nada é gravado nem consumido. */

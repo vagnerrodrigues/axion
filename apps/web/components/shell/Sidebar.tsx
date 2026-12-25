@@ -105,7 +105,7 @@ export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen,
         <div className="px-3 pb-5">
           <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} aria-keyshortcuts="Control+J Meta+J"
             className="flex h-11 w-full items-center gap-2.5 rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-3 text-sm font-medium transition-colors duration-150 ease-ax hover:border-ax-accent/70 hover:bg-ax-accent/15">
-            <Sparkles aria-hidden className="size-[18px] text-ax-accent" strokeWidth={1.9} /><span className="whitespace-nowrap">{tas("open")}</span>
+            <Sparkles aria-hidden className="size-[18px] text-ax-accent" strokeWidth={1.9} /><span className="whitespace-nowrap">{me?.tenant?.assistantName ? tas("talkTo", { name: me.tenant.assistantName }) : tas("open")}</span>
             <kbd className="ml-auto hidden whitespace-nowrap rounded border border-ax-border px-1 text-[10px] font-medium text-ax-muted md:inline">Ctrl J</kbd>
           </button>
         </div>

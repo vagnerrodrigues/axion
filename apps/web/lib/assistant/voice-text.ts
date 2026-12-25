@@ -1,12 +1,23 @@
-/** Texto da resposta do jeito que se fala: sem marcação, sem links e sem códigos internos. */
-export function speakable(text: string, max = 1500) {
+const NUMBER = { pt: "número ", en: "number ", es: "número " } as const;
+
+/** Texto da resposta do jeito que se fala: sem raciocínio, emojis, marcação, links nem símbolos soltos. */
+export function speakable(text: string, max = 1500, locale = "pt-BR") {
+  const number = NUMBER[locale.slice(0, 2) as keyof typeof NUMBER] ?? NUMBER.pt;
   const plain = text
+    .replace(/<think>[\s\S]*?(<\/think>|$)/gi, "")
+    .replace(/```[\s\S]*?(```|$)/g, "")
+    // emojis e o que os compõe (tom de pele, bandeiras, junções) seriam lidos pelo nome
+    .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f\u20e3]/gu, "")
+    .replace(/(^|\s)[:;]-?[()DPp](?=\s|$)/g, "$1")
     .replace(/\[\[[^\]]*\]\]/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "")
     .replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, "")
     .replace(/^\s*(?:#{1,6}|>)\s+/gm, "")
-    .replace(/[*_`]/g, "")
+    .replace(/#(?=\d)/g, number)
+    .replace(/\s*(?:->|=>|[→⇒])\s*/g, ", ")
+    .replace(/[*_`~^|\\•·■□●◦▪]/g, " ")
+    .replace(/ +([.,;:!?])/g, "$1")
     .replace(/[ \t]+/g, " ")
     .replace(/\s*\n+\s*/g, "\n")
     .trim();

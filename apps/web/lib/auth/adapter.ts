@@ -48,7 +48,7 @@ export interface SignUpInput {
 
 export interface Me {
   identity: { id: string; email: string; name: string; locale: string | null; mfaEnabled?: boolean };
-  tenant: { id: string; name: string; plan?: string; trialEndsAt?: string | null; modules?: Record<string, boolean> } | null;
+  tenant: { id: string; name: string; plan?: string; trialEndsAt?: string | null; modules?: Record<string, boolean>; assistantName?: string | null } | null;
   role: Role | null;
   platformAdmin?: boolean;
   platformRole?: "owner" | "admin" | "support" | "viewer" | null;
