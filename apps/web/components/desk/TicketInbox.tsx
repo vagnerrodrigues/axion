@@ -37,6 +37,8 @@ export function TicketInbox() {
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [creating, setCreating] = useState(false);
+  const me = useMe();
+  const seesReports = ["admin", "manager", "coordinator"].includes(me.role ?? "");
 
   const load = useCallback(async (append?: string) => {
     setError(false);
@@ -50,7 +52,10 @@ export function TicketInbox() {
   useEffect(() => { const id = setTimeout(() => void load(), q ? 250 : 0); return () => clearTimeout(id); }, [load, q]);
 
   return (
-    <Page title={t("title")} actions={<button className={btn} type="button" onClick={() => setCreating(true)}>{t("new")}</button>}>
+    <Page title={t("title")} actions={<>
+      {seesReports && <Link href="/reports/status-time" className={ghostBtn}>{t("statusReport")}</Link>}
+      <button className={btn} type="button" onClick={() => setCreating(true)}>{t("new")}</button>
+    </>}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div role="tablist" className="flex max-w-full gap-1 overflow-x-auto rounded-ax bg-ax-surface p-1">
           {VIEWS.map((v) => (
