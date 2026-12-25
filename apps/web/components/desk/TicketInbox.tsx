@@ -64,7 +64,8 @@ export function TicketInbox() {
 
       {error ? <Empty>{t("loadError")} <button className="underline" type="button" onClick={() => load()}>{t("retry")}</button></Empty>
         : rows === null ? <Empty>{t("loading")}</Empty>
-        : rows.length === 0 ? <Empty>{t(view === "triage" ? "emptyTriage" : "empty")}</Empty>
+        : rows.length === 0 ? <Empty>{t(view === "triage" ? "emptyTriage" : "empty")}{" "}
+          {q.trim() && view !== "all" && <button className="text-ax-accent underline" type="button" onClick={() => setView("all")}>{t("searchAll")}</button>}</Empty>
         : (
           <div className={`${card} overflow-hidden`}>
             <table className="w-full text-sm">

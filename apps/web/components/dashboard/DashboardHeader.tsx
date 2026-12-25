@@ -5,7 +5,7 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import type { Cockpit } from "@/lib/desk/api";
-import { CommandSearch } from "./CommandSearch";
+import { SearchButton } from "./CommandSearch";
 
 /** Cabeçalho do painel: saudação, data, notificações e busca global, com linhas curvas discretas ao fundo. */
 export function DashboardHeader({ name, data }: { name: string; data: Cockpit | null }) {
@@ -28,7 +28,7 @@ export function DashboardHeader({ name, data }: { name: string; data: Cockpit | 
           </time>
         </span>
         <Notifications data={data} />
-        <CommandSearch />
+        <SearchButton />
       </div>
     </header>
   );

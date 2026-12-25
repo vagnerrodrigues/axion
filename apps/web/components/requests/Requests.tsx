@@ -11,9 +11,8 @@ import { Skeleton } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiError } from "@/lib/desk/api";
 import type { CaseData } from "@/lib/flow";
-import { portalCase, portalRequests, type CaseEvent, type CaseNow, type CaseRow, type CaseSource, type CaseStatus, type CaseTask, type CaseView, type RequestForm } from "@/lib/requests";
+import { portalCase, portalRequests, type CaseEvent, type CaseNow, type CaseSource, type CaseStatus, type CaseTask, type CaseView, type RequestForm } from "@/lib/requests";
 
-export type { CaseRow, OpenProcess } from "@/lib/requests";
 
 const TONE = { running: "info", waiting: "warn", completed: "ok", cancelled: "neutral" } as const;
 export function CaseStatusPill({ s }: { s: CaseStatus }) { const t = useTranslations("requests.status"); return <Pill k={TONE[s]}>{t(s)}</Pill>; }
@@ -31,20 +30,6 @@ export function useRequestError() {
 export function Unavailable({ code }: { code: string }) {
   const t = useTranslations("requests.errors");
   return <Empty>{t(code === "module_disabled" || code === "flow_not_active" ? "flow_not_active" : code.startsWith("unknown") || code.endsWith("not_found") ? "not_found" : "load")}</Empty>;
-}
-
-export function CaseRows({ rows }: { rows: CaseRow[] }) {
-  const t = useTranslations("requests");
-  const format = useFormatter();
-  return (
-    <section className="mb-8" aria-label={t("mine")}>
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ax-muted">{t("mine")} · {rows.length}</h2>
-      <ul className={`${card} divide-y divide-ax-border`}>{rows.map((r) => (
-        <li key={r.id}><Link href={`/portal/requests/${r.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-ax-surface-2">
-          <span className="text-ax-muted">#{r.number}</span><span className="min-w-0 flex-1 truncate font-medium">{r.title}</span>
-          <span className="hidden text-xs text-ax-muted sm:inline">{r.process === r.title ? "" : `${r.process} · `}{format.dateTime(new Date(r.startedAt), { dateStyle: "short" })}</span><CaseStatusPill s={r.status} /></Link></li>))}</ul>
-    </section>
-  );
 }
 
 /** Formulário de um pedido novo. `extra`: quem está pedindo, quando não há conta. */

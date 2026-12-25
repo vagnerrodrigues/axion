@@ -292,7 +292,7 @@
     "tickets": {
       "title": "Tickets",
       "new": "Nuevo ticket",
-      "search": "Buscar por # o texto",
+      "search": "Buscar por número, asunto, empresa o persona",
       "loading": "Cargando tickets…",
       "loadError": "No fue posible cargar los tickets.",
       "retry": "Reintentar",
@@ -337,7 +337,8 @@
         "apply": "Aplicar",
         "applyTo": "Aplicar la sugerencia al ticket #{n}",
         "error": "No se pudo aplicar."
-      }
+      },
+      "searchAll": "Buscar en todos los tickets"
     },
     "ticket": {
       "title": "Ticket",
@@ -663,7 +664,8 @@
         "pages": "Pantallas",
         "tickets": "Tickets",
         "clients": "Empresas"
-      }
+      },
+      "menu": "Buscar ticket"
     },
     "workspace": {
       "back": "Volver",
@@ -2051,13 +2053,29 @@
     "yes": "Sí",
     "no": "No",
     "home": {
-      "title": "Mis tickets",
-      "company": "Empresa: {name}",
+      "hello": "Hola, {name}. ¿Cómo podemos ayudar?",
+      "lead": "Busque un ticket, siga lo que está en curso o abra uno nuevo.",
+      "leadCompany": "Sus tickets y solicitudes en {name}.",
+      "filter": "Filtrar por estado",
+      "bucket": {
+        "waiting": "Esperando su respuesta",
+        "active": "En curso",
+        "done": "Finalizados"
+      },
+      "waitingHint": "El equipo necesita su respuesta para continuar.",
+      "seeAll": "Ver los {n}",
       "empty": "Aún no hay tickets",
-      "emptyBody": "Abra un ticket o pida un servicio del catálogo.",
-      "open": "En curso",
-      "done": "Cerrados",
-      "updated": "actualizado {date}"
+      "emptyBody": "Cuando abra un ticket o pida un servicio, aparecerá aquí.",
+      "seeServices": "Ver servicios",
+      "loadError": "No fue posible cargar sus tickets. Intentando de nuevo.",
+      "unread": "Nueva respuesta",
+      "you": "Usted",
+      "team": "Equipo",
+      "assistant": "Asistente",
+      "file": "archivo enviado",
+      "noReply": "Aún sin respuesta del equipo",
+      "ticketNumber": "Ticket #{n}",
+      "caseNumber": "Solicitud #{n}"
     },
     "new": {
       "title": "Abrir un ticket",
@@ -2115,7 +2133,15 @@
       "reopenExpired": "El plazo para reabrir terminó. Abra un ticket nuevo.",
       "newTicket": "Abrir un ticket nuevo",
       "latest": "Último mensaje",
-      "newMessage": "Mensaje nuevo"
+      "newMessage": "Mensaje nuevo",
+      "next": {
+        "new": "Recibimos su ticket. Falta que alguien del equipo lo asuma.",
+        "open": "El equipo está atendiendo su ticket.",
+        "pending_customer": "El equipo espera su respuesta para continuar.",
+        "pending_vendor": "El equipo depende de un proveedor para continuar.",
+        "on_hold": "La atención está en espera. El equipo avisará aquí cuando se reanude.",
+        "resolved": "El equipo lo marcó como resuelto. Si el problema continúa, responda aquí y la atención se reanuda."
+      }
     },
     "catalog": {
       "title": "Servicios",
@@ -2130,6 +2156,28 @@
     },
     "intake": {
       "viaAssistant": "Organizado por el asistente AXION a partir de sus respuestas"
+    },
+    "search": {
+      "label": "Buscar en sus tickets",
+      "placeholder": "Buscar por número o asunto",
+      "clear": "Limpiar búsqueda",
+      "results": "Resultados",
+      "count": "{n, plural, =0 {Ningún resultado} one {# resultado} other {# resultados}} para “{q}”",
+      "none": "No encontramos nada en sus tickets",
+      "noneBody": "Revise el número o pruebe otra palabra. Si es un asunto nuevo, abra un ticket.",
+      "openAbout": "Abrir un ticket sobre “{q}”",
+      "services": "Servicios que puede pedir",
+      "error": "La búsqueda falló. Intente de nuevo."
+    },
+    "status": {
+      "new": "Recibido",
+      "open": "En atención",
+      "pending_customer": "Esperando su respuesta",
+      "pending_vendor": "Esperando a un proveedor",
+      "on_hold": "En espera",
+      "resolved": "Resuelto",
+      "closed": "Cerrado",
+      "cancelled": "Cancelado"
     }
   },
   "assistant": {
@@ -3791,7 +3839,6 @@
     }
   },
   "requests": {
-    "mine": "Solicitudes",
     "send": "Enviar solicitud",
     "sending": "Enviando…",
     "cancel": "Cancelar",

@@ -1,5 +1,5 @@
 import { Body, ConflictException, Controller, Get, Headers, HttpException, Injectable, Module, Param, ParseUUIDPipe, Post, Query, Req, Res } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { catalogItems, clientContacts, clientOrgs, identities, ticketAttachments, ticketMessages, ticketReads, tickets, withContext, type Db, type Tx } from "@axion/db";
@@ -7,6 +7,7 @@ import { AuditService } from "../audit/audit.service.js";
 import { AuthModule } from "../auth/auth.module.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import { Ctx, Tenant, TenantGuard, type TenantCtx } from "../common/tenant.guard.js";
+import { excerpt, fold, has, matches, searchWords } from "../common/search.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import { InjectDb } from "../db/db.module.js";
 import { readUpload, sendDownload, sendImage } from "../desk/attachment-http.js";
@@ -26,6 +27,7 @@ export const portalTicketSchema = z.object({
   description: z.string().trim().max(50_000).optional(),
   priority: z.enum(["high", "medium", "low"]).default("medium"),
 });
+export const portalListSchema = z.object({ q: z.string().trim().max(200).optional() });
 export const portalMessageSchema = z.object({ body: z.string().trim().min(1).max(50_000) });
 /** Pela tela, a mensagem também pode ser só o anexo (um print colado, por exemplo). */
 export const portalReplySchema = z.object({
@@ -84,8 +86,51 @@ export class PortalService {
       await this.mine(tx, ctx),
       f.number ? eq(tickets.number, f.number) : undefined,
       f.onlyOpen ? notInArray(tickets.status, ["resolved", "closed", "cancelled"]) : undefined,
-      ...(f.words ?? []).map((w) => { const like = `%${w.replace(/[\\%_]/g, "\\$&")}%`; return or(ilike(tickets.subject, like), ilike(tickets.description, like)); }),
+      f.words?.length ? this.found(f.words.join(" ")) : undefined,
     )).orderBy(desc(tickets.updatedAt)).limit(200));
+  }
+
+  /** Busca do solicitante: número, assunto, descrição e o que foi dito na conversa pública (nota interna nunca). */
+  private found(q: string) {
+    return matches(q, tickets.number, [tickets.subject, tickets.description], (w) => sql`exists (select 1 from ${ticketMessages}
+      where ${ticketMessages.ticketId} = ${tickets.id} and ${ticketMessages.visibility} = 'public' and ${has(ticketMessages.body, w)})`);
+  }
+
+  /**
+   * Tela inicial do portal: a última mensagem de cada chamado e se ela ainda não foi lida.
+   * Com `q`, `match` traz o trecho que casou quando ele não está no assunto.
+   */
+  home(ctx: TenantCtx, q?: string) {
+    return this.tx(ctx, async (tx) => {
+      const rows = await tx.select({
+        id: tickets.id, number: tickets.number, subject: tickets.subject, status: tickets.status, priority: tickets.priority,
+        type: tickets.type, createdAt: tickets.createdAt, updatedAt: tickets.updatedAt, description: tickets.description, lastReadAt: ticketReads.lastReadAt,
+      }).from(tickets)
+        .leftJoin(ticketReads, and(eq(ticketReads.ticketId, tickets.id), eq(ticketReads.identityId, ctx.identityId)))
+        .where(and(await this.mine(tx, ctx), q ? this.found(q) : undefined)).orderBy(desc(tickets.updatedAt)).limit(200);
+      if (!rows.length) return [];
+      const publicOf = and(inArray(ticketMessages.ticketId, rows.map((r) => r.id)), eq(ticketMessages.visibility, "public"));
+      const latest = await tx.selectDistinctOn([ticketMessages.ticketId], {
+        ticketId: ticketMessages.ticketId, body: ticketMessages.body, authorId: ticketMessages.authorId, authorType: ticketMessages.authorType,
+        authorName: identities.name, createdAt: ticketMessages.createdAt,
+      }).from(ticketMessages).leftJoin(identities, eq(identities.id, ticketMessages.authorId))
+        .where(publicOf).orderBy(ticketMessages.ticketId, desc(ticketMessages.createdAt));
+      const last = new Map(latest.map((m) => [m.ticketId, m]));
+      const words = q ? searchWords(q) : [];
+      const said = words.length ? await tx.select({ ticketId: ticketMessages.ticketId, body: ticketMessages.body }).from(ticketMessages)
+        .where(and(publicOf, or(...words.map((w) => has(ticketMessages.body, w))))).orderBy(desc(ticketMessages.createdAt)).limit(500) : [];
+      return rows.map(({ description, lastReadAt, ...r }) => {
+        const m = last.get(r.id);
+        const mine = m?.authorId === ctx.identityId;
+        const missing = words.find((w) => !fold(r.subject).includes(w) && w !== String(r.number));
+        const texts = missing ? [description ?? "", ...said.filter((x) => x.ticketId === r.id).map((x) => x.body)] : [];
+        return {
+          ...r, unread: !!m && !mine && (!lastReadAt || m.createdAt > lastReadAt),
+          lastMessage: m ? { body: m.body.replace(/\s+/g, " ").trim().slice(0, 160), createdAt: m.createdAt, mine, author: !mine && m.authorType === "user" ? m.authorName : null, authorType: m.authorType } : null,
+          match: missing ? texts.map((x) => excerpt(x, missing)).find(Boolean) ?? null : null,
+        };
+      });
+    });
   }
 
   /** `markRead: false` quando quem lê é o assistente, não a pessoa. */
@@ -234,7 +279,7 @@ export class PortalController {
   constructor(private readonly svc: PortalService) {}
 
   @Get("me") me(@Ctx() c: TenantCtx) { return this.svc.me(c); }
-  @Get("tickets") list(@Ctx() c: TenantCtx) { return this.svc.list(c); }
+  @Get("tickets") list(@Ctx() c: TenantCtx, @Query(new ZodPipe(portalListSchema)) f: { q?: string }) { return this.svc.home(c, f.q); }
   @Post("tickets") create(@Ctx() c: TenantCtx, @Body(new ZodPipe(portalTicketSchema)) b: PortalTicket) { return this.svc.create(c, b); }
   @Get("tickets/:id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.get(c, id); }
   @Post("tickets/:id/messages") reply(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(portalReplySchema)) b: PortalMessage) { return this.svc.reply(c, id, b); }

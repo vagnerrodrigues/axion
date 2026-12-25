@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowLeft, LayoutGrid, LogOut, Lock, MessagesSquare, Paperclip, Plus, X, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { ArrowLeft, LayoutGrid, LogOut, Lock, MessagesSquare, Paperclip, X, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { usePortalAi } from "@/components/desk/AppShell";
-import { btn, card, Empty, ghostBtn, input, PriorityBadge, StatusBadge } from "@/components/desk/ui";
-import { CaseRows, type CaseRow, type OpenProcess } from "@/components/requests/Requests";
+import { btn, card, Empty, ghostBtn, input, PriorityBadge } from "@/components/desk/ui";
+import type { OpenProcess } from "@/lib/requests";
 import { FieldInput, readAnswers } from "@/components/itsm/Catalog";
 import { AxionLogo } from "@/components/shell/AxionLogo";
 import { LocaleSegment } from "@/components/shell/Sidebar";
@@ -18,8 +18,10 @@ import { parseIntake } from "@/lib/desk/intake";
 import { formatBytes, iconBtn } from "@/components/desk/ticket/parts";
 import { MAX_BYTES, MAX_FILES } from "@/components/desk/ticket/useUploads";
 import { pastedFiles } from "@/lib/desk/paste";
+import { PortalStatus } from "./status";
 import { TicketComposer } from "./TicketComposer";
 import { useLatest } from "./useLatest";
+import { useSearchParams } from "next/navigation";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { DATA_CHANGED } from "@/lib/assistant/api";
 import type { Me } from "@/lib/auth/adapter";
@@ -35,7 +37,6 @@ interface PortalTicket extends PortalRow {
   messages: { id: string; body: string; createdAt: string; mine: boolean; author: string | null; authorType: string; attachments: Attachment[] }[];
 }
 interface PortalItem { id: string; name: string; description: string | null; fields: CatalogField[]; requiresApproval: boolean }
-const CLOSED: Status[] = ["resolved", "closed", "cancelled"];
 
 /** Moldura do portal do cliente: barra superior simples, sem a navegação da equipe. */
 export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, children }:
@@ -51,26 +52,26 @@ export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, childre
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-ax-border bg-ax-sidebar/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:gap-x-6">
           <Link href="/portal" className="flex items-center gap-3"><AxionLogo size={22} />
-            <span className="hidden text-sm text-ax-muted sm:inline">{me.tenant?.name}</span></Link>
-          <nav aria-label={t("nav.label")} className="flex gap-1 text-sm">
+            <span className="hidden max-w-32 truncate text-sm text-ax-muted lg:inline">{me.tenant?.name}</span></Link>
+          <nav aria-label={t("nav.label")} className="order-last flex w-full gap-1 text-sm md:order-none md:w-auto">
             {nav.map((n) => (
               <Link key={n.href} href={n.href} aria-current={n.active ? "page" : undefined}
-                className={`rounded-ax-sm px-3 py-1.5 ${n.active ? "bg-ax-surface-2 text-ax-text" : "text-ax-muted hover:text-ax-text"}`}>{n.label}</Link>
+                className={`whitespace-nowrap rounded-ax-sm px-3 py-1.5 ${n.active ? "bg-ax-surface-2 text-ax-text" : "text-ax-muted hover:text-ax-text"}`}>{n.label}</Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
             {onAssistant && (
-              <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} title="Ctrl J"
+              <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} aria-label={tas("open")} title="Ctrl J"
                 className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-3 text-sm font-medium transition-colors duration-150 hover:bg-ax-accent/20">
-                <Sparkles aria-hidden className="size-4 text-ax-accent" />{tas("open")}
+                <Sparkles aria-hidden className="size-4 text-ax-accent" /><span className="hidden sm:inline">{tas("open")}</span>
               </button>
             )}
-            <span className="hidden text-sm md:inline">{me.identity.name}</span>
+            <span className="hidden max-w-28 truncate text-sm lg:inline" title={me.identity.name}>{me.identity.name.split(" ")[0]}</span>
             <LocaleSegment />
-            <button type="button" onClick={onSignOut} className="flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text">
-              <LogOut className="size-4" aria-hidden />{t("signOut")}</button>
+            <button type="button" onClick={onSignOut} aria-label={t("signOut")} className="flex items-center gap-1.5 text-sm text-ax-muted hover:text-ax-text">
+              <LogOut className="size-4" aria-hidden /><span className="hidden sm:inline">{t("signOut")}</span></button>
           </div>
         </div>
       </header>
@@ -82,58 +83,6 @@ export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, childre
 const Title = ({ children, actions }: { children: ReactNode; actions?: ReactNode }) => (
   <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{children}</h1>{actions}</div>
 );
-
-export function PortalHome() {
-  const t = useTranslations("portal");
-  const format = useFormatter();
-  const now = useNow({ updateInterval: 60_000 });
-  const [rows, setRows] = useState<PortalRow[] | null>(null);
-  const [cases, setCases] = useState<CaseRow[]>([]);
-  const [company, setCompany] = useState<string | null>(null);
-  useEffect(() => {
-    let a = true;
-    const load = () => api.get<PortalRow[]>("portal/tickets").then((r) => a && setRows(r), () => a && setRows((p) => p ?? []));
-    void load();
-    addEventListener(DATA_CHANGED, load);
-    api.get<CaseRow[]>("portal/cases").then((r) => a && setCases(r), () => {});
-    api.get<{ contact: { clientName: string } | null }>("portal/me").then((r) => a && setCompany(r.contact?.clientName ?? null), () => {});
-    return () => { a = false; removeEventListener(DATA_CHANGED, load); };
-  }, []);
-  const open = rows?.filter((r) => !CLOSED.includes(r.status)) ?? [];
-  const done = rows?.filter((r) => CLOSED.includes(r.status)) ?? [];
-  return (
-    <>
-      <Title actions={<Link href="/portal/new" className={`${btn} inline-flex items-center gap-1.5`}><Plus className="size-4" aria-hidden />{t("nav.new")}</Link>}>
-        {t("home.title")}
-      </Title>
-      {company && <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("home.company", { name: company })}</p>}
-      {cases.length > 0 && <CaseRows rows={cases} />}
-      {!rows ? <Empty>{t("loading")}</Empty> : rows.length === 0 ? cases.length === 0 && (
-        <div className={card}><EmptyState icon={LayoutGrid} title={t("home.empty")} body={t("home.emptyBody")} /></div>
-      ) : (
-        <div className="space-y-8">
-          {[{ k: "open", list: open }, { k: "done", list: done }].filter((g) => g.list.length).map((g) => (
-            <section key={g.k} aria-label={t(`home.${g.k as "open"}`)}>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ax-muted">{t(`home.${g.k as "open"}`)} · {g.list.length}</h2>
-              <ul className={`${card} divide-y divide-ax-border`}>
-                {g.list.map((r) => (
-                  <li key={r.id}>
-                    <Link href={`/portal/tickets/${r.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-ax-surface-2">
-                      <span className="text-ax-muted">#{r.number}</span>
-                      <span className="min-w-0 flex-1 truncate font-medium">{r.subject}</span>
-                      <span className="hidden text-xs text-ax-muted sm:inline">{t("home.updated", { date: format.relativeTime(new Date(r.updatedAt), now) })}</span>
-                      <StatusBadge s={r.status} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
 
 /** Abertura como atendimento em conversa. Com a IA desligada, a tela é o próprio formulário. */
 export function PortalNew() {
@@ -155,6 +104,7 @@ export function PortalNewForm() {
   const t = useTranslations("portal");
   const tp = useTranslations("desk.priority");
   const router = useRouter();
+  const params = useSearchParams(); // ?subject= vem da busca sem resultado
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -204,7 +154,7 @@ export function PortalNewForm() {
         onPaste={(e) => { const pasted = pastedFiles(e.clipboardData); if (pasted.length) { e.preventDefault(); add(pasted); } }}
         onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); add([...e.dataTransfer.files]); } }}>
-        <label className="grid gap-1 text-sm">{t("new.subject")}<input className={input} name="subject" required minLength={3} maxLength={300} /></label>
+        <label className="grid gap-1 text-sm">{t("new.subject")}<input className={input} name="subject" required minLength={3} maxLength={300} defaultValue={params.get("subject") ?? ""} /></label>
         <label className="grid gap-1 text-sm">{t("new.description")}
           <textarea className={`${input} min-h-40`} name="description" maxLength={50_000} placeholder={t("new.descriptionHint")} /></label>
         <label className="grid max-w-xs gap-1 text-sm">{t("new.priority")}
@@ -276,10 +226,13 @@ export function PortalTicketView({ id }: { id: string }) {
     // Ocupa a altura da tela (menos cabeçalho e margens) para a caixa de mensagem ficar sempre no rodapé.
     <div ref={page} className="mx-auto -mb-8 flex min-h-[calc(100dvh-6rem)] max-w-4xl flex-col">
       <Link href="/portal" className="mb-4 inline-flex items-center gap-1.5 self-start text-sm text-ax-muted hover:text-ax-text"><ArrowLeft className="size-4" aria-hidden />{t("ticket.back")}</Link>
-      <Title actions={<div className="flex items-center gap-2"><PriorityBadge p={tk.priority} /><StatusBadge s={tk.status} /></div>}>
+      <Title actions={<div className="flex items-center gap-2"><PriorityBadge p={tk.priority} /><PortalStatus s={tk.status} /></div>}>
         <span className="text-ax-muted">#{tk.number}</span> {tk.subject}
       </Title>
       <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("ticket.opened", { date: when(tk.createdAt) })}</p>
+      {!["closed", "cancelled"].includes(tk.status) && tk.approvalStatus !== "pending" && tk.approvalStatus !== "rejected" && (
+        <p className={`mb-4 rounded-ax px-3 py-2 text-sm ${tk.status === "pending_customer" ? "bg-ax-warning/10 text-ax-warning" : "bg-ax-surface text-ax-muted"}`}>{t(`ticket.next.${tk.status as "open"}`)}</p>
+      )}
       {tk.approvalStatus === "pending" && <p className="mb-4 rounded-ax bg-ax-warning/10 px-3 py-2 text-sm text-ax-warning">{t("ticket.awaitingApproval")}</p>}
       {tk.approvalStatus === "rejected" && <p className="mb-4 rounded-ax bg-ax-danger/10 px-3 py-2 text-sm text-ax-danger">{t("ticket.rejected")}</p>}
 
@@ -395,6 +348,7 @@ function ClosedNotice({ id, ticket, onReopened }: { id: string; ticket: PortalTi
 export function PortalCatalog() {
   const t = useTranslations("portal");
   const router = useRouter();
+  const wanted = useSearchParams().get("item"); // serviço escolhido na busca
   const [items, setItems] = useState<PortalItem[] | null>(null);
   const [processes, setProcesses] = useState<OpenProcess[]>([]);
   const [open, setOpen] = useState<PortalItem | null>(null);
@@ -404,9 +358,9 @@ export function PortalCatalog() {
   useEffect(() => {
     let a = true;
     // Processos antes dos serviços: a tela só aparece com os dois.
-    Promise.all([api.get<OpenProcess[]>("portal/processes").catch(() => []), api.get<PortalItem[]>("portal/catalog").catch(() => [])]).then(([p, r]) => { if (a) { setProcesses(p); setItems(r); } });
+    Promise.all([api.get<OpenProcess[]>("portal/processes").catch(() => []), api.get<PortalItem[]>("portal/catalog").catch(() => [])]).then(([p, r]) => { if (a) { setProcesses(p); setItems(r); setOpen(r.find((x) => x.id === wanted) ?? null); } });
     return () => { a = false; };
-  }, []);
+  }, [wanted]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!open) return;
