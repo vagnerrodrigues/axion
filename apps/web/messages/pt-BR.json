@@ -2553,6 +2553,17 @@
         "settings": "Configurações",
         "end": "Encerrar"
       }
+    },
+    "teach": {
+      "open": "Falou errado?",
+      "from": "Palavra que saiu errada",
+      "to": "Como deve soar",
+      "listen": "Ouvir",
+      "save": "Ensinar",
+      "saved": "Aprendido. Vale para a próxima fala.",
+      "failed": "Não deu certo. Tente de novo.",
+      "full": "O dicionário está cheio. Remova algo em Configurações.",
+      "invalid": "Use só letras, números, espaço, ponto, apóstrofo, hífen, & e +."
     }
   },
   "aiCenter": {

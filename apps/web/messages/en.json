@@ -2553,6 +2553,17 @@
         "settings": "Settings",
         "end": "End"
       }
+    },
+    "teach": {
+      "open": "Said it wrong?",
+      "from": "Word it got wrong",
+      "to": "How it should sound",
+      "listen": "Listen",
+      "save": "Teach",
+      "saved": "Learned. It applies from the next time.",
+      "failed": "That did not work. Try again.",
+      "full": "The dictionary is full. Remove something in Settings.",
+      "invalid": "Use only letters, numbers, spaces, dots, apostrophes, hyphens, & and +."
     }
   },
   "aiCenter": {

@@ -12,6 +12,7 @@ import { ROUTES, sendMessage, type AiStatus, type AssistantMessage, type Audienc
 import { parseText, refHref, type Inline, type Ref } from "@/lib/assistant/text";
 import { api, ApiError } from "@/lib/desk/api";
 import { Feedback } from "./Feedback";
+import { Mispronounced } from "./Mispronounced";
 import { Attached, Bars, CallClock, useOnline, type QueuedFile } from "./call";
 import { ProposalCard } from "./ProposalCard";
 import { SENSITIVITIES, type Sensitivity } from "@/lib/assistant/vad";
@@ -63,6 +64,8 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const heard = useRef<(text: string) => void>(() => {});
   const voice = useVoice(audience, locale, open, live !== null, useCallback((text: string) => heard.current(text), []));
   const { quiet } = voice;
+  // Só quem administra mexe no dicionário de pronúncia da organização.
+  const canTeach = !portal && me.role === "admin";
 
   useEffect(() => {
     if (!open) return;
@@ -263,6 +266,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
                       {m.proposals.map((p) => <ProposalCard key={p.id} audience={audience} proposal={p} onDecided={(x) => decided(m.id, x)} onNew={() => show(null, [])} />)}
                       {/* Resposta cortada no navegador não tem registro para avaliar. */}
                       {!/^(partial|local)-/.test(m.id) && <Feedback audience={audience} messageId={m.id} value={m.feedback ?? null} />}
+                      {canTeach && !!m.content && <Mispronounced />}
                       </div>
                     </div>
                   )}
