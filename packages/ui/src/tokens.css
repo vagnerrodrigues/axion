@@ -3,7 +3,7 @@
  * Base do Blueprint (seção 13), refinada no redesign premium: #0B0D10 · #171A20 · Laranja #FF7138 · #F4F5F7 · Inter.
  * Tema escuro é o padrão; .light (ou data-theme="light") ativa o claro.
  */
-:root {
+:root, [data-theme="dark"] {
   /* Paleta base — redesign premium (dez/2026). Laranja é destaque, não fundo. */
   --ax-black: #0b0d10;
   --ax-graphite: #171a20;
