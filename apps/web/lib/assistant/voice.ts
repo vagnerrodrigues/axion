@@ -1,7 +1,7 @@
 import { api, ApiError } from "@/lib/desk/api";
 import { API_INIT, API_URL } from "@/lib/auth/adapter";
 import type { Audience } from "./api";
-import { pickVoice, speakable } from "./voice-text";
+import { pickVoice, sentences, speakable } from "./voice-text";
 import { VOICE_LEVEL, vadStart, vadStep, type MicMode } from "./vad";
 
 export interface VoiceStatus { listen: boolean; speak: boolean }
@@ -158,22 +158,30 @@ export interface Speech { level(): number; stop(): void; done: Promise<void> }
 
 /** Lê a resposta em voz alta: voz do servidor quando ligada, senão uma voz feminina do próprio aparelho. */
 export function speak(audience: Audience, text: string, locale: string, server: boolean): Speech {
-  const say = speakable(text, undefined, locale);
+  const parts = sentences(speakable(text, undefined, locale), locale);
   const abort = new AbortController();
   let level = () => 0;
   let halt = () => {};
   const done = (async () => {
-    if (!say) return;
-    if (server) {
-      const res = await fetch(`${API_URL}/v1/${BASE[audience]}/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: say, locale }), signal: abort.signal }).catch(() => null);
-      if (res?.ok) {
-        const context = new AudioContext();
-        try {
+    let next = 0;
+    if (server && parts.length) {
+      const context = new AudioContext();
+      const load = async (say: string) => {
+        const res = await fetch(`${API_URL}/v1/${BASE[audience]}/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: say, locale }), signal: abort.signal });
+        if (!res.ok) throw new Error("speak");
+        return context.decodeAudioData(await res.arrayBuffer());
+      };
+      try {
+        // busca a frase seguinte enquanto a atual toca, para não ficar buraco entre elas
+        let coming = load(parts[0]);
+        while (next < parts.length) {
+          const buffer = await coming;
+          if (next + 1 < parts.length) { coming = load(parts[next + 1]); coming.catch(() => {}); }
+          if (abort.signal.aborted) return;
           const source = context.createBufferSource();
-          source.buffer = await context.decodeAudioData(await res.arrayBuffer());
+          source.buffer = buffer;
           const m = meter(context, source);
           m.analyser.connect(context.destination);
-          if (abort.signal.aborted) return;
           level = m.level;
           await context.resume();
           await new Promise<void>((resolve) => {
@@ -181,13 +189,16 @@ export function speak(audience: Audience, text: string, locale: string, server: 
             halt = () => { source.stop(); resolve(); };
             source.start();
           });
-          return;
-        } catch { /* áudio inválido: tenta a voz do aparelho */ } finally { void context.close(); }
-      }
+          if (abort.signal.aborted) return;
+          next++;
+        }
+        return;
+      } catch { /* servidor sem voz ou áudio inválido: o que falta sai na voz do aparelho */ } finally { void context.close(); }
     }
+    const say = parts.slice(next).join(" ");
     const synth = window.speechSynthesis;
     const voice = synth && pickVoice(synth.getVoices(), locale);
-    if (!voice || abort.signal.aborted) return;
+    if (!say || !voice || abort.signal.aborted) return;
     await new Promise<void>((resolve) => {
       const u = new SpeechSynthesisUtterance(say);
       u.voice = voice; u.lang = voice.lang;

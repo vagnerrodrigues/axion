@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isEcho, isNoise, pickVoice, speakable } from "./voice-text.ts";
+import { isEcho, isNoise, pickVoice, sentences, speakable } from "./voice-text.ts";
 
 test("fala o texto sem marcação nem links", () => {
   assert.equal(speakable("**Há 2 chamados.**\n- #10 parado\n- veja [o painel](https://x.y/z)\n[[ticket:1]]"), "Há 2 chamados.\nnúmero 10 parado\nveja o painel");
@@ -23,4 +23,12 @@ test("microfone aberto ignora ruído e a própria voz dela", () => {
   assert.ok(isEcho("um deles está parado quer que eu abra", said));
   assert.ok(!isEcho("sim, abra o mais urgente para mim agora", said));
   assert.ok(!isEcho("o mais crítico", said));
+});
+test("prepara siglas, valores e datas e divide em frases", () => {
+  assert.deepEqual(sentences("O SLA do SAP B1 vence 25/12 às 14h30. A NF-e nº 10 é de R$ 1.250,50"), [
+    "O esse ele á do sap bê um vence 25 de dezembro às 14 horas e 30.",
+    "A nota fiscal eletrônica número 10 é de 1.250 reais e 50 centavos.",
+  ]);
+  assert.deepEqual(sentences("Um.\nDois\nTrês? Quatro."), ["Um.", "Dois. Três? Quatro."]);
+  assert.deepEqual(sentences("Due 25/12, SLA ok.", "en"), ["Due 25/12, SLA ok."]);
 });
