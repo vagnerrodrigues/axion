@@ -266,8 +266,7 @@
       "flowRuns": "Tracking",
       "flowWebhooks": "Webhooks",
       "processes": "Processes",
-      "forms": "Forms",
-      "statusTime": "Time by status"
+      "forms": "Forms"
     },
     "priority": {
       "critical": "Critical",
@@ -338,7 +337,8 @@
         "applyTo": "Apply the suggestion to ticket #{n}",
         "error": "Could not apply."
       },
-      "searchAll": "Search all tickets"
+      "searchAll": "Search all tickets",
+      "statusReport": "Time in status"
     },
     "ticket": {
       "title": "Ticket",
@@ -713,7 +713,9 @@
         "articleError": "Couldn't create the article. Try again.",
         "close": "Close ticket",
         "vendor": "Wait for third party",
-        "articleAiDown": "The AI is unavailable right now. Try again in a moment."
+        "articleAiDown": "The AI is unavailable right now. Try again in a moment.",
+        "summary": "Summary",
+        "summaryHint": "Ticket report to read, copy or save as PDF"
       },
       "history": {
         "role": {
@@ -1039,11 +1041,90 @@
     },
     "classification": {
       "type": "Type",
-      "category": "Category",
-      "service": "Service",
-      "item": "Item",
       "choose": "Choose…",
-      "unknown": "I'm not sure"
+      "label": "Classification",
+      "pick": "Select…",
+      "search": "Search all levels",
+      "start": "Start",
+      "unknown": "I don't know",
+      "keptAt": "Stays at {path}",
+      "notInformed": "· rest not informed",
+      "stopAt": "Stop at {name}",
+      "empty": "Nothing found. Clear the search to browse the levels.",
+      "clear": "Clear classification",
+      "close": "Close",
+      "required": "Pick a classification or “I don't know”."
+    },
+    "report": {
+      "title": "Ticket summary",
+      "back": "Back to ticket",
+      "print": "Print / PDF",
+      "copy": "Copy for client",
+      "copyHint": "Text without internal notes, to paste into e-mail or chat",
+      "copied": "Summary copied.",
+      "copyError": "Could not copy.",
+      "generated": "Generated {at}",
+      "loading": "Building the summary…",
+      "error": "Could not build the summary.",
+      "duration": "Duration",
+      "open": "still running",
+      "done": "until resolution",
+      "firstResponse": "First response",
+      "solution": "Resolution",
+      "onTime": "On time",
+      "late": "Late",
+      "pending": "Pending",
+      "noTarget": "No target",
+      "due": "Due {at}",
+      "hours": "Logged hours",
+      "billable": "{time} billable",
+      "messages": "Messages",
+      "messagesDetail": "{team} team · {client} client · {notes} internal",
+      "reopenings": "Reopens",
+      "info": "Ticket data",
+      "client": "Company",
+      "requester": "Requester",
+      "assignee": "Assignee",
+      "team": "Team",
+      "type": "Type",
+      "category": "Category",
+      "contract": "Contract",
+      "channel": "Channel",
+      "priority": "Priority",
+      "status": "Status",
+      "opened": "Opened",
+      "resolved": "Resolved",
+      "approval": "Approvals",
+      "problems": "Linked problems",
+      "description": "Description",
+      "statusTime": "Time in each status",
+      "handlers": "Who had it",
+      "noAssignee": "Unassigned",
+      "business": "Business hours (elapsed time in parentheses).",
+      "elapsed": "Elapsed time: no business hours configured.",
+      "work": "Work done",
+      "noWork": "No time logged.",
+      "lastMessage": "Latest message to or from the client",
+      "conversation": "Conversation",
+      "showConversation": "Include the full conversation",
+      "internal": "Internal note",
+      "attachments": "Attachments",
+      "timeline": "Timeline",
+      "truncated": "Showing the 200 most recent events.",
+      "text": {
+        "title": "Ticket #{number} - {subject}",
+        "status": "Status: {value}",
+        "priority": "Priority: {value}",
+        "client": "Company: {value}",
+        "requester": "Requester: {value}",
+        "assignee": "Assignee: {value}",
+        "opened": "Opened: {value}",
+        "resolved": "Resolved: {value}",
+        "duration": "Duration: {value}",
+        "waiting": "Waiting on client: {value}",
+        "hours": "Logged hours: {value}",
+        "last": "Latest message ({who}, {at}):"
+      }
     }
   },
   "settings": {
@@ -1186,7 +1267,7 @@
       },
       "tree": {
         "title": "Categories and services",
-        "lead": "Category › Service › Item. They appear in sequence when a ticket is opened, in the portal and by the team. The item is optional.",
+        "lead": "Category › Service › Item › Sub-item › Detail. On ticket opening they become a single field, in the portal and for the team. Use only the levels you need.",
         "empty": "No categories yet. Start with SAP or Portal, for example."
       },
       "levels": {
@@ -1208,6 +1289,20 @@
           "names": "Item names",
           "example": "User creation\nPassword reset",
           "count": "{n, plural, one {# item} other {# items}}"
+        },
+        "subitem": {
+          "new": "New sub-item",
+          "name": "Sub-item",
+          "names": "Sub-item names",
+          "example": "BankPlus\nTaxPlus",
+          "count": "{n, plural, one {# sub-item} other {# sub-items}}"
+        },
+        "detail": {
+          "new": "New detail",
+          "name": "Detail",
+          "names": "Detail names",
+          "example": "Invoice\nCredit note",
+          "count": "{n, plural, one {# detail} other {# details}}"
         }
       }
     },

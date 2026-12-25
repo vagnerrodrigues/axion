@@ -373,6 +373,9 @@ function Header({ ticket, people, teams, meId, readOnly, panelOpen, onPatch, onR
               )}
             </>
           )}
+          <Link href={`/tickets/${ticket.id}/summary`} className={secondaryBtn} title={t("actions.summaryHint")}>
+            <FileText aria-hidden className="size-4" /><span className="hidden lg:inline">{t("actions.summary")}</span>
+          </Link>
           <button type="button" onClick={onTogglePanel} aria-label={t(panelOpen ? "closePanel" : "openPanel")} title={t(panelOpen ? "closePanel" : "openPanel")}
             className="grid size-9 place-items-center rounded-ax-sm border border-ax-border text-ax-muted transition-colors hover:bg-ax-surface-2 hover:text-ax-text">
             <PanelRightOpen aria-hidden className="size-4 xl:hidden" />

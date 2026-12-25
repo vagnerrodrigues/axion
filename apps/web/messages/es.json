@@ -266,8 +266,7 @@
       "flowRuns": "Seguimiento",
       "flowWebhooks": "Webhooks",
       "processes": "Procesos",
-      "forms": "Formularios",
-      "statusTime": "Tiempo por estado"
+      "forms": "Formularios"
     },
     "priority": {
       "critical": "Crítica",
@@ -338,7 +337,8 @@
         "applyTo": "Aplicar la sugerencia al ticket #{n}",
         "error": "No se pudo aplicar."
       },
-      "searchAll": "Buscar en todos los tickets"
+      "searchAll": "Buscar en todos los tickets",
+      "statusReport": "Tiempo por estado"
     },
     "ticket": {
       "title": "Ticket",
@@ -713,7 +713,9 @@
         "articleError": "No se pudo crear el artículo. Inténtelo de nuevo.",
         "close": "Cerrar ticket",
         "vendor": "Esperar a terceros",
-        "articleAiDown": "La IA no está disponible en este momento. Inténtelo de nuevo en unos instantes."
+        "articleAiDown": "La IA no está disponible en este momento. Inténtelo de nuevo en unos instantes.",
+        "summary": "Resumen",
+        "summaryHint": "Informe del ticket para leer, copiar o guardar en PDF"
       },
       "history": {
         "role": {
@@ -1039,11 +1041,90 @@
     },
     "classification": {
       "type": "Tipo",
-      "category": "Categoría",
-      "service": "Servicio",
-      "item": "Ítem",
       "choose": "Elija…",
-      "unknown": "No lo sé"
+      "label": "Clasificación",
+      "pick": "Seleccione…",
+      "search": "Buscar en todos los niveles",
+      "start": "Inicio",
+      "unknown": "No lo sé",
+      "keptAt": "Queda en {path}",
+      "notInformed": "· resto no informado",
+      "stopAt": "Parar en {name}",
+      "empty": "No se encontró nada. Borre la búsqueda para recorrer los niveles.",
+      "clear": "Borrar clasificación",
+      "close": "Cerrar",
+      "required": "Elija la clasificación o “No lo sé”."
+    },
+    "report": {
+      "title": "Resumen del ticket",
+      "back": "Volver al ticket",
+      "print": "Imprimir / PDF",
+      "copy": "Copiar para el cliente",
+      "copyHint": "Texto sin notas internas, para pegar en correo o chat",
+      "copied": "Resumen copiado.",
+      "copyError": "No fue posible copiar.",
+      "generated": "Generado el {at}",
+      "loading": "Armando el resumen…",
+      "error": "No fue posible armar el resumen.",
+      "duration": "Duración",
+      "open": "en curso",
+      "done": "hasta la solución",
+      "firstResponse": "1ª respuesta",
+      "solution": "Solución",
+      "onTime": "En plazo",
+      "late": "Fuera de plazo",
+      "pending": "Pendiente",
+      "noTarget": "Sin plazo",
+      "due": "Plazo {at}",
+      "hours": "Horas registradas",
+      "billable": "{time} facturables",
+      "messages": "Mensajes",
+      "messagesDetail": "{team} del equipo · {client} del cliente · {notes} internas",
+      "reopenings": "Reaperturas",
+      "info": "Datos del ticket",
+      "client": "Empresa",
+      "requester": "Solicitante",
+      "assignee": "Responsable",
+      "team": "Equipo",
+      "type": "Tipo",
+      "category": "Categoría",
+      "contract": "Contrato",
+      "channel": "Canal",
+      "priority": "Prioridad",
+      "status": "Estado",
+      "opened": "Abierto el",
+      "resolved": "Resuelto el",
+      "approval": "Aprobaciones",
+      "problems": "Problemas vinculados",
+      "description": "Descripción",
+      "statusTime": "Tiempo en cada estado",
+      "handlers": "Quién lo tuvo",
+      "noAssignee": "Sin responsable",
+      "business": "En horario de atención (entre paréntesis, el tiempo corrido).",
+      "elapsed": "Tiempo corrido: no hay horario de atención registrado.",
+      "work": "Trabajo realizado",
+      "noWork": "No hay horas registradas.",
+      "lastMessage": "Último mensaje al cliente o del cliente",
+      "conversation": "Conversación",
+      "showConversation": "Incluir la conversación completa",
+      "internal": "Nota interna",
+      "attachments": "Adjuntos",
+      "timeline": "Línea de tiempo",
+      "truncated": "Mostrando los 200 eventos más recientes.",
+      "text": {
+        "title": "Ticket #{number} - {subject}",
+        "status": "Estado: {value}",
+        "priority": "Prioridad: {value}",
+        "client": "Empresa: {value}",
+        "requester": "Solicitante: {value}",
+        "assignee": "Responsable: {value}",
+        "opened": "Abierto el: {value}",
+        "resolved": "Resuelto el: {value}",
+        "duration": "Duración: {value}",
+        "waiting": "Esperando al cliente: {value}",
+        "hours": "Horas registradas: {value}",
+        "last": "Último mensaje ({who}, {at}):"
+      }
     }
   },
   "settings": {
@@ -1186,7 +1267,7 @@
       },
       "tree": {
         "title": "Categorías y servicios",
-        "lead": "Categoría › Servicio › Ítem. Aparecen en secuencia al abrir el ticket, en el portal y en el equipo. El ítem es opcional.",
+        "lead": "Categoría › Servicio › Ítem › Subítem › Detalle. Al abrir el ticket se convierten en un solo campo, en el portal y para el equipo. Use solo los niveles que necesite.",
         "empty": "Ninguna categoría creada. Empiece por SAP o Portal, por ejemplo."
       },
       "levels": {
@@ -1208,6 +1289,20 @@
           "names": "Nombres de los ítems",
           "example": "Creación de usuario\nRestablecer contraseña",
           "count": "{n, plural, one {# ítem} other {# ítems}}"
+        },
+        "subitem": {
+          "new": "Nuevo subítem",
+          "name": "Subítem",
+          "names": "Nombres de los subítems",
+          "example": "BankPlus\nTaxPlus",
+          "count": "{n, plural, one {# subítem} other {# subítems}}"
+        },
+        "detail": {
+          "new": "Nuevo detalle",
+          "name": "Detalle",
+          "names": "Nombres de los detalles",
+          "example": "Factura\nNota de crédito",
+          "count": "{n, plural, one {# detalle} other {# detalles}}"
         }
       }
     },
