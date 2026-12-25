@@ -2,7 +2,8 @@ import { api, ApiError } from "@/lib/desk/api";
 import { API_INIT, API_URL } from "@/lib/auth/adapter";
 import type { Audience } from "./api";
 import { pickVoice, sentences, speakable } from "./voice-text";
-import { VOICE_LEVEL, vadStart, vadStep, type MicMode } from "./vad";
+import { bargeIn, loudEnough, PROFILES, rms, wav, type MicMode, type Sensitivity } from "./vad";
+import { ready } from "./speech-feed";
 
 export interface VoiceStatus { listen: boolean; speak: boolean }
 const BASE = { staff: "ai/voice", portal: "portal/voice" } as const satisfies Record<Audience, string>;
@@ -20,7 +21,7 @@ export interface Recording {
   result: Promise<Blob | null>;
 }
 
-const SILENCE_MS = 1400, GIVE_UP_MS = 7000, MAX_MS = 60_000, STEP_MS = 50;
+const SILENCE_MS = 1400, GIVE_UP_MS = 7000, MAX_MS = 60_000, VOICE_LEVEL = 0.06;
 
 function meter(context: AudioContext, source: AudioNode) {
   const analyser = context.createAnalyser();
@@ -72,76 +73,84 @@ export interface OpenMic {
   close(): void;
 }
 
+interface MicVad { start(): Promise<void>; destroy(): Promise<void> }
+interface VadGlobal { MicVAD: { new: (options: Record<string, unknown>) => Promise<MicVad> } }
+const scripts = new Map<string, Promise<void>>();
+/** Arquivos servidos por nós (public/vad), carregados só quando alguém abre o microfone. */
+const script = (src: string) => scripts.get(src) ?? scripts.set(src, new Promise<void>((resolve, reject) => {
+  const el = document.createElement("script");
+  el.src = src;
+  el.onload = () => resolve();
+  el.onerror = () => { scripts.delete(src); el.remove(); reject(new Error(src)); };
+  document.head.append(el);
+})).get(src)!;
+
 /**
- * Microfone aberto: grava frase a frase sem clique. Depois de entregar uma frase fica em pausa até o
- * `setMode` seguinte. No modo "speaking" continua gravando, para a pessoa poder interromper falando.
+ * Microfone aberto: o detector de voz separa fala de ruído e entrega cada frase, sem clique. Depois de
+ * entregar uma frase fica em pausa até o `setMode` seguinte. No modo "speaking" só a fala alta e contínua
+ * conta, e interrompe a resposta.
  */
-export async function openMic(on: { phrase(audio: Blob): void; voice(active: boolean): void; interrupt(): void }): Promise<OpenMic> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+export async function openMic(sensitivity: Sensitivity, on: { phrase(audio: Blob): void; voice(active: boolean): void; interrupt(): void }): Promise<OpenMic> {
+  // Pede o microfone antes de tudo, para a recusa chegar como recusa.
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   const context = new AudioContext();
   // Sem gesto da pessoa o navegador segura o áudio: retoma no primeiro toque.
   const wake = () => void context.resume();
   wake();
   addEventListener("pointerdown", wake);
   addEventListener("keydown", wake);
-  const { level } = meter(context, context.createMediaStreamSource(stream));
-  let mode: MicMode = "paused", vad = vadStart(), recorder: MediaRecorder | null = null, active = false, closed = false;
-  const voiced = (v: boolean) => { if (v !== active) { active = v; on.voice(v); } };
-  const drop = () => {
-    if (!recorder) return;
-    recorder.ondataavailable = recorder.onstop = null;
-    if (recorder.state !== "inactive") recorder.stop();
-    recorder = null;
+  const release = () => {
+    removeEventListener("pointerdown", wake);
+    removeEventListener("keydown", wake);
+    stream.getTracks().forEach((t) => t.stop());
+    void context.close();
   };
-  const start = () => {
-    drop();
-    vad = vadStart();
-    const r = new MediaRecorder(stream), chunks: Blob[] = [];
-    r.ondataavailable = (e) => chunks.push(e.data);
-    r.onstop = () => on.phrase(new Blob(chunks, { type: r.mimeType || "audio/webm" }));
-    r.start();
-    recorder = r;
-  };
-  const timer = setInterval(() => {
-    if (closed || mode === "paused" || context.state !== "running") return;
-    const now = level();
-    const { state, action } = vadStep(vad, now, STEP_MS, mode);
-    vad = state;
-    if (mode === "listen") voiced(state.voicedMs > 100 && now > VOICE_LEVEL ? true : state.voicedMs > 0 && active);
-    if (action === "emit") {
-      mode = "paused";
-      voiced(false);
-      const r = recorder;
-      recorder = null;
-      r?.stop();
-    } else if (action === "discard") { voiced(false); start(); }
-    else if (action === "interrupt") {
-      // a gravação já tem o começo da frase: continua nela
-      mode = "listen";
-      vad = { ...vad, quietMs: 0 };
-      on.interrupt();
-    }
-  }, STEP_MS);
-  return {
-    level,
-    setMode: (next) => {
-      if (closed || next === mode) return;
-      // interrompeu agora há pouco: a frase em curso não recomeça
-      const keep = next === "listen" && mode === "listen";
-      mode = next;
-      if (next === "paused") { drop(); voiced(false); } else if (!keep) start();
-    },
-    close: () => {
-      closed = true;
-      clearInterval(timer);
-      removeEventListener("pointerdown", wake);
-      removeEventListener("keydown", wake);
-      drop();
-      voiced(false);
-      stream.getTracks().forEach((t) => t.stop());
-      void context.close();
-    },
-  };
+  try {
+    const { level } = meter(context, context.createMediaStreamSource(stream));
+    const base = "/vad/";
+    await script(`${base}ort.wasm.min.js`);
+    await script(`${base}bundle.min.js`);
+    let mode: MicMode = "paused", held = 0, barged = false, closed = false;
+    const profile = PROFILES[sensitivity];
+    const detector = await (window as unknown as { vad: VadGlobal }).vad.MicVAD.new({
+      model: "v5", baseAssetPath: base, onnxWASMBasePath: base,
+      audioContext: context, startOnLoad: false,
+      getStream: async () => stream, pauseStream: async () => {}, resumeStream: async () => stream,
+      positiveSpeechThreshold: profile.speech, negativeSpeechThreshold: profile.silence,
+      minSpeechMs: profile.minMs, redemptionMs: 900, preSpeechPadMs: 400,
+      onSpeechStart: () => { if (mode === "listen") on.voice(true); },
+      onVADMisfire: () => { on.voice(false); barged = false; },
+      onFrameProcessed: (p: { isSpeech: number }, frame: Float32Array) => {
+        if (mode !== "speaking") return;
+        const next = bargeIn(held, p.isSpeech, rms(frame), frame.length / 16, sensitivity);
+        held = next.held;
+        if (!next.interrupt) return;
+        held = 0; barged = true; mode = "listen";
+        on.interrupt();
+      },
+      onSpeechEnd: (audio: Float32Array) => {
+        on.voice(false);
+        const mine = mode === "listen" || barged;
+        barged = false;
+        if (closed || !mine || !loudEnough(audio, sensitivity)) return;
+        mode = "paused";
+        on.phrase(new Blob([wav(audio)], { type: "audio/wav" }));
+      },
+    });
+    await detector.start();
+    return {
+      level,
+      setMode: (next) => { if (!closed && next !== mode) { mode = next; held = 0; if (next !== "listen") on.voice(false); } },
+      close: () => {
+        closed = true;
+        on.voice(false);
+        void detector.destroy().catch(() => {}).then(release);
+      },
+    };
+  } catch (e) {
+    release();
+    throw e;
+  }
 }
 
 export async function transcribe(audience: Audience, audio: Blob, locale: string): Promise<string> {
@@ -154,51 +163,48 @@ export async function transcribe(audience: Audience, audio: Blob, locale: string
   return data.text ?? "";
 }
 
-export interface Speech { level(): number; stop(): void; done: Promise<void> }
+export interface Speech {
+  level(): number;
+  stop(): void;
+  done: Promise<void>;
+  /** Recebe a resposta inteira até agora; fala o que já tem frase terminada. `last` fecha a resposta. */
+  push(text: string, last?: boolean): void;
+}
 
-/** Lê a resposta em voz alta: voz do servidor quando ligada, senão uma voz feminina do próprio aparelho. */
-export function speak(audience: Audience, text: string, locale: string, server: boolean): Speech {
-  const parts = sentences(speakable(text, undefined, locale), locale);
+const MAX_SPOKEN = 1500;
+
+/** Lê em voz alta enquanto o texto chega: voz do servidor quando ligada, senão uma voz feminina do próprio aparelho. */
+export function speak(audience: Audience, locale: string, server: boolean): Speech {
   const abort = new AbortController();
+  const queue: string[] = [];
   let level = () => 0;
   let halt = () => {};
-  const done = (async () => {
-    let next = 0;
-    if (server && parts.length) {
-      const context = new AudioContext();
-      const load = async (say: string) => {
-        const res = await fetch(`${API_URL}/v1/${BASE[audience]}/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: say, locale }), signal: abort.signal });
-        if (!res.ok) throw new Error("speak");
-        return context.decodeAudioData(await res.arrayBuffer());
-      };
-      try {
-        // busca a frase seguinte enquanto a atual toca, para não ficar buraco entre elas
-        let coming = load(parts[0]);
-        while (next < parts.length) {
-          const buffer = await coming;
-          if (next + 1 < parts.length) { coming = load(parts[next + 1]); coming.catch(() => {}); }
-          if (abort.signal.aborted) return;
-          const source = context.createBufferSource();
-          source.buffer = buffer;
-          const m = meter(context, source);
-          m.analyser.connect(context.destination);
-          level = m.level;
-          await context.resume();
-          await new Promise<void>((resolve) => {
-            source.onended = () => resolve();
-            halt = () => { source.stop(); resolve(); };
-            source.start();
-          });
-          if (abort.signal.aborted) return;
-          next++;
-        }
-        return;
-      } catch { /* servidor sem voz ou áudio inválido: o que falta sai na voz do aparelho */ } finally { void context.close(); }
-    }
-    const say = parts.slice(next).join(" ");
+  let wake = () => {};
+  let from = 0, closed = false, total = 0, context: AudioContext | null = null, own = !server;
+
+  const load = async (say: string) => {
+    context ??= new AudioContext();
+    const res = await fetch(`${API_URL}/v1/${BASE[audience]}/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: say, locale }), signal: abort.signal });
+    if (!res.ok) throw new Error("speak");
+    return context.decodeAudioData(await res.arrayBuffer());
+  };
+  const playServer = async (buffer: AudioBuffer) => {
+    const source = context!.createBufferSource();
+    source.buffer = buffer;
+    const m = meter(context!, source);
+    m.analyser.connect(context!.destination);
+    level = m.level;
+    await context!.resume();
+    await new Promise<void>((resolve) => {
+      source.onended = () => resolve();
+      halt = () => { source.stop(); resolve(); };
+      source.start();
+    });
+  };
+  const playDevice = async (say: string) => {
     const synth = window.speechSynthesis;
     const voice = synth && pickVoice(synth.getVoices(), locale);
-    if (!say || !voice || abort.signal.aborted) return;
+    if (!voice) return;
     await new Promise<void>((resolve) => {
       const u = new SpeechSynthesisUtterance(say);
       u.voice = voice; u.lang = voice.lang;
@@ -207,6 +213,51 @@ export function speak(audience: Audience, text: string, locale: string, server: 
       halt = () => { synth.cancel(); resolve(); };
       synth.speak(u);
     });
-  })().finally(() => { level = () => 0; });
-  return { level: () => level(), stop: () => { abort.abort(); halt(); }, done };
+  };
+
+  const done = (async () => {
+    // a frase seguinte é buscada enquanto a atual toca, para não ficar buraco entre elas
+    let ahead: { say: string; audio: Promise<AudioBuffer> } | null = null;
+    const prefetch = (say: string) => { const audio = load(say); audio.catch(() => {}); return { say, audio }; };
+    while (!abort.signal.aborted) {
+      const say = queue.shift();
+      if (say === undefined) {
+        if (closed) break;
+        await new Promise<void>((resolve) => { wake = resolve; });
+        continue;
+      }
+      if (!own) {
+        try {
+          const coming: Promise<AudioBuffer> = ahead?.say === say ? ahead.audio : load(say);
+          ahead = null;
+          const buffer = await coming;
+          if (abort.signal.aborted) break;
+          if (queue.length) ahead = prefetch(queue[0]!);
+          await playServer(buffer);
+          level = () => 0;
+          continue;
+        } catch { own = true; /* servidor sem voz ou áudio inválido: o que falta sai na voz do aparelho */ }
+      }
+      if (!abort.signal.aborted) await playDevice(say);
+      level = () => 0;
+    }
+  })().finally(() => { level = () => 0; void context?.close(); });
+
+  return {
+    level: () => level(),
+    stop: () => { abort.abort(); halt(); wake(); },
+    done,
+    push: (text, last = false) => {
+      if (closed) return;
+      const { piece, next } = last ? { piece: text.slice(from), next: text.length } : ready(text, from);
+      from = next;
+      closed = last;
+      for (const say of sentences(speakable(piece, undefined, locale), locale)) {
+        if (total >= MAX_SPOKEN) break;
+        total += say.length;
+        queue.push(say);
+      }
+      wake();
+    },
+  };
 }

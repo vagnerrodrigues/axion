@@ -54,3 +54,9 @@ assistente na tela e a aba visível. Com caixa de som alta o eco pode atrapalhar
 ## Como o texto é falado
 A resposta vai para a voz uma frase por vez, para começar a falar logo. Em português, siglas (SLA, NF-e,
 SAP B1, TI), valores, horas e datas são reescritos antes, em `apps/web/lib/assistant/voice-text.ts`.
+
+## Fala junto com o texto, detector de voz e sensibilidade
+- A resposta é falada enquanto é escrita: cada frase terminada vai para a voz.
+- O microfone aberto usa o detector Silero no próprio navegador (arquivos em `/vad`, copiados no build). Ruído
+  que não é voz não dispara, e voz distante é descartada. Em **Sensibilidade**: Baixa (ambiente barulhento),
+  Normal, Alta (quem fala baixo).

@@ -2479,7 +2479,13 @@
       "mode": "Microphone mode",
       "modeClosed": "Click to talk",
       "modeOpen": "Open microphone",
-      "closeMic": "Close the microphone"
+      "closeMic": "Close the microphone",
+      "sensitivity": "Sensitivity",
+      "sensitivities": {
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High"
+      }
     },
     "talkTo": "Talk to {name}",
     "call": {
