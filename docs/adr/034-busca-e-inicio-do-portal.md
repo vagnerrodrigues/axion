@@ -16,7 +16,8 @@ com 50 mil, a resposta sai em cerca de 0,1 s (dobrando na hora levava de 2 a 5 s
 
 **Decisão: o início do portal responde "é a minha vez?"**
 - busca no alto (`Ctrl K` ou `/`), com o termo no endereço; sem resultado, oferece abrir o chamado com aquele assunto;
-- três situações: Esperando você, Em andamento, Encerrados. Os contadores filtram;
+- três situações: Esperando você, Em andamento, Encerrados, numa lista só e nessa ordem. Os contadores são filtros
+  pequenos na linha da busca: a primeira versão, com cartões e títulos por grupo, empurrava os chamados para baixo;
 - chamados e solicitações na mesma lista, cada um com o próprio rótulo, porque a numeração é separada;
 - a linha mostra a última mensagem e "Nova resposta" quando ainda não foi lida (`ticket_reads`);
 - situação com as palavras de quem pediu ("Esperando você" no lugar de "Aguardando cliente").
