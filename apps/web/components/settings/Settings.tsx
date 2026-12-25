@@ -3,7 +3,7 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Volume2, X } from "lucide-react";
 import { iconBtn } from "@/components/desk/ticket/parts";
-import { API_INIT, API_URL } from "@/lib/auth/adapter";
+import { previewVoice } from "@/lib/assistant/voice";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { useMe } from "@/components/desk/AppShell";
@@ -225,14 +225,7 @@ function Pronunciations({ value, onChange }: { value: TenantInfo["voicePronuncia
   const edit = (i: number, k: "from" | "to", v: string) => onChange(value.map((p, n) => (n === i ? { ...p, [k]: v } : p)));
   async function listen(text: string) {
     setFailed(false);
-    try {
-      const res = await fetch(`${API_URL}/v1/ai/voice/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: `${text}.`, locale }) });
-      if (!res.ok) throw new Error("speak");
-      const url = URL.createObjectURL(await res.blob());
-      const audio = new Audio(url);
-      audio.onended = () => URL.revokeObjectURL(url);
-      await audio.play();
-    } catch { setFailed(true); }
+    try { await previewVoice(text, locale); } catch { setFailed(true); }
   }
   return (
     <fieldset className="grid gap-2 text-sm">

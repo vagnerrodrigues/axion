@@ -283,3 +283,13 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
     },
   };
 }
+
+/** Toca um trecho com a voz do servidor, para conferir uma pronúncia. */
+export async function previewVoice(text: string, locale: string) {
+  const res = await fetch(`${API_URL}/v1/ai/voice/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: `${text}.`, locale }) });
+  if (!res.ok) throw new Error("speak");
+  const url = URL.createObjectURL(await res.blob());
+  const audio = new Audio(url);
+  audio.onended = () => URL.revokeObjectURL(url);
+  await audio.play();
+}
