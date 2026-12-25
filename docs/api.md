@@ -89,7 +89,7 @@ Propostas do assistente usam `/v1/ai/approvals/:id/approve` e `/reject`, só pel
 | GET / POST | /v1/team/invitations | admin, gerente | Convites abertos / novo convite `{ email, role }`. O token volta **uma vez** (7 dias). 409 `already_member` |
 | DELETE | /v1/team/invitations/:id | admin, gerente | Revoga convite |
 | GET / POST / PUT | /v1/teams[/:id] | equipe / gestão | Times com `memberIds` e `leadIds` |
-| GET / POST / PUT | /v1/categories[/:id] | equipe / gestão | Árvore Categoria › Serviço › Item (`parentId`, time e prioridade padrão). 400 `too_many_levels` acima de três níveis, `category_cycle` se o pai estiver abaixo dela (ADR-033) |
+| GET / POST / PUT | /v1/categories[/:id] | equipe / gestão | Árvore Categoria › Serviço › Item › Subitem › Detalhe (`parentId`, time e prioridade padrão). 400 `too_many_levels` acima de cinco níveis, `category_cycle` se o pai estiver abaixo dela (ADR-033) |
 | GET / POST / PUT | /v1/ticket-types[/:id] | equipe / gestão | Tipos de chamado: `{ name, description?, baseType, portal, active }`. No chamado, `typeId` define o `type` do sistema |
 | GET | /v1/auth/invitations/:token | público | Prévia do convite. 404 `invitation_not_found`, 410 `invitation_expired` |
 | POST | /v1/auth/invitations/:token/accept | público | Conta nova: `{ name, password ≥12 }`; conta existente: `{ password }`. Devolve sessão já no tenant |

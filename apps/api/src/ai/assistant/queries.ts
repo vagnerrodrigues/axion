@@ -5,6 +5,7 @@ import { z } from "zod";
 import { mapDbError } from "../../common/errors.js";
 import { MANAGERS, type TenantCtx } from "../../common/tenant.guard.js";
 import { InjectDb } from "../../db/db.module.js";
+import { categoryPathOf } from "../../desk/classification.js";
 import { PRIORITIES, STATUSES, TYPES } from "../../desk/tickets.schemas.js";
 
 const day = z.iso.date();
@@ -48,7 +49,7 @@ export class AssistantQueries {
       const local = (col: SQL) => sql`(${col} AT TIME ZONE ${zone})`;
       const group = {
         none: sql`NULL::text`, client: sql`c.name`, assignee: sql`i.name`, status: sql`t.status::text`, priority: sql`t.priority::text`,
-        type: sql`t.type::text`, category: sql`concat_ws(' › ', kg.name, kp.name, k.name)`,
+        type: sql`t.type::text`, category: categoryPathOf(sql`t.category_id`),
         month: sql`to_char(${local(sql`t.created_at`)}, 'YYYY-MM')`, day: sql`to_char(${local(sql`t.created_at`)}, 'YYYY-MM-DD')`,
       }[f.group_by];
       const w: SQL[] = [sql`t.tenant_id = ${ctx.tenantId}`];
@@ -73,9 +74,6 @@ export class AssistantQueries {
         FROM tickets t
         LEFT JOIN client_orgs c ON c.tenant_id = t.tenant_id AND c.id = t.client_org_id
         LEFT JOIN identities i ON i.id = t.assignee_id
-        LEFT JOIN service_categories k ON k.tenant_id = t.tenant_id AND k.id = t.category_id
-        LEFT JOIN service_categories kp ON kp.tenant_id = k.tenant_id AND kp.id = k.parent_id
-        LEFT JOIN service_categories kg ON kg.tenant_id = kp.tenant_id AND kg.id = kp.parent_id
         WHERE ${sql.join(w, sql` AND `)}
         GROUP BY 1 ORDER BY total DESC, key LIMIT ${MAX_GROUPS}`;
     });

@@ -110,8 +110,13 @@ describe("classificação do chamado: tipo, categoria, serviço e item", () => {
     expect((await get(A, `tickets/${b.id}`)).teamId).toBe(n2);
   });
 
-  it("a árvore tem três níveis, sem ciclo e sem pai de outra organização", async () => {
-    expect((await post(A, "categories", { name: "Quarto", parentId: pedido }, 400)).code).toBe("too_many_levels");
+  it("a árvore tem cinco níveis, sem ciclo e sem pai de outra organização", async () => {
+    const quarto = (await post(A, "categories", { name: "Quarto", parentId: pedido })).id;
+    const quinto = (await post(A, "categories", { name: "Quinto", parentId: quarto })).id;
+    expect((await post(A, "categories", { name: "Sexto", parentId: quinto }, 400)).code).toBe("too_many_levels");
+    // O caminho completo aparece no chamado, do mais geral ao mais específico.
+    const fundo = await post(A, "tickets", { subject: "fundo", categoryId: quinto });
+    expect((await get(A, `tickets/${fundo.id}`)).category.name).toMatch(/^SAP › .+ › Quarto › Quinto$/);
     expect((await put(A, `categories/${sap}`, { name: "SAP", parentId: pedido }, 400)).code).toBe("category_cycle");
     const infra = (await post(A, "categories", { name: "Infra" })).id;
     // Compras tem um nível abaixo: ainda cabe em Infra, mas SAP inteiro não.
