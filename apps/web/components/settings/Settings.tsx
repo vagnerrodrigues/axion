@@ -7,6 +7,7 @@ import { useMe } from "@/components/desk/AppShell";
 import { ApiTokens } from "./ApiTokens";
 import { Classification } from "./Classification";
 import { Privacy } from "./Privacy";
+import { PasswordForm } from "@/components/account/PasswordForm";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import { copyText } from "@/lib/copy";
 import {
@@ -78,26 +79,11 @@ function Profile() {
   const [name, setName] = useState(me.identity.name);
   const [locale, setLocale] = useState(me.identity.locale ?? "pt-BR");
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
-  const [pwd, setPwd] = useState({ current: "", next: "" });
-  const [pmsg, setPmsg] = useState<{ ok?: string; err?: string }>({});
-  const [busy, setBusy] = useState(false);
 
   async function save(e: FormEvent) {
     e.preventDefault(); setMsg({});
     try { await api.patch("auth/me", { name: name.trim(), locale }); setMsg({ ok: t("saved") }); }
     catch { setMsg({ err: t("error") }); }
-  }
-  async function changePassword(e: FormEvent) {
-    e.preventDefault(); setPmsg({});
-    if (pwd.next.length < 12) return setPmsg({ err: t("passwordShort", { min: 12 }) });
-    setBusy(true);
-    try {
-      await api.post("auth/password", { currentPassword: pwd.current, newPassword: pwd.next });
-      setPwd({ current: "", next: "" }); setPmsg({ ok: t("passwordChanged") });
-    } catch (x) {
-      setPmsg({ err: x instanceof ApiError && x.status === 401 ? t("passwordWrong") : x instanceof ApiError && x.status === 429 ? t("tooMany") : t("error") });
-    }
-    setBusy(false);
   }
 
   return (
@@ -113,13 +99,7 @@ function Profile() {
           <div className="flex items-center gap-3"><button className={btn} type="submit">{t("save")}</button><Status ok={msg.ok} err={msg.err} /></div>
         </form>
       </Section>
-      <Section title={t("passwordTitle")} lead={t("passwordLead")}>
-        <form onSubmit={changePassword} className="grid max-w-md gap-4">
-          <label className={field}>{t("currentPassword")}<input className={input} type="password" autoComplete="current-password" value={pwd.current} onChange={(e) => setPwd((s) => ({ ...s, current: e.target.value }))} required /></label>
-          <label className={field}>{t("newPassword")}<input className={input} type="password" autoComplete="new-password" value={pwd.next} onChange={(e) => setPwd((s) => ({ ...s, next: e.target.value }))} required /></label>
-          <div className="flex items-center gap-3"><button className={btn} type="submit" disabled={busy}>{t("changePassword")}</button><Status ok={pmsg.ok} err={pmsg.err} /></div>
-        </form>
-      </Section>
+      <Section title={t("passwordTitle")} lead={t("passwordLead")}><PasswordForm /></Section>
       <Mfa />
     </>
   );
@@ -129,7 +109,7 @@ type MfaStep =
   | { k: "off" } | { k: "password" } | { k: "scan"; secret: string; qr: string }
   | { k: "codes"; codes: string[] } | { k: "on" } | { k: "disable" };
 
-function Mfa() {
+export function Mfa() {
   const t = useTranslations("settings.mfa");
   const me = useMe();
   const [step, setStep] = useState<MfaStep>(me.identity.mfaEnabled ? { k: "on" } : { k: "off" });

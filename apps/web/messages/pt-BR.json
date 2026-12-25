@@ -2899,7 +2899,10 @@
       "overdue": "Tarefa atrasada",
       "failed": "Fluxo parou por erro",
       "approval": "IA aguarda sua decisão",
-      "mention": "Citação"
+      "mention": "Citação",
+      "opened": "Chamado aberto em seu nome",
+      "reply": "Nova resposta",
+      "status": "Status alterado"
     }
   },
   "flow": {
@@ -4237,6 +4240,107 @@
       "ticketsCount": "{n, plural, one {# chamado no período} other {# chamados no período}}",
       "ticketsN": "{n, plural, one {# chamado} other {# chamados}}",
       "ownerNote": "O tempo conta para quem estava com o chamado naquele momento. Antes desta versão, conta para a fila e o responsável atuais."
+    }
+  },
+  "account": {
+    "menu": {
+      "open": "Menu da conta de {name}",
+      "account": "Minha conta",
+      "settings": "Configurações",
+      "notifications": "Notificações",
+      "signOut": "Sair"
+    },
+    "profile": {
+      "title": "Minha conta",
+      "lead": "Seus dados no portal.",
+      "name": "Nome completo",
+      "email": "E-mail",
+      "phone": "Telefone",
+      "jobTitle": "Cargo",
+      "company": "Empresa",
+      "notInformed": "Não informado",
+      "locked": "Gerenciado pela equipe de atendimento. Peça a alteração por um chamado.",
+      "emailLocked": "É o seu login; a equipe de atendimento é quem altera.",
+      "phoneUnavailable": "Indisponível: sua conta não está ligada a um contato.",
+      "phoneHint": "Ex.: +55 11 98888-7777",
+      "invalidName": "Informe seu nome completo.",
+      "invalidPhone": "Telefone inválido. Use de 6 a 30 números.",
+      "save": "Salvar alterações",
+      "saving": "Salvando…",
+      "saved": "Dados atualizados.",
+      "error": "Não foi possível salvar. Tente de novo.",
+      "loadError": "Não foi possível carregar sua conta."
+    },
+    "photo": {
+      "title": "Foto de perfil",
+      "hint": "PNG, JPG ou WEBP, até 10 MB. A imagem é recortada em quadrado e mostrada em círculo.",
+      "choose": "Enviar foto",
+      "change": "Alterar foto",
+      "remove": "Remover",
+      "adjust": "Arraste a foto (ou use as setas) para enquadrar.",
+      "preview": "Pré-visualização do recorte",
+      "zoom": "Zoom",
+      "save": "Salvar foto",
+      "cancel": "Cancelar",
+      "saving": "Enviando…",
+      "saved": "Foto atualizada.",
+      "removed": "Foto removida.",
+      "badType": "Formato não aceito. Use PNG, JPG ou WEBP.",
+      "tooLarge": "A imagem passa de 10 MB.",
+      "tooSmall": "A imagem precisa ter pelo menos 64 × 64 pixels.",
+      "broken": "Não consegui abrir essa imagem.",
+      "error": "Não foi possível salvar a foto."
+    },
+    "settings": {
+      "title": "Configurações",
+      "lead": "Preferências da sua conta.",
+      "saved": "Preferência salva.",
+      "error": "Não foi possível salvar. Tente de novo.",
+      "appearance": "Aparência",
+      "themes": {
+        "dark": "Tema escuro",
+        "light": "Tema claro",
+        "system": "Igual ao sistema"
+      },
+      "language": "Idioma",
+      "languageLead": "Vale para o portal e para os e-mails que você receber.",
+      "security": "Segurança",
+      "password": "Senha",
+      "passwordLead": "Sua conta entra com e-mail e senha do AXION. Ao trocar a senha, as outras sessões são encerradas.",
+      "mfaUnavailable": "Verificação em duas etapas: indisponível neste servidor.",
+      "info": "Informações da conta",
+      "created": "Conta criada em",
+      "mfa": "Verificação em duas etapas",
+      "on": "Ativada",
+      "off": "Desativada"
+    },
+    "notifications": {
+      "title": "Notificações",
+      "lead": "Escolha o que avisar e por onde.",
+      "event": "Quando",
+      "portal": "No portal",
+      "email": "Por e-mail",
+      "events": {
+        "opened": "Um chamado é aberto em meu nome",
+        "reply": "A equipe responde um chamado meu",
+        "status": "O status de um chamado meu muda"
+      },
+      "channel": "{event}: {channel}",
+      "emailUnavailable": "E-mail indisponível: o envio ainda não foi configurado neste servidor.",
+      "history": "Seus avisos",
+      "preferences": "Preferências de notificação"
+    },
+    "sessions": {
+      "title": "Sessões ativas",
+      "current": "Esta sessão",
+      "unknown": "Aparelho não identificado",
+      "since": "Entrou em {when}",
+      "lastSeen": "Último uso {when}",
+      "end": "Encerrar",
+      "endOthers": "Encerrar as outras sessões",
+      "ended": "Sessão encerrada.",
+      "error": "Não foi possível concluir.",
+      "browserOn": "{browser} no {os}"
     }
   }
 }

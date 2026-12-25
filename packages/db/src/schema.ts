@@ -47,6 +47,10 @@ export const identities = pgTable("identities", {
   mfaEnabledAt: timestamp("mfa_enabled_at", { withTimezone: true }),
   mfaLastStep: bigint("mfa_last_step", { mode: "number" }),
   mfaRecoveryHashes: text("mfa_recovery_hashes").array().notNull().default(sql`'{}'::text[]`),
+  avatarKey: text("avatar_key"),
+  avatarUpdatedAt: timestamp("avatar_updated_at", { withTimezone: true }),
+  theme: text("theme").$type<"dark" | "light" | "system">().notNull().default("dark"),
+  notifyPrefs: jsonb("notify_prefs").$type<Record<string, { portal?: boolean; email?: boolean }>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -88,6 +92,9 @@ export const sessions = pgTable("sessions", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   mfaPending: boolean("mfa_pending").notNull().default(false),
   supportGrantId: uuid("support_grant_id"),
+  userAgent: text("user_agent"),
+  ip: inet("ip"),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

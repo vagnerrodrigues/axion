@@ -165,6 +165,7 @@ export class CatalogService extends ItsmBase {
       const cancels = overall === "rejected" && cur!.status !== "cancelled";
       const patch = { approvalStatus: overall, ...(cancels ? await this.tickets.statusPatch(tx, cur!, "cancelled") : {}) };
       const [t] = await tx.update(tickets).set(patch).where(eq(tickets.id, ticketId)).returning({ id: tickets.id, approvalStatus: tickets.approvalStatus, status: tickets.status });
+      if (cancels) await this.tickets.requester.status(tx, ctx.tenantId, { ...cur!, status: "cancelled" }, ctx.identityId);
       await this.log(tx, ctx, `ticket.approval_${d.decision}`, "ticket", ticketId, { comment: d.comment ?? null, overall,
         changes: cancels ? { status: { from: cur!.status, to: "cancelled" } } : undefined });
       return t!;

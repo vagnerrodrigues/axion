@@ -2,10 +2,9 @@ import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShut
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
 import { emailOutbox, identities, memberships, withContext, type Db } from "@axion/db";
-import { STAFF } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { mailConfig } from "./mail.config.js";
-import { mentionEmail, type MentionData } from "./mail.templates.js";
+import { mentionEmail, requesterEmail, type MentionData, type RequesterData } from "./mail.templates.js";
 
 interface Claimed { id: string; tenant_id: string; identity_id: string; attempts: number }
 const POLL_MS = 10_000;
@@ -47,20 +46,24 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
     for (const group of groups.values()) {
       const { tenant_id: tenantId, identity_id: identityId } = group[0]!;
       const ids = group.map((r) => r.id);
-      // Confere na hora do envio: quem saiu da equipe no meio do caminho não recebe.
+      // Confere na hora do envio: quem perdeu o acesso no meio do caminho não recebe.
       const { to, items } = await withContext(this.db, { tenantId }, async (tx) => ({
-        to: (await tx.select({ email: identities.email, name: identities.name, locale: identities.locale }).from(memberships)
+        to: (await tx.select({ email: identities.email, name: identities.name, locale: identities.locale, role: memberships.role }).from(memberships)
           .innerJoin(identities, eq(identities.id, memberships.identityId))
-          .where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, identityId), isNull(memberships.deactivatedAt), inArray(memberships.role, STAFF))))[0],
-        items: await tx.select({ data: emailOutbox.data }).from(emailOutbox).where(inArray(emailOutbox.id, ids)).orderBy(emailOutbox.createdAt),
+          .where(and(eq(memberships.tenantId, tenantId), eq(memberships.identityId, identityId), isNull(memberships.deactivatedAt))))[0],
+        items: await tx.select({ kind: emailOutbox.kind, data: emailOutbox.data }).from(emailOutbox).where(inArray(emailOutbox.id, ids)).orderBy(emailOutbox.createdAt),
       }));
       const finish = (set: Partial<typeof emailOutbox.$inferInsert>) =>
         withContext(this.db, { tenantId }, (tx) => tx.update(emailOutbox).set(set).where(inArray(emailOutbox.id, ids)));
-      if (!to) { await finish({ status: "skipped" }); continue; }
+      // Citação é só para a equipe; aviso do portal é só para o solicitante. Quem mudou de papel não recebe o do outro.
+      const portal = to?.role === "requester";
+      const wanted = items.filter((i) => i.kind.startsWith("portal.") === portal).map((i) => i.data);
+      if (!to || !wanted.length) { await finish({ status: "skipped" }); continue; }
       try {
         await this.transport.sendMail({
           from: config.from, to: { name: to.name, address: to.email },
-          ...mentionEmail(to.locale, to.name, items.map((i) => i.data as unknown as MentionData), config.baseUrl),
+          ...(portal ? requesterEmail(to.locale, to.name, wanted as unknown as RequesterData[], config.baseUrl)
+            : mentionEmail(to.locale, to.name, wanted as unknown as MentionData[], config.baseUrl)),
         });
         await finish({ status: "sent", sentAt: new Date(), lastError: null });
         sent++;

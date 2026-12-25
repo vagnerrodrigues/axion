@@ -461,6 +461,10 @@ export class FlowRuntime {
       case "ticket.comment": {
         const c = config as ActionConfig<"ticket.comment">;
         const [msg] = await tx.insert(ticketMessages).values({ tenantId, ticketId, visibility: c.visibility, authorType: "system", body: render(c.body, vars) }).returning({ id: ticketMessages.id });
+        if (c.visibility === "public") {
+          const [about] = await tx.select().from(tickets).where(eq(tickets.id, ticketId)).limit(1);
+          if (about) await this.tickets.requester.reply(tx, tenantId, about, render(c.body, vars), msg!.id, null);
+        }
         await this.audit.record(tx, { tenantId, actorType: "system", action: "ticket.message_added", targetType: "ticket", targetId: ticketId, metadata: { ...meta, messageId: msg!.id, visibility: c.visibility } });
         return { messageId: msg!.id };
       }

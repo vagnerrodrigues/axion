@@ -4,6 +4,7 @@
  * Tema escuro é o padrão; .light (ou data-theme="light") ativa o claro.
  */
 :root, [data-theme="dark"] {
+  color-scheme: dark;
   /* Paleta base — redesign premium (dez/2026). Laranja é destaque, não fundo. */
   --ax-black: #0b0d10;
   --ax-graphite: #171a20;
@@ -56,6 +57,7 @@
 }
 
 .light, [data-theme="light"] {
+  color-scheme: light;
   --ax-bg: var(--ax-white);
   --ax-sidebar: #ffffff;
   --ax-surface-3: #e2e3e7;
