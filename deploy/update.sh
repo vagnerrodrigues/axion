@@ -19,8 +19,25 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 docker image prune -f >/dev/null
 docker compose -f docker-compose.prod.yml --env-file .env.prod ps
 # Confere pela porta do host; sem resposta, reinicia o proxy (encaminhamento de porta perdido).
-port="$(sed -n 's/^HTTP_PORT=\([0-9]*\).*/\1/p' .env.prod | head -1)"; url="http://localhost:${port:-80}/v1/health"
-healthy() { for _ in $(seq "$1"); do curl -fsS -m 5 "$url" >/dev/null 2>&1 && return 0; sleep 5; done; return 1; }
+env_value() { sed -n "s/^$1=//p" .env.prod | tail -1 | tr -d '"\r '; }
+public="$(env_value PUBLIC_URL)"; public="${public%/}"
+ca="$(mktemp)"; trap 'rm -f "$ca"' EXIT
+if [[ "$public" == https://* ]]; then
+  # Em HTTPS o proxy só atende o endereço público, e o certificado é conferido nele.
+  url="$public/v1/health"
+else
+  port="$(env_value HTTP_PORT)"; url="http://localhost:${port:-80}/v1/health"
+fi
+check() {
+  local trust=()
+  # A CA própria do Caddy vale só para esta checagem; a verificação de TLS continua ligada.
+  if [ "$(env_value CADDYFILE)" = Caddyfile.https ]; then
+    docker compose -f docker-compose.prod.yml --env-file .env.prod cp proxy:/data/caddy/pki/authorities/local/root.crt "$ca" >/dev/null 2>&1 || return 1
+    trust=(--cacert "$ca")
+  fi
+  curl -fsS -m 5 --noproxy '*' "${trust[@]}" "$url" >/dev/null 2>&1
+}
+healthy() { for _ in $(seq "$1"); do check && return 0; sleep 5; done; return 1; }
 if ! healthy 24; then
   for round in 1 2; do
     echo "Sem resposta em $url. Reiniciando o proxy (tentativa $round)..."
