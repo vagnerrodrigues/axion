@@ -1,4 +1,4 @@
-/** E-mail de saída por variáveis de ambiente (ADR-036). Sem SMTP_HOST e MAIL_FROM, fica desligado. */
+/** E-mail de saída por variáveis de ambiente (ADR-037). Sem SMTP_HOST e MAIL_FROM, fica desligado. */
 export function mailConfig(env: NodeJS.ProcessEnv = process.env) {
   const host = env.SMTP_HOST?.trim();
   const from = env.MAIL_FROM?.trim();

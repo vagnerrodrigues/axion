@@ -6,7 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
 
-/** Citação com @ e e-mail de saída (ADR-036). */
+/** Citação com @ e e-mail de saída (ADR-037). */
 let app: INestApplication;
 let http: ReturnType<INestApplication["getHttpServer"]>;
 let worker: { runOnce(): Promise<number> };

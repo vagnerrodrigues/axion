@@ -1,4 +1,4 @@
-# ADR-036 — Citações com @ e e-mail de saída
+# ADR-037 — Citações com @ e e-mail de saída
 
 ## Decisão
 - Citação é `@Nome completo` numa resposta ou nota do chamado, escrita por alguém da equipe. A API decide quem foi

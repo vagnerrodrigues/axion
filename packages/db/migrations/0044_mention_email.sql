@@ -1,4 +1,4 @@
--- ---------- Citações (@nome) e e-mail de saída (ADR-036) ----------
+-- ---------- Citações (@nome) e e-mail de saída (ADR-037) ----------
 -- Fila de e-mails: gravada na mesma transação do que originou o aviso; o envio é feito depois pela API.
 CREATE TABLE email_outbox (
   id           uuid PRIMARY KEY DEFAULT uuid_v7(),
