@@ -1037,11 +1037,19 @@
     },
     "classification": {
       "type": "Tipo",
-      "category": "Categoría",
-      "service": "Servicio",
-      "item": "Ítem",
       "choose": "Elija…",
-      "unknown": "No lo sé"
+      "label": "Clasificación",
+      "pick": "Seleccione…",
+      "search": "Buscar en todos los niveles",
+      "start": "Inicio",
+      "unknown": "No lo sé",
+      "keptAt": "Queda en {path}",
+      "notInformed": "· resto no informado",
+      "stopAt": "Parar en {name}",
+      "empty": "No se encontró nada. Borre la búsqueda para recorrer los niveles.",
+      "clear": "Borrar clasificación",
+      "close": "Cerrar",
+      "required": "Elija la clasificación o “No lo sé”."
     }
   },
   "settings": {
@@ -1184,7 +1192,7 @@
       },
       "tree": {
         "title": "Categorías y servicios",
-        "lead": "Categoría › Servicio › Ítem. Aparecen en secuencia al abrir el ticket, en el portal y en el equipo. El ítem es opcional.",
+        "lead": "Categoría › Servicio › Ítem › Subítem › Detalle. Al abrir el ticket se convierten en un solo campo, en el portal y para el equipo. Use solo los niveles que necesite.",
         "empty": "Ninguna categoría creada. Empiece por SAP o Portal, por ejemplo."
       },
       "levels": {
@@ -1206,6 +1214,20 @@
           "names": "Nombres de los ítems",
           "example": "Creación de usuario\nRestablecer contraseña",
           "count": "{n, plural, one {# ítem} other {# ítems}}"
+        },
+        "subitem": {
+          "new": "Nuevo subítem",
+          "name": "Subítem",
+          "names": "Nombres de los subítems",
+          "example": "BankPlus\nTaxPlus",
+          "count": "{n, plural, one {# subítem} other {# subítems}}"
+        },
+        "detail": {
+          "new": "Nuevo detalle",
+          "name": "Detalle",
+          "names": "Nombres de los detalles",
+          "example": "Factura\nNota de crédito",
+          "count": "{n, plural, one {# detalle} other {# detalles}}"
         }
       }
     },

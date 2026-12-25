@@ -1037,11 +1037,19 @@
     },
     "classification": {
       "type": "Tipo",
-      "category": "Categoria",
-      "service": "Serviço",
-      "item": "Item",
       "choose": "Escolha…",
-      "unknown": "Não sei informar"
+      "label": "Classificação",
+      "pick": "Selecione…",
+      "search": "Buscar em todos os níveis",
+      "start": "Início",
+      "unknown": "Não sei informar",
+      "keptAt": "Fica em {path}",
+      "notInformed": "· resto não informado",
+      "stopAt": "Parar em {name}",
+      "empty": "Nada encontrado. Apague a busca para navegar pelos níveis.",
+      "clear": "Limpar classificação",
+      "close": "Fechar",
+      "required": "Escolha a classificação ou “Não sei informar”."
     }
   },
   "settings": {
@@ -1184,7 +1192,7 @@
       },
       "tree": {
         "title": "Categorias e serviços",
-        "lead": "Categoria › Serviço › Item. Aparecem em sequência na abertura do chamado, no portal e na equipe. O item é opcional.",
+        "lead": "Categoria › Serviço › Item › Subitem › Detalhe. Na abertura do chamado viram um campo só, no portal e na equipe. Use só os níveis de que precisar.",
         "empty": "Nenhuma categoria criada. Comece por SAP ou Portal, por exemplo."
       },
       "levels": {
@@ -1206,6 +1214,20 @@
           "names": "Nomes dos itens",
           "example": "Criação de usuário\nReset de senha",
           "count": "{n, plural, one {# item} other {# itens}}"
+        },
+        "subitem": {
+          "new": "Novo subitem",
+          "name": "Subitem",
+          "names": "Nomes dos subitens",
+          "example": "BankPlus\nTaxPlus",
+          "count": "{n, plural, one {# subitem} other {# subitens}}"
+        },
+        "detail": {
+          "new": "Novo detalhe",
+          "name": "Detalhe",
+          "names": "Nomes dos detalhes",
+          "example": "NF-e\nNFS-e",
+          "count": "{n, plural, one {# detalhe} other {# detalhes}}"
         }
       }
     },

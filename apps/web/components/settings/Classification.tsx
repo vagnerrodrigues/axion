@@ -26,7 +26,7 @@ function Section({ title, lead, action, children }: { title: string; lead: strin
 
 const errorKey = (x: unknown) => (x instanceof ApiError && x.code === "duplicate" ? "duplicate" as const : "error" as const);
 
-/** Classificação dos chamados (ADR-033): tipos e a árvore Categoria › Serviço › Item usados na abertura. */
+/** Classificação dos chamados (ADR-033): tipos e a árvore Categoria › Serviço › Item › … usados na abertura. */
 export function Classification({ canEdit }: { canEdit: boolean }) {
   return <><Types canEdit={canEdit} /><Tree canEdit={canEdit} /></>;
 }
@@ -90,7 +90,7 @@ function Types({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-// ---------------- Categoria › Serviço › Item ----------------
+// ---------------- Categoria › Serviço › Item › … ----------------
 /** Novo aceita vários nomes, um por linha; editar trata um nó por vez. */
 interface NodeDraft { id?: string; parentId: string | null; level: number; name: string; defaultTeamId: string; defaultPriority: string; active: boolean }
 
@@ -161,7 +161,7 @@ function Tree({ canEdit }: { canEdit: boolean }) {
       {cats?.filter((c) => c.parentId === parentId).map((c) => {
         const count = cats.filter((x) => x.parentId === c.id).length;
         const open = opened.includes(c.id);
-        const next = LEVELS[level + 1] as "service" | "item" | undefined;
+        const next = LEVELS[level + 1] as Exclude<(typeof LEVELS)[number], "category"> | undefined;
         const team = teams.find((x) => x.id === c.defaultTeamId)?.name;
         return (
           <li key={c.id} className="py-1">
