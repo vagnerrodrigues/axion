@@ -269,9 +269,12 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
       // com voz de cota, a primeira frase sai na hora e o resto vai junto: poucos pedidos por resposta
       if (premium && !last && from > 0 && text.length - from < 600) return;
       const { piece, next } = last ? { piece: text.slice(from), next: text.length } : ready(text, from);
+      // resposta que chegou de uma vez: um pedido só
+      const whole = premium && last && from === 0;
       from = next;
       closed = last;
-      for (const say of sentences(speakable(piece, undefined, locale), locale, premium ? 700 : undefined)) {
+      const parts = sentences(speakable(piece, undefined, locale), locale, premium ? 700 : undefined);
+      for (const say of whole && parts.length ? [parts.join(" ")] : parts) {
         if (total >= MAX_SPOKEN) break;
         total += say.length;
         queue.push(say);

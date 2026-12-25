@@ -79,9 +79,9 @@ export class VoiceService {
     if (geminiVoiceOn()) {
       try {
         const said = pronounce(input.text, pronunciations), started = Date.now();
-        const audio = await geminiSpeak(said, input.locale);
+        const { audio, model } = await geminiSpeak(said, input.locale, c.tenantId);
         // só tamanho e tempo: o texto não vai para o log
-        this.log.log(`voz do Gemini ok: ${said.length} caracteres em ${Date.now() - started} ms`);
+        this.log.log(`voz do Gemini ok (${model ?? "guardada"}): ${said.length} caracteres em ${Date.now() - started} ms`);
         return { audio, type: "audio/wav" };
       } catch (e) {
         this.log.warn(`voz do Gemini indisponível: ${e instanceof Error ? e.message : e}`);
