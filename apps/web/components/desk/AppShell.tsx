@@ -14,7 +14,7 @@ import { ROUTES, type AiStatus } from "@/lib/assistant/api";
 import { AuthError, authAdapter, type Me } from "@/lib/auth/adapter";
 import { api } from "@/lib/desk/api";
 import { CommandSearch, openSearch } from "@/components/dashboard/CommandSearch";
-import { PortalShell } from "@/components/portal/Portal";
+import { PortalShell } from "@/components/portal/PortalShell";
 import { AnnouncementBar } from "./AnnouncementBar";
 import { applyTheme, restoreTheme, watchSystemTheme } from "@/lib/theme";
 

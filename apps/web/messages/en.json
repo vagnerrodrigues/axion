@@ -2221,7 +2221,12 @@
       "label": "Portal",
       "tickets": "My tickets",
       "new": "Open ticket",
-      "catalog": "Services"
+      "catalog": "Services",
+      "home": "Portal",
+      "all": "Tickets",
+      "knowledge": "Knowledge",
+      "settings": "Settings",
+      "side": "Portal menu"
     },
     "signOut": "Sign out",
     "loading": "Loading…",
@@ -2248,7 +2253,16 @@
       "file": "file sent",
       "noReply": "No reply from the team yet",
       "ticketNumber": "Ticket #{n}",
-      "caseNumber": "Request #{n}"
+      "caseNumber": "Request #{n}",
+      "heading": "My <accent>Tickets</accent>",
+      "lead": "Follow the status and history of your tickets.",
+      "kind": "Filter by type",
+      "kinds": {
+        "all": "Everything",
+        "ticket": "Tickets",
+        "case": "Requests"
+      },
+      "noneOfKind": "Nothing of this type here."
     },
     "new": {
       "title": "Open a ticket",
@@ -2351,6 +2365,28 @@
       "resolved": "Resolved",
       "closed": "Closed",
       "cancelled": "Cancelled"
+    },
+    "shell": {
+      "tagline": "Intelligent Operations Platform",
+      "connected": "Connected",
+      "offline": "Offline",
+      "assistantOnline": "Assistant online",
+      "portal": "Support portal",
+      "help": "Need help? Talk to our virtual assistant",
+      "helpNoAi": "Need help?",
+      "openTicket": "Open a ticket"
+    },
+    "knowledge": {
+      "title": "Knowledge",
+      "lead": "Ready answers to the most common questions.",
+      "search": "Search articles",
+      "empty": "No articles published yet",
+      "emptyBody": "When the team shares articles with you, they show up here.",
+      "none": "No articles found",
+      "back": "All articles",
+      "error": "Could not load the articles.",
+      "notFound": "Article not found.",
+      "updated": "Updated {date}"
     }
   },
   "assistant": {

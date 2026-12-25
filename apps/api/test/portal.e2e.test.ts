@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import postgres from "postgres";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
@@ -187,6 +188,30 @@ describe("Portal do cliente", () => {
     const r = await request(http).post(`/v1/portal/catalog/${item.id}/requests`).set(C).send({ answers: { nome: "João" } }).expect(201);
     const t = (await request(http).get(`/v1/portal/tickets/${r.body.id}`).set(C).expect(200)).body;
     expect(t.catalog).toMatchObject({ name: "Novo usuário SAP", answers: { nome: "João" } });
+  });
+
+  it("conhecimento: o cliente lê só o que foi publicado para clientes e vale para a empresa dele", async () => {
+    const other = (await request(http).post("/v1/clients").set(A).send({ name: "Outra Empresa" }).expect(201)).body.id;
+    const article = async (title: string, visibility: "public" | "internal", publish = true) => {
+      const { id } = (await request(http).post("/v1/kb/articles").set(A).send({ title, notes: "Reinicie o serviço de emissão.", visibility }).expect(201)).body;
+      if (publish) await request(http).patch(`/v1/kb/articles/${id}`).set(A).send({ status: "published" }).expect(200);
+      return id as string;
+    };
+    const open = await article("Rejeição na emissão", "public");
+    const internal = await article("Roteiro interno", "internal");
+    const draft = await article("Rascunho", "public", false);
+    const theirs = await article("Só da outra empresa", "public");
+    const owner = postgres(process.env.DATABASE_URL!, { max: 1 });
+    await owner`UPDATE kb_articles SET client_org_id = ${other} WHERE id = ${theirs}`;
+    await owner.end();
+
+    const list = async (q = "") => (await request(http).get("/v1/portal/knowledge").query(q ? { q } : {}).set(C).expect(200)).body as { id: string }[];
+    expect((await list()).map((x) => x.id)).toEqual([open]);
+    expect((await list("rejeicao servico")).map((x) => x.id)).toEqual([open]);
+    expect(await list("inexistente")).toEqual([]);
+    expect((await request(http).get(`/v1/portal/knowledge/${open}`).set(C).expect(200)).body.body).toContain("Reinicie");
+    for (const id of [internal, draft, theirs]) await request(http).get(`/v1/portal/knowledge/${id}`).set(C).expect(404);
+    await request(http).get("/v1/portal/knowledge").set(A).expect(403);
   });
 
   it("retirar o acesso encerra a sessão do cliente", async () => {

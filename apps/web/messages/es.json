@@ -2221,7 +2221,12 @@
       "label": "Portal",
       "tickets": "Mis tickets",
       "new": "Abrir ticket",
-      "catalog": "Servicios"
+      "catalog": "Servicios",
+      "home": "Portal",
+      "all": "Tickets",
+      "knowledge": "Conocimiento",
+      "settings": "Configuración",
+      "side": "Menú del portal"
     },
     "signOut": "Salir",
     "loading": "Cargando…",
@@ -2248,7 +2253,16 @@
       "file": "archivo enviado",
       "noReply": "Aún sin respuesta del equipo",
       "ticketNumber": "Ticket #{n}",
-      "caseNumber": "Solicitud #{n}"
+      "caseNumber": "Solicitud #{n}",
+      "heading": "Mis <accent>Tickets</accent>",
+      "lead": "Siga el estado y el historial de sus tickets.",
+      "kind": "Filtrar por tipo",
+      "kinds": {
+        "all": "Todo",
+        "ticket": "Tickets",
+        "case": "Solicitudes"
+      },
+      "noneOfKind": "No hay nada de este tipo aquí."
     },
     "new": {
       "title": "Abrir un ticket",
@@ -2351,6 +2365,28 @@
       "resolved": "Resuelto",
       "closed": "Cerrado",
       "cancelled": "Cancelado"
+    },
+    "shell": {
+      "tagline": "Intelligent Operations Platform",
+      "connected": "Conectado",
+      "offline": "Sin conexión",
+      "assistantOnline": "Asistente en línea",
+      "portal": "Portal de soporte",
+      "help": "¿Necesita ayuda? Hable con nuestra asistente virtual",
+      "helpNoAi": "¿Necesita ayuda?",
+      "openTicket": "Abra un ticket"
+    },
+    "knowledge": {
+      "title": "Conocimiento",
+      "lead": "Respuestas listas para las dudas más comunes.",
+      "search": "Buscar en los artículos",
+      "empty": "Aún no hay artículos publicados",
+      "emptyBody": "Cuando el equipo comparta artículos con usted, aparecerán aquí.",
+      "none": "No se encontraron artículos",
+      "back": "Todos los artículos",
+      "error": "No fue posible cargar los artículos.",
+      "notFound": "Artículo no encontrado.",
+      "updated": "Actualizado el {date}"
     }
   },
   "assistant": {

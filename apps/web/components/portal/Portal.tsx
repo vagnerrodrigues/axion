@@ -9,9 +9,6 @@ import { btn, card, Empty, ghostBtn, input, PriorityBadge } from "@/components/d
 import type { OpenProcess } from "@/lib/requests";
 import { categoryOf, ClassificationFields, UNCLASSIFIED, type ClassificationOptions } from "@/components/desk/ClassificationFields";
 import { FieldInput, readAnswers } from "@/components/itsm/Catalog";
-import { AxionLogo } from "@/components/shell/AxionLogo";
-import { UserMenu } from "@/components/account/UserMenu";
-import { NoticesButton, type NoticesState } from "@/components/shell/Notices";
 import { Avatar, EmptyState } from "@/components/ui/primitives";
 import { IntakeSummary } from "@/components/desk/IntakeSummary";
 import { AttachmentList } from "@/components/desk/ticket/Attachments";
@@ -24,9 +21,8 @@ import { PortalStatus } from "./status";
 import { TicketComposer } from "./TicketComposer";
 import { useLatest } from "./useLatest";
 import { useSearchParams } from "next/navigation";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { DATA_CHANGED } from "@/lib/assistant/api";
-import type { Me } from "@/lib/auth/adapter";
 import { api, ApiError, type Attachment, type Priority, type Status } from "@/lib/desk/api";
 import type { CatalogField } from "@/lib/itsm";
 
@@ -40,47 +36,6 @@ interface PortalTicket extends PortalRow {
   messages: { id: string; body: string; createdAt: string; mine: boolean; author: string | null; authorType: string; attachments: Attachment[] }[];
 }
 interface PortalItem { id: string; name: string; description: string | null; fields: CatalogField[]; requiresApproval: boolean }
-
-/** Moldura do portal do cliente: barra superior simples, sem a navegação da equipe. */
-export function PortalShell({ me, notices, onSignOut, onAssistant, assistantOpen, children }:
-  { me: Me; notices: NoticesState; onSignOut: () => void; onAssistant?: () => void; assistantOpen?: boolean; children: ReactNode }) {
-  const t = useTranslations("portal");
-  const tas = useTranslations("assistant");
-  const pathname = usePathname();
-  const nav = [
-    { href: "/portal", label: t("nav.tickets"), active: pathname === "/portal" || pathname.startsWith("/portal/tickets") || (pathname.startsWith("/portal/requests") && !pathname.startsWith("/portal/requests/new")) },
-    { href: "/portal/new", label: t("nav.new"), active: pathname.startsWith("/portal/new") },
-    { href: "/portal/catalog", label: t("nav.catalog"), active: pathname.startsWith("/portal/catalog") || pathname.startsWith("/portal/requests/new") },
-  ];
-  return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-ax-border bg-ax-sidebar/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:gap-x-6">
-          <Link href="/portal" className="flex items-center gap-3"><AxionLogo size={22} />
-            <span className="hidden max-w-32 truncate text-sm text-ax-muted lg:inline">{me.tenant?.name}</span></Link>
-          <nav aria-label={t("nav.label")} className="order-last flex w-full gap-1 text-sm md:order-none md:w-auto">
-            {nav.map((n) => (
-              <Link key={n.href} href={n.href} aria-current={n.active ? "page" : undefined}
-                className={`whitespace-nowrap rounded-ax-sm px-3 py-1.5 ${n.active ? "bg-ax-surface-2 text-ax-text" : "text-ax-muted hover:text-ax-text"}`}>{n.label}</Link>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-3">
-            {onAssistant && (
-              <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} aria-label={me?.tenant?.assistantName ? tas("talkTo", { name: me.tenant.assistantName }) : tas("open")} title="Ctrl J"
-                className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-3 text-sm font-medium transition-colors duration-150 hover:bg-ax-accent/20">
-                <Sparkles aria-hidden className="size-4 text-ax-accent" /><span className="hidden sm:inline">{me?.tenant?.assistantName ? tas("talkTo", { name: me.tenant.assistantName }) : tas("open")}</span>
-              </button>
-            )}
-            <NoticesButton state={notices} side="end" />
-            <span aria-hidden className="h-6 w-px bg-ax-border" />
-            <UserMenu me={me} onSignOut={onSignOut} />
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
-    </div>
-  );
-}
 
 const Title = ({ children, actions }: { children: ReactNode; actions?: ReactNode }) => (
   <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{children}</h1>{actions}</div>

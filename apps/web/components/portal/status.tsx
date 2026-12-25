@@ -12,13 +12,13 @@ export const caseBucket = (s: CaseStatus): Bucket => s === "waiting" ? "waiting"
 export const BUCKET_TONE: Record<Bucket, string> = {
   waiting: "bg-ax-warning/15 text-ax-warning", active: "bg-ax-info/15 text-ax-info", done: "bg-ax-success/12 text-ax-success",
 };
-const pill = "inline-flex flex-none whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium";
+const pill = "inline-flex flex-none whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset ring-current/25";
 const NEUTRAL = "bg-ax-surface-3 text-ax-muted";
 
 /** Situação do chamado nas palavras de quem pediu ("Esperando você", não "Aguardando cliente"). */
 export function PortalStatus({ s }: { s: Status }) {
   const t = useTranslations("portal.status");
-  return <span className={`${pill} ${s === "cancelled" ? NEUTRAL : BUCKET_TONE[ticketBucket(s)]}`}>{t(s)}</span>;
+  return <span className={`${pill} ${s === "cancelled" ? NEUTRAL : s === "new" ? "bg-ax-violet/15 text-ax-violet" : BUCKET_TONE[ticketBucket(s)]}`}>{t(s)}</span>;
 }
 export function PortalCaseStatus({ s }: { s: CaseStatus }) {
   const t = useTranslations("requests.status");

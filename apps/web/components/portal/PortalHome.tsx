@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronRight, CircleCheck, ClipboardList, Headset, LayoutGrid, Plus, Reply, Search, SearchX, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, CircleCheck, ClipboardList, Headset, LayoutGrid, Plus, Reply, Search, SearchX, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePopover } from "@/components/desk/ticket/parts";
 import { btn, card, ghostBtn } from "@/components/desk/ui";
 import { EmptyState, Skeleton } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
@@ -22,6 +23,8 @@ type Item = { id: string; at: string; bucket: Bucket } & ({ kind: "ticket"; row:
 interface Service { id: string; name: string; description: string | null; href: string }
 
 const BUCKETS: Bucket[] = ["waiting", "active", "done"];
+const KINDS = ["all", "ticket", "case"] as const;
+type Kind = (typeof KINDS)[number];
 const ICON: Record<Bucket, LucideIcon> = { waiting: Reply, active: Headset, done: CircleCheck };
 /** Encerrados mostrados antes do "ver todos". */
 const DONE_PREVIEW = 5;
@@ -40,6 +43,9 @@ export function PortalHome() {
   const [company, setCompany] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Bucket | null>(null);
+  const [kind, setKind] = useState<Kind>("all");
+  /** "Chamados" no menu lateral: o histórico inteiro, com todos os encerrados. */
+  const fullHistory = params.get("all") === "1";
   const [q, setQ] = useState(() => params.get("q") ?? "");
   const term = q.trim();
   const searching = searchWords(term).length > 0;
@@ -65,28 +71,32 @@ export function PortalHome() {
     if (url.href !== location.href) history.replaceState(null, "", url);
   }, [term]);
 
-  const items = useMemo(() => tickets && toItems(tickets, cases), [tickets, cases]);
+  const items = useMemo(() => tickets && toItems(tickets, cases).filter((i) => kind === "all" || i.kind === kind), [tickets, cases, kind]);
   const count = (b: Bucket) => items?.filter((i) => i.bucket === b).length ?? 0;
   const shown = filter && count(filter) > 0 ? filter : null;
   // Uma lista só, na ordem do que importa: a sua vez, em andamento e os últimos encerrados.
   const visible = shown ? items!.filter((i) => i.bucket === shown)
-    : BUCKETS.flatMap((b) => { const all = items?.filter((i) => i.bucket === b) ?? []; return b === "done" ? all.slice(0, DONE_PREVIEW) : all; });
+    : BUCKETS.flatMap((b) => { const all = items?.filter((i) => i.bucket === b) ?? []; return b === "done" && !fullHistory ? all.slice(0, DONE_PREVIEW) : all; });
   const total = shown ? visible.length : items?.length ?? 0;
 
   return (
     <>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="flex min-w-0 items-baseline gap-2.5 text-xl font-semibold tracking-tight"><span className="whitespace-nowrap">{t("home.title")}</span>
-          {company && <span className="hidden truncate text-sm font-normal tracking-normal text-ax-muted sm:inline">{company}</span>}</h1>
-        <Link href="/portal/new" className={`${btn} inline-flex flex-none items-center gap-1.5`}><Plus className="size-4" aria-hidden />{t("nav.new")}</Link>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <span aria-hidden className="mb-3 block h-[3px] w-12 rounded-full bg-ax-accent" />
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t.rich("home.heading", { accent: (c) => <span className="text-ax-accent">{c}</span> })}</h1>
+          <p className="mt-1 text-sm text-ax-muted">{t("home.lead")}{company && <span className="ml-2 hidden rounded-full border border-ax-border px-2 py-0.5 text-xs sm:inline">{company}</span>}</p>
+        </div>
+        <Link href="/portal/new" className={`${btn} inline-flex h-11 flex-none items-center gap-2 rounded-ax-lg px-5 shadow-ax-accent`}><Plus className="size-4" aria-hidden />{t("nav.new")}</Link>
       </div>
 
       {/* Busca e filtros numa linha só: a lista tem que aparecer logo. */}
-      <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-center">
+      <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
         <SearchBox value={q} onChange={setQ} />
-        {!searching && !!items?.length && (
-          <div role="group" aria-label={t("home.filter")} className="flex flex-wrap gap-1.5">
+        {!searching && !!tickets && (tickets.length > 0 || cases.length > 0) && (
+          <div role="group" aria-label={t("home.filter")} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {BUCKETS.map((b) => <Chip key={b} bucket={b} n={count(b)} on={shown === b} onClick={() => setFilter(shown === b ? null : b)} />)}
+            {cases.length > 0 && <KindFilter value={kind} onChange={setKind} />}
           </div>
         )}
       </div>
@@ -94,7 +104,8 @@ export function PortalHome() {
       {searching ? <Results q={term} cases={cases} onClear={() => setQ("")} />
         : !items ? (failed ? <p role="alert" className="py-10 text-center text-sm text-ax-muted">{t("home.loadError")}</p>
           : <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full rounded-ax-xl" /><Skeleton className="h-40 w-full rounded-ax-xl" /></div>)
-        : items.length === 0 ? <FirstTime />
+        : tickets!.length === 0 && cases.length === 0 ? <FirstTime />
+        : items.length === 0 ? <p className="py-10 text-center text-sm text-ax-muted">{t("home.noneOfKind")}</p>
         : (
           <>
             <List items={visible} />
@@ -102,6 +113,28 @@ export function PortalHome() {
           </>
         )}
     </>
+  );
+}
+
+function KindFilter({ value, onChange }: { value: Kind; onChange: (k: Kind) => void }) {
+  const t = useTranslations("portal.home");
+  const [open, setOpen, box] = usePopover();
+  return (
+    <div ref={box} className="relative">
+      <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={t("kind")} title={t("kind")} onClick={() => setOpen(!open)}
+        className={`grid size-11 place-items-center rounded-ax-lg border bg-ax-surface transition-colors hover:text-ax-text ${value === "all" ? "border-ax-border text-ax-muted" : "border-ax-info text-ax-info"}`}>
+        <SlidersHorizontal aria-hidden className="size-4" />
+      </button>
+      {open && (
+        <ul className="ax-enter absolute right-0 top-full z-30 mt-2 w-48 rounded-ax-lg border border-ax-border bg-ax-surface p-1.5 shadow-ax-pop">
+          {KINDS.map((k) => (
+            <li key={k}><button type="button" aria-pressed={value === k} onClick={() => { onChange(k); setOpen(false); }}
+              className="flex w-full items-center justify-between rounded-ax-sm px-3 py-2 text-left text-sm hover:bg-ax-surface-2">
+              {t(`kinds.${k}`)}{value === k && <Check aria-hidden className="size-4 text-ax-accent" />}</button></li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -121,7 +154,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
       <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ax-muted" />
       <input ref={box} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" maxLength={200} value={value} onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Escape") onChange(""); }} aria-label={t("label")} placeholder={t("placeholder")} aria-keyshortcuts="Control+K Meta+K"
-        className="h-10 w-full truncate rounded-ax border border-ax-border bg-ax-surface pl-9 pr-16 text-base md:text-sm transition-colors duration-150 placeholder:text-ax-muted hover:border-ax-border-strong" />
+        className="h-11 w-full truncate rounded-ax-lg border border-ax-border bg-ax-surface pl-9 pr-16 text-base md:text-sm transition-colors duration-150 placeholder:text-ax-muted hover:border-ax-border-strong" />
       {value
         ? <button type="button" onClick={() => { onChange(""); box.current?.focus(); }} aria-label={t("clear")} className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ax-muted hover:bg-ax-surface-2 hover:text-ax-text"><X aria-hidden className="size-4" /></button>
         : <kbd aria-hidden className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-ax-border px-1.5 text-[11px] text-ax-muted md:block">Ctrl K</kbd>}
@@ -134,8 +167,8 @@ function Chip({ bucket, n, on, onClick }: { bucket: Bucket; n: number; on: boole
   const calls = bucket === "waiting" && n > 0;
   return (
     <button type="button" aria-pressed={on} disabled={n === 0} onClick={onClick}
-      className={`inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs transition-colors duration-150 enabled:hover:text-ax-text disabled:opacity-50 sm:px-3 sm:text-sm ${
-        on ? "border-ax-text bg-ax-surface-2 text-ax-text" : calls ? "border-ax-warning/50 text-ax-text" : "border-ax-border text-ax-muted"}`}>
+      className={`inline-flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border bg-ax-surface px-2 text-xs transition-colors duration-150 enabled:hover:text-ax-text disabled:opacity-50 sm:px-4 sm:text-sm ${
+        on ? "border-ax-info text-ax-text shadow-[0_0_16px_-4px_var(--ax-info)]" : calls ? "border-ax-warning/50 text-ax-text" : "border-ax-border text-ax-muted"}`}>
       {t(bucket)}<span className={`font-semibold tabular-nums ${calls ? "text-ax-warning" : "text-ax-text"}`}>{n}</span>
     </button>
   );
@@ -145,7 +178,7 @@ const Mark = ({ text, q }: { text: string; q?: string }) => !q ? text : highligh
   ? <mark key={i} className="rounded-[3px] bg-ax-accent/25 text-inherit">{p.text}</mark> : <span key={i}>{p.text}</span>);
 
 function List({ items, q }: { items: Item[]; q?: string }) {
-  return <ul className={`${card} divide-y divide-ax-border overflow-hidden`}>{items.map((i) => <li key={`${i.kind}${i.id}`}><Row item={i} q={q} /></li>)}</ul>;
+  return <ul className="grid grid-cols-1 gap-2">{items.map((i) => <li key={`${i.kind}${i.id}`} className={`${card} overflow-hidden transition-colors hover:border-ax-border-strong`}><Row item={i} q={q} /></li>)}</ul>;
 }
 
 function Row({ item, q }: { item: Item; q?: string }) {
@@ -164,11 +197,11 @@ function Row({ item, q }: { item: Item; q?: string }) {
     : item.kind === "case" ? (item.row.process !== title && <Mark text={item.row.process} q={q} />)
     : m ? <>{who}: {m.body || t("file")}</> : t("noReply");
   return (
-    <Link href={item.kind === "ticket" ? `/portal/tickets/${row.id}` : `/portal/requests/${row.id}`} className="group flex items-center gap-3 px-3 py-2.5 transition-colors duration-150 hover:bg-ax-surface-2 sm:px-4">
-      <span aria-hidden className={`hidden size-8 flex-none place-items-center rounded-full sm:grid ${BUCKET_TONE[item.bucket]}`}><Icon className="size-4" /></span>
+    <Link href={item.kind === "ticket" ? `/portal/tickets/${row.id}` : `/portal/requests/${row.id}`} className="group flex items-center gap-3 px-3 py-3 transition-colors duration-150 hover:bg-ax-surface-2 sm:gap-5 sm:px-5">
+      <span aria-hidden className={`hidden size-11 flex-none place-items-center rounded-ax-lg ring-1 ring-inset ring-current/25 sm:grid ${BUCKET_TONE[item.bucket]}`}><Icon className="size-5" /></span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className={`min-w-0 truncate text-[15px] ${unread ? "font-semibold" : "font-medium"}`}><Mark text={title} q={q} /></span>
+          <span className={`min-w-0 truncate text-[15px] ${unread ? "font-bold" : "font-semibold"}`}><Mark text={title} q={q} /></span>
           {unread && <span className="inline-flex flex-none items-center gap-1.5 text-xs font-medium text-ax-accent"><span aria-hidden className="size-2 rounded-full bg-ax-accent" /><span className="sr-only sm:not-sr-only">{t("unread")}</span></span>}
         </span>
         <span className={`block truncate text-[13px] ${unread ? "text-ax-text" : "text-ax-muted"}`}>
@@ -178,7 +211,7 @@ function Row({ item, q }: { item: Item; q?: string }) {
         <time dateTime={item.at} className="order-last text-xs text-ax-muted sm:order-none">{format.relativeTime(new Date(item.at), now)}</time>
         <StatusOf item={item} />
       </span>
-      <ChevronRight aria-hidden className="hidden size-4 flex-none text-ax-subtle transition-transform duration-150 group-hover:translate-x-0.5 sm:block" />
+      <ChevronRight aria-hidden className="hidden size-5 flex-none text-ax-info transition-transform duration-150 group-hover:translate-x-0.5 sm:block" />
     </Link>
   );
 }
