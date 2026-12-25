@@ -7,6 +7,7 @@ import { useMe } from "@/components/desk/AppShell";
 import { fieldCls, Menu, primaryBtn, secondaryBtn } from "@/components/desk/ticket/parts";
 import { Card, PanelHeader } from "@/components/ui/primitives";
 import { api, type Category } from "@/lib/desk/api";
+import { pathName } from "@/lib/desk/classification";
 import { canManageFlows, flowApi, type FlowProposal, type FlowRow, type FlowTask, type Runs } from "@/lib/flow";
 import { useActionError, useResource } from "./common";
 import { RunItem } from "./Runs";
@@ -67,7 +68,7 @@ function Proposal({ p, readOnly, onDone, notify }: { p: FlowProposal; readOnly: 
   useEffect(() => {
     if (!changes.categoryId) return;
     let alive = true;
-    api.get<Category[]>("categories").then((c) => alive && setCategory(c.find((x) => x.id === changes.categoryId)?.name ?? null), () => {});
+    api.get<Category[]>("categories").then((c) => alive && setCategory(pathName(c, changes.categoryId) || null), () => {});
     return () => { alive = false; };
   }, [changes.categoryId]);
   async function decide(approve: boolean) {

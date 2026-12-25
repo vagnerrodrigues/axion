@@ -686,7 +686,8 @@
         "contact": "Pessoa do chamado atualizada.",
         "team": "Equipe atualizada.",
         "category": "Categoria atualizada.",
-        "contract": "Contrato do chamado atualizado."
+        "contract": "Contrato do chamado atualizado.",
+        "type": "Tipo atualizado."
       },
       "actions": {
         "more": "Mais ações",
@@ -768,7 +769,8 @@
         "team": "Equipe",
         "noTeam": "Sem equipe",
         "category": "Categoria",
-        "noCategory": "Sem categoria"
+        "noCategory": "Sem categoria",
+        "type": "Tipo"
       },
       "relation": {
         "title": "Informações do cliente",
@@ -982,7 +984,8 @@
           "contactId": "Pessoa",
           "subject": "Título",
           "type": "Tipo",
-          "tags": "Etiquetas"
+          "tags": "Etiquetas",
+          "typeId": "Tipo"
         },
         "actions": {
           "ticket_created": "abriu o chamado",
@@ -1031,6 +1034,14 @@
         "taken": "{name} assumiu este chamado antes. Você pode interagir normalmente.",
         "error": "Não foi possível assumir o chamado. Tente de novo."
       }
+    },
+    "classification": {
+      "type": "Tipo",
+      "category": "Categoria",
+      "service": "Serviço",
+      "item": "Item",
+      "choose": "Escolha…",
+      "unknown": "Não sei informar"
     }
   },
   "settings": {
@@ -1040,7 +1051,7 @@
       "organization": "Organização",
       "members": "Pessoas",
       "teams": "Times",
-      "categories": "Categorias",
+      "classification": "Classificação",
       "privacy": "Suporte e dados",
       "api": "API"
     },
@@ -1137,22 +1148,66 @@
       "duplicate": "Já existe um time com esse nome.",
       "error": "Não foi possível salvar."
     },
-    "categories": {
-      "title": "Categorias",
-      "lead": "Classificação dos chamados, com time e prioridade padrão.",
-      "new": "Nova categoria",
+    "classification": {
       "name": "Nome",
-      "parent": "Categoria pai",
-      "team": "Time padrão",
-      "priority": "Prioridade padrão",
-      "none": "Nenhum",
-      "active": "Ativa",
+      "active": "Ativo",
+      "inactive": "Inativo",
+      "activeNode": "Ativo. Desativar tira também o que está abaixo; os chamados antigos não mudam.",
       "save": "Salvar",
       "cancel": "Cancelar",
-      "edit": "Editar",
-      "empty": "Nenhuma categoria criada.",
-      "duplicate": "Já existe uma categoria com esse nome.",
-      "error": "Não foi possível salvar."
+      "edit": "Editar {name}",
+      "editShort": "Editar",
+      "addTo": "Adicionar {what} em {name}",
+      "onePerLine": "Um nome por linha. Dá para cadastrar vários de uma vez.",
+      "none": "Nenhum",
+      "inherit": "Igual ao nível de cima",
+      "team": "Time padrão",
+      "teamHint": "O chamado já entra na fila deste time.",
+      "priority": "Prioridade padrão",
+      "priorityHint": "Sugerida quando a equipe abre o chamado. No portal vale a urgência do cliente.",
+      "duplicate": "Já existe um cadastro com esse nome.",
+      "duplicates": "Já existem aqui: {names}.",
+      "notSaved": "Não foi possível salvar: {names}.",
+      "error": "Não foi possível salvar.",
+      "types": {
+        "title": "Tipos de chamado",
+        "lead": "Primeira pergunta de quem abre um chamado.",
+        "new": "Novo tipo",
+        "base": "Como o sistema trata",
+        "baseHint": "É o que a IA, as automações e os relatórios leem. Algo que parou de funcionar é Incidente.",
+        "description": "Explicação para quem abre",
+        "descriptionHint": "Ex.: algo que funcionava e parou",
+        "portal": "O cliente pode escolher no portal",
+        "treatedAs": "Tratado como {type}",
+        "teamOnly": "Só a equipe usa",
+        "empty": "Nenhum tipo cadastrado."
+      },
+      "tree": {
+        "title": "Categorias e serviços",
+        "lead": "Categoria › Serviço › Item. Aparecem em sequência na abertura do chamado, no portal e na equipe. O item é opcional.",
+        "empty": "Nenhuma categoria criada. Comece por SAP ou Portal, por exemplo."
+      },
+      "levels": {
+        "category": {
+          "new": "Nova categoria",
+          "names": "Nomes das categorias",
+          "example": "SAP\nPortal"
+        },
+        "service": {
+          "new": "Novo serviço",
+          "name": "Serviço",
+          "names": "Nomes dos serviços",
+          "example": "Compras\nVendas\nAdd-on",
+          "count": "{n, plural, one {# serviço} other {# serviços}}"
+        },
+        "item": {
+          "new": "Novo item",
+          "name": "Item",
+          "names": "Nomes dos itens",
+          "example": "Criação de usuário\nReset de senha",
+          "count": "{n, plural, one {# item} other {# itens}}"
+        }
+      }
     },
     "roles": {
       "admin": "Administrador",
@@ -1772,7 +1827,10 @@
       "required": "Obrigatório",
       "removeField": "Remover campo",
       "addField": "Adicionar campo",
-      "save": "Salvar"
+      "save": "Salvar",
+      "category": "Categoria do chamado",
+      "noCategory": "Sem categoria",
+      "categoryHint": "Todo pedido deste serviço já nasce com esta classificação."
     },
     "problems": {
       "title": "Problemas",
@@ -3233,10 +3291,11 @@
         "type": "Tipo",
         "assigneeId": "Responsável",
         "teamId": "Equipe",
-        "categoryId": "Categoria",
+        "categoryId": "Categoria ou serviço",
         "clientOrgId": "Empresa",
         "vip": "Cliente VIP",
-        "breached": "SLA de solução estourado"
+        "breached": "SLA de solução estourado",
+        "categoryRootId": "Categoria principal (inclui os serviços)"
       },
       "tokens": {
         "number": "Número",

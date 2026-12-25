@@ -7,6 +7,7 @@ import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { usePortalAi } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, PriorityBadge } from "@/components/desk/ui";
 import type { OpenProcess } from "@/lib/requests";
+import { categoryOf, ClassificationFields, UNCLASSIFIED, type ClassificationOptions } from "@/components/desk/ClassificationFields";
 import { FieldInput, readAnswers } from "@/components/itsm/Catalog";
 import { AxionLogo } from "@/components/shell/AxionLogo";
 import { LocaleSegment } from "@/components/shell/Sidebar";
@@ -32,6 +33,7 @@ interface PortalRow { id: string; number: number; subject: string; status: Statu
 interface PortalTicket extends PortalRow {
   /** Até quando o próprio cliente pode reabrir; null = não pode (mais). */
   reopenUntil: string | null;
+  typeName: string | null; categoryName: string | null;
   description: string | null; approvalStatus: "none" | "pending" | "approved" | "rejected";
   catalog: { name: string; fields: { key: string; label: string; type: string }[]; answers: Record<string, unknown> | null } | null;
   messages: { id: string; body: string; createdAt: string; mine: boolean; author: string | null; authorType: string; attachments: Attachment[] }[];
@@ -108,6 +110,10 @@ export function PortalNewForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [options, setOptions] = useState<ClassificationOptions | null>(null);
+  const [kind, setKind] = useState(UNCLASSIFIED);
+  // Sem as listas o chamado abre assim mesmo: classificar não pode impedir o cliente de pedir ajuda.
+  useEffect(() => { let a = true; api.get<ClassificationOptions>("portal/ticket-options").then((o) => a && setOptions(o), () => a && setOptions({ types: [], categories: [] })); return () => { a = false; }; }, []);
   /** Chamado aberto, mas com arquivo que não subiu: a pessoa precisa saber antes de sair daqui. */
   const [partial, setPartial] = useState<{ id: string; number: number; names: string } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -134,12 +140,14 @@ export function PortalNewForm() {
     try {
       const r = await api.post<{ id: string; number: number }>("portal/tickets", {
         subject: String(f.get("subject") ?? ""), description: String(f.get("description") ?? "") || undefined, priority: String(f.get("priority")),
+        typeId: kind.typeId || undefined, categoryId: categoryOf(kind),
       });
       const failed = await attach(r.id);
       if (failed.length) setPartial({ ...r, names: failed.join(", ") });
       else router.push(`/portal/tickets/${r.id}`);
     } catch { setError(t("error")); setBusy(false); }
   }
+  if (!options) return <Empty>{t("loading")}</Empty>;
   if (partial) return (
     <div role="alert" className={`${card} grid gap-4 p-5`}>
       <p>{t("new.partial", { number: partial.number, names: partial.names })}</p>
@@ -154,6 +162,7 @@ export function PortalNewForm() {
         onPaste={(e) => { const pasted = pastedFiles(e.clipboardData); if (pasted.length) { e.preventDefault(); add(pasted); } }}
         onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); add([...e.dataTransfer.files]); } }}>
+        <ClassificationFields options={options} value={kind} onChange={setKind} />
         <label className="grid gap-1 text-sm">{t("new.subject")}<input className={input} name="subject" required minLength={3} maxLength={300} defaultValue={params.get("subject") ?? ""} /></label>
         <label className="grid gap-1 text-sm">{t("new.description")}
           <textarea className={`${input} min-h-40`} name="description" maxLength={50_000} placeholder={t("new.descriptionHint")} /></label>
@@ -229,7 +238,7 @@ export function PortalTicketView({ id }: { id: string }) {
       <Title actions={<div className="flex items-center gap-2"><PriorityBadge p={tk.priority} /><PortalStatus s={tk.status} /></div>}>
         <span className="text-ax-muted">#{tk.number}</span> {tk.subject}
       </Title>
-      <p className="-mt-4 mb-6 text-sm text-ax-muted">{t("ticket.opened", { date: when(tk.createdAt) })}</p>
+      <p className="-mt-4 mb-6 text-sm text-ax-muted">{[t("ticket.opened", { date: when(tk.createdAt) }), tk.typeName, tk.categoryName].filter(Boolean).join(" · ")}</p>
       {!["closed", "cancelled"].includes(tk.status) && tk.approvalStatus !== "pending" && tk.approvalStatus !== "rejected" && (
         <p className={`mb-4 rounded-ax px-3 py-2 text-sm ${tk.status === "pending_customer" ? "bg-ax-warning/10 text-ax-warning" : "bg-ax-surface text-ax-muted"}`}>{t(`ticket.next.${tk.status as "open"}`)}</p>
       )}

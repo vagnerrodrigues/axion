@@ -118,7 +118,8 @@ export function HistoryTab({ ticketId, refreshKey }: { ticketId: string; refresh
   const detail = (e: HistoryEvent) => {
     const md = e.metadata ?? {};
     if (e.action === "ticket.updated" && md.changes && typeof md.changes === "object") {
-      return Object.entries(md.changes as Record<string, { from: unknown; to: unknown }>).map(([k, v]) => {
+      // O tipo da organização já diz o que mudou; o do sistema só acompanha.
+      return Object.entries(md.changes as Record<string, { from: unknown; to: unknown }>).filter(([k], _, all) => k !== "type" || !all.some(([x]) => x === "typeId")).map(([k, v]) => {
         if (k === "status") return t("changed.status", { from: ts(String(v.from) as "open"), to: ts(String(v.to) as "open") });
         if (k === "priority") return t("changed.priority", { from: tp(String(v.from) as "low"), to: tp(String(v.to) as "low") });
         return t.has(`fields.${k}` as "fields.assigneeId") ? t("changed.field", { field: t(`fields.${k}` as "fields.assigneeId") }) : t("changed.field", { field: k });

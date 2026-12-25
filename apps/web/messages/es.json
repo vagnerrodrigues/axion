@@ -686,7 +686,8 @@
         "contact": "Persona del ticket actualizada.",
         "team": "Equipo actualizado.",
         "category": "Categoría actualizada.",
-        "contract": "Contrato del ticket actualizado."
+        "contract": "Contrato del ticket actualizado.",
+        "type": "Tipo actualizado."
       },
       "actions": {
         "more": "Más acciones",
@@ -768,7 +769,8 @@
         "team": "Equipo",
         "noTeam": "Sin equipo",
         "category": "Categoría",
-        "noCategory": "Sin categoría"
+        "noCategory": "Sin categoría",
+        "type": "Tipo"
       },
       "relation": {
         "title": "Información del cliente",
@@ -982,7 +984,8 @@
           "contactId": "Persona",
           "subject": "Título",
           "type": "Tipo",
-          "tags": "Etiquetas"
+          "tags": "Etiquetas",
+          "typeId": "Tipo"
         },
         "actions": {
           "ticket_created": "abrió el ticket",
@@ -1031,6 +1034,14 @@
         "taken": "{name} asumió este ticket antes. Usted puede interactuar normalmente.",
         "error": "No se pudo asumir el ticket. Intente de nuevo."
       }
+    },
+    "classification": {
+      "type": "Tipo",
+      "category": "Categoría",
+      "service": "Servicio",
+      "item": "Ítem",
+      "choose": "Elija…",
+      "unknown": "No lo sé"
     }
   },
   "settings": {
@@ -1040,7 +1051,7 @@
       "organization": "Organización",
       "members": "Personas",
       "teams": "Equipos",
-      "categories": "Categorías",
+      "classification": "Clasificación",
       "privacy": "Soporte y datos",
       "api": "API"
     },
@@ -1137,22 +1148,66 @@
       "duplicate": "Ya existe un equipo con ese nombre.",
       "error": "No se pudo guardar."
     },
-    "categories": {
-      "title": "Categorías",
-      "lead": "Clasificación de tickets, con equipo y prioridad predeterminados.",
-      "new": "Nueva categoría",
+    "classification": {
       "name": "Nombre",
-      "parent": "Categoría padre",
-      "team": "Equipo predeterminado",
-      "priority": "Prioridad predeterminada",
-      "none": "Ninguno",
-      "active": "Activa",
+      "active": "Activo",
+      "inactive": "Inactivo",
+      "activeNode": "Activo. Al desactivar también se retira lo que está debajo; los tickets existentes no cambian.",
       "save": "Guardar",
       "cancel": "Cancelar",
-      "edit": "Editar",
-      "empty": "No hay categorías.",
-      "duplicate": "Ya existe una categoría con ese nombre.",
-      "error": "No se pudo guardar."
+      "edit": "Editar {name}",
+      "editShort": "Editar",
+      "addTo": "Agregar {what} en {name}",
+      "onePerLine": "Un nombre por línea. Puede registrar varios a la vez.",
+      "none": "Ninguno",
+      "inherit": "Igual al nivel superior",
+      "team": "Equipo predeterminado",
+      "teamHint": "El ticket entra directo en la cola de este equipo.",
+      "priority": "Prioridad predeterminada",
+      "priorityHint": "Sugerida cuando el equipo abre el ticket. En el portal vale la urgencia del cliente.",
+      "duplicate": "Ya existe un registro con ese nombre.",
+      "duplicates": "Ya existen aquí: {names}.",
+      "notSaved": "No se pudo guardar: {names}.",
+      "error": "No se pudo guardar.",
+      "types": {
+        "title": "Tipos de ticket",
+        "lead": "La primera pregunta para quien abre un ticket.",
+        "new": "Nuevo tipo",
+        "base": "Cómo lo trata el sistema",
+        "baseHint": "Es lo que leen la IA, las automatizaciones y los informes. Algo que dejó de funcionar es un Incidente.",
+        "description": "Explicación para quien abre",
+        "descriptionHint": "Ej.: algo que funcionaba y se detuvo",
+        "portal": "El cliente puede elegirlo en el portal",
+        "treatedAs": "Tratado como {type}",
+        "teamOnly": "Solo el equipo",
+        "empty": "Ningún tipo registrado."
+      },
+      "tree": {
+        "title": "Categorías y servicios",
+        "lead": "Categoría › Servicio › Ítem. Aparecen en secuencia al abrir el ticket, en el portal y en el equipo. El ítem es opcional.",
+        "empty": "Ninguna categoría creada. Empiece por SAP o Portal, por ejemplo."
+      },
+      "levels": {
+        "category": {
+          "new": "Nueva categoría",
+          "names": "Nombres de las categorías",
+          "example": "SAP\nPortal"
+        },
+        "service": {
+          "new": "Nuevo servicio",
+          "name": "Servicio",
+          "names": "Nombres de los servicios",
+          "example": "Compras\nVentas\nAdd-on",
+          "count": "{n, plural, one {# servicio} other {# servicios}}"
+        },
+        "item": {
+          "new": "Nuevo ítem",
+          "name": "Ítem",
+          "names": "Nombres de los ítems",
+          "example": "Creación de usuario\nRestablecer contraseña",
+          "count": "{n, plural, one {# ítem} other {# ítems}}"
+        }
+      }
     },
     "roles": {
       "admin": "Administrador",
@@ -1772,7 +1827,10 @@
       "required": "Obligatorio",
       "removeField": "Quitar campo",
       "addField": "Añadir campo",
-      "save": "Guardar"
+      "save": "Guardar",
+      "category": "Categoría del ticket",
+      "noCategory": "Sin categoría",
+      "categoryHint": "Cada pedido de este servicio ya nace con esta clasificación."
     },
     "problems": {
       "title": "Problemas",
@@ -3233,10 +3291,11 @@
         "type": "Tipo",
         "assigneeId": "Responsable",
         "teamId": "Equipo",
-        "categoryId": "Categoría",
+        "categoryId": "Categoría o servicio",
         "clientOrgId": "Empresa",
         "vip": "Cliente VIP",
-        "breached": "SLA de solución vencido"
+        "breached": "SLA de solución vencido",
+        "categoryRootId": "Categoría principal (incluye los servicios)"
       },
       "tokens": {
         "number": "Número",

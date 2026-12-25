@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TYPES } from "../desk/tickets.schemas.js";
 
 export const ROLES = ["admin", "manager", "coordinator", "technician", "requester"] as const;
 
@@ -18,6 +19,13 @@ export const categorySchema = z.object({
   defaultPriority: z.enum(["critical", "high", "medium", "low"]).nullable().optional(),
   active: z.boolean().optional(),
 });
+export const ticketTypeSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(300).nullable().optional(),
+  baseType: z.enum(TYPES),
+  portal: z.boolean().default(true),
+  active: z.boolean().default(true),
+});
 export const tenantSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   defaultLocale: z.enum(["pt-BR", "en", "es"]).optional(),
@@ -30,4 +38,5 @@ export type Invite = z.infer<typeof inviteSchema>;
 export type UpdateMember = z.infer<typeof updateMemberSchema>;
 export type TeamInput = z.infer<typeof teamSchema>;
 export type CategoryInput = z.infer<typeof categorySchema>;
+export type TicketTypeInput = z.infer<typeof ticketTypeSchema>;
 export type TenantInput = z.infer<typeof tenantSchema>;

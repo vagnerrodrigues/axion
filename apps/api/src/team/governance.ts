@@ -2,7 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Injectable, NotFoundException,
 import { and, desc, eq, getTableColumns, gt, inArray, isNull, sql } from "drizzle-orm";
 import {
   aiApprovals, aiJobs, aiRuns, auditEvents, businessCalendars, calendarHolidays, clientContacts, clientOrgs, contracts, identities, invitations,
-  kbArticles, memberships, serviceCategories, slaPolicies, slaTargets, supportAccessGrants, teamMembers, teams, tenants, ticketAttachments,
+  kbArticles, memberships, serviceCategories, slaPolicies, slaTargets, supportAccessGrants, teamMembers, teams, tenants, ticketTypes, ticketAttachments,
   opsStatusPages, ticketMessages, tickets, timeEntries, withContext, type Db, type Tx,
 } from "@axion/db";
 import { z } from "zod";
@@ -79,6 +79,7 @@ export class GovernanceService {
         clients: await tx.select().from(clientOrgs), contacts: await tx.select().from(clientContacts), contracts: await tx.select().from(contracts),
         calendars: await tx.select().from(businessCalendars), holidays: await tx.select().from(calendarHolidays),
         slaPolicies: await tx.select().from(slaPolicies), slaTargets: await tx.select().from(slaTargets),
+        ticketTypes: await tx.select().from(ticketTypes),
         categories: await tx.select().from(serviceCategories),
         tickets: await tx.select().from(tickets),
         ticketMessages: ticketIds.length ? await tx.select().from(ticketMessages).where(inArray(ticketMessages.ticketId, ticketIds)) : [],

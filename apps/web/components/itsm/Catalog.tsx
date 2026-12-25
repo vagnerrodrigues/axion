@@ -7,7 +7,8 @@ import { useMe } from "@/components/desk/AppShell";
 import { btn, card, Empty, ghostBtn, input, Page, PriorityBadge } from "@/components/desk/ui";
 import { EmptyState } from "@/components/ui/primitives";
 import { useRouter } from "@/i18n/navigation";
-import { api, ApiError, PRIORITIES, type Client, type Contact, type Priority } from "@/lib/desk/api";
+import { api, ApiError, PRIORITIES, type Category, type Client, type Contact, type Priority } from "@/lib/desk/api";
+import { flatOptions, inUse } from "@/lib/desk/classification";
 import type { Approver, CatalogField, CatalogItem, FieldType } from "@/lib/itsm";
 import { Pill, useItsmError } from "./common";
 
@@ -173,6 +174,9 @@ function ItemEditor({ item, onClose, onSaved }: { item: CatalogItem | null; onCl
   const tp = useTranslations("desk.priority");
   const errorText = useItsmError();
   const [approvers, setApprovers] = useState<Approver[]>([]);
+  const [cats, setCats] = useState<Category[] | null>(null);
+  useEffect(() => { let a = true; api.get<Category[]>("categories").then((r) => a && setCats(r), () => a && setCats([])); return () => { a = false; }; }, []);
+  const [categoryId, setCategoryId] = useState(item?.categoryId ?? "");
   const [requires, setRequires] = useState(item?.requiresApproval ?? false);
   const [fields, setFields] = useState<DraftField[]>(() => (item?.fields ?? []).map((f) => ({ ...f, optionsText: (f.options ?? []).join(", ") })));
   const [error, setError] = useState<string | null>(null);
@@ -192,7 +196,7 @@ function ItemEditor({ item, onClose, onSaved }: { item: CatalogItem | null; onCl
     });
     const body = {
       name: String(f.get("name")), description: String(f.get("description") || "") || null,
-      defaultPriority: f.get("defaultPriority") as Priority, requiresApproval: requires,
+      defaultPriority: f.get("defaultPriority") as Priority, requiresApproval: requires, categoryId: categoryId || null,
       approverId: requires ? String(f.get("approverId") || "") || null : null,
       status: f.get("active") === "on" ? "active" : "inactive", fields: out,
     };
@@ -209,6 +213,13 @@ function ItemEditor({ item, onClose, onSaved }: { item: CatalogItem | null; onCl
       <label className="grid gap-1 text-sm md:col-span-2">{t("name")}<input className={input} name="name" required maxLength={200} defaultValue={item?.name ?? ""} autoFocus /></label>
       <label className="grid min-w-0 gap-1 text-sm">{t("priority")}
         <select className={input} name="defaultPriority" defaultValue={item?.defaultPriority ?? "medium"}>{PRIORITIES.map((p) => <option key={p} value={p}>{tp(p)}</option>)}</select>
+      </label>
+      <label className="grid min-w-0 gap-1 text-sm md:col-span-3">{t("category")}
+        <select className={input} value={categoryId} disabled={!cats} onChange={(e) => setCategoryId(e.target.value)}>
+          <option value="">{t("noCategory")}</option>
+          {flatOptions(cats ?? []).filter((o) => o.id === categoryId || inUse(cats ?? []).some((c) => c.id === o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+        <span className="text-xs text-ax-muted">{t("categoryHint")}</span>
       </label>
       <label className="grid gap-1 text-sm md:col-span-3">{t("description")}<textarea className={`${input} min-h-16`} name="description" maxLength={5000} defaultValue={item?.description ?? ""} /></label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={requires} onChange={(e) => setRequires(e.target.checked)} />{t("requiresApproval")}</label>
