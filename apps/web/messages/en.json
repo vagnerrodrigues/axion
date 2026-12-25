@@ -292,7 +292,7 @@
     "tickets": {
       "title": "Tickets",
       "new": "New ticket",
-      "search": "Search by # or text",
+      "search": "Search by number, subject, company or person",
       "loading": "Loading tickets…",
       "loadError": "Could not load tickets.",
       "retry": "Try again",
@@ -337,7 +337,8 @@
         "apply": "Apply",
         "applyTo": "Apply the suggestion to ticket #{n}",
         "error": "Could not apply."
-      }
+      },
+      "searchAll": "Search all tickets"
     },
     "ticket": {
       "title": "Ticket",
@@ -663,7 +664,8 @@
         "pages": "Screens",
         "tickets": "Tickets",
         "clients": "Companies"
-      }
+      },
+      "menu": "Find a ticket"
     },
     "workspace": {
       "back": "Back",
@@ -2109,13 +2111,29 @@
     "yes": "Yes",
     "no": "No",
     "home": {
-      "title": "My tickets",
-      "company": "Company: {name}",
+      "hello": "Hi, {name}. How can we help?",
+      "lead": "Search for a ticket, follow what is in progress or open a new one.",
+      "leadCompany": "Your tickets and requests at {name}.",
+      "filter": "Filter by status",
+      "bucket": {
+        "waiting": "Waiting for you",
+        "active": "In progress",
+        "done": "Finished"
+      },
+      "waitingHint": "The team needs your reply to continue.",
+      "seeAll": "See all {n}",
       "empty": "No tickets yet",
-      "emptyBody": "Open a ticket or request a service from the catalog.",
-      "open": "In progress",
-      "done": "Closed",
-      "updated": "updated {date}"
+      "emptyBody": "When you open a ticket or request a service, it shows up here.",
+      "seeServices": "See services",
+      "loadError": "We couldn't load your tickets. Trying again.",
+      "unread": "New reply",
+      "you": "You",
+      "team": "Team",
+      "assistant": "Assistant",
+      "file": "file sent",
+      "noReply": "No reply from the team yet",
+      "ticketNumber": "Ticket #{n}",
+      "caseNumber": "Request #{n}"
     },
     "new": {
       "title": "Open a ticket",
@@ -2173,7 +2191,15 @@
       "reopenExpired": "The time to reopen has passed. Open a new ticket.",
       "newTicket": "Open a new ticket",
       "latest": "Latest message",
-      "newMessage": "New message"
+      "newMessage": "New message",
+      "next": {
+        "new": "We received your ticket. Someone from the team still has to pick it up.",
+        "open": "The team is working on your ticket.",
+        "pending_customer": "The team is waiting for your reply to continue.",
+        "pending_vendor": "The team depends on a supplier to continue.",
+        "on_hold": "This ticket is on hold. The team will let you know here when work resumes.",
+        "resolved": "The team marked this as resolved. If the problem continues, reply here and work resumes."
+      }
     },
     "catalog": {
       "title": "Services",
@@ -2188,6 +2214,28 @@
     },
     "intake": {
       "viaAssistant": "Organized by the AXION assistant from your answers"
+    },
+    "search": {
+      "label": "Search your tickets",
+      "placeholder": "Search by number or subject",
+      "clear": "Clear search",
+      "results": "Results",
+      "count": "{n, plural, =0 {No results} one {# result} other {# results}} for “{q}”",
+      "none": "Nothing found in your tickets",
+      "noneBody": "Check the number or try another word. If this is something new, open a ticket.",
+      "openAbout": "Open a ticket about “{q}”",
+      "services": "Services you can request",
+      "error": "The search failed. Try again."
+    },
+    "status": {
+      "new": "Received",
+      "open": "In progress",
+      "pending_customer": "Waiting for you",
+      "pending_vendor": "Waiting for a supplier",
+      "on_hold": "On hold",
+      "resolved": "Resolved",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
     }
   },
   "assistant": {
@@ -3850,7 +3898,6 @@
     }
   },
   "requests": {
-    "mine": "Requests",
     "send": "Send request",
     "sending": "Sending…",
     "cancel": "Cancel",

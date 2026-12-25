@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, ClipboardList, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Server, Settings, ShieldCheck, Sparkles, Timer, Users, Webhook, Workflow, type LucideIcon,
+  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, ClipboardList, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Search, Server, Settings, ShieldCheck, Sparkles, Timer, Users, Webhook, Workflow, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -69,11 +69,12 @@ export function navFor(me: Me): NavGroup[] {
 
 export const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
-export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen, notices }:
-  { me: Me; notices?: NoticesState; onSignOut: () => void; onNavigate?: () => void; onAssistant?: () => void; assistantOpen?: boolean }) {
+export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen, onSearch, notices }:
+  { me: Me; notices?: NoticesState; onSignOut: () => void; onNavigate?: () => void; onAssistant?: () => void; assistantOpen?: boolean; onSearch?: () => void }) {
   const tas = useTranslations("assistant");
   const t = useTranslations("desk.nav");
   const ta = useTranslations("app");
+  const ts = useTranslations("desk.search");
   const pathname = usePathname();
   const groups = navFor(me);
   // Vale o endereço mais específico: em /flows/runs acende "Acompanhamento", não "Automações".
@@ -92,6 +93,15 @@ export function Sidebar({ me, onSignOut, onNavigate, onAssistant, assistantOpen,
         {me.tenant && <p className="mt-2 truncate text-xs text-ax-subtle" title={me.tenant.name}>{me.tenant.name}</p>}
       </div>
 
+      {onSearch && (
+        <div className="px-3 pb-2">
+          <button type="button" onClick={onSearch} aria-keyshortcuts="Control+K Meta+K"
+            className="flex h-11 w-full items-center gap-2.5 rounded-ax border border-ax-border bg-ax-bg px-3 text-sm text-ax-muted transition-colors duration-150 ease-ax hover:border-ax-border-strong hover:text-ax-text">
+            <Search aria-hidden className="size-[18px] flex-none" strokeWidth={1.9} /><span className="whitespace-nowrap">{ts("menu")}</span>
+            <kbd className="ml-auto hidden whitespace-nowrap rounded border border-ax-border px-1 text-[10px] font-medium text-ax-muted md:inline">Ctrl K</kbd>
+          </button>
+        </div>
+      )}
       {onAssistant && (
         <div className="px-3 pb-5">
           <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} aria-keyshortcuts="Control+J Meta+J"

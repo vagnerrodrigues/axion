@@ -10,8 +10,24 @@ import { useMe } from "@/components/desk/AppShell";
 
 interface Hit { key: string; group: "pages" | "tickets" | "clients"; label: string; hint?: string; href: string; icon: LucideIcon }
 
+const OPEN = "axion:search";
+/** Abre a busca global de qualquer botão da tela. */
+export const openSearch = () => dispatchEvent(new Event(OPEN));
+
+export function SearchButton() {
+  const t = useTranslations("desk.search");
+  return (
+    <button type="button" onClick={openSearch} aria-label={t("open")} aria-keyshortcuts="Control+K Meta+K"
+      className="inline-flex h-10 items-center gap-2 rounded-full border border-ax-border bg-ax-surface/80 px-3 text-sm text-ax-muted backdrop-blur transition-colors duration-150 hover:border-ax-border-strong hover:text-ax-text">
+      <Search aria-hidden className="size-4" />
+      <span className="hidden lg:inline">{t("placeholderShort")}</span>
+      <kbd className="hidden rounded border border-ax-border px-1.5 text-[10px] font-medium text-ax-subtle lg:inline">⌘K</kbd>
+    </button>
+  );
+}
+
 /**
- * Busca global (Ctrl/⌘ K): telas, chamados (busca de texto da API) e empresas.
+ * Busca global (Ctrl/⌘ K), montada uma vez na moldura da equipe: telas, chamados (busca de texto da API) e empresas.
  * Enter sem seleção abre a fila de chamados já filtrada pelo termo.
  */
 export function CommandSearch() {
@@ -25,21 +41,24 @@ export function CommandSearch() {
   const [found, setFound] = useState<{ q: string; tickets: TicketRow[]; clients: Client[] } | null>(null);
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    const show = () => { opener.current = document.activeElement as HTMLElement | null; setOpen(true); };
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); show(); }
     };
     addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
+    addEventListener(OPEN, show);
+    return () => { removeEventListener("keydown", onKey); removeEventListener(OPEN, show); };
   }, []);
 
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
 
   const term = q.trim();
+  const long = term.length >= 2 || /\d/.test(term); // um dígito já é número de chamado
   useEffect(() => {
-    if (term.length < 2) return;
+    if (!long) return;
     let alive = true;
     const id = setTimeout(() => {
       const enc = encodeURIComponent(term);
@@ -49,20 +68,20 @@ export function CommandSearch() {
       ]).then(([tickets, clients]) => alive && setFound({ q: term, tickets, clients }));
     }, 200);
     return () => { alive = false; clearTimeout(id); };
-  }, [term]);
+  }, [term, long]);
 
   const hits = useMemo<Hit[]>(() => {
     const lower = term.toLowerCase();
     const pages = navFor(me).flatMap((g) => g.items)
       .filter((i) => !lower || tn(i.key).toLowerCase().includes(lower))
       .map((i) => ({ key: `p${i.href}`, group: "pages" as const, label: tn(i.key), href: i.href, icon: i.icon }));
-    const live = found && found.q === term && term.length >= 2 ? found : null;
+    const live = found && found.q === term && long ? found : null;
     return [
       ...(live?.tickets ?? []).map((r) => ({ key: `t${r.id}`, group: "tickets" as const, label: r.subject, hint: `#${r.number}${r.clientName ? ` · ${r.clientName}` : ""}`, href: `/tickets/${r.id}`, icon: FileText })),
       ...(live?.clients ?? []).map((c) => ({ key: `c${c.id}`, group: "clients" as const, label: c.name, hint: c.domain ?? undefined, href: `/clients/${c.id}`, icon: Building2 })),
       ...pages,
     ];
-  }, [found, term, me, tn]);
+  }, [found, term, long, me, tn]);
 
   const close = () => { setOpen(false); setQ(""); setSel(0); opener.current?.focus(); };
   const go = (href: string) => { close(); router.push(href); };
@@ -81,12 +100,6 @@ export function CommandSearch() {
   let lastGroup = "";
   return (
     <>
-      <button ref={opener} type="button" onClick={() => setOpen(true)} aria-label={t("open")} aria-keyshortcuts="Control+K Meta+K"
-        className="inline-flex h-10 items-center gap-2 rounded-full border border-ax-border bg-ax-surface/80 px-3 text-sm text-ax-muted backdrop-blur transition-colors duration-150 hover:border-ax-border-strong hover:text-ax-text">
-        <Search aria-hidden className="size-4" />
-        <span className="hidden lg:inline">{t("placeholderShort")}</span>
-        <kbd className="hidden rounded border border-ax-border px-1.5 text-[10px] font-medium text-ax-subtle lg:inline">⌘K</kbd>
-      </button>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label={t("title")}>
           <button type="button" aria-label={t("close")} className="ax-enter absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={close} />
@@ -95,11 +108,11 @@ export function CommandSearch() {
               <Search aria-hidden className="size-4 text-ax-muted" />
               <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onKey}
                 role="combobox" aria-expanded="true" aria-controls={listId} aria-activedescendant={hits[sel] ? `${listId}-${sel}` : undefined}
-                placeholder={t("placeholder")} className="h-14 flex-1 bg-transparent focus-visible:outline-none text-[15px] outline-none placeholder:text-ax-subtle" />
+                placeholder={t("placeholder")} className="h-14 flex-1 bg-transparent text-[15px] outline-none! placeholder:text-ax-subtle" />
               <kbd className="rounded border border-ax-border px-1.5 text-[10px] text-ax-subtle">Esc</kbd>
             </div>
             <ul id={listId} role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
-              {hits.length === 0 && <li className="px-3 py-8 text-center text-sm text-ax-muted">{term.length < 2 ? t("hint") : t("empty")}</li>}
+              {hits.length === 0 && <li className="px-3 py-8 text-center text-sm text-ax-muted">{!long ? t("hint") : t("empty")}</li>}
               {hits.map((h, i) => {
                 const header = h.group !== lastGroup ? (lastGroup = h.group) : null;
                 return (

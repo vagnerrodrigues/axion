@@ -15,7 +15,7 @@ Papéis: `admin`, `manager`, `coordinator`, `technician` (equipe). Valores finan
 | GET | /v1/contracts/:id/usage | equipe | Consumo do período (alerta 80%/100%); receita, custo e margem só para gestão |
 | GET / POST | /v1/sla-policies | equipe / admin, gestor | Políticas de SLA com metas por prioridade e calendário opcional |
 | POST | /v1/sla-policies/standard | admin, gestor | Cria a política padrão (seg–sex 08–18, America/Sao_Paulo) se não houver padrão; `{ locale }` define o nome. Toda organização nova já nasce com ela |
-| GET | /v1/tickets?status=active&assignee=me&q=&before= | equipe | Fila com filtros, busca por `#número` ou texto, paginação por `before` |
+| GET | /v1/tickets?status=active&assignee=me&q=&before= | equipe | Fila com filtros, busca (ADR-034) por número, assunto, descrição, empresa ou pessoa, paginação por `before` |
 | POST | /v1/tickets | equipe | Abre chamado; SLA vem do contrato ou da política padrão, em horas úteis |
 | GET | /v1/tickets/:id | equipe | Chamado com mensagens e horas |
 | PATCH | /v1/tickets/:id | equipe | Altera status, prioridade, responsável etc. Exige `version` (trava otimista). Pausa o SLA em `pending_*`/`on_hold` |
@@ -23,6 +23,7 @@ Papéis: `admin`, `manager`, `coordinator`, `technician` (equipe). Valores finan
 | POST | /v1/tickets/:id/attachments?name= | equipe | Envia um anexo (corpo `application/octet-stream`, até 15 MB, tipo em `x-file-type`) |
 | GET | /v1/tickets/:id/attachments/:attachmentId | equipe | Baixa o anexo (sempre como download) |
 | GET | /v1/tickets/:id/attachments/:attachmentId/preview | equipe | A imagem para miniatura e visualização (PNG, JPEG, GIF ou WebP conferido pelos bytes). 415 `not_an_image` para o resto, SVG incluso |
+| GET | /v1/portal/tickets?q= | solicitante | Os chamados da própria pessoa, com `unread`, `lastMessage` e, na busca, `match` (trecho que casou). `q` vê número, assunto, descrição e mensagens públicas |
 | GET | /v1/portal/ticket-options | solicitante | Tipos e categorias em uso para abrir chamado; `POST /v1/portal/tickets` aceita `typeId` e `categoryId` dessa lista |
 | POST | /v1/portal/tickets/:id/messages | solicitante | `{ body?, attachmentIds? }`: texto, anexos ou os dois |
 | POST | /v1/portal/tickets/:id/attachments?name= | solicitante | Como o da equipe, só em chamado da própria pessoa. 409 `ticket_closed`; 429 `daily_limit` acima de 200 MB por pessoa em 24 h |

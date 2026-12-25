@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
   aiApprovals, aiJobs, aiRuns, tenants, businessCalendars, calendarHolidays, catalogItems, clientContacts, clientOrgs, contractPeriods, contracts, identities, memberCosts, problemTickets, problems,
   auditEvents, serviceCategories, slaPolicies, slaTargets, teams, ticketApprovals, ticketTypes, ticketAttachments, ticketMessages, ticketReads, tickets, timeEntries,
@@ -8,6 +8,7 @@ import {
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
+import { has, matches, searchNumber } from "../common/search.js";
 import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { resolveModules } from "../platform/modules.js";
@@ -170,10 +171,13 @@ export class TicketsService {
       if (f.clientId) where.push(eq(tickets.clientOrgId, f.clientId));
       if (f.contactId) where.push(eq(tickets.contactId, f.contactId));
       if (f.contractId) where.push(eq(tickets.contractId, f.contractId));
-      if (f.q) {
-        const n = /^#?(\d+)$/.exec(f.q);
-        where.push(n ? eq(tickets.number, Number(n[1])) : sql`${tickets.search} @@ plainto_tsquery('simple', ${f.q})`);
-      }
+      const found = f.q && matches(f.q, (w) => or(
+        inArray(tickets.clientOrgId, tx.select({ id: clientOrgs.id }).from(clientOrgs).where(has(clientOrgs.name, w))),
+        inArray(tickets.contactId, tx.select({ id: clientContacts.id }).from(clientContacts).where(has(clientContacts.name, w)))));
+      if (found) where.push(found);
+      // Buscou um número: o chamado com esse número vem primeiro, e só na primeira página.
+      const exact = f.q ? searchNumber(f.q) : null;
+      if (exact !== null && f.before) where.push(ne(tickets.number, exact));
       // Sugestão da triagem esperando decisão: no máximo uma por chamado (análise nova expira a anterior).
       if (f.ai === "pending") where.push(isNotNull(aiApprovals.id));
       if (f.before) where.push(lt(tickets.createdAt, new Date(f.before)));
@@ -194,7 +198,7 @@ export class TicketsService {
         .leftJoin(aiRuns, eq(aiRuns.id, aiApprovals.runId))
         .leftJoin(clientOrgs, eq(clientOrgs.id, tickets.clientOrgId))
         .leftJoin(clientContacts, eq(clientContacts.id, tickets.contactId))
-        .where(and(...where)).orderBy(desc(tickets.createdAt)).limit(f.limit);
+        .where(and(...where)).orderBy(...(exact === null ? [] : [desc(eq(tickets.number, exact))]), desc(tickets.createdAt)).limit(f.limit);
       const last = rows.at(-1);
       const items = rows.map(({ suggestionId, suggestionPayload, suggestionOutput, ...r }) => {
         const p = suggestionPayload as { priority: string; type: string; categoryId: string | null } | null;

@@ -292,7 +292,7 @@
     "tickets": {
       "title": "Chamados",
       "new": "Novo chamado",
-      "search": "Buscar por # ou texto",
+      "search": "Buscar por número, assunto, empresa ou pessoa",
       "loading": "Carregando chamados…",
       "loadError": "Não foi possível carregar os chamados.",
       "retry": "Tentar de novo",
@@ -337,7 +337,8 @@
         "apply": "Aplicar",
         "applyTo": "Aplicar a sugestão no chamado #{n}",
         "error": "Não foi possível aplicar."
-      }
+      },
+      "searchAll": "Buscar em todos os chamados"
     },
     "ticket": {
       "title": "Chamado",
@@ -663,7 +664,8 @@
         "pages": "Telas",
         "tickets": "Chamados",
         "clients": "Empresas"
-      }
+      },
+      "menu": "Buscar chamado"
     },
     "workspace": {
       "back": "Voltar",
@@ -2109,13 +2111,29 @@
     "yes": "Sim",
     "no": "Não",
     "home": {
-      "title": "Meus chamados",
-      "company": "Empresa: {name}",
+      "hello": "Olá, {name}. Como podemos ajudar?",
+      "lead": "Busque um chamado, acompanhe o que está em andamento ou abra um novo.",
+      "leadCompany": "Seus chamados e solicitações na {name}.",
+      "filter": "Filtrar por situação",
+      "bucket": {
+        "waiting": "Esperando você",
+        "active": "Em andamento",
+        "done": "Encerrados"
+      },
+      "waitingHint": "A equipe precisa da sua resposta para continuar.",
+      "seeAll": "Ver todos os {n}",
       "empty": "Nenhum chamado ainda",
-      "emptyBody": "Abra um chamado ou peça um serviço do catálogo.",
-      "open": "Em andamento",
-      "done": "Encerrados",
-      "updated": "atualizado {date}"
+      "emptyBody": "Quando você abrir um chamado ou pedir um serviço, ele aparece aqui.",
+      "seeServices": "Ver serviços",
+      "loadError": "Não foi possível carregar seus chamados. Tentando de novo.",
+      "unread": "Nova resposta",
+      "you": "Você",
+      "team": "Equipe",
+      "assistant": "Assistente",
+      "file": "arquivo enviado",
+      "noReply": "Ainda sem resposta da equipe",
+      "ticketNumber": "Chamado #{n}",
+      "caseNumber": "Solicitação #{n}"
     },
     "new": {
       "title": "Abrir chamado",
@@ -2173,7 +2191,15 @@
       "reopenExpired": "O prazo para reabrir terminou. Abra um chamado novo.",
       "newTicket": "Abrir um chamado novo",
       "latest": "Última mensagem",
-      "newMessage": "Nova mensagem"
+      "newMessage": "Nova mensagem",
+      "next": {
+        "new": "Recebemos seu chamado. Falta alguém da equipe assumir.",
+        "open": "A equipe está cuidando do seu chamado.",
+        "pending_customer": "A equipe está esperando sua resposta para continuar.",
+        "pending_vendor": "A equipe depende de um fornecedor para continuar.",
+        "on_hold": "O atendimento está em espera. A equipe avisa por aqui quando retomar.",
+        "resolved": "A equipe marcou como resolvido. Se o problema continua, responda aqui e o atendimento volta."
+      }
     },
     "catalog": {
       "title": "Serviços",
@@ -2188,6 +2214,28 @@
     },
     "intake": {
       "viaAssistant": "Organizado pelo assistente AXION a partir das suas respostas"
+    },
+    "search": {
+      "label": "Buscar nos seus chamados",
+      "placeholder": "Buscar por número ou assunto",
+      "clear": "Limpar busca",
+      "results": "Resultados",
+      "count": "{n, plural, =0 {Nenhum resultado} one {# resultado} other {# resultados}} para “{q}”",
+      "none": "Não achamos nada nos seus chamados",
+      "noneBody": "Confira o número ou tente outra palavra. Se for um assunto novo, abra um chamado.",
+      "openAbout": "Abrir chamado sobre “{q}”",
+      "services": "Serviços que você pode pedir",
+      "error": "A busca falhou. Tente de novo."
+    },
+    "status": {
+      "new": "Recebido",
+      "open": "Em atendimento",
+      "pending_customer": "Esperando você",
+      "pending_vendor": "Aguardando fornecedor",
+      "on_hold": "Em espera",
+      "resolved": "Resolvido",
+      "closed": "Encerrado",
+      "cancelled": "Cancelado"
     }
   },
   "assistant": {
@@ -3850,7 +3898,6 @@
     }
   },
   "requests": {
-    "mine": "Solicitações",
     "send": "Enviar pedido",
     "sending": "Enviando…",
     "cancel": "Cancelar",
