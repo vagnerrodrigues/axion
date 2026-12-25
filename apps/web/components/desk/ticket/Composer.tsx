@@ -8,6 +8,7 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, typ
 import { Tooltip } from "@/components/ui/primitives";
 import { api, type Person, type Status } from "@/lib/desk/api";
 import { formatDuration, parseDuration } from "@/lib/desk/duration";
+import { mentionedNames, mentionQuery, suggest } from "@/lib/desk/mention";
 import { pastedFiles } from "@/lib/desk/paste";
 import { clock, formatBytes, iconBtn, Spinner, usePopover } from "./parts";
 import { MAX_FILES, useUploads } from "./useUploads";
@@ -32,9 +33,9 @@ const today = () => {
  * transação (POST /messages com timeEntry) e o apontamento fica ligado à mensagem.
  */
 export const Composer = forwardRef<ComposerHandle, {
-  ticketId: string; status: Status; people: Person[]; readOnly?: boolean;
+  ticketId: string; status: Status; people: Person[]; meId: string; readOnly?: boolean;
   onDone: (then: Then) => Promise<void>; notify: (tone: "success" | "error", text: string) => void;
-}>(function Composer({ ticketId, status, people, readOnly, onDone, notify }, ref) {
+}>(function Composer({ ticketId, status, people, meId, readOnly, onDone, notify }, ref) {
   const t = useTranslations("desk.workspace.composer");
   const [chosen, setMode] = useState<Mode>("public");
   // Encerrado: a API recusa resposta ao cliente, então a caixa nem oferece.
@@ -53,6 +54,11 @@ export const Composer = forwardRef<ComposerHandle, {
   const area = useRef<HTMLTextAreaElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const [cursor, setCursor] = useState(0);
+  const [highlight, setHighlight] = useState(0);
+  const [dismissed, setDismissed] = useState(-1);
+  const [picked, setPicked] = useState<string[]>([]);
+  const others = people.filter((p) => p.identityId !== meId);
 
   useImperativeHandle(ref, () => ({
     applyDraft(text) { setMode("public"); setBody(text); setTimeout(() => area.current?.focus(), 50); },
@@ -73,6 +79,21 @@ export const Composer = forwardRef<ComposerHandle, {
   const hasTime = time.trim() !== "";
   const textError = touched && !body.trim() ? t(hoursOnly ? "descRequired" : "textRequired") : null;
   const timeError = touched && hasTime && minutes === null ? t("timeInvalid") : touched && hoursOnly && !hasTime ? t("timeRequired") : null;
+
+  const typing = hoursOnly || readOnly ? null : mentionQuery(body, cursor);
+  const suggestions = typing && typing.start !== dismissed ? suggest(others, typing.query) : [];
+  const active = Math.min(highlight, suggestions.length - 1);
+  const willNotify = hoursOnly ? [] : mentionedNames(body, others);
+
+  /** Troca o "@jo" digitado pelo nome completo. */
+  function choose(p: Person) {
+    if (!typing) return;
+    const head = `${body.slice(0, typing.start)}@${p.name} `;
+    setBody(head + body.slice(cursor));
+    setPicked((ids) => [...ids, p.identityId]);
+    setCursor(head.length);
+    requestAnimationFrame(() => { area.current?.focus(); area.current?.setSelectionRange(head.length, head.length); });
+  }
 
   function insert(text: string, select?: [number, number]) {
     const el = area.current;
@@ -107,16 +128,18 @@ export const Composer = forwardRef<ComposerHandle, {
     setBusy(true); setError(null);
     const entry = minutes !== null ? { minutes, billable, workDate: date || undefined } : undefined;
     try {
+      let mentioned: { names: string[]; email: boolean } | undefined;
       if (hoursOnly) {
         await api.post(`tickets/${ticketId}/time-entries`, { ...entry, description: text.slice(0, 2000) });
       } else {
-        await api.post(`tickets/${ticketId}/messages`, {
+        ({ mentioned } = await api.post<{ mentioned?: { names: string[]; email: boolean } }>(`tickets/${ticketId}/messages`, {
           body: text, visibility: mode, attachmentIds: up.ids.length ? up.ids : undefined, timeEntry: entry,
-        });
+          mentionIds: picked.length ? [...new Set(picked)].slice(0, 20) : undefined,
+        }));
       }
       const timeText = entry ? t("loggedSuffix", { time: formatDuration(entry.minutes), billing: t(billable ? "billable" : "nonBillable") }) : "";
-      notify("success", `${t(hoursOnly ? "doneHours" : internal ? "doneNote" : "doneReply")}${timeText}`);
-      setBody(""); up.clear(); setTime(""); setTouched(false); setDate(""); setBillable(true);
+      notify("success", `${t(hoursOnly ? "doneHours" : internal ? "doneNote" : "doneReply")}${timeText}${mentioned?.names.length ? t(mentioned.email ? "mentioned" : "mentionedNoEmail", { names: mentioned.names.join(", ") }) : ""}`);
+      setBody(""); setPicked([]); up.clear(); setTime(""); setTouched(false); setDate(""); setBillable(true);
       await onDone(then);
     } catch (err) {
       const code = (err as { code?: string }).code;
@@ -163,9 +186,37 @@ export const Composer = forwardRef<ComposerHandle, {
 
         <div className={`relative rounded-ax-lg border bg-ax-bg transition-colors focus-within:ring-2 ${ring} ${dragging ? "border-ax-accent ring-2 ring-ax-accent/30" : ""}`}>
           <textarea ref={area} value={body} disabled={readOnly} rows={2} aria-label={t("text")} aria-invalid={!!textError}
-            onChange={(e) => { setBody(e.target.value); if (error) setError(null); }} placeholder={placeholder}
+            onChange={(e) => { setBody(e.target.value); setCursor(e.target.selectionStart); setHighlight(0); if (error) setError(null); }} placeholder={placeholder}
+            onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
+            aria-controls={suggestions.length ? "composer-mentions" : undefined}
+            aria-activedescendant={suggestions.length ? `composer-mention-${active}` : undefined}
+            onKeyDown={(e) => {
+              if (!suggestions.length || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setHighlight((active + (e.key === "ArrowDown" ? 1 : suggestions.length - 1)) % suggestions.length); }
+              else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); choose(suggestions[active]!); }
+              else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setDismissed(typing!.start); }
+            }}
             onPaste={(e) => { const pasted = hoursOnly ? [] : pastedFiles(e.clipboardData); if (pasted.length) { e.preventDefault(); addFiles(pasted); } }}
             className="block max-h-[40vh] min-h-[52px] w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-ax-subtle focus:outline-none" />
+          {suggestions.length > 0 && (
+            <ul id="composer-mentions" role="listbox" aria-label={t("mention")}
+              className="ax-enter absolute bottom-full left-2 z-30 mb-2 w-64 rounded-ax-lg border border-ax-border bg-ax-surface p-1.5 shadow-ax-pop">
+              {suggestions.map((p, i) => (
+                <li key={p.identityId} id={`composer-mention-${i}`} role="option" aria-selected={i === active}>
+                  {/* mousedown: escolher sem tirar o cursor da caixa. */}
+                  <button type="button" tabIndex={-1} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setHighlight(i)}
+                    className={`flex w-full items-center gap-2 rounded-ax-sm px-2.5 py-1.5 text-left text-sm ${i === active ? "bg-ax-surface-2" : ""}`}>
+                    <AtSign aria-hidden className="size-3.5 flex-none text-ax-muted" /><span className="truncate">{p.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {willNotify.length > 0 && (
+            <p role="status" className="flex items-center gap-1.5 px-3.5 pb-1.5 text-xs text-ax-muted">
+              <AtSign aria-hidden className="size-3.5 flex-none text-ax-accent" />{t("willNotify", { names: willNotify.join(", ") })}
+            </p>
+          )}
           {files.length > 0 && !hoursOnly && (
             <ul className="flex flex-wrap gap-2 px-3 pb-2">
               {files.map((f) => (
@@ -184,7 +235,7 @@ export const Composer = forwardRef<ComposerHandle, {
             <input ref={picker} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
             <Tool label={t("attach")} icon={Paperclip} disabled={readOnly || hoursOnly || up.full} onClick={() => picker.current?.click()} />
             <EmojiButton disabled={readOnly} onPick={(e) => insert(e)} />
-            <MentionButton disabled={readOnly} people={people} onPick={(name) => insert(`@${name} `)} />
+            <MentionButton disabled={readOnly || hoursOnly} people={others} onPick={(p) => { setPicked((ids) => [...ids, p.identityId]); insert(`@${p.name} `); }} />
             <span className="mx-1 hidden h-5 w-px bg-ax-border sm:block" aria-hidden />
             <Tool label={t("bold")} icon={Bold} disabled={readOnly} onClick={() => wrap("**", "**", t("boldSample"))} />
             <Tool label={t("italic")} icon={Italic} disabled={readOnly} onClick={() => wrap("*", "*", t("italicSample"))} />
@@ -238,7 +289,7 @@ function EmojiButton({ onPick, disabled }: { onPick: (e: string) => void; disabl
   );
 }
 
-function MentionButton({ people, onPick, disabled }: { people: Person[]; onPick: (name: string) => void; disabled?: boolean }) {
+function MentionButton({ people, onPick, disabled }: { people: Person[]; onPick: (p: Person) => void; disabled?: boolean }) {
   const t = useTranslations("desk.workspace.composer");
   const [popOpen, setPopOpen, popRef] = usePopover();
   const [q, setQ] = useState("");
@@ -249,10 +300,10 @@ function MentionButton({ people, onPick, disabled }: { people: Person[]; onPick:
       {popOpen && (
         <div role="dialog" aria-label={t("mention")} className="ax-enter absolute bottom-full left-0 z-30 mb-2 w-60 rounded-ax-lg border border-ax-border bg-ax-surface p-1.5 shadow-ax-pop">
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("mentionSearch")}
-            onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { e.preventDefault(); onPick(list[0].name); setPopOpen(false); } }}
+            onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { e.preventDefault(); onPick(list[0]); setPopOpen(false); } }}
             className="mb-1 w-full rounded-ax-sm border border-ax-border bg-ax-bg px-2.5 py-1.5 text-xs focus:border-ax-accent/60 focus:outline-none" />
           {list.length === 0 ? <p className="px-2.5 py-2 text-xs text-ax-muted">{t("mentionEmpty")}</p> : list.map((p) => (
-            <button key={p.identityId} type="button" onClick={() => { onPick(p.name); setPopOpen(false); }}
+            <button key={p.identityId} type="button" onClick={() => { onPick(p); setPopOpen(false); }}
               className="flex w-full items-center gap-2 rounded-ax-sm px-2.5 py-1.5 text-left text-sm hover:bg-ax-surface-2">
               <AtSign aria-hidden className="size-3.5 text-ax-muted" /><span className="truncate">{p.name}</span>
             </button>

@@ -56,6 +56,8 @@ export const createMessageSchema = z.object({
   visibility: z.enum(["public", "internal"]).default("public"),
   /** Anexos já enviados (POST /tickets/:id/attachments) que passam a pertencer a esta mensagem. */
   attachmentIds: z.array(z.uuid()).max(10).optional(),
+  /** Quem foi escolhido no menu do "@" (desempata homônimos; só vale se o "@Nome" estiver no texto). */
+  mentionIds: z.array(z.uuid()).max(20).optional(),
   /** Horas do trabalho descrito nesta mensagem, gravadas no mesmo envio (descrição = texto da mensagem). */
   timeEntry: z.object({
     minutes: z.number().int().min(1).max(1440),
