@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock3, Inbox, ListTodo, Megaphone, Sparkles, TriangleAlert, type LucideIcon } from "lucide-react";
+import { AtSign, Clock3, Inbox, ListTodo, Megaphone, Sparkles, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { usePopover } from "@/components/desk/ticket/parts";
@@ -9,9 +9,10 @@ import { useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/desk/api";
 import type { Notice, Notices as Data } from "@/lib/flow";
 
-const KINDS: Record<string, { key: "notify" | "task" | "overdue" | "failed" | "approval"; icon: LucideIcon; tone: string }> = {
+const KINDS: Record<string, { key: "notify" | "task" | "overdue" | "failed" | "approval" | "mention"; icon: LucideIcon; tone: string }> = {
   "flow.notify": { key: "notify", icon: Megaphone, tone: "text-ax-info" }, "flow.task": { key: "task", icon: ListTodo, tone: "text-ax-accent" },
   "flow.task_overdue": { key: "overdue", icon: Clock3, tone: "text-ax-warning" }, "flow.failed": { key: "failed", icon: TriangleAlert, tone: "text-ax-danger" },
+  mention: { key: "mention", icon: AtSign, tone: "text-ax-accent" },
   "flow.approval": { key: "approval", icon: Sparkles, tone: "text-ax-accent" },
 };
 

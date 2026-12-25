@@ -4,9 +4,10 @@ import { ArrowDown, Check, CheckCheck, Clock3, Lock, MessagesSquare, Trash2 } fr
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar, EmptyState } from "@/components/ui/primitives";
-import { api, type Message, type TicketDetail, type TimeEntry } from "@/lib/desk/api";
+import { api, type Message, type Person, type TicketDetail, type TimeEntry } from "@/lib/desk/api";
 import { formatDuration, parseDuration } from "@/lib/desk/duration";
 import { parseIntake } from "@/lib/desk/intake";
+import { mentionedNames } from "@/lib/desk/mention";
 import { IntakeSummary } from "../IntakeSummary";
 import { AttachmentList } from "./Attachments";
 import { clock, fieldCls, primaryBtn, RichText, Segmented, Spinner, usePopover } from "./parts";
@@ -24,8 +25,8 @@ const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYe
  * (laranja), notas internas marcadas e privadas. O apontamento feito no mesmo envio aparece sob o
  * balão (ligado pela message_id), só para a equipe; o cliente nunca vê horas.
  */
-export function Conversation({ ticket, meId, canManage, readOnly, notify, onChanged }: {
-  ticket: TicketDetail; meId: string; canManage: boolean; readOnly?: boolean;
+export function Conversation({ ticket, people, meId, canManage, readOnly, notify, onChanged }: {
+  ticket: TicketDetail; people: Person[]; meId: string; canManage: boolean; readOnly?: boolean;
   notify: (tone: "success" | "error", text: string) => void; onChanged: () => Promise<void>;
 }) {
   const t = useTranslations("desk.workspace.chat");
@@ -107,7 +108,7 @@ export function Conversation({ ticket, meId, canManage, readOnly, notify, onChan
                     <ActivityChip e={i.e} mine={i.e.identityId === meId} time={time(i.at)} ticketId={ticket.id}
                       canEdit={!readOnly && !i.e.locked && !i.e.invoicedAt && (i.e.identityId === meId || canManage)} notify={notify} onChanged={onChanged} />
                   ) : (
-                    <MessageBubble m={i.m} entry={i.entry} ticketId={ticket.id} meId={meId} time={time(i.m.createdAt)}
+                    <MessageBubble m={i.m} people={people} entry={i.entry} ticketId={ticket.id} meId={meId} time={time(i.m.createdAt)}
                       read={i.m.visibility === "public" && i.m.authorType !== "contact" ? Date.parse(i.m.createdAt) <= readAt ? (i.m.id === lastRead ? "readAt" : "read") : "sent" : null}
                       readAtLabel={ticket.requesterReadAt ? time(ticket.requesterReadAt) : ""}
                       canEdit={!!i.entry && !readOnly && !i.entry.locked && !i.entry.invoicedAt && (i.entry.identityId === meId || canManage)}
@@ -164,8 +165,8 @@ function Bubble({ side, name, avatarName, time, tag, internal, children, footer 
   );
 }
 
-function MessageBubble({ m, entry, ticketId, meId, time, read, readAtLabel, canEdit, notify, onChanged }: {
-  m: Message; entry?: TimeEntry; ticketId: string; meId: string; time: string;
+function MessageBubble({ m, people, entry, ticketId, meId, time, read, readAtLabel, canEdit, notify, onChanged }: {
+  m: Message; people: Person[]; entry?: TimeEntry; ticketId: string; meId: string; time: string;
   read: "sent" | "read" | "readAt" | null; readAtLabel: string; canEdit: boolean;
   notify: (tone: "success" | "error", text: string) => void; onChanged: () => Promise<void>;
 }) {
@@ -189,7 +190,7 @@ function MessageBubble({ m, entry, ticketId, meId, time, read, readAtLabel, canE
 
   return (
     <Bubble side={contact ? "left" : "right"} name={name} avatarName={m.authorName ?? name} time={time} internal={internal} footer={footer}>
-      {m.body && <RichText text={m.body} onAccent={onAccent} className="text-sm" />}
+      {m.body && <RichText text={m.body} mentions={m.authorType === "contact" ? undefined : mentionedNames(m.body, people)} onAccent={onAccent} className="text-sm" />}
       <AttachmentList items={m.attachments ?? []} path={`tickets/${ticketId}`} onAccent={onAccent} className={m.body ? "mt-2" : ""} />
     </Bubble>
   );

@@ -173,9 +173,17 @@ export function useWhen() {
 /* ------------------------------------------------------------------ */
 const INLINE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|https?:\/\/[^\s<>()]+)/g;
 
-function inline(text: string, onAccent = false): ReactNode[] {
+/** Destaca "@Nome" dos citados; só nomes conhecidos, o resto continua texto puro. */
+function withMentions(text: string, mentions: string[]): ReactNode {
+  if (!mentions.length) return text;
+  const names = [...mentions].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return text.split(new RegExp(`(@(?:${names.join("|")}))(?![\\p{L}\\p{N}_])`, "giu")).map((part, i) =>
+    i % 2 ? <strong key={i} className="font-semibold underline decoration-dotted underline-offset-2">{part}</strong> : part);
+}
+
+function inline(text: string, onAccent = false, mentions: string[] = []): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
-    if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>;
+    if (i % 2 === 0) return <Fragment key={i}>{withMentions(part, mentions)}</Fragment>;
     if (part.startsWith("**")) return <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong>;
     if (part.startsWith("`")) return <code key={i} className={`rounded px-1 py-0.5 font-mono text-[0.85em] ${onAccent ? "bg-black/15" : "bg-ax-surface-3"}`}>{part.slice(1, -1)}</code>;
     if (part.startsWith("*")) return <em key={i}>{part.slice(1, -1)}</em>;
@@ -185,18 +193,18 @@ function inline(text: string, onAccent = false): ReactNode[] {
 }
 
 /** onAccent: texto sobre o balão laranja (links e código com contraste próprio). */
-export function RichText({ text, className = "", onAccent = false }: { text: string; className?: string; onAccent?: boolean }) {
+export function RichText({ text, className = "", onAccent = false, mentions }: { text: string; className?: string; onAccent?: boolean; mentions?: string[] }) {
   const blocks: ReactNode[] = [];
   let list: string[] = [];
   const flush = () => {
-    if (list.length) blocks.push(<ul key={`l${blocks.length}`} className="my-1 list-disc space-y-0.5 pl-5">{list.map((li, i) => <li key={i}>{inline(li, onAccent)}</li>)}</ul>);
+    if (list.length) blocks.push(<ul key={`l${blocks.length}`} className="my-1 list-disc space-y-0.5 pl-5">{list.map((li, i) => <li key={i}>{inline(li, onAccent, mentions)}</li>)}</ul>);
     list = [];
   };
   text.split("\n").forEach((line) => {
     const m = /^\s*[-•*]\s+(.*)$/.exec(line);
     if (m) { list.push(m[1]!); return; }
     flush();
-    blocks.push(line.trim() ? <p key={`p${blocks.length}`}>{inline(line, onAccent)}</p> : <div key={`b${blocks.length}`} className="h-2" />);
+    blocks.push(line.trim() ? <p key={`p${blocks.length}`}>{inline(line, onAccent, mentions)}</p> : <div key={`b${blocks.length}`} className="h-2" />);
   });
   flush();
   return <div className={`break-words leading-relaxed ${className}`}>{blocks}</div>;

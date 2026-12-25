@@ -11,6 +11,7 @@ import { mapDbError, notFound } from "../common/errors.js";
 import { has, matches, searchNumber } from "../common/search.js";
 import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
+import { MentionService } from "../mail/mention.service.js";
 import { resolveModules } from "../platform/modules.js";
 import { defaultTeam, resolveType, ticketCategoryPath } from "./classification.js";
 import { AttachmentStore, imageType } from "./attachment-store.js";
@@ -31,7 +32,7 @@ type Actor = "user" | "agent" | "system";
 
 @Injectable()
 export class TicketsService {
-  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly files: AttachmentStore) {}
+  constructor(@InjectDb() private readonly db: Db, private readonly audit: AuditService, private readonly files: AttachmentStore, private readonly mentions: MentionService) {}
 
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
     return withContext(this.db, { tenantId: ctx.tenantId, identityId: ctx.identityId }, fn).catch(mapDbError);
@@ -382,7 +383,10 @@ export class TicketsService {
       const timeEntry = input.timeEntry
         ? await this.addTimeInTx(tx, ctx, ticketId, { ...input.timeEntry, description: input.body.slice(0, 2000) }, msg!.id)
         : null;
-      return { ...msg!, timeEntry };
+      const mentioned = await this.mentions.notify(tx, ctx, {
+        ticketId, ticketNumber: t.number, subject: t.subject, messageId: msg!.id, body: input.body, internal: input.visibility === "internal", chosen: input.mentionIds,
+      });
+      return { ...msg!, timeEntry, mentioned };
     }
   }
 

@@ -176,8 +176,8 @@ export function TicketDetail({ id }: { id: string }) {
 
           {/* A conversa e o editor ficam montados para não perder o rascunho ao trocar de aba. */}
           <div className={tab === "chat" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-            <Conversation ticket={ticket} meId={me.identity.id} canManage={canManage} readOnly={locked} notify={push} onChanged={load} />
-            {!readOnly && !ticket.assigneeId ? <TakeBar onTake={() => { void ensureOwner(); }} /> : <Composer ref={composer} ticketId={id} status={ticket.status} people={people} readOnly={readOnly} notify={push}
+            <Conversation ticket={ticket} people={people} meId={me.identity.id} canManage={canManage} readOnly={locked} notify={push} onChanged={load} />
+            {!readOnly && !ticket.assigneeId ? <TakeBar onTake={() => { void ensureOwner(); }} /> : <Composer ref={composer} ticketId={id} status={ticket.status} people={people} meId={me.identity.id} readOnly={readOnly} notify={push}
               onDone={async (then) => {
                 if (then === "keep") return load();
                 // versão nova: a primeira resposta pública pode ter mudado o chamado
