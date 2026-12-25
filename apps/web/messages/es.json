@@ -2184,17 +2184,14 @@
     "yes": "Sí",
     "no": "No",
     "home": {
-      "hello": "Hola, {name}. ¿Cómo podemos ayudar?",
-      "lead": "Busque un ticket, siga lo que está en curso o abra uno nuevo.",
-      "leadCompany": "Sus tickets y solicitudes en {name}.",
+      "title": "Mis tickets",
       "filter": "Filtrar por estado",
       "bucket": {
         "waiting": "Esperando su respuesta",
         "active": "En curso",
         "done": "Finalizados"
       },
-      "waitingHint": "El equipo necesita su respuesta para continuar.",
-      "seeAll": "Ver los {n}",
+      "seeAll": "Ver los {n} finalizados",
       "empty": "Aún no hay tickets",
       "emptyBody": "Cuando abra un ticket o pida un servicio, aparecerá aquí.",
       "seeServices": "Ver servicios",

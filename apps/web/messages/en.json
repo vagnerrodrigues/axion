@@ -2184,17 +2184,14 @@
     "yes": "Yes",
     "no": "No",
     "home": {
-      "hello": "Hi, {name}. How can we help?",
-      "lead": "Search for a ticket, follow what is in progress or open a new one.",
-      "leadCompany": "Your tickets and requests at {name}.",
+      "title": "My tickets",
       "filter": "Filter by status",
       "bucket": {
         "waiting": "Waiting for you",
         "active": "In progress",
         "done": "Finished"
       },
-      "waitingHint": "The team needs your reply to continue.",
-      "seeAll": "See all {n}",
+      "seeAll": "See all {n} finished",
       "empty": "No tickets yet",
       "emptyBody": "When you open a ticket or request a service, it shows up here.",
       "seeServices": "See services",

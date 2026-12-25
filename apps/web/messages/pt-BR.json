@@ -2184,17 +2184,14 @@
     "yes": "Sim",
     "no": "Não",
     "home": {
-      "hello": "Olá, {name}. Como podemos ajudar?",
-      "lead": "Busque um chamado, acompanhe o que está em andamento ou abra um novo.",
-      "leadCompany": "Seus chamados e solicitações na {name}.",
+      "title": "Meus chamados",
       "filter": "Filtrar por situação",
       "bucket": {
         "waiting": "Esperando você",
         "active": "Em andamento",
         "done": "Encerrados"
       },
-      "waitingHint": "A equipe precisa da sua resposta para continuar.",
-      "seeAll": "Ver todos os {n}",
+      "seeAll": "Ver todos os {n} encerrados",
       "empty": "Nenhum chamado ainda",
       "emptyBody": "Quando você abrir um chamado ou pedir um serviço, ele aparece aqui.",
       "seeServices": "Ver serviços",
