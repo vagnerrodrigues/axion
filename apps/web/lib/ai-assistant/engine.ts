@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { createBehavior, framing, type CharacterState, type Pose } from "./behavior.ts";
+import type { Viseme } from "./visemes.ts";
 
-export interface AssistantOptions { state?: CharacterState; level?: () => number; reducedMotion?: boolean }
+export interface AssistantOptions { state?: CharacterState; level?: () => number; viseme?: () => Viseme | null; reducedMotion?: boolean }
 export interface Assistant { update(o: AssistantOptions): void; dispose(): void }
 const BASE = "/ai-assistant/";
 
@@ -39,11 +40,11 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
 }`;
 const EYE_FRAG = /* glsl */ `
-uniform vec3 uEyeA, uEyeB; uniform float uRadius, uLight; uniform vec2 uGaze;
+uniform vec3 uEyeA, uEyeB; uniform float uRadius, uLight; uniform vec2 uGazeL, uGazeR;
 varying vec3 vP;
 void main() {
   vec3 c = vP.x > 0.0 ? uEyeA : uEyeB;
-  vec2 d = (vP.xy - c.xy) / uRadius - uGaze * vec2(0.2, 0.14);
+  vec2 d = (vP.xy - c.xy) / uRadius - (vP.x > 0.0 ? uGazeL : uGazeR) * vec2(0.2, 0.14);
   float r = length(d);
   vec3 col = mix(vec3(0.2, 0.36, 0.47), vec3(0.04, 0.1, 0.17), smoothstep(0.3, 0.9, length((vP.xy - c.xy) / uRadius)));
   float iris = smoothstep(0.43, 0.39, r);
@@ -56,6 +57,13 @@ void main() {
   col *= 1.0 - 0.4 * smoothstep(0.0, 0.36, (vP.y - c.y) / uRadius);
   gl_FragColor = vec4(col, 1.0);
 }`;
+// dentes quase apagados: só o bastante para a boca aberta não parecer um buraco
+const TEETH_FRAG = /* glsl */ `
+varying vec3 vP;
+void main() {
+  float front = smoothstep(-0.9, 0.35, vP.z);
+  gl_FragColor = vec4(mix(vec3(0.0, 0.006, 0.012), vec3(0.075, 0.15, 0.2), front * front), 1.0);
+}`;
 const BODY_FRAG = /* glsl */ `
 uniform sampler2D uMap; varying vec2 vUv;
 void main() {
@@ -64,13 +72,23 @@ void main() {
   gl_FragColor = vec4(texture2D(uMap, vUv).rgb, a);
 }`;
 const PLAIN_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const BODY_VERT = /* glsl */ `
+uniform vec2 uShoulders; uniform float uSway; varying vec2 vUv;
+void main() {
+  vUv = uv;
+  float side = smoothstep(1.2, 4.8, abs(position.x));
+  vec3 p = position;
+  p.y += side * (position.x < 0.0 ? uShoulders.x : uShoulders.y) * 0.075;
+  p.x += smoothstep(0.6, 3.0, abs(position.x)) * uSway * 0.04;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
 const RING_FRAG = /* glsl */ `
-uniform float uTime, uRings, uSeed, uStrength; varying vec2 vUv;
+uniform float uTime, uRings, uSeed, uStrength, uGain; varying vec2 vUv;
 void main() {
   float a = vUv.x * 6.2831;
   float flow = 0.55 + 0.45 * pow(0.5 + 0.5 * sin(a * 2.0 - uTime + uSeed), 3.0) + 0.5 * pow(0.5 + 0.5 * sin(a * 3.0 + uTime * 0.6 + uSeed * 2.0), 8.0);
   vec3 col = mix(vec3(1.0, 0.27, 0.02), vec3(1.0, 0.72, 0.28), max(0.0, flow - 0.8));
-  gl_FragColor = vec4(col * flow * (0.75 + uRings * 0.9) * uStrength, 1.0);
+  gl_FragColor = vec4(col * flow * (0.75 + uRings * 0.9) * uStrength * uGain, 1.0);
 }`;
 
 // Aros medidos na imagem de referência (pixels de 1400×1747): centro, raios e profundidade.
@@ -102,7 +120,8 @@ export async function createAssistant(canvas: HTMLCanvasElement, initial: Assist
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(16, 1, 1, 400);
   const uniforms = {
-    uMap: { value: map }, uMouthAt: { value: new THREE.Vector2(meta.mouth[0], meta.mouth[1]) }, uRings: { value: 0.35 }, uLight: { value: 0 }, uTime: { value: 0 }, uGaze: { value: new THREE.Vector2() },
+    uMap: { value: map }, uMouthAt: { value: new THREE.Vector2(meta.mouth[0], meta.mouth[1]) }, uRings: { value: 0.35 }, uLight: { value: 0 }, uTime: { value: 0 }, uGazeL: { value: new THREE.Vector2() }, uGazeR: { value: new THREE.Vector2() },
+    uShoulders: { value: new THREE.Vector2() }, uSway: { value: 0 },
     uEyeA: { value: new THREE.Vector3(...meta.eyes[0]![0]) }, uEyeB: { value: new THREE.Vector3(...meta.eyes[1]![0]) }, uRadius: { value: meta.eyes[0]![1] },
   };
   const material = (vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) => {
@@ -112,8 +131,9 @@ export async function createAssistant(canvas: HTMLCanvasElement, initial: Assist
   };
   const skin = material(SKIN_VERT, SKIN_FRAG, { transparent: true, side: THREE.DoubleSide });
   const eyes = material(EYE_VERT, EYE_FRAG);
-  const teeth = new THREE.MeshBasicMaterial({ color: 0x0a2233 });
-  trash.push(teeth);
+  const teeth = material(EYE_VERT, TEETH_FRAG);
+  const socket = new THREE.MeshBasicMaterial({ color: 0x010509 });
+  trash.push(socket);
 
   // cabeça gira em torno do pescoço
   const PIVOT = new THREE.Vector3(0, -4, -2);
@@ -127,7 +147,7 @@ export async function createAssistant(canvas: HTMLCanvasElement, initial: Assist
   for (const mesh of faces) {
     const name = mesh.name.split("_")[0];
     (mesh.material as THREE.Material).dispose();
-    mesh.material = name === "eyes" ? eyes : name === "teeth" ? teeth : skin;
+    mesh.material = name === "eyes" ? eyes : name === "teeth" ? teeth : name === "socket" ? socket : skin;
     mesh.frustumCulled = false;
     mesh.renderOrder = name === "skin" ? 2 : 1;
     inner.add(mesh);
@@ -136,13 +156,14 @@ export async function createAssistant(canvas: HTMLCanvasElement, initial: Assist
 
   const world = (x: number, y: number) => [(x - meta.image[0] / 2) / 100, (meta.image[1] / 2 - y) / 100] as const;
   // ombros: a parte de baixo da referência, atrás do pescoço
-  const bodyGeo = new THREE.PlaneGeometry(meta.image[0] / 100, meta.image[1] / 100);
-  const body = new THREE.Mesh(bodyGeo, material(PLAIN_VERT, BODY_FRAG, { transparent: true, depthWrite: false }));
+  const bodyGeo = new THREE.PlaneGeometry(meta.image[0] / 100, meta.image[1] / 100, 48, 24);
+  const body = new THREE.Mesh(bodyGeo, material(BODY_VERT, BODY_FRAG, { transparent: true, depthWrite: false }));
   body.position.z = -1.2;
   body.renderOrder = 0;
   scene.add(body);
   trash.push(bodyGeo);
 
+  const gains: { value: number }[] = [];
   const rings = RINGS.map(([x, y, rx, ry, z, strength], i) => {
     const group = new THREE.Group();
     const [wx, wy] = world(x, y);
@@ -150,10 +171,12 @@ export async function createAssistant(canvas: HTMLCanvasElement, initial: Assist
     const depth = z - DEEPER, far = (EYE_DISTANCE - depth) / (EYE_DISTANCE - z);
     group.position.set(wx * far, wy * far, depth);
     group.scale.setScalar(far);
+    const energy = { value: 1 };
+    gains.push(energy);
     for (const [tube, gain] of [[0.034, 1], [0.16, 0.2]] as const) {
       const geo = new THREE.TorusGeometry(rx / 100, tube, 8, 160);
       const mat = new THREE.ShaderMaterial({
-        uniforms: { uTime: uniforms.uTime, uRings: uniforms.uRings, uSeed: { value: i * 1.7 }, uStrength: { value: strength * gain } },
+        uniforms: { uTime: uniforms.uTime, uRings: uniforms.uRings, uSeed: { value: i * 1.7 }, uGain: energy, uStrength: { value: strength * gain } },
         vertexShader: PLAIN_VERT, fragmentShader: RING_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       });
       const ring = new THREE.Mesh(geo, mat);
@@ -183,18 +206,25 @@ export async function createAssistant(canvas: HTMLCanvasElement, initial: Assist
     head.rotation.set(p.head[0], p.head[1], p.head[2]);
     head.position.y = PIVOT.y + p.breath * 0.035;
     body.scale.y = 1 + p.breath * 0.003;
-    uniforms.uRings.value = p.rings; uniforms.uLight.value = p.light; uniforms.uGaze.value.set(...p.gaze);
+    uniforms.uRings.value = p.rings; uniforms.uLight.value = p.light;
+    uniforms.uGazeL.value.set(...p.gazeL); uniforms.uGazeR.value.set(...p.gazeR);
+    uniforms.uShoulders.value.set(p.shoulders[0] + p.breath * 0.35, p.shoulders[1] + p.breath * 0.35); uniforms.uSway.value = p.sway;
     rings.forEach((g, i) => {
-      const side = i % 2 ? 1 : -1;
-      g.rotation.set(Math.sin(orbit * 0.37 + i) * 0.07, Math.sin(orbit * 0.29 + i * 2.1) * 0.11, side * orbit * 0.05);
-      // o aro é uma elipse: a órbita balança o plano, sem girar a forma
-      g.rotation.z = Math.sin(orbit * 0.21 + i) * 0.045 * side;
+      const side = i % 2 ? 1 : -1, slow = 1 + (i % 3) * 0.23;
+      // o aro é uma elipse: a órbita balança o plano (em profundidade), sem girar a forma
+      g.rotation.set(
+        Math.sin(orbit * 0.37 * slow + i) * 0.085 + Math.sin(orbit * 0.11 + i * 3.1) * 0.035,
+        Math.sin(orbit * 0.29 * slow + i * 2.1) * 0.13,
+        Math.sin(orbit * 0.21 + i) * 0.045 * side,
+      );
+      // cintilação lenta de cada aro, onda para fora ao processar e leve reação à voz
+      gains[i]!.value = 1 + 0.12 * Math.sin(time * (0.6 + i * 0.07) + i * 4.2) + p.pulse * 0.45 * Math.sin(time * 3.4 - i * 0.75) + p.voice * 0.18 * Math.sin(time * 6 + i * 1.3);
     });
   };
   function frame(dt: number) {
     if (lost || disposed) return;
     time += dt;
-    const pose = behave({ state: o.state, time, dt: dt || 1, level: o.level?.() ?? 0, pointer, still: o.reducedMotion });
+    const pose = behave({ state: o.state, time, dt: dt || 1, level: o.level?.() ?? 0, viseme: o.viseme?.() ?? null, pointer, still: o.reducedMotion });
     orbit += dt * pose.orbit;
     uniforms.uTime.value = orbit * 1.6;
     apply(pose);

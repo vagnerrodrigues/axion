@@ -4,6 +4,7 @@ import type { Audience } from "./api";
 import { pickVoice, sentences, speakable } from "./voice-text";
 import { bargeIn, loudEnough, PROFILES, rms, wav, type MicMode, type Sensitivity } from "./vad";
 import { ready } from "./speech-feed";
+import { spoken, timeline, type Viseme } from "../ai-assistant/visemes";
 
 export interface VoiceStatus { listen: boolean; speak: boolean }
 const BASE = { staff: "ai/voice", portal: "portal/voice" } as const satisfies Record<Audience, string>;
@@ -165,6 +166,8 @@ export async function transcribe(audience: Audience, audio: Blob, locale: string
 
 export interface Speech {
   level(): number;
+  /** Formato de boca estimado agora (pelo texto e pela posição no áudio), ou null. */
+  viseme(): Viseme | null;
   stop(): void;
   done: Promise<void>;
   /** Recebe a resposta inteira até agora; fala o que já tem frase terminada. `last` fecha a resposta. */
@@ -178,6 +181,8 @@ export function speak(audience: Audience, locale: string, server: boolean): Spee
   const abort = new AbortController();
   const queue: string[] = [];
   let level = () => 0;
+  let viseme: () => Viseme | null = () => null;
+  const hush = () => { level = () => 0; viseme = () => null; };
   let halt = () => {};
   let wake = () => {};
   let from = 0, closed = false, total = 0, context: AudioContext | null = null, own = !server;
@@ -188,7 +193,9 @@ export function speak(audience: Audience, locale: string, server: boolean): Spee
     if (!res.ok) throw new Error("speak");
     return context.decodeAudioData(await res.arrayBuffer());
   };
-  const playServer = async (buffer: AudioBuffer) => {
+  const playServer = async (buffer: AudioBuffer, say: string) => {
+    const shapes = timeline(say);
+    const [from, to] = spoken(buffer.getChannelData(0), buffer.sampleRate);
     const source = context!.createBufferSource();
     source.buffer = buffer;
     const m = meter(context!, source);
@@ -199,6 +206,8 @@ export function speak(audience: Audience, locale: string, server: boolean): Spee
       source.onended = () => resolve();
       halt = () => { source.stop(); resolve(); };
       source.start();
+      const began = context!.currentTime;
+      viseme = () => shapes.at((context!.currentTime - began - from) / Math.max(0.1, to - from));
     });
   };
   const playDevice = async (say: string) => {
@@ -211,6 +220,11 @@ export function speak(audience: Audience, locale: string, server: boolean): Spee
       u.onend = u.onerror = () => resolve();
       level = () => Math.abs(Math.sin(performance.now() / 130) * Math.sin(performance.now() / 340));
       halt = () => { synth.cancel(); resolve(); };
+      const shapes = timeline(say);
+      let began = performance.now();
+      u.onstart = () => { began = performance.now(); };
+      // a voz do aparelho não informa a duração: cerca de 14 letras por segundo
+      viseme = () => shapes.at(((performance.now() - began) / 1000) * 14 / Math.max(1, say.length));
       synth.speak(u);
     });
   };
@@ -233,18 +247,19 @@ export function speak(audience: Audience, locale: string, server: boolean): Spee
           const buffer = await coming;
           if (abort.signal.aborted) break;
           if (queue.length) ahead = prefetch(queue[0]!);
-          await playServer(buffer);
-          level = () => 0;
+          await playServer(buffer, say);
+          hush();
           continue;
         } catch { own = true; /* servidor sem voz ou áudio inválido: o que falta sai na voz do aparelho */ }
       }
       if (!abort.signal.aborted) await playDevice(say);
-      level = () => 0;
+      hush();
     }
-  })().finally(() => { level = () => 0; void context?.close(); });
+  })().finally(() => { hush(); void context?.close(); });
 
   return {
     level: () => level(),
+    viseme: () => viseme(),
     stop: () => { abort.abort(); halt(); wake(); },
     done,
     push: (text, last = false) => {

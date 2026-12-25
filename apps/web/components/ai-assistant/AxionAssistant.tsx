@@ -4,27 +4,30 @@ import { useEffect, useRef, useState } from "react";
 import { AxionAIAvatar, type AvatarState } from "@/components/ai-avatar/AxionAIAvatar";
 import type { CharacterState } from "@/lib/ai-assistant/behavior";
 import type { Assistant } from "@/lib/ai-assistant/engine";
+import type { Viseme } from "@/lib/ai-assistant/visemes";
 
 const STATE: Record<AvatarState, CharacterState> = {
   idle: "idle", listening: "listening", thinking: "thinking", processing: "thinking", responding: "speaking", success: "idle", error: "alert",
 };
 
 /**
- * A personagem 3D do AXION. Recebe só o estado da conversa e o volume da voz: não conhece o motor de IA.
+ * A personagem 3D do AXION. Recebe só o estado da conversa, o volume e o formato da boca: não conhece o motor de IA.
  * Sem WebGL ou sem o modelo, mostra o avatar anterior.
  */
-export function AxionAssistant({ state = "idle", level, label }: { state?: AvatarState; level?: () => number; label?: string }) {
+export function AxionAssistant({ state = "idle", level, viseme, label }: { state?: AvatarState; level?: () => number; viseme?: () => Viseme | null; label?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const assistant = useRef<Assistant | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const levelRef = useRef(level);
+  const visemeRef = useRef(viseme);
   const stateRef = useRef<CharacterState>(STATE[state]);
 
   useEffect(() => {
     levelRef.current = level;
+    visemeRef.current = viseme;
     stateRef.current = STATE[state];
     assistant.current?.update({ state: stateRef.current });
-  }, [state, level]);
+  }, [state, level, viseme]);
 
   useEffect(() => {
     let alive = true;
@@ -33,7 +36,7 @@ export function AxionAssistant({ state = "idle", level, label }: { state?: Avata
     motion.addEventListener("change", onMotion);
     import("@/lib/ai-assistant/engine").then(async ({ createAssistant }) => {
       if (!alive || !canvas.current) return;
-      const created = await createAssistant(canvas.current, { state: stateRef.current, reducedMotion: motion.matches, level: () => levelRef.current?.() ?? 0 });
+      const created = await createAssistant(canvas.current, { state: stateRef.current, reducedMotion: motion.matches, level: () => levelRef.current?.() ?? 0, viseme: () => visemeRef.current?.() ?? null });
       if (!alive) return created.dispose();
       assistant.current = created;
       created.update({ state: stateRef.current });

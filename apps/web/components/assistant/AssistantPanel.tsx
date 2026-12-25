@@ -322,7 +322,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
         <>
           {open && (
             <div className={`flex-none overflow-hidden bg-[#020817] transition-[height] duration-300 ${messages.length ? "h-36" : "h-60"}`}>
-              <AxionAssistant state={face} level={voice.level} label={title} />
+              <AxionAssistant state={face} level={voice.level} viseme={voice.viseme} label={title} />
             </div>
           )}
           {conversation}
@@ -340,7 +340,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
       {fileInput}
       <div className="flex h-full flex-col @3xl:flex-row">
         <div className="relative h-[42%] flex-none bg-[#020817] @3xl:h-auto @3xl:min-w-0 @3xl:flex-1">
-          {open && <div className="absolute inset-0"><AxionAssistant state={face} level={voice.level} label={title} /></div>}
+          {open && <div className="absolute inset-0"><AxionAssistant state={face} level={voice.level} viseme={voice.viseme} label={title} /></div>}
 
           <div className="absolute left-3 top-3 flex flex-col items-start gap-2 @3xl:left-4 @3xl:top-4">
             <p className="flex items-center gap-3 text-white">
