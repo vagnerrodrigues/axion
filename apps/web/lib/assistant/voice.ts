@@ -79,7 +79,7 @@ export interface Speech { level(): number; stop(): void; done: Promise<void> }
 
 /** Lê a resposta em voz alta: voz do servidor quando ligada, senão uma voz feminina do próprio aparelho. */
 export function speak(audience: Audience, text: string, locale: string, server: boolean): Speech {
-  const say = speakable(text);
+  const say = speakable(text, undefined, locale);
   const abort = new AbortController();
   let level = () => 0;
   let halt = () => {};

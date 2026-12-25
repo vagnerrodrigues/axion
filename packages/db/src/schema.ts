@@ -66,6 +66,7 @@ export const tenants = pgTable("tenants", {
   aiDailyRuns: integer("ai_daily_runs"),
   modules: jsonb("modules").$type<Record<string, boolean>>().notNull().default({}),
   aiTriageMode: text("ai_triage_mode").$type<"off" | "suggest" | "auto_category">().notNull().default("auto_category"),
+  assistantName: text("assistant_name"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

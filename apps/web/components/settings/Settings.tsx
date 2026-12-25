@@ -249,7 +249,7 @@ function Organization() {
   async function save(e: FormEvent) {
     e.preventDefault(); if (!org) return; setMsg({});
     try {
-      setOrg(await api.patch<TenantInfo>("tenant", { name: org.name.trim(), defaultLocale: org.defaultLocale, timezone: org.timezone, currency: org.currency.toUpperCase(), aiTriageMode: org.aiTriageMode }));
+      setOrg(await api.patch<TenantInfo>("tenant", { name: org.name.trim(), defaultLocale: org.defaultLocale, timezone: org.timezone, currency: org.currency.toUpperCase(), aiTriageMode: org.aiTriageMode, assistantName: (org.assistantName ?? "").trim() }));
       setMsg({ ok: t("saved") });
     } catch (x) { setMsg({ err: x instanceof ApiError && x.status === 400 ? t("invalid") : t("error") }); }
   }
@@ -267,6 +267,10 @@ function Organization() {
         </label>
         <label className={field}>{t("timezone")}<input className={input} value={org.timezone} onChange={set("timezone")} placeholder="America/Sao_Paulo" required /></label>
         <label className={field}>{t("currency")}<input className={input} value={org.currency} onChange={set("currency")} maxLength={3} pattern="[A-Za-z]{3}" required /></label>
+        <label className={field}>{t("assistantName")}
+          <input className={input} value={org.assistantName ?? ""} onChange={set("assistantName")} maxLength={40} placeholder="Lívia" />
+          <span className="text-xs text-ax-muted">{t("assistantNameHint")}</span>
+        </label>
         <fieldset className="grid gap-2 text-sm">
           <legend className="mb-1">{t("triage.title")}</legend>
           {TRIAGE_MODES.map((m) => (

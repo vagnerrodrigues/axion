@@ -164,7 +164,7 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
       const rows = await tx.select().from(aiMessages).where(eq(aiMessages.conversationId, conv.id))
         .orderBy(desc(aiMessages.createdAt), desc(aiMessages.id)).limit(HISTORY_MESSAGES);
       const usable = rows.reverse().filter((m) => m.content.trim() && ((m.meta as MessageMeta).status ?? "ok") === "ok");
-      const [org] = await tx.select({ name: tenants.name, timezone: tenants.timezone }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+      const [org] = await tx.select({ name: tenants.name, timezone: tenants.timezone, assistantName: tenants.assistantName }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
       const [me] = await tx.select({ name: identities.name }).from(identities).where(eq(identities.id, ctx.identityId)).limit(1);
       const proposals = (await this.proposals(tx, conv.id)).slice(-10).map((p) => ({ action: p.action, status: p.status, summary: summary(p) }));
       const guidance = await tx.select({ title: aiGuidance.title, content: aiGuidance.content }).from(aiGuidance)
@@ -172,7 +172,7 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
         .orderBy(asc(aiGuidance.createdAt), asc(aiGuidance.id));
       return {
         conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals, guidance: guidanceBlock(guidance),
-        context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", person: me?.name ?? "",
+        context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", assistant: org?.assistantName ?? null, person: me?.name ?? "",
           role: ctx.role, locale: input.locale, page: input.page, proposals }),
       };
     });

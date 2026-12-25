@@ -71,8 +71,8 @@ void main() {
   }
   // boca: lábio inferior e queixo descem
   float m = exp(-pow((vPx.x - ${MOUTH.x}.0) / ${Math.round(MOUTH.half * 0.8)}.0, 2.0));
-  float below = smoothstep(${MOUTH.y - 2}.0, ${MOUTH.y + 2}.0, vPx.y) * (1.0 - smoothstep(590.0, 660.0, vPx.y));
-  float shift = uMouth * 13.0 * m * below;
+  float below = smoothstep(${MOUTH.y - 2}.0, ${MOUTH.y + 2}.0, vPx.y) * (1.0 - smoothstep(${MOUTH.y + 40}.0, ${MOUTH.y + 110}.0, vPx.y));
+  float shift = uMouth * 8.0 * m * below;
   if (shift > 0.0) { q.y -= shift; if (q.y < ${MOUTH.y}.0) { q.y = ${MOUTH.y}.0; dark = max(dark, 0.75 * m); } }
   // azul da pele em volta, com o granulado da própria imagem (só o brilho dela, para não mudar de cor)
   float grain = dot(pick(skin), vec3(0.2, 0.5, 0.3));
@@ -102,12 +102,12 @@ void main() {
     a = pow(0.5 + 0.5 * sin(t * (0.8 + aSeed * 2.2 + uBoost * 3.0) + s * 3.0), 3.0) * (0.55 + uBoost * 0.5);
   } else {                     // soltas em volta do rosto
     float life = fract(aSeed * 9.0 + t * (0.025 + aSeed * 0.03));
-    vec2 from = px - vec2(${MOUTH.x}.0, 380.0);
+    vec2 from = px - vec2(${MOUTH.x}.0, ${MOUTH.y - 170}.0);
     float ang = uSwirl * t * (0.12 + aSeed * 0.18);
-    px = vec2(${MOUTH.x}.0, 380.0) + mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * from * (1.0 + life * 0.14) + vec2(0.0, -life * 34.0);
+    px = vec2(${MOUTH.x}.0, ${MOUTH.y - 170}.0) + mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * from * (1.0 + life * 0.14) + vec2(0.0, -life * 34.0);
     a = sin(life * 3.14159) * (0.7 + uBoost * 0.4);
   }
-  px += normalize(px - vec2(${MOUTH.x}.0, 400.0)) * uBurst * 34.0;
+  px += normalize(px - vec2(${MOUTH.x}.0, ${MOUTH.y - 150}.0)) * uBurst * 34.0;
   // o ponteiro afasta e acende o que está perto
   vec2 away = px - uPointer;
   float near = exp(-dot(away, away) / 5200.0);
@@ -212,7 +212,7 @@ export async function createAvatar(canvas: HTMLCanvasElement, initial: AvatarOpt
   }
   for (let n = 0; n < (low ? 130 : 420); n++) {
     const a = rnd() * Math.PI * 2, r = 250 + rnd() * 330;
-    const x = MOUTH.x + Math.cos(a) * r * 1.15, y = 380 + Math.sin(a) * r * 0.85;
+    const x = MOUTH.x + Math.cos(a) * r * 1.15, y = MOUTH.y - 170 + Math.sin(a) * r * 0.85;
     if (x > 0 && x < IMAGE.w && y > 0 && y < IMAGE.h) add(x, y, 3 + rnd() ** 4 * 14, 1);
   }
   const dots = new THREE.BufferGeometry();

@@ -187,7 +187,7 @@ export class AuthService {
       // Modo suporte: o operador vê a organização como gestor, só leitura, até a autorização vencer.
       const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
         tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency,
-          plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules, expiresAt: supportAccessGrants.expiresAt })
+          plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules, assistantName: tenants.assistantName, expiresAt: supportAccessGrants.expiresAt })
           .from(tenants).innerJoin(supportAccessGrants, eq(supportAccessGrants.tenantId, tenants.id))
           .where(and(eq(tenants.id, tenantId), eq(supportAccessGrants.id, supportGrantId))).limit(1));
       if (!row) return { identity, tenant: null, role: null, platformAdmin, platformRole };
@@ -196,7 +196,7 @@ export class AuthService {
     }
     const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency, role: memberships.role,
-        plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules })
+        plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules, assistantName: tenants.assistantName })
         .from(tenants).innerJoin(memberships, and(eq(memberships.tenantId, tenants.id), eq(memberships.identityId, identityId)))
         .where(eq(tenants.id, tenantId)).limit(1));
     if (!row) return { identity, tenant: null, role: null, platformAdmin, platformRole };

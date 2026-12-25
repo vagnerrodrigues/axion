@@ -153,7 +153,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {hasAssistant && (
               <button type="button" onClick={() => setAssistant(true)} aria-expanded={assistant}
                 className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-2.5 text-xs font-medium text-ax-text">
-                <Sparkles aria-hidden className="size-4 text-ax-accent" />{tas("open")}
+                <Sparkles aria-hidden className="size-4 text-ax-accent" />{me?.tenant?.assistantName ? tas("talkTo", { name: me.tenant.assistantName }) : tas("open")}
               </button>
             )}
           </div>

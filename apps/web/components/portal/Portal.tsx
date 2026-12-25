@@ -65,9 +65,9 @@ export function PortalShell({ me, onSignOut, onAssistant, assistantOpen, childre
           </nav>
           <div className="ml-auto flex items-center gap-3">
             {onAssistant && (
-              <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} aria-label={tas("open")} title="Ctrl J"
+              <button type="button" onClick={onAssistant} aria-expanded={assistantOpen} aria-label={me?.tenant?.assistantName ? tas("talkTo", { name: me.tenant.assistantName }) : tas("open")} title="Ctrl J"
                 className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-ax border border-ax-accent/40 bg-ax-accent/10 px-3 text-sm font-medium transition-colors duration-150 hover:bg-ax-accent/20">
-                <Sparkles aria-hidden className="size-4 text-ax-accent" /><span className="hidden sm:inline">{tas("open")}</span>
+                <Sparkles aria-hidden className="size-4 text-ax-accent" /><span className="hidden sm:inline">{me?.tenant?.assistantName ? tas("talkTo", { name: me.tenant.assistantName }) : tas("open")}</span>
               </button>
             )}
             <span className="hidden max-w-28 truncate text-sm lg:inline" title={me.identity.name}>{me.identity.name.split(" ")[0]}</span>
