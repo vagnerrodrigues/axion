@@ -1,13 +1,15 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Module, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Injectable, Module, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { identities, kbArticles, kbChunks, kbIndex, serviceCategories, withContext, type Db, type Tx } from "@axion/db";
+import { identities, kbArticles, kbChunks, kbDocuments, kbIndex, serviceCategories, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthModule } from "../auth/auth.module.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import { Ctx, STAFF, Tenant, TenantGuard, type Role, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import { InjectDb } from "../db/db.module.js";
+import { AttachmentStore } from "../desk/attachment-store.js";
+import { KbDocumentsController, KbDocumentsService, KbDocumentWorker } from "./documents.js";
 import { Embeddings } from "./embeddings.js";
 import { KbIndexer } from "./kb.indexer.js";
 import { composeBody, SECTIONS } from "./sections.js";
@@ -21,7 +23,9 @@ const section = (max: number) => z.string().trim().max(max).nullable().transform
 const sectionShape = { symptom: section(5_000), cause: section(5_000), solution: section(10_000), steps: section(10_000), notes: section(30_000) };
 
 /** O que o cliente pode ler: publicado, liberado para clientes e que vale para a empresa dele (ou para todas). */
-export const clientArticles = (orgId: string | null) => and(eq(kbArticles.status, "published"), eq(kbArticles.visibility, "public"),
+export const stillValid = or(isNull(kbArticles.validUntil), sql`${kbArticles.validUntil} >= current_date`)!;
+
+export const clientArticles = (orgId: string | null) => and(eq(kbArticles.status, "published"), stillValid, eq(kbArticles.visibility, "public"),
   orgId ? or(isNull(kbArticles.clientOrgId), eq(kbArticles.clientOrgId, orgId)) : isNull(kbArticles.clientOrgId))!;
 
 export const articleSchema = z.object({
@@ -110,8 +114,9 @@ export class KbService {
       categoryId: cols.categoryId, authorId: cols.authorId, publishedAt: cols.publishedAt, createdAt: cols.createdAt, updatedAt: cols.updatedAt,
     }).from(kbArticles).where(eq(kbArticles.id, id)).limit(1);
     if (!a) throw notFound("kb_article");
+    const [doc] = await tx.select({ id: kbDocuments.id }).from(kbDocuments).where(eq(kbDocuments.articleId, id)).limit(1);
     // Artigo gravado sem campos (carga direta no banco): o texto aparece nas informações adicionais.
-    return SECTIONS.some((k) => a[k]) ? a : { ...a, notes: a.body };
+    return { ...a, ...(SECTIONS.some((k) => a[k]) ? {} : { notes: a.body }), documentId: doc?.id ?? null };
   }
 
   create(ctx: TenantCtx, input: ArticleInput) {
@@ -132,6 +137,8 @@ export class KbService {
       const [locked] = await tx.select({ id: kbArticles.id }).from(kbArticles).where(eq(kbArticles.id, id)).limit(1).for("update");
       if (!locked) throw notFound("kb_article");
       const cur = await this.find(tx, id);
+      // Texto que veio de documento muda pelo documento (versões e nova publicação), não por aqui.
+      if (cur.documentId) throw new ConflictException({ code: "managed_by_document", documentId: cur.documentId });
       const status = input.status ?? cur.status;
       if ((cur.status !== "draft" || status !== "draft") && !PUBLISHERS.includes(ctx.role)) throw new ForbiddenException({ code: "publisher_required" });
       const sections = Object.fromEntries(SECTIONS.map((k) => [k, input[k] === undefined ? cur[k] : input[k]]));
@@ -153,7 +160,7 @@ export class KbService {
     const vector = await this.embeddings.query(q); // fora da transação: não segura conexão enquanto o modelo responde
     const terms = searchTerms(q);
     if (!vector && !terms.length) return [];
-    const allowed = client ? clientArticles(client.orgId) : eq(kbArticles.status, "published");
+    const allowed = client ? clientArticles(client.orgId) : and(eq(kbArticles.status, "published"), stillValid)!;
     return this.tx(ctx, async (tx) => {
       const query = sql`to_tsquery('simple', ${terms.map((x) => `${x}:*`).join(" | ")})`;
       const byWords = terms.length ? await tx.select({ id: kbArticles.id }).from(kbArticles)
@@ -232,5 +239,6 @@ export class KbSearchController {
   @Get() search(@Ctx() c: TenantCtx, @Query(new ZodPipe(searchSchema)) q: SearchQuery) { return this.svc.preview(c, q); }
 }
 
-@Module({ imports: [AuthModule], controllers: [KbController, KbSearchController], providers: [KbService, KbIndexer, Embeddings, TenantGuard], exports: [KbService, Embeddings] })
+@Module({ imports: [AuthModule], controllers: [KbController, KbSearchController, KbDocumentsController],
+  providers: [KbService, KbIndexer, KbDocumentsService, KbDocumentWorker, AttachmentStore, Embeddings, TenantGuard], exports: [KbService, Embeddings] })
 export class KbModule {}

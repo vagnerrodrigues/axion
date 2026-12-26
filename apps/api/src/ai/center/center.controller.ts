@@ -4,6 +4,7 @@ import { Ctx, MANAGERS, Tenant, type TenantCtx } from "../../common/tenant.guard
 import { ZodPipe } from "../../common/zod.pipe.js";
 import { AiCenterService } from "./center.service.js";
 import { AiEcosystemService } from "./ecosystem.service.js";
+import { examplePatchSchema, exampleSchema, ExamplesService, type ExampleInput, type ExamplePatch } from "./examples.js";
 import { SKILL_KEYS } from "./skills.js";
 import { acceptSchema, contextSchema, guidancePatchSchema, guidanceSchema, TrainingService, type AcceptInput, type ContextInput, type GuidanceInput, type GuidancePatch } from "./training.service.js";
 
@@ -21,11 +22,21 @@ const uuid = new ParseUUIDPipe({ version: undefined });
 @Controller("ai/center")
 @Tenant(...MANAGERS)
 export class AiCenterController {
-  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService) {}
+  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService, private readonly examples: ExamplesService) {}
 
   @Get() overview(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.overview(c, q.days); }
   @Get("skills") skills(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.skills(c, q.days); }
   @Get("runs") runs(@Ctx() c: TenantCtx, @Query(new ZodPipe(runsSchema)) q: RunsFilter) { return this.center.runs(c, q); }
+
+  @Get("examples") listExamples(@Ctx() c: TenantCtx) { return this.examples.list(c); }
+  @Post("examples") createExample(@Ctx() c: TenantCtx, @Body(new ZodPipe(exampleSchema)) body: ExampleInput) { return this.examples.create(c, body); }
+  @Patch("examples/:id") @HttpCode(204)
+  async updateExample(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(examplePatchSchema)) body: ExamplePatch) { await this.examples.update(c, id, body); }
+  @Delete("examples/:id") @HttpCode(204)
+  async removeExample(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { await this.examples.remove(c, id); }
+  @Get("examples/:id/versions") exampleVersions(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.examples.versions(c, id); }
+  @Post("examples/:id/versions/:version/restore") @HttpCode(204)
+  async restoreExample(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Param("version", ParseIntPipe) version: number) { await this.examples.restore(c, id, version); }
 
   @Get("knowledge") knowledge(@Ctx() c: TenantCtx) { return this.ecosystem.knowledge(c); }
   @Get("integrations") integrations(@Ctx() c: TenantCtx) { return this.ecosystem.integrations(c); }

@@ -39,14 +39,10 @@ export function checkUrl(raw: string): URL {
 
 const MAX_BODY = 64 * 1024;
 
-/**
- * POST para um destino cadastrado pela organização. O IP é conferido na mesma resolução usada para conectar
- * (sem janela para o DNS mudar entre a conferência e a conexão) e redirecionamento não é seguido.
- */
-export async function safePost(raw: string, body: string, headers: Record<string, string>, timeoutMs = 10_000): Promise<{ status: number; body: string }> {
-  const url = checkUrl(raw);
+/** O IP é conferido na mesma resolução usada para conectar (sem janela para o DNS mudar no meio). */
+function guardedLookup(): net.LookupFunction {
   const open = allowPrivate();
-  const lookup: net.LookupFunction = (host, opts, cb) => {
+  return (host, opts, cb) => {
     dns.lookup(host, { ...opts, all: true }, (err, list) => {
       if (err) return cb(err, "", 4);
       const ok = open ? list : list.filter((a) => isPublicAddress(a.address));
@@ -55,6 +51,15 @@ export async function safePost(raw: string, body: string, headers: Record<string
       else cb(null, ok[0]!.address, ok[0]!.family);
     });
   };
+}
+
+/**
+ * POST para um destino cadastrado pela organização. O IP é conferido na mesma resolução usada para conectar
+ * (sem janela para o DNS mudar entre a conferência e a conexão) e redirecionamento não é seguido.
+ */
+export async function safePost(raw: string, body: string, headers: Record<string, string>, timeoutMs = 10_000): Promise<{ status: number; body: string }> {
+  const url = checkUrl(raw);
+  const lookup = guardedLookup();
   return new Promise((resolve, reject) => {
     const fail = (e: Error) => { clearTimeout(timer); reject(e instanceof OutboundError ? e : new OutboundError((e as NodeJS.ErrnoException).code ?? e.message, true)); };
     const req = (url.protocol === "https:" ? https : http).request(url, {
@@ -73,4 +78,30 @@ export async function safePost(raw: string, body: string, headers: Record<string
     req.on("error", fail);
     req.end(body);
   });
+}
+
+/** Baixa uma página ou arquivo informado por uma pessoa. Redirecionamentos são seguidos um a um, cada um conferido. */
+export async function safeGet(raw: string, maxBytes: number, timeoutMs = 20_000, hops = 3): Promise<{ data: Buffer; contentType: string; url: string }> {
+  const url = checkUrl(raw);
+  const res = await new Promise<{ status: number; location?: string; data: Buffer; contentType: string }>((resolve, reject) => {
+    const fail = (e: Error) => { clearTimeout(timer); reject(e instanceof OutboundError ? e : new OutboundError((e as NodeJS.ErrnoException).code ?? e.message, true)); };
+    const req = (url.protocol === "https:" ? https : http).request(url, {
+      method: "GET", lookup: guardedLookup(), agent: false, headers: { "User-Agent": "AXION-Knowledge/1", Accept: "text/html,text/plain,application/pdf", "Accept-Encoding": "identity" },
+    }, (r) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      r.on("data", (c: Buffer) => { size += c.length; if (size > maxBytes) { req.destroy(); fail(new OutboundError("too_large", false)); } else chunks.push(c); });
+      r.on("end", () => { clearTimeout(timer); resolve({ status: r.statusCode ?? 0, location: r.headers.location, data: Buffer.concat(chunks), contentType: String(r.headers["content-type"] ?? "") }); });
+      r.on("error", fail);
+    });
+    const timer = setTimeout(() => req.destroy(new OutboundError("timeout", true)), timeoutMs);
+    req.on("error", fail);
+    req.end();
+  });
+  if (res.status >= 300 && res.status < 400 && res.location) {
+    if (!hops) throw new OutboundError("too_many_redirects", false);
+    return safeGet(new URL(res.location, url).toString(), maxBytes, timeoutMs, hops - 1);
+  }
+  if (res.status !== 200) throw new OutboundError(`http_${res.status}`, res.status >= 500 || res.status === 429);
+  return { data: res.data, contentType: res.contentType, url: url.toString() };
 }

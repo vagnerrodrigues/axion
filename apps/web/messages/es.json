@@ -3005,25 +3005,7 @@
         "stale": "Sin revisión hace {days} días"
       },
       "indexErrors": "{n, plural, one {# artículo con error de indexación} other {# artículos con error de indexación}}",
-      "lastUpdated": "Última actualización {when}",
-      "soon": {
-        "upload": {
-          "title": "Carga de documentos",
-          "body": "Los archivos se vuelven conocimiento consultable, citado en las respuestas."
-        },
-        "collections": {
-          "title": "Colecciones y categorías",
-          "body": "Organizar el conocimiento en carpetas, con responsable y vigencia."
-        },
-        "versions": {
-          "title": "Versiones",
-          "body": "Reemplazar un documento actualiza el índice sin dejar la versión antigua."
-        },
-        "duplicates": {
-          "title": "Duplicados",
-          "body": "Avisar cuando dos contenidos dicen lo mismo."
-        }
-      }
+      "lastUpdated": "Última actualización {when}"
     },
     "personality": {
       "lead": "Cómo se presenta y se comporta la IA.",
@@ -3262,7 +3244,19 @@
         "kb_article_updated": "Artículo actualizado",
         "tenant_updated": "Configuración de IA modificada",
         "platform_tenant_updated": "Plan o límites cambiados por el operador",
-        "ai_context_saved": "Contexto de la IA modificado"
+        "ai_context_saved": "Contexto de la IA modificado",
+        "ai_example_created": "Ejemplo creado",
+        "ai_example_updated": "Ejemplo modificado",
+        "ai_example_restored": "Ejemplo restaurado",
+        "ai_example_deleted": "Ejemplo eliminado",
+        "kb_document_uploaded": "Documento enviado",
+        "kb_document_replaced": "Archivo del documento sustituido",
+        "kb_document_refreshed": "Documento consultado de nuevo",
+        "kb_document_updated": "Datos del documento modificados",
+        "kb_document_published": "Documento publicado",
+        "kb_document_unpublished": "Documento retirado",
+        "kb_document_restored": "Versión de documento restaurada",
+        "kb_document_deleted": "Documento eliminado"
       },
       "fields": {
         "title": "Asunto",
@@ -3282,22 +3276,6 @@
         "rollback": {
           "title": "Revertir configuración y artículos",
           "body": "Hoy solo se pueden restaurar las reglas enseñadas."
-        }
-      }
-    },
-    "rules": {
-      "soon": {
-        "documents": {
-          "title": "Enseñar con documentos",
-          "body": "Subir PDF, DOCX, XLSX, TXT y CSV, procesados en segundo plano con estado por archivo."
-        },
-        "examples": {
-          "title": "Enseñar con ejemplos",
-          "body": "Registrar casos reales con la respuesta esperada, para evaluar la IA."
-        },
-        "urls": {
-          "title": "Fuentes por URL",
-          "body": "Registrar páginas de documentación como fuentes de conocimiento."
         }
       }
     },
@@ -3416,7 +3394,120 @@
       "talk": "Conversar",
       "rules": "Reglas",
       "context": "Contexto",
-      "title": "Enseñar a la IA"
+      "title": "Enseñar a la IA",
+      "examples": "Ejemplos"
+    },
+    "documents": {
+      "title": "Documentos y fuentes",
+      "lead": "El texto se extrae en segundo plano. La IA solo lo consulta cuando alguien lo publica.",
+      "upload": "Subir archivo",
+      "addUrl": "Añadir dirección",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "cancel": "Cancelar",
+      "search": "Buscar documento",
+      "empty": "Todavía no hay documentos.",
+      "fileHint": "PDF, DOCX, XLSX, TXT, MD, CSV o HTML, hasta {mb} MB. Un PDF solo con imagen no se lee.",
+      "publish": "Publicar",
+      "publishVersion": "Publicar versión nueva",
+      "unpublish": "Retirar",
+      "details": "Detalles y versiones",
+      "close": "Cerrar",
+      "retry": "Intentar de nuevo",
+      "refetch": "Consultar de nuevo",
+      "delete": "Eliminar",
+      "confirmDelete": "¿Eliminar \"{title}\"? El artículo publicado y las versiones se borran y no se puede deshacer.",
+      "version": "Versión {n}",
+      "until": "Válido hasta {date}",
+      "expired": "Vencido: la IA y el portal ya no lo usan.",
+      "truncated": "Documento grande: solo se usó el comienzo. Divídelo en partes.",
+      "duplicate": "Mismo texto que \"{title}\".",
+      "saveMeta": "Guardar datos",
+      "newVersion": "Subir versión nueva",
+      "preview": "Ver texto extraído ({n} caracteres)",
+      "versions": "Versiones",
+      "restore": "Restaurar",
+      "fields": {
+        "title": "Título",
+        "titleHint": "Si queda vacío, se usa el nombre del archivo",
+        "url": "Dirección",
+        "file": "Archivo",
+        "collection": "Colección",
+        "category": "Categoría",
+        "client": "Cliente",
+        "allClients": "Todos los clientes",
+        "none": "Ninguna",
+        "visibility": "Quién puede verlo",
+        "locale": "Idioma",
+        "validUntil": "Válido hasta"
+      },
+      "status": {
+        "queued": "En cola",
+        "processing": "Procesando",
+        "failed": "Falló",
+        "published": "Publicado",
+        "outdated": "Publicado (hay versión nueva)",
+        "review": "Esperando publicación"
+      },
+      "visibility": {
+        "internal": "Solo el equipo",
+        "public": "Equipo y clientes"
+      },
+      "errors": {
+        "unsupported_type": "Tipo de archivo no admitido.",
+        "no_text": "No hay texto en el archivo (un PDF escaneado necesita OCR).",
+        "corrupt_file": "El archivo está dañado o protegido.",
+        "too_large": "El archivo es demasiado grande para procesarlo.",
+        "timeout": "El procesamiento tardó demasiado.",
+        "private_address": "No se permiten direcciones de la red interna.",
+        "https_required": "La dirección debe empezar con https.",
+        "invalid_url": "Dirección no válida.",
+        "duplicate_document": "Ese contenido ya fue enviado.",
+        "file_too_large": "Archivo por encima del límite.",
+        "empty_file": "Archivo vacío.",
+        "url_credentials": "No se permiten direcciones con usuario y contraseña.",
+        "too_many_redirects": "La dirección redirige demasiado.",
+        "nothing_to_refresh": "No hay nada que volver a procesar.",
+        "not_ready": "El documento todavía no terminó de procesarse.",
+        "generic": "No se pudo completar. Inténtalo de nuevo.",
+        "load": "No se pudieron cargar los documentos.",
+        "failed": "Error al procesar ({code})."
+      }
+    },
+    "examples": {
+      "lead": "Situaciones reales con la respuesta esperada. Cuando la pregunta es parecida, la IA recibe hasta tres ejemplos.",
+      "new": "Nuevo ejemplo",
+      "empty": "Todavía no hay ejemplos.",
+      "saveError": "No se pudo guardar.",
+      "version": "Versión {n}",
+      "off": "Desactivado",
+      "edit": "Editar",
+      "disable": "Desactivar",
+      "enable": "Activar",
+      "versions": "Versiones",
+      "delete": "Eliminar",
+      "confirmDelete": "¿Eliminar el ejemplo \"{title}\" y su historial?",
+      "restore": "Restaurar",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "audiences": {
+        "all": "Equipo y portal",
+        "staff": "Solo el equipo",
+        "portal": "Solo el portal"
+      },
+      "fields": {
+        "name": "Nombre",
+        "context": "Contexto",
+        "question": "Pregunta",
+        "expectedAnswer": "Respuesta esperada",
+        "procedure": "Procedimiento correcto",
+        "avoidAnswer": "Respuesta a evitar",
+        "notes": "Observaciones (la IA no las lee)",
+        "category": "Categoría",
+        "skill": "Habilidad relacionada",
+        "audience": "Dónde vale",
+        "none": "Ninguna"
+      }
     }
   },
   "knowledge": {
@@ -3492,7 +3583,9 @@
       "similarity": "{pct}% de similitud",
       "byWords": "Encontrado por las palabras"
     },
-    "contentRequired": "Complete al menos un campo del artículo."
+    "contentRequired": "Complete al menos un campo del artículo.",
+    "fromDocument": "Este artículo viene de un documento; el texto se cambia en el documento.",
+    "openDocument": "Abrir documentos"
   },
   "notices": {
     "title": "Avisos",
