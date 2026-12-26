@@ -144,7 +144,7 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   const startSpeech = () => {
     if (!visible.current || muting.read()) return null;
     speech.current?.stop();
-    const s = speak(audience, locale, !!status?.speak, !!status?.premium, setLocalVoice);
+    const s = speak(audience, locale, !!status?.speak, !!status?.premium, setLocalVoice, !!status?.premium && !localVoice);
     speech.current = s;
     said.current = { text: "", at: Date.now() };
     setPhase("speaking");
