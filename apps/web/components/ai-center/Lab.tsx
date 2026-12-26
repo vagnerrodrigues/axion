@@ -11,7 +11,8 @@ import { Card, Skeleton } from "@/components/ui/primitives";
 import type { FeedbackList } from "@/lib/ai-center/api";
 import { streamMessage, type AssistantMessage, type Proposal } from "@/lib/assistant/api";
 import { api, ApiError } from "@/lib/desk/api";
-import { Shell, Soon, useLoad } from "./common";
+import { Shell, useLoad } from "./common";
+import { LabTests } from "./LabTests";
 
 interface Requester { id: string; name: string; client: string; openTickets: number[] }
 /** Mensagem na tela; `expected` = ferramenta que o exemplo deveria fazer a IA chamar. */
@@ -32,8 +33,9 @@ export function Lab() {
         <AxionAIAvatar size={72} quality="low" className="flex-none overflow-hidden rounded-full ring-1 ring-ax-info/30" />
         <h2 className="text-lg font-semibold">{t("title")}</h2>
       </div>
+      <LabTests />
+      <h2 className="mb-2 mt-8 text-[15px] font-semibold tracking-tight">{t("asClient")}</h2>
       <AsRequester />
-      <Soon items={(["simulate", "rate", "compare"] as const).map((k) => ({ title: t(`soon.${k}.title`), body: t(`soon.${k}.body`) }))} />
     </Shell>
   );
 }

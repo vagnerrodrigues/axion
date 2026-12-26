@@ -3136,21 +3136,8 @@
       }
     },
     "lab": {
-      "title": "Testar como cliente, sem afetar o atendimento",
-      "soon": {
-        "simulate": {
-          "title": "Simular chamado",
-          "body": "Escolher habilidade, base e versão das instruções."
-        },
-        "rate": {
-          "title": "Avaliar a resposta",
-          "body": "Correta, parcial, incorreta ou inadequada, com fontes, tempo e tokens."
-        },
-        "compare": {
-          "title": "Comparar versões",
-          "body": "Ver a resposta atual ao lado da nova antes de publicar."
-        }
-      }
+      "title": "Teste antes de valer para todos",
+      "asClient": "Conversar como um cliente"
     },
     "insights": {
       "lead": "O que pede a sua atenção, com o número que justifica. A IA não muda nada por conta própria.",
@@ -3295,7 +3282,8 @@
         "ai_behavior_published": "Comportamento publicado",
         "ai_behavior_drafted": "Rascunho de comportamento",
         "ai_skill_published": "Habilidade ajustada",
-        "ai_skill_drafted": "Rascunho de habilidade"
+        "ai_skill_drafted": "Rascunho de habilidade",
+        "ai_lab_published": "Publicação aprovada no Laboratório"
       },
       "fields": {
         "title": "Assunto",
@@ -3314,16 +3302,6 @@
         "instructions": "Instruções",
         "enabled": "Ligada",
         "managersOnly": "Só gestores"
-      },
-      "soon": {
-        "cycle": {
-          "title": "Rascunho, teste e aprovação",
-          "body": "Hoje a alteração vale na hora. Dá para testar no Laboratório, mas ainda sem rascunho e aprovação."
-        },
-        "rollback": {
-          "title": "Reverter configurações e artigos",
-          "body": "Hoje só as regras ensinadas podem ser restauradas."
-        }
       }
     },
     "training": {
@@ -3588,6 +3566,71 @@
         "reads": "Só consulta. Respeita o papel de quem pergunta.",
         "proposes": "Monta uma proposta; nada é gravado sem uma pessoa confirmar.",
         "acts": "Aplica parte do resultado sozinha, conforme as Configurações."
+      }
+    },
+    "labTests": {
+      "title": "Testes",
+      "lead": "Teste sem afetar ninguém: nada é enviado nem alterado em chamados. Escolha rascunhos ou documentos, avalie a resposta e só então publique.",
+      "audience": "Onde testar",
+      "contact": "Solicitante",
+      "subject": "Assunto do chamado",
+      "question": "Pergunta",
+      "description": "Descrição ou detalhes (opcional)",
+      "versions": "Versões em teste",
+      "noVersions": "Sem rascunhos nem versões antigas.",
+      "versionN": "versão {n}",
+      "draft": "rascunho",
+      "documents": "Documentos ainda não publicados",
+      "noDocuments": "Nenhum documento esperando publicação.",
+      "knowledge": "Consultar a base de conhecimento",
+      "compare": "Comparar com o publicado",
+      "run": "Testar",
+      "running": "Testando…",
+      "wait": "O modelo próprio pode levar até alguns minutos.",
+      "comparison": "Comparação",
+      "history": "Testes anteriores",
+      "empty": "Nenhum teste ainda.",
+      "withChanges": "Com mudanças",
+      "asPublished": "Como está publicado",
+      "published": "Publicado",
+      "noAnswer": "Sem resposta.",
+      "why": "Por que respondeu assim",
+      "triage": "Triagem: prioridade {priority}, tipo {type}, categoria {category}.",
+      "noTools": "Não consultou ferramentas.",
+      "applied": "Aplicado: {list}",
+      "proposals": "{n, plural, one {# ação proposta (não aplicada)} other {# ações propostas (não aplicadas)}}",
+      "engine": "Modelo {model} · {seconds}s · {tokens} tokens",
+      "verdict": "Avaliação",
+      "comment": "Comentário",
+      "save": "Salvar avaliação",
+      "saved": "Salvo.",
+      "select": "Comparar",
+      "unselect": "Tirar da comparação",
+      "publish": "Aprovar e publicar",
+      "confirmPublish": "Publicar os rascunhos e documentos deste teste? Passam a valer para todos.",
+      "audiences": {
+        "staff": "Assistente da equipe",
+        "portal": "Portal do cliente",
+        "triage": "Triagem de chamado"
+      },
+      "verdicts": {
+        "correct": "Correta",
+        "partial": "Parcial",
+        "incorrect": "Incorreta",
+        "inappropriate": "Inadequada",
+        "review": "Precisa de revisão"
+      },
+      "errors": {
+        "ai_unavailable": "O modelo está fora do ar.",
+        "ai_quota": "O limite diário de uso da IA acabou.",
+        "contact_required": "Escolha um solicitante com acesso ao portal.",
+        "draft_outdated": "Há uma versão mais nova que este rascunho.",
+        "not_approved": "Marque o teste como correto antes de publicar.",
+        "nothing_to_publish": "Este teste não tem rascunho nem documento para publicar.",
+        "already_published": "Este teste já foi publicado.",
+        "ai_disabled": "A IA está desligada.",
+        "module_disabled": "A IA não está no plano desta organização.",
+        "generic": "Não foi possível concluir. Tente de novo."
       }
     }
   },

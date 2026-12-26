@@ -108,3 +108,13 @@ export interface Preview { module: string; text: string }
 export interface SkillSetting { enabled: boolean; managersOnly: boolean; instructions: string }
 export interface SkillSettings { items: (SkillSetting & { key: string; examples: number })[]; drafts: { key: string; version: number; data: SkillSetting }[] }
 export interface ConfigVersion { version: number; data: Record<string, unknown>; published: boolean; createdAt: string; person: string | null }
+
+export const VERDICTS = ["correct", "partial", "incorrect", "inappropriate", "review"] as const;
+export interface ConfigRef { kind: "behavior" | "skill"; key: string; version: number }
+export interface LabOptions { versions: (ConfigRef & { draft: boolean; createdAt: string })[]; documents: { id: string; title: string; version: number }[] }
+export interface TestRun {
+  id: string; audience: (typeof BEHAVIOR_MODULES)[number]; question: string; answer: string; status: "succeeded" | "failed" | "refused";
+  setup: { drafts: ConfigRef[]; documents: string[]; documentTitles: string[] };
+  trace: { calls: { name: string; ok: boolean }[]; proposals: unknown[]; applied: string[]; triage?: { priority: string; type: string; category: string | null } | null };
+  model: string; latencyMs: number; tokens: number; verdict: (typeof VERDICTS)[number] | null; comment: string; publishedAt: string | null; createdAt: string; person: string | null;
+}

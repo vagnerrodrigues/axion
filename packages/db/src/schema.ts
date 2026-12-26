@@ -1247,3 +1247,24 @@ export const aiConfigVersions = pgTable("ai_config_versions", {
   createdBy: uuid("created_by"),
   createdAt: ts("created_at"),
 });
+
+// ---- Laboratório (0053) ----
+export const aiTestRuns = pgTable("ai_test_runs", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  audience: text("audience").$type<"staff" | "portal" | "triage">().notNull(),
+  question: text("question").notNull(),
+  setup: jsonb("setup").$type<Record<string, unknown>>().notNull(),
+  answer: text("answer").notNull(),
+  trace: jsonb("trace").$type<Record<string, unknown>>().notNull(),
+  status: aiRunStatus("status").notNull(),
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  latencyMs: integer("latency_ms").notNull(),
+  tokens: integer("tokens").notNull(),
+  verdict: text("verdict").$type<"correct" | "partial" | "incorrect" | "inappropriate" | "review">(),
+  comment: text("comment").notNull().default(""),
+  publishedAt: tsNull("published_at"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+});

@@ -45,7 +45,7 @@ export function Personality() {
               </select>
             </label>
             <p className="mt-2 text-xs text-ax-muted">{t(scope === "global" ? "hintGlobal" : scope.startsWith("type:") ? "hintType" : "hintModule")}</p>
-            <ScopeForm key={`${scope}:${turn}`} scope={scope} initial={data.drafts.find((d) => d.key === scope)?.data as Behavior | undefined ?? data.scopes.find((s) => s.scope === scope)!.settings}
+            <ScopeForm key={scope} turn={turn} scope={scope} initial={data.drafts.find((d) => d.key === scope)?.data as Behavior | undefined ?? data.scopes.find((s) => s.scope === scope)!.settings}
               hasDraft={data.drafts.some((d) => d.key === scope)} onSaved={load} />
           </Card>
           <PreviewCard key={turn} />
@@ -55,7 +55,7 @@ export function Personality() {
   );
 }
 
-function ScopeForm({ scope, initial, hasDraft, onSaved }: { scope: string; initial: Behavior; hasDraft: boolean; onSaved: () => void }) {
+function ScopeForm({ scope, turn, initial, hasDraft, onSaved }: { turn: number; scope: string; initial: Behavior; hasDraft: boolean; onSaved: () => void }) {
   const t = useTranslations("aiCenter.personality");
   const tg = useTranslations("aiCenter.config");
   const [busy, setBusy] = useState(false);
@@ -78,7 +78,7 @@ function ScopeForm({ scope, initial, hasDraft, onSaved }: { scope: string; initi
   return (
     <>
       {hasDraft && <p role="note" className="mt-3 text-sm text-ax-warning">{tg("showingDraft")}</p>}
-      <form onSubmit={save} className="mt-4 grid gap-4 md:grid-cols-3">
+      <form key={turn} onSubmit={save} className="mt-4 grid gap-4 md:grid-cols-3">
         {styled && (Object.keys(BEHAVIOR_FIELDS) as (keyof typeof BEHAVIOR_FIELDS)[]).map((k) => (
           <label key={k} className="grid gap-1 text-sm">{t(`fields.${k}`)}
             <select className={input} name={k} defaultValue={initial[k] ?? ""}>
@@ -98,7 +98,7 @@ function ScopeForm({ scope, initial, hasDraft, onSaved }: { scope: string; initi
         </div>
       </form>
       {notice && <p role={notice.ok ? "status" : "alert"} className={`mt-3 text-sm ${notice.ok ? "text-ax-success" : "text-ax-danger"}`}>{notice.text}</p>}
-      {history && <ConfigHistory kind="behavior" id={scope} onPublish={(v) => void act(() => api.post(`ai/center/config/behavior/${scope}/versions/${v}/publish`, {}), "saved")} />}
+      {history && <ConfigHistory key={turn} kind="behavior" id={scope} onPublish={(v) => void act(() => api.post(`ai/center/config/behavior/${scope}/versions/${v}/publish`, {}), "saved")} />}
     </>
   );
 }

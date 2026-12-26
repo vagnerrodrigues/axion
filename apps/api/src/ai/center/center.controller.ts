@@ -9,6 +9,7 @@ import { SKILL_KEYS } from "./skills.js";
 import { acceptSchema, contextSchema, guidancePatchSchema, guidanceSchema, TrainingService, type AcceptInput, type ContextInput, type GuidanceInput, type GuidancePatch } from "./training.service.js";
 import { AiConfigService, versionKind, type Kind } from "./config.js";
 import { MODULES, type Module } from "../behavior.js";
+import { labRateSchema, labRunSchema, LabService, type LabRate, type LabRun } from "./lab.js";
 
 const daysSchema = z.object({ days: z.enum(["7", "30", "90"]).default("30").transform(Number) });
 const runsSchema = z.object({
@@ -26,7 +27,7 @@ const uuid = new ParseUUIDPipe({ version: undefined });
 @Controller("ai/center")
 @Tenant(...MANAGERS)
 export class AiCenterController {
-  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService, private readonly examples: ExamplesService, private readonly config: AiConfigService) {}
+  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService, private readonly examples: ExamplesService, private readonly config: AiConfigService, private readonly lab: LabService) {}
 
   @Get() overview(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.overview(c, q.days); }
   @Get("skills") skills(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.skills(c, q.days); }
@@ -51,6 +52,14 @@ export class AiCenterController {
   @Get("config/:kind/:key/versions") configVersions(@Ctx() c: TenantCtx, @Param("kind", new ZodPipe(versionKind)) kind: Kind, @Param("key") key: string) { return this.config.versions(c, kind, key); }
   @Post("config/:kind/:key/versions/:version/publish") @HttpCode(200)
   publishConfig(@Ctx() c: TenantCtx, @Param("kind", new ZodPipe(versionKind)) kind: Kind, @Param("key") key: string, @Param("version", ParseIntPipe) version: number) { return this.config.publish(c, kind, key, version); }
+
+  @Get("lab/options") labOptions(@Ctx() c: TenantCtx) { return this.lab.options(c); }
+  @Get("lab/runs") labRuns(@Ctx() c: TenantCtx) { return this.lab.list(c); }
+  @Post("lab/runs") labRun(@Ctx() c: TenantCtx, @Body(new ZodPipe(labRunSchema)) body: LabRun) { return this.lab.run(c, body); }
+  @Patch("lab/runs/:id") @HttpCode(204)
+  async labRate(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(labRateSchema)) body: LabRate) { await this.lab.rate(c, id, body); }
+  @Post("lab/runs/:id/publish") @HttpCode(204)
+  async labPublish(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { await this.lab.publish(c, id); }
 
   @Get("knowledge") knowledge(@Ctx() c: TenantCtx) { return this.ecosystem.knowledge(c); }
   @Get("integrations") integrations(@Ctx() c: TenantCtx) { return this.ecosystem.integrations(c); }
