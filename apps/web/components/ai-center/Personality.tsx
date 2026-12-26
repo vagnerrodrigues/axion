@@ -3,20 +3,18 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AxionAIAvatar } from "@/components/ai-avatar/AxionAIAvatar";
-import { useMe } from "@/components/desk/AppShell";
+import { useMe, useUpdateTenant } from "@/components/desk/AppShell";
 import { btn, Empty, ghostBtn, input } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
+import { BEHAVIOR_FIELDS, BEHAVIOR_MODULES, type Behavior, type BehaviorSettings, type Preview } from "@/lib/ai-center/api";
 import { Link } from "@/i18n/navigation";
-import { BEHAVIOR_FIELDS, BEHAVIOR_MODULES, type Behavior, type BehaviorSettings, type Governance, type Preview } from "@/lib/ai-center/api";
-import { api, ApiError } from "@/lib/desk/api";
+import { api, ApiError, type TenantInfo } from "@/lib/desk/api";
 import { Shell, useLoad } from "./common";
 import { ConfigHistory } from "./ConfigHistory";
 
 export function Personality() {
   const t = useTranslations("aiCenter.personality");
   const tc = useTranslations("aiCenter");
-  const me = useMe();
-  const { data: governance } = useLoad<Governance>("ai/center/governance");
   const [data, setData] = useState<BehaviorSettings | null>(null);
   const [failed, setFailed] = useState(false);
   const [scope, setScope] = useState("global");
@@ -27,15 +25,7 @@ export function Personality() {
   return (
     <Shell>
       <p className="mb-4 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
-      <Card className="mb-4 flex flex-wrap items-center gap-5 p-5">
-        <AxionAIAvatar size={88} quality="low" className="overflow-hidden rounded-full ring-1 ring-ax-info/30" />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs text-ax-muted">{t("name")}</p>
-          <p className="text-lg font-semibold">{governance?.production.assistantName ?? t("noName")}</p>
-          <p className="mt-2 text-sm text-ax-muted">{t("fixed")}</p>
-        </div>
-        {me.role === "admin" && <Link href="/settings" className={ghostBtn}>{t("changeName")}</Link>}
-      </Card>
+      <NameCard onSaved={load} />
       {failed ? <Empty>{tc("loadError")}</Empty> : !data ? <Skeleton className="h-64 w-full rounded-ax-xl" /> : (
         <>
           <Card className="p-5">
@@ -52,6 +42,51 @@ export function Personality() {
         </>
       )}
     </Shell>
+  );
+}
+
+/** Único lugar onde o nome da assistente é configurado. Só admin grava (a API recusa os demais). */
+function NameCard({ onSaved }: { onSaved: () => void }) {
+  const t = useTranslations("aiCenter.personality");
+  const me = useMe();
+  const updateTenant = useUpdateTenant();
+  const name = me.tenant?.assistantName ?? null;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<"invalid" | "failed" | null>(null);
+
+  async function save(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError(null);
+    try {
+      const org = await api.patch<TenantInfo>("tenant", { assistantName: (draft ?? "").trim() });
+      updateTenant({ assistantName: org.assistantName });
+      setDraft(null);
+      onSaved();
+    } catch (x) { setError(x instanceof ApiError && x.status === 400 ? "invalid" : "failed"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Card className="mb-4 flex flex-wrap items-center gap-5 p-5">
+      <AxionAIAvatar size={88} quality="low" className="overflow-hidden rounded-full ring-1 ring-ax-info/30" />
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-ax-muted">{t("name")}</p>
+        {draft === null ? <p className="text-lg font-semibold">{name ?? t("noName")}</p> : (
+          <form onSubmit={save} className="mt-1 grid gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <input autoFocus className={`${input} w-56 max-w-full`} aria-label={t("name")} value={draft} maxLength={40} onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Escape") setDraft(null); }} />
+              <button type="submit" className={btn} disabled={busy}>{t("saveName")}</button>
+              <button type="button" className={ghostBtn} disabled={busy} onClick={() => setDraft(null)}>{t("cancelName")}</button>
+            </div>
+            <span className="text-xs text-ax-muted">{t("nameHint")}</span>
+            {error && <span role="alert" className="text-xs text-ax-danger">{t(error === "invalid" ? "nameInvalid" : "nameFailed")}</span>}
+          </form>
+        )}
+        <p className="mt-2 text-sm text-ax-muted">{t("fixed")}</p>
+      </div>
+      {draft === null && me.role === "admin" && <button type="button" className={ghostBtn} onClick={() => { setError(null); setDraft(name ?? ""); }}>{t("changeName")}</button>}
+    </Card>
   );
 }
 

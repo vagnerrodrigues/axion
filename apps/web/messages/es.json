@@ -1236,8 +1236,6 @@
         "off": "Desactivado",
         "offHint": "El análisis solo se ejecuta cuando alguien lo pide en el ticket."
       },
-      "assistantName": "Nombre de la asistente",
-      "assistantNameHint": "Cómo se presenta la IA en el sistema y en el portal. Vacío = Asistente AXION.",
       "portalLimit": {
         "title": "Preguntas a la IA por cliente en el portal",
         "unlimited": "Sin límite",
@@ -3035,6 +3033,11 @@
       "noName": "Sin nombre propio",
       "fixed": "Hoy vale el comportamiento estándar de AXION: responde solo sobre soporte y operación, consulta los datos antes de afirmar y no cambia nada sin confirmación. El ajuste se hace con reglas de Entrenamiento.",
       "changeName": "Cambiar el nombre",
+      "saveName": "Guardar nombre",
+      "cancelName": "Cancelar",
+      "nameHint": "Cómo se presenta la IA en el sistema y en el portal. Vacío = Asistente AXION.",
+      "nameInvalid": "Use solo letras, espacios, guiones o apóstrofos.",
+      "nameFailed": "No fue posible guardar el nombre.",
       "lead": "Cómo responde la IA, en general y en cada lugar. Las reglas de seguridad y el alcance no cambian aquí.",
       "scope": "Dónde vale",
       "hintGlobal": "Base para todo.",
