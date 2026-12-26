@@ -2797,7 +2797,20 @@
       "tokensSplit": "{input, number} tokens de entrada, {output, number} de salida",
       "id": "Ejecución {id}",
       "trainingChat": "Modo entrenamiento",
-      "teachChat": "Conversación de enseñanza"
+      "teachChat": "Conversación de enseñanza",
+      "detail": {
+        "open": "Detalles",
+        "error": "No se pudo cargar.",
+        "prompt": "Instrucciones {version} · motor {provider}",
+        "proposals": "{n, plural, one {# acción propuesta} other {# acciones propuestas}}",
+        "helped": "Evaluada: ayudó.",
+        "notHelped": "Evaluada: no ayudó.",
+        "actor": {
+          "user": "persona",
+          "agent": "IA",
+          "system": "sistema"
+        }
+      }
     },
     "runStatus": {
       "pending": "Esperando decisión",
@@ -2923,7 +2936,20 @@
       "teach": "Enseñar a la IA",
       "dismiss": "Marcar como tratada",
       "done": "Tratada",
-      "error": "No se pudo guardar. Inténtelo de nuevo."
+      "error": "No se pudo guardar. Inténtelo de nuevo.",
+      "any": "Todos",
+      "by": {
+        "module": "Módulo",
+        "skill": "Habilidad",
+        "company": "Empresa",
+        "user": "Persona",
+        "model": "Modelo"
+      },
+      "ratio": "{pct} ayudaron · {n}",
+      "method": "Porcentaje = respuestas marcadas como \"ayudó\" sobre {n} evaluadas. Es la opinión de quien preguntó, no una medida de precisión.",
+      "weekly": "Por semana",
+      "weekOf": "Semana del {day}",
+      "labResults": "Pruebas evaluadas en el Laboratorio:"
     },
     "guidance": {
       "lead": "Reglas de su operación que la IA lee antes de responder: qué preguntar, qué sugerir y cuándo abrir un ticket o escalar. Valen desde la próxima pregunta.",
@@ -3125,15 +3151,12 @@
         }
       },
       "soon": {
-        "map": {
-          "title": "Mapa del ecosistema",
-          "body": "Vista en red con el núcleo de la IA al centro y los módulos alrededor."
-        },
         "permissions": {
           "title": "Permisos por conexión",
           "body": "Elegir qué puede acceder la IA en cada conexión."
         }
-      }
+      },
+      "map": "Mapa de las conexiones de la IA"
     },
     "lab": {
       "title": "Prueba antes de que se aplique a todos",
@@ -3192,14 +3215,27 @@
         }
       },
       "soon": {
-        "workflow": {
-          "title": "Aprobar, posponer y crear tareas",
-          "body": "Cada recomendación con estado y responsable."
-        },
         "gaps": {
           "title": "Preguntas sin respuesta",
           "body": "Detectar temas repetidos que la base no cubre."
         }
+      },
+      "decided": "Ya decididas",
+      "error": "No se pudo guardar. Inténtalo de nuevo.",
+      "act": {
+        "approve": "Aceptar",
+        "reject": "Rechazar",
+        "postpone": "Posponer 7 días",
+        "task": "Crear tarea",
+        "forward": "Llevar al entrenamiento",
+        "reopen": "Reabrir"
+      },
+      "status": {
+        "approved": "Aceptada",
+        "rejected": "Rechazada",
+        "postponed": "Pospuesta hasta {until}",
+        "task": "Convertida en tarea",
+        "forwarded": "Enviada al entrenamiento"
       }
     },
     "governance": {
@@ -3283,7 +3319,13 @@
         "ai_behavior_drafted": "Borrador de comportamiento",
         "ai_skill_published": "Habilidad ajustada",
         "ai_skill_drafted": "Borrador de habilidad",
-        "ai_lab_published": "Publicación aprobada en el Laboratorio"
+        "ai_lab_published": "Publicación aprobada en el Laboratorio",
+        "ai_recommendation_approved": "Recomendación aceptada",
+        "ai_recommendation_rejected": "Recomendación rechazada",
+        "ai_recommendation_postponed": "Recomendación pospuesta",
+        "ai_recommendation_task": "Recomendación convertida en tarea",
+        "ai_recommendation_forwarded": "Recomendación enviada al entrenamiento",
+        "ai_recommendation_reopened": "Recomendación reabierta"
       },
       "fields": {
         "title": "Asunto",

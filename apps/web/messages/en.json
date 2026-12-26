@@ -2797,7 +2797,20 @@
       "tokensSplit": "{input, number} input tokens, {output, number} output",
       "id": "Run {id}",
       "trainingChat": "Training mode",
-      "teachChat": "Teaching chat"
+      "teachChat": "Teaching chat",
+      "detail": {
+        "open": "Details",
+        "error": "Could not load.",
+        "prompt": "Instructions {version} · engine {provider}",
+        "proposals": "{n, plural, one {# proposed action} other {# proposed actions}}",
+        "helped": "Rated: helped.",
+        "notHelped": "Rated: did not help.",
+        "actor": {
+          "user": "person",
+          "agent": "AI",
+          "system": "system"
+        }
+      }
     },
     "runStatus": {
       "pending": "Awaiting decision",
@@ -2923,7 +2936,20 @@
       "teach": "Teach the AI",
       "dismiss": "Mark as handled",
       "done": "Handled",
-      "error": "Could not save. Try again."
+      "error": "Could not save. Try again.",
+      "any": "All",
+      "by": {
+        "module": "Module",
+        "skill": "Skill",
+        "company": "Company",
+        "user": "Person",
+        "model": "Model"
+      },
+      "ratio": "{pct} helped · {n}",
+      "method": "Percentage = answers marked \"helped\" out of {n} rated. It is the asker's opinion, not a measure of accuracy.",
+      "weekly": "By week",
+      "weekOf": "Week of {day}",
+      "labResults": "Tests rated in the Lab:"
     },
     "guidance": {
       "lead": "Rules of your operation that the AI reads before answering: what to ask, what to suggest and when to open a ticket or escalate. They apply from the next question.",
@@ -3125,15 +3151,12 @@
         }
       },
       "soon": {
-        "map": {
-          "title": "Ecosystem map",
-          "body": "Network view with the AI core in the middle and the modules around it."
-        },
         "permissions": {
           "title": "Permissions per connection",
           "body": "Choose what the AI may access in each connection."
         }
-      }
+      },
+      "map": "Map of the AI connections"
     },
     "lab": {
       "title": "Test before it applies to everyone",
@@ -3192,14 +3215,27 @@
         }
       },
       "soon": {
-        "workflow": {
-          "title": "Approve, postpone and create tasks",
-          "body": "Each recommendation with status and owner."
-        },
         "gaps": {
           "title": "Unanswered questions",
           "body": "Detect recurring subjects the knowledge base does not cover."
         }
+      },
+      "decided": "Already decided",
+      "error": "Could not save. Try again.",
+      "act": {
+        "approve": "Accept",
+        "reject": "Dismiss",
+        "postpone": "Postpone 7 days",
+        "task": "Create task",
+        "forward": "Send to training",
+        "reopen": "Reopen"
+      },
+      "status": {
+        "approved": "Accepted",
+        "rejected": "Dismissed",
+        "postponed": "Postponed until {until}",
+        "task": "Turned into a task",
+        "forwarded": "Sent to training"
       }
     },
     "governance": {
@@ -3283,7 +3319,13 @@
         "ai_behavior_drafted": "Behaviour draft",
         "ai_skill_published": "Skill adjusted",
         "ai_skill_drafted": "Skill draft",
-        "ai_lab_published": "Publication approved in the Lab"
+        "ai_lab_published": "Publication approved in the Lab",
+        "ai_recommendation_approved": "Recommendation accepted",
+        "ai_recommendation_rejected": "Recommendation dismissed",
+        "ai_recommendation_postponed": "Recommendation postponed",
+        "ai_recommendation_task": "Recommendation turned into a task",
+        "ai_recommendation_forwarded": "Recommendation sent to training",
+        "ai_recommendation_reopened": "Recommendation reopened"
       },
       "fields": {
         "title": "Subject",

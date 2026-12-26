@@ -11,6 +11,8 @@ import { AiConfigService, versionKind, type Kind } from "./config.js";
 import { MODULES, type Module } from "../behavior.js";
 import { labRateSchema, labRunSchema, LabService, type LabRate, type LabRun } from "./lab.js";
 
+import { decisionSchema, evaluationsSchema, MonitoringService, type Decision, type EvaluationsFilter } from "./monitoring.js";
+
 const daysSchema = z.object({ days: z.enum(["7", "30", "90"]).default("30").transform(Number) });
 const runsSchema = z.object({
   skill: z.enum(SKILL_KEYS).optional(),
@@ -27,11 +29,17 @@ const uuid = new ParseUUIDPipe({ version: undefined });
 @Controller("ai/center")
 @Tenant(...MANAGERS)
 export class AiCenterController {
-  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService, private readonly examples: ExamplesService, private readonly config: AiConfigService, private readonly lab: LabService) {}
+  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService, private readonly examples: ExamplesService, private readonly config: AiConfigService, private readonly lab: LabService, private readonly monitoring: MonitoringService) {}
 
   @Get() overview(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.overview(c, q.days); }
   @Get("skills") skills(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.skills(c, q.days); }
   @Get("runs") runs(@Ctx() c: TenantCtx, @Query(new ZodPipe(runsSchema)) q: RunsFilter) { return this.center.runs(c, q); }
+
+  @Get("runs/:id") runDetail(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.monitoring.detail(c, id); }
+  @Get("evaluations") evaluations(@Ctx() c: TenantCtx, @Query(new ZodPipe(evaluationsSchema)) q: EvaluationsFilter) { return this.monitoring.evaluations(c, q); }
+  @Get("recommendations") recommendations(@Ctx() c: TenantCtx) { return this.monitoring.recommendations(c); }
+  @Post("recommendations/decision") @HttpCode(200)
+  decide(@Ctx() c: TenantCtx, @Body(new ZodPipe(decisionSchema)) body: Decision) { return this.monitoring.decide(c, body); }
 
   @Get("examples") listExamples(@Ctx() c: TenantCtx) { return this.examples.list(c); }
   @Post("examples") createExample(@Ctx() c: TenantCtx, @Body(new ZodPipe(exampleSchema)) body: ExampleInput) { return this.examples.create(c, body); }
