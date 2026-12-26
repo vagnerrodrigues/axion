@@ -80,6 +80,7 @@ AI_TTS_GEMINI_VOICE=Kore      # outras femininas: Aoede, Leda, Zephyr
 
 ## Cota do Gemini (voz externa)
 - `AI_TTS_GEMINI_MODEL` aceita uma lista separada por vírgula, em ordem. Vazio usa os quatro modelos de TTS do Google.
-  Cada um tem sua pausa: 429 por minuto (65 s), por dia (1 h); 400/401/403/404 (10 min). Esgotados todos, fala a voz local.
+  Cada um tem sua pausa: 429 por minuto (65 s, dobrando se repetir), por dia (1 h); 400/401/403/404 (10 min). Esgotados todos, fala a voz local.
 - Áudio de frases repetidas fica em memória (24 MB, por organização) e não gasta pedido.
 - A resposta vira no máximo dois pedidos (a primeira frase e o resto), em blocos de até 700 caracteres.
+- A lista inteira tem 7 s para responder. A voz local usa `TTS_THREADS` (4) núcleos, para não disputar com o modelo.

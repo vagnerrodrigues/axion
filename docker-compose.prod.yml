@@ -197,6 +197,8 @@ services:
     profiles: ["voice"]
     restart: unless-stopped
     mem_limit: ${TTS_MEMORY:-3g}
+    # sem teto a voz pega quase 5 núcleos e briga com o modelo (LLM_THREADS), e os dois ficam lentos
+    environment: { OMP_NUM_THREADS: "${TTS_THREADS:-4}", MKL_NUM_THREADS: "${TTS_THREADS:-4}" }
 
   # Opcional (perfil "pool"): concentra as conexões quando houver várias réplicas da API ou
   # workers. Modo transaction é compatível com withContext (set_config(..., true) vive na transação).
