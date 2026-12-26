@@ -8,7 +8,8 @@ import { Card, EmptyState, Skeleton } from "@/components/ui/primitives";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { Recommendation } from "@/lib/ai-center/api";
 import { api } from "@/lib/desk/api";
-import { Shell, Soon, useErrorLabel, useLoad } from "./common";
+import { Shell, useErrorLabel, useLoad } from "./common";
+import { Gaps } from "./Gaps";
 
 const AREA = { feedback: "/ai/feedback", knowledge: "/ai/knowledge", activity: "/ai/activity" } as const;
 const TONE = { high: "bg-ax-danger/15 text-ax-danger", medium: "bg-ax-warning/15 text-ax-warning", low: "bg-ax-surface-3 text-ax-muted" } as const;
@@ -31,7 +32,7 @@ export function Insights() {
           {list(decided)}
         </section>
       )}
-      <Soon items={[{ title: t("soon.gaps.title"), body: t("soon.gaps.body") }]} />
+      <Gaps />
     </Shell>
   );
 }

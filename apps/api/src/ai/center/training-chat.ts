@@ -17,7 +17,7 @@ import { contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, P
 import { streamEvents } from "../assistant/sse.js";
 import { settleTeach, TEACH_SYSTEM } from "../teach.prompt.js";
 import { examplesBlock, relevantExamples } from "./examples.js";
-import { applySkills, behaviorBlock, loadConfig, type Config } from "../behavior.js";
+import { agentBlock, applySkills, behaviorBlock, loadConfig, type Config } from "../behavior.js";
 
 const HISTORY_MESSAGES = 30;
 const TRACE_CHARS = 1_500;
@@ -142,7 +142,7 @@ export class TrainingChatService {
     const box = applySkills(this.portalTools.toolbox(turn.as, turn.input.locale), turn.config, "requester");
     const calls: Trace["calls"] = [];
     const r = await this.gateway.chat({
-      system: PORTAL_SYSTEM + turn.environment + guidanceBlock(turn.guidance) + behaviorBlock(turn.config, "portal") + examplesBlock(turn.examples), promptVersion: PORTAL_PROMPT_VERSION, context: turn.context, history: turn.history,
+      system: PORTAL_SYSTEM + turn.environment + guidanceBlock(turn.guidance) + behaviorBlock(turn.config, "portal") + agentBlock(turn.config, "portal", turn.input.message) + examplesBlock(turn.examples), promptVersion: PORTAL_PROMPT_VERSION, context: turn.context, history: turn.history,
       locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
       onText: (delta) => emit({ type: "text", delta }),
       run: async (name, input) => {

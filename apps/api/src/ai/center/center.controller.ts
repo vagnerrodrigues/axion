@@ -13,6 +13,8 @@ import { labRateSchema, labRunSchema, LabService, type LabRate, type LabRun } fr
 
 import { decisionSchema, evaluationsSchema, MonitoringService, type Decision, type EvaluationsFilter } from "./monitoring.js";
 
+import { agentPatchSchema, agentSchema, AgentsService, type AgentInput, type AgentPatch } from "./agents.js";
+
 const daysSchema = z.object({ days: z.enum(["7", "30", "90"]).default("30").transform(Number) });
 const runsSchema = z.object({
   skill: z.enum(SKILL_KEYS).optional(),
@@ -23,13 +25,14 @@ export type RunsFilter = z.infer<typeof runsSchema>;
 const feedbackFilter = z.object({ filter: z.enum(["pending", "all"]).default("pending") });
 const previewSchema = z.object({ module: z.enum(MODULES).default("staff") });
 const draftSchema = z.object({ draft: z.enum(["true", "false"]).default("false").transform((v) => v === "true") });
+const matchSchema = z.object({ module: z.enum(MODULES).default("staff"), question: z.string().trim().min(1).max(2000) });
 const uuid = new ParseUUIDPipe({ version: undefined });
 
 /** Central da IA: o que a IA fez, com que resultado e o que ela sabe fazer. Só admin e gestor. */
 @Controller("ai/center")
 @Tenant(...MANAGERS)
 export class AiCenterController {
-  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService, private readonly examples: ExamplesService, private readonly config: AiConfigService, private readonly lab: LabService, private readonly monitoring: MonitoringService) {}
+  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService, private readonly examples: ExamplesService, private readonly config: AiConfigService, private readonly lab: LabService, private readonly monitoring: MonitoringService, private readonly agents: AgentsService) {}
 
   @Get() overview(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.overview(c, q.days); }
   @Get("skills") skills(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.skills(c, q.days); }
@@ -40,6 +43,14 @@ export class AiCenterController {
   @Get("recommendations") recommendations(@Ctx() c: TenantCtx) { return this.monitoring.recommendations(c); }
   @Post("recommendations/decision") @HttpCode(200)
   decide(@Ctx() c: TenantCtx, @Body(new ZodPipe(decisionSchema)) body: Decision) { return this.monitoring.decide(c, body); }
+
+  @Get("gaps") gaps(@Ctx() c: TenantCtx) { return this.monitoring.gaps(c); }
+  @Get("agents") listAgents(@Ctx() c: TenantCtx) { return this.agents.list(c); }
+  @Get("agents/match") matchAgent(@Ctx() c: TenantCtx, @Query(new ZodPipe(matchSchema)) q: { module: Module; question: string }) { return this.agents.match(c, q.module, q.question); }
+  @Post("agents") createAgent(@Ctx() c: TenantCtx, @Body(new ZodPipe(agentSchema)) body: AgentInput) { return this.agents.create(c, body); }
+  @Patch("agents/:id") updateAgent(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(agentPatchSchema)) body: AgentPatch) { return this.agents.update(c, id, body); }
+  @Delete("agents/:id") @HttpCode(204)
+  async removeAgent(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { await this.agents.remove(c, id); }
 
   @Get("examples") listExamples(@Ctx() c: TenantCtx) { return this.examples.list(c); }
   @Post("examples") createExample(@Ctx() c: TenantCtx, @Body(new ZodPipe(exampleSchema)) body: ExampleInput) { return this.examples.create(c, body); }

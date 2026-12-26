@@ -17,7 +17,7 @@ import { LOCALES } from "../assistant/assistant.types.js";
 import { PortalTools } from "../assistant/portal-tools.js";
 import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "../assistant/prompt.js";
 import { AssistantTools, cut } from "../assistant/tools.js";
-import { applySkills, behaviorBlock, loadConfig, skillBlock, type Behavior, type Scope, type SkillSetting } from "../behavior.js";
+import { agentBlock, agentFor, applySkills, behaviorBlock, loadConfig, skillBlock, type Behavior, type Scope, type SkillSetting } from "../behavior.js";
 import { AiConfigService, parseConfig, versionKind } from "./config.js";
 import { examplesBlock, relevantExamples } from "./examples.js";
 import { TRIAGE_SKILL } from "./skills.js";
@@ -130,7 +130,10 @@ export class LabService {
       calls: [], proposals: [], applied: [...prepared.rules.map((r) => r.title), ...prepared.examples.map((e) => e.name), ...prepared.documentTitles],
     };
     let answer = "", result: { status: "succeeded" | "failed" | "refused"; error: string | null; provider: string; model: string; promptVersion: string; inputTokens: number; outputTokens: number; latencyMs: number };
-    const behavior = behaviorBlock(prepared.config, input.audience);
+    const asked = `${input.question}\n${input.description ?? ""}`;
+    const specialist = agentFor(prepared.config, input.audience, asked);
+    if (specialist) trace.applied.push(specialist.name);
+    const behavior = behaviorBlock(prepared.config, input.audience) + agentBlock(prepared.config, input.audience, asked);
     if (input.audience === "triage") {
       const r = await this.gateway.triage({ subject: input.question, description: input.description || null, customerMessages: [], intake: null, clientName: null, categories: prepared.categories },
         behavior + skillBlock(prepared.config, TRIAGE_SKILL) + prepared.tested);

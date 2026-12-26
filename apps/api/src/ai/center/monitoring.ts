@@ -13,6 +13,7 @@ import { InjectDb } from "../../db/db.module.js";
 import { createTicketSchema } from "../../desk/tickets.schemas.js";
 import { TicketsService } from "../../desk/tickets.service.js";
 import { AiEcosystemService } from "./ecosystem.service.js";
+import { knowledgeGaps } from "./gaps.js";
 import { SKILL_KEYS } from "./skills.js";
 
 export const evaluationsSchema = z.object({
@@ -130,6 +131,10 @@ export class MonitoringService {
         feedback: fb ? { helped: fb.helped === true, correction: fb.correction as string | null } : null,
       };
     });
+  }
+
+  gaps(ctx: TenantCtx) {
+    return this.tx(ctx, (tx) => knowledgeGaps(tx, ctx.tenantId));
   }
 
   async recommendations(ctx: TenantCtx) {

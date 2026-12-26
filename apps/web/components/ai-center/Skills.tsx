@@ -7,6 +7,7 @@ import { Empty, ghostBtn } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
 import { AREAS, isSkill, type Period, type SkillRow, type Skills as Data } from "@/lib/ai-center/api";
+import { Agents } from "./Agents";
 import { SkillManage } from "./SkillSettings";
 import { DemoNote, PeriodPicker, Shell, useLoad, usePercent } from "./common";
 
@@ -35,6 +36,7 @@ export function Skills() {
           </div>
         </>
       )}
+      <Agents />
     </Shell>
   );
 }

@@ -12,7 +12,7 @@ import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, environmentBl
 import { PortalTools } from "./portal-tools.js";
 import { AssistantTools } from "./tools.js";
 import { examplesBlock, relevantExamples } from "../center/examples.js";
-import { applySkills, behaviorBlock, loadConfig, type Config } from "../behavior.js";
+import { agentBlock, applySkills, behaviorBlock, loadConfig, type Config } from "../behavior.js";
 
 const HISTORY_MESSAGES = 30;
 const HISTORY_CHARS = 60_000;
@@ -181,6 +181,7 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
         config,
         conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals, guidance: environmentBlock(environment, ctx.role === "requester" ? "portal" : "staff") + guidanceBlock(guidance)
           + behaviorBlock(config, ctx.role === "requester" ? "portal" : "staff")
+          + agentBlock(config, ctx.role === "requester" ? "portal" : "staff", input.message)
           + examplesBlock(await relevantExamples(tx, input.message, ctx.role === "requester" ? "portal" : "staff")),
         context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", assistant: org?.assistantName ?? null, person: me?.name ?? "",
           role: ctx.role, locale: input.locale, page: input.page, proposals }),

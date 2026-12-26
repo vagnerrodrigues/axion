@@ -1,3 +1,4 @@
+import { knowledgeGaps } from "./gaps.js";
 import { Injectable } from "@nestjs/common";
 import { sql, type SQL } from "drizzle-orm";
 import { withContext, type Db, type Tx } from "@axion/db";
@@ -154,6 +155,8 @@ export class AiEcosystemService {
       add("triageFailed", "medium", "activity", jobs);
       add("pendingDecisions", "medium", "activity", waiting);
       if (!num(k.published)) items.push({ key: "noKnowledge", impact: "high", area: "knowledge", count: num(k.drafts), detail: null, firstAt: null, lastAt: null });
+      const gaps = await knowledgeGaps(tx, ctx.tenantId);
+      add("knowledgeGaps", "medium", "knowledge", { n: gaps.uncovered, last_at: gaps.lastAt });
       add("indexErrors", "medium", "knowledge", { n: k.index_errors });
       add("staleKnowledge", "low", "knowledge", { n: k.stale });
       return { items };
@@ -169,7 +172,7 @@ export class AiEcosystemService {
         SELECT e.id, e.action, e.actor_type, i.name AS actor, e.target_type, e.metadata, e.created_at FROM audit_events e
         LEFT JOIN identities i ON i.id = e.actor_id
         WHERE e.tenant_id = ${ctx.tenantId} AND (
-          e.action LIKE 'ai.guidance\\_%' OR e.action LIKE 'ai.example\\_%' OR e.action LIKE 'ai.behavior\\_%' OR e.action LIKE 'ai.skill\\_%' OR e.action = 'ai.lab_published' OR e.action LIKE 'ai.recommendation\\_%' OR e.action LIKE 'kb.document\\_%' OR e.action IN ('ai.feedback_reviewed', 'ai.context_saved', 'kb.article_created', 'kb.article_updated', 'platform.tenant_updated')
+          e.action LIKE 'ai.guidance\\_%' OR e.action LIKE 'ai.example\\_%' OR e.action LIKE 'ai.behavior\\_%' OR e.action LIKE 'ai.skill\\_%' OR e.action = 'ai.lab_published' OR e.action LIKE 'ai.recommendation\\_%' OR e.action LIKE 'ai.agent\\_%' OR e.action LIKE 'kb.document\\_%' OR e.action IN ('ai.feedback_reviewed', 'ai.context_saved', 'kb.article_created', 'kb.article_updated', 'platform.tenant_updated')
           OR (e.action = 'tenant.updated' AND jsonb_exists_any(e.metadata->'changes', ${sql.raw(`ARRAY['${AI_TENANT_FIELDS.join("','")}']`)})))
         ORDER BY e.id DESC LIMIT 50`);
       return {
@@ -185,11 +188,12 @@ export class AiEcosystemService {
           // Da organização saem só os campos da IA; o resto do cadastro não é assunto desta tela.
           const pick = (o?: Record<string, unknown>) => (o && tenant ? Object.fromEntries(Object.entries(o).filter(([k]) => AI_TENANT_FIELDS.includes(k))) : o) ?? null;
           const version = h.target_type === "ai_guidance";
+          const agent = h.target_type === "ai_agent";
           const config = h.target_type === "ai_behavior" || h.target_type === "ai_skill";
           return {
             id: num(h.id), action: String(h.action), actor: (h.actor as string | null) ?? null, createdAt: iso(h.created_at),
             subject: String(m.after?.title ?? m.before?.title ?? m.title ?? m.name ?? "") || null,
-            before: version || tenant || config ? pick(m.before) : null, after: version || config ? m.after ?? null : tenant ? pick(m.changes) : null,
+            before: version || tenant || config || agent ? pick(m.before) : null, after: version || config || agent ? m.after ?? null : tenant ? pick(m.changes) : null,
             restorable: version && !!m.before,
           };
         }),

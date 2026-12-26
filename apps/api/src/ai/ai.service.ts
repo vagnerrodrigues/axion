@@ -14,7 +14,7 @@ import { classificationNote, type ClassificationDoubt, type NoteLocale } from ".
 import type { ProposalField } from "./flow-proposal.js";
 import type { Triage } from "./triage.js";
 import { createTicketPayload, portalCreatePayload, portalReplyPayload, portalResolvePayload, addNotePayload, updateTicketPayload } from "./assistant/assistant.types.js";
-import { behaviorBlock, loadConfig, skillBlock, skillEnabled } from "./behavior.js";
+import { agentBlock, behaviorBlock, loadConfig, skillBlock, skillEnabled } from "./behavior.js";
 import { FLOW_SKILL, TRIAGE_SKILL } from "./center/skills.js";
 
 const MAX_MSG = 4000;
@@ -221,7 +221,7 @@ export class AiService {
         ? await tx.select({ name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)).limit(1)
         : [];
       return {
-        extra: behaviorBlock(config, "triage") + skillBlock(config, TRIAGE_SKILL),
+        extra: behaviorBlock(config, "triage") + skillBlock(config, TRIAGE_SKILL) + agentBlock(config, "triage", `${t.subject}\n${t.description ?? ""}`),
         cats, base: { priority: t.priority, type: t.type, categoryId: t.categoryId },
         triage: {
           subject: t.subject,
