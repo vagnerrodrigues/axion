@@ -2,6 +2,7 @@
 
 import { Check, Send, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { btn, Empty, ghostBtn, input } from "@/components/desk/ui";
 import { Spinner } from "@/components/desk/ticket/parts";
@@ -18,7 +19,8 @@ export function Teach() {
   const t = useTranslations("aiCenter.teach");
   const [items, setItems] = useState<Msg[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [draft, setDraft] = useState("");
+  // Uma recomendação pode chegar aqui já com o assunto escrito; a pessoa revisa antes de enviar.
+  const [draft, setDraft] = useState(useSearchParams().get("topic")?.slice(0, 2000) ?? "");
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const end = useRef<HTMLDivElement>(null);

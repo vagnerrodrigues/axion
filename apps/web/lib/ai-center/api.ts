@@ -118,3 +118,19 @@ export interface TestRun {
   trace: { calls: { name: string; ok: boolean }[]; proposals: unknown[]; applied: string[]; triage?: { priority: string; type: string; category: string | null } | null };
   model: string; latencyMs: number; tokens: number; verdict: (typeof VERDICTS)[number] | null; comment: string; publishedAt: string | null; createdAt: string; person: string | null;
 }
+
+export interface Recommendation extends Insight {
+  id: string;
+  decision: { status: "approved" | "rejected" | "postponed" | "task" | "forwarded"; by: string | null; at: string; until: string | null; ticket: { id: string; number: number } | null } | null;
+}
+type Tally = { helped: number; notHelped: number };
+export interface Evaluations {
+  summary: Tally & { pending: number }; weekly: (Tally & { week: string })[]; byModel: (Tally & { key: string | null })[]; bySkill: (Tally & { key: string })[];
+  lab: Record<string, number>; options: { companies: { id: string; name: string }[]; users: { id: string; name: string }[]; models: string[] };
+  items: (FeedbackItem & { company: string | null; model: string | null; skills: string[] })[];
+}
+export interface RunDetail {
+  promptVersion: string; provider: string; proposals: string[]; output: Record<string, unknown> | null;
+  events: { action: string; actorType: "user" | "agent" | "system"; actor: string | null; createdAt: string }[];
+  feedback: { helped: boolean; correction: string | null } | null;
+}

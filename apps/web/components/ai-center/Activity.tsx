@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { Empty, ghostBtn, input } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { isSkill, RUN_FILTERS, SKILL_KEYS, type Run, type RunApproval, type RunFilter, type Runs } from "@/lib/ai-center/api";
+import { isSkill, RUN_FILTERS, SKILL_KEYS, type Run, type RunApproval, type RunDetail, type RunFilter, type Runs } from "@/lib/ai-center/api";
 import { api } from "@/lib/desk/api";
 import { Shell, useErrorLabel } from "./common";
 
@@ -117,6 +117,7 @@ function RunItem({ r }: { r: Run }) {
         {r.status !== "succeeded" && <p className="mt-1 text-sm text-ax-muted">{errorLabel(r.error)}</p>}
         {r.autoApplied && <p className="mt-1 text-sm text-ax-success">{t("activity.autoApplied")}</p>}
         {r.approvals.map((a, i) => <Decision key={i} a={a} />)}
+        <Detail id={r.id} />
         <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-ax-muted">
           <span>{r.requestedBy ? t("activity.by", { name: r.requestedBy }) : t("activity.automatic")}</span>
           {r.confidence != null && <span>{t("activity.confidence", { pct: format.number(r.confidence, { style: "percent", maximumFractionDigits: 0 }) })}</span>}
@@ -127,6 +128,33 @@ function RunItem({ r }: { r: Run }) {
         </p>
       </div>
     </li>
+  );
+}
+
+/** Carrega só quando alguém abre. O texto das conversas não vem. */
+function Detail({ id }: { id: string }) {
+  const t = useTranslations("aiCenter.activity.detail");
+  const format = useFormatter();
+  const [data, setData] = useState<RunDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = () => { if (!data) api.get<RunDetail>(`ai/center/runs/${id}`).then((d) => { setData(d); setFailed(false); }, () => setFailed(true)); };
+  return (
+    <details className="mt-1 text-sm" onToggle={(e) => e.currentTarget.open && load()}>
+      <summary className="w-fit cursor-pointer text-xs text-ax-accent">{t("open")}</summary>
+      {failed ? <p role="alert" className="mt-1 text-ax-danger">{t("error")}</p> : data && (
+        <div className="mt-2 space-y-2 rounded-ax border border-ax-border p-3">
+          <p className="text-xs text-ax-muted">{t("prompt", { version: data.promptVersion, provider: data.provider })}</p>
+          {data.output && <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(data.output, null, 2)}</pre>}
+          {!!data.proposals.length && <p className="text-xs">{t("proposals", { n: data.proposals.length })}</p>}
+          {data.feedback && <p className="text-xs">{t(data.feedback.helped ? "helped" : "notHelped")}{data.feedback.correction ? ` ${data.feedback.correction}` : ""}</p>}
+          <ol className="space-y-1 text-xs text-ax-muted">
+            {data.events.map((e, n) => (
+              <li key={n}><time dateTime={e.createdAt}>{format.dateTime(new Date(e.createdAt), { timeStyle: "medium" })}</time> · <span className="font-mono">{e.action}</span> · {e.actor ?? t(`actor.${e.actorType}`)}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </details>
   );
 }
 

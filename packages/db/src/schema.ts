@@ -1268,3 +1268,15 @@ export const aiTestRuns = pgTable("ai_test_runs", {
   createdBy: uuid("created_by"),
   createdAt: ts("created_at"),
 });
+
+/** Decisão sobre cada recomendação da Central da IA (0054). */
+export const aiRecommendations = pgTable("ai_recommendations", {
+  tenantId: uuid("tenant_id").notNull(),
+  key: text("key").notNull(),
+  status: text("status").$type<"approved" | "rejected" | "postponed" | "task" | "forwarded">().notNull(),
+  evidenceCount: integer("evidence_count").notNull(),
+  postponeUntil: tsNull("postpone_until"),
+  ticketId: uuid("ticket_id"),
+  decidedBy: uuid("decided_by"),
+  decidedAt: ts("decided_at"),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.key] })]);
