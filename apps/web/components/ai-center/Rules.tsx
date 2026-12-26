@@ -6,12 +6,12 @@ import { btn, Empty, ghostBtn } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
 import type { Guidance as Item, GuidanceList } from "@/lib/ai-center/api";
 import { api } from "@/lib/desk/api";
-import { Shell } from "./common";
+import { Shell, TrainingTabs } from "./common";
 import { GuidanceForm } from "./GuidanceForm";
 
 const EMPTY = { title: "", content: "", audience: "all", active: true } as const;
 
-export function Guidance() {
+export function Rules() {
   const t = useTranslations("aiCenter.guidance");
   const tc = useTranslations("aiCenter");
   const [data, setData] = useState<GuidanceList | null>(null);
@@ -29,6 +29,7 @@ export function Guidance() {
 
   return (
     <Shell actions={<button type="button" className={btn} onClick={() => setEditing("new")}>{t("new")}</button>}>
+      <TrainingTabs />
       <p className="mb-4 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
       {error && <p role="alert" className="mb-3 text-sm text-ax-danger">{error === "loadError" ? tc("loadError") : t(error)}</p>}
       {editing === "new" && <Card className="mb-4 p-5"><GuidanceForm initial={EMPTY} onSaved={done} onCancel={() => setEditing(null)} /></Card>}

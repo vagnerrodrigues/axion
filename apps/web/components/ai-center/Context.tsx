@@ -7,7 +7,7 @@ import { btn, Empty, ghostBtn, input } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError } from "@/lib/desk/api";
-import { Shell, useLoad } from "./common";
+import { Shell, TrainingTabs, useLoad } from "./common";
 
 const FIELDS = ["erp", "addons", "glossary", "about", "internal"] as const;
 type Fields = Record<(typeof FIELDS)[number], string>;
@@ -19,6 +19,7 @@ export function Context() {
   const { data, failed } = useLoad<Fields & { budget: number }>("ai/center/context");
   return (
     <Shell>
+      <TrainingTabs />
       <p className="mb-4 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
       {failed ? <Empty>{t("loadError")}</Empty> : !data ? <Skeleton className="h-64 w-full rounded-ax-xl" /> : <Editor initial={data} budget={data.budget} />}
     </Shell>
@@ -64,7 +65,7 @@ function Editor({ initial, budget }: { initial: Fields; budget: number }) {
         <p className={`text-xs ${used > budget ? "text-ax-danger" : "text-ax-muted"}`}>{t("used", { used, budget })}</p>
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" className={`${btn} inline-flex items-center gap-1.5`} disabled={busy || used > budget}>{t("save")}</button>
-          <Link href="/ai/training" className={`${ghostBtn} inline-flex items-center gap-1.5`}><FlaskConical aria-hidden className="size-4" />{t("test")}</Link>
+          <Link href="/ai/lab" className={`${ghostBtn} inline-flex items-center gap-1.5`}><FlaskConical aria-hidden className="size-4" />{t("test")}</Link>
           {state && <p role="status" className={`text-sm ${state === "saved" ? "text-ax-success" : "text-ax-danger"}`}>{t(state)}</p>}
         </div>
       </form>

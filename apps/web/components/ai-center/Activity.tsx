@@ -96,16 +96,18 @@ function RunItem({ r }: { r: Run }) {
   const ta = useTranslations("assistant.tools");
   const portal = r.kind === "portal_chat";
   const training = r.kind === "training_chat";
-  const chat = training || portal || r.kind === "assistant_chat";
+  const teaching = r.kind === "teach_chat";
+  const chat = teaching || training || portal || r.kind === "assistant_chat";
   const toolName = (k: string) => (isSkill(k) ? t(`skill.${k}.name`) : ta.has(k as "other") ? ta(k as "other") : k);
   const Kind = chat ? MessagesSquare : Headset;
   const tokens = r.inputTokens + r.outputTokens;
+  const shortId = r.id.slice(-8);
   return (
     <li className="flex gap-3 p-4">
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-ax bg-ax-surface-3 text-ax-muted"><Kind className="size-[18px]" /></span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
-          <span className="font-medium">{chat ? t(training ? "activity.trainingChat" : portal ? "activity.portalChat" : "activity.chat") : t(`skill.${r.kind === "article_draft" || r.kind === "flow_proposal" ? r.kind : "ticket_triage"}.name`)}</span>
+          <span className="font-medium">{chat ? t(teaching ? "activity.teachChat" : training ? "activity.trainingChat" : portal ? "activity.portalChat" : "activity.chat") : t(`skill.${r.kind === "article_draft" || r.kind === "flow_proposal" ? r.kind : "ticket_triage"}.name`)}</span>
           <span className={`inline-flex items-center gap-1 text-xs ${S.tone}`}><S.icon aria-hidden className="size-3.5" />{t(`runStatus.${r.status}`)}</span>
           {r.demo && <span className="rounded bg-ax-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-ax-warning">{t("activity.demoTag")}</span>}
           <time dateTime={r.createdAt} className="text-xs text-ax-muted sm:ml-auto">{format.dateTime(new Date(r.createdAt), { dateStyle: "short", timeStyle: "short" })}</time>
@@ -118,9 +120,10 @@ function RunItem({ r }: { r: Run }) {
         <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-ax-muted">
           <span>{r.requestedBy ? t("activity.by", { name: r.requestedBy }) : t("activity.automatic")}</span>
           {r.confidence != null && <span>{t("activity.confidence", { pct: format.number(r.confidence, { style: "percent", maximumFractionDigits: 0 }) })}</span>}
-          {tokens > 0 && <span className="tabular-nums">{t("activity.tokens", { n: tokens })}</span>}
+          {tokens > 0 && <span className="tabular-nums">{t("activity.tokensSplit", { input: r.inputTokens, output: r.outputTokens })}</span>}
           <span className="tabular-nums">{t("seconds", { n: r.latencyMs / 1000 })}</span>
           <span title={r.promptVersion}>{r.model}</span>
+          <span title={r.id} className="font-mono">{t("activity.id", { id: shortId })}</span>
         </p>
       </div>
     </li>

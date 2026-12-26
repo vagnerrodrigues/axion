@@ -1258,6 +1258,7 @@
         "failed": "Could not play it. Is the server voice on?"
       }
     },
+    "members": {},
     "teams": {
       "title": "Teams",
       "lead": "Service queues. Leads get the team view.",
@@ -2647,9 +2648,19 @@
       "skills": "Skills",
       "activity": "Activity",
       "feedback": "Ratings",
-      "guidance": "Guidance",
       "training": "Training",
-      "context": "Context"
+      "knowledge": "Knowledge base",
+      "insights": "Recommendations",
+      "personality": "Personality",
+      "integrations": "Integrations",
+      "lab": "Lab",
+      "governance": "Governance",
+      "groups": {
+        "teach": "Teach",
+        "configure": "Configure",
+        "validate": "Monitor",
+        "control": "Control"
+      }
     },
     "period": {
       "label": "Period",
@@ -2659,24 +2670,38 @@
       "info": "How this is calculated",
       "runs": "Runs",
       "runsInfo": "Ticket analyses and assistant answers in the period.",
-      "people": "{n, plural, =0 {nobody used it} one {used by # person} other {used by # people}}",
-      "approval": "Approved proposals",
-      "approvalInfo": "Of the AI proposals someone decided on in the period, how many were approved.",
       "decided": "{approved} of {total} decided",
-      "noDecisions": "No proposals decided in the period.",
       "pending": "Awaiting decision",
       "pendingInfo": "Ticket suggestions someone on the team needs to approve or discard. Proposals made in chat are not counted, because only the person in the conversation decides.",
-      "problems": "Failures and refusals",
-      "problemsInfo": "Runs that did not finish or that the AI declined to answer.",
-      "ofRuns": "{pct} of runs"
+      "ok": "{n, plural, one {# completed} other {# completed}}",
+      "success": "Success rate",
+      "successInfo": "Runs that finished without failure or refusal. It does not measure whether the answer was right.",
+      "problemsSub": "{n, plural, one {# failure or refusal} other {# failures and refusals}}",
+      "latencyInfo": "Average of completed runs, from question to full answer.",
+      "users": "Users served",
+      "usersInfo": "Distinct people who asked the AI for something in the period."
     },
     "chart": {
-      "title": "Runs per day",
       "aria": "AI runs per day over the last {n} days",
       "day": "Day",
       "runs": "Runs",
       "empty": "No runs in the period",
-      "emptyBody": "Analyze a ticket with AI or talk to the assistant to get started."
+      "emptyBody": "Analyze a ticket with AI or talk to the assistant to get started.",
+      "pick": "What to chart",
+      "tabs": {
+        "runs": "Runs",
+        "quality": "Ratings",
+        "tokens": "Tokens"
+      },
+      "titles": {
+        "runs": "Runs per day",
+        "quality": "Answer ratings per day",
+        "tokens": "Tokens per day"
+      },
+      "helped": "Helped",
+      "notHelped": "Did not help",
+      "noRating": "No answers were rated in the period",
+      "noRatingBody": "People rate each answer in the chat."
     },
     "engine": {
       "title": "AI engine",
@@ -2687,14 +2712,25 @@
         "module": "Off for your organization",
         "down": "Unavailable: the model is not responding"
       },
-      "model": "Model: {model}",
       "daily": "Usage in the last 24 h",
       "of": "{used, number} of {limit, number}",
       "tokensIn": "Tokens read",
       "tokensOut": "Tokens written",
       "latency": "Average time",
-      "byModel": "Runs by model",
-      "unlimited": "{used, number} (no limit)"
+      "unlimited": "{used, number} (no limit)",
+      "connections": "See connections",
+      "provider": "Provider",
+      "providers": {
+        "local": "Own model",
+        "anthropic": "Anthropic (external)",
+        "mock": "Demo",
+        "off": "None"
+      },
+      "activeModel": "Active model",
+      "checked": "Last check",
+      "lastOk": "Last answer",
+      "recent": "Tokens in the last 24 h",
+      "connectionErrors": "Connection failures in 24 h"
     },
     "errors": {
       "title": "What went wrong",
@@ -2712,7 +2748,8 @@
       "local_timeout": "The model took too long to respond",
       "local_unreachable": "The model server did not respond",
       "local_interrupted": "The model response was cut off",
-      "api_error": "The model server failed to respond"
+      "api_error": "The model server failed to respond",
+      "none": "No failures in the period"
     },
     "areas": {
       "tickets": "Tickets",
@@ -2750,7 +2787,6 @@
       "by": "Requested by {name}",
       "automatic": "Automatic",
       "confidence": "Confidence {pct}",
-      "tokens": "{n, number} tokens",
       "demoTag": "Demo",
       "more": "Load more",
       "empty": "The AI has not been used in this organization yet.",
@@ -2758,7 +2794,10 @@
       "private": "Conversation text is private: only what was looked up and proposed appears here.",
       "autoApplied": "Category set by the AI, without approval",
       "portalChat": "Client portal conversation",
-      "trainingChat": "Training mode"
+      "tokensSplit": "{input, number} input tokens, {output, number} output",
+      "id": "Run {id}",
+      "trainingChat": "Training mode",
+      "teachChat": "Teaching chat"
     },
     "runStatus": {
       "pending": "Awaiting decision",
@@ -2912,6 +2951,356 @@
       "limit": "Text limit exceeded. Shorten this guidance or disable another one.",
       "saveError": "Could not save. Try again."
     },
+    "soon": "Coming soon",
+    "hero": {
+      "knows": "What it knows",
+      "learned": "What it learned",
+      "does": "What it can do",
+      "articles": "{n, plural, =0 {no published articles} one {# published article} other {# published articles}}",
+      "rules": "{n, plural, =0 {no active rules} one {# active rule} other {# active rules}}",
+      "skills": "{n, plural, =0 {no active skills} one {# active skill} other {# active skills}}"
+    },
+    "stats": {
+      "ticketed": "Portal chats that became a ticket",
+      "ticketedInfo": "Escalation to the team: conversations where the client confirmed a new ticket.",
+      "noTicket": "Portal chats without a ticket",
+      "noTicketInfo": "Ended without a ticket. It does not prove the problem was solved.",
+      "ofConversations": "{n, plural, =0 {no chats} one {of # chat} other {of # chats}}",
+      "decision": "Runs that needed a person",
+      "decisionInfo": "Runs where the AI proposed something a person had to approve.",
+      "tokens": "Tokens used",
+      "tokensInfo": "What the model read and wrote in the period.",
+      "tokensSplit": "{input} read, {output} written",
+      "cost": "Estimated cost",
+      "costInfo": "Your own model has no per-use fee. Pricing for external providers is not configurable yet.",
+      "costLocal": "No per-use cost",
+      "costLocalSub": "model on your server",
+      "costUnknown": "price not configured"
+    },
+    "rank": {
+      "modules": "Usage by module",
+      "skills": "Most used skills",
+      "topics": "Top subjects",
+      "topicsHint": "Category of tickets the AI worked on.",
+      "empty": "No data in the period."
+    },
+    "kinds": {
+      "assistant_chat": "Team assistant",
+      "portal_chat": "Client portal",
+      "ticket_triage": "Tickets (triage)",
+      "article_draft": "Knowledge base",
+      "flow_proposal": "AXION Flow"
+    },
+    "knowledge": {
+      "lead": "What the AI reads before answering. Articles are written and published on the Knowledge screen.",
+      "open": "Open Knowledge",
+      "semanticOn": "Semantic search on",
+      "semanticOff": "Word search only: semantic search is off on the server",
+      "counts": {
+        "published": "Published",
+        "public": "Visible to clients",
+        "drafts": "Drafts",
+        "archived": "Archived",
+        "indexed": "Indexed for search",
+        "stale": "Not reviewed for {days} days"
+      },
+      "indexErrors": "{n, plural, one {# article failed to index} other {# articles failed to index}}",
+      "lastUpdated": "Last updated {when}",
+      "soon": {
+        "upload": {
+          "title": "Document upload",
+          "body": "Files become searchable knowledge, cited in answers."
+        },
+        "collections": {
+          "title": "Collections and categories",
+          "body": "Organise knowledge in folders, with owner and expiry."
+        },
+        "versions": {
+          "title": "Versions",
+          "body": "Replacing a document updates the index and drops the old version."
+        },
+        "duplicates": {
+          "title": "Duplicates",
+          "body": "Warn when two entries say the same thing."
+        }
+      }
+    },
+    "personality": {
+      "lead": "How the AI introduces itself and behaves.",
+      "name": "Assistant name",
+      "noName": "No name set",
+      "fixed": "Today the AXION default applies: it answers only support and operations, checks data before stating it and changes nothing without confirmation. Fine tuning is done with Training rules.",
+      "changeName": "Change name",
+      "rules": "{n, plural, one {# active rule} other {# active rules}}",
+      "soon": {
+        "tone": {
+          "title": "Tone and depth",
+          "body": "Formality, brevity, technical level and language."
+        },
+        "limits": {
+          "title": "Limits and escalation",
+          "body": "When to refuse, when to ask for a human and how to handle missing information."
+        },
+        "scoped": {
+          "title": "Instructions per module and skill",
+          "body": "With a clear hierarchy to avoid conflicts."
+        },
+        "preview": {
+          "title": "Preview before publishing",
+          "body": "Test the behaviour without touching live support."
+        }
+      }
+    },
+    "integrations": {
+      "lead": "{up} of {total} connections active or configured.",
+      "checked": "Checked {when}",
+      "status": {
+        "up": "Up",
+        "down": "Not responding",
+        "configured": "Configured",
+        "off": "Off"
+      },
+      "external": "Talks outside the server",
+      "internal": "Inside your server",
+      "last": "Last activity {when}",
+      "errors": "{n, plural, one {# recent error} other {# recent errors}}",
+      "open": "Open",
+      "names": {
+        "model": {
+          "name": "AI model",
+          "desc": "Writes the answers."
+        },
+        "database": {
+          "name": "Database",
+          "desc": "Operation data, isolated per organisation."
+        },
+        "embeddings": {
+          "name": "Semantic search",
+          "desc": "Indexes the knowledge base."
+        },
+        "stt": {
+          "name": "Listening (speech to text)",
+          "desc": "Understands what people say."
+        },
+        "tts": {
+          "name": "Local voice",
+          "desc": "Speaks the answers."
+        },
+        "gemini": {
+          "name": "Gemini voice",
+          "desc": "Optional voice. Spoken text goes to Google."
+        },
+        "sefaz": {
+          "name": "SEFAZ monitor",
+          "desc": "NF-e availability by state."
+        },
+        "email": {
+          "name": "Outgoing e-mail",
+          "desc": "Notices and mentions."
+        },
+        "api": {
+          "name": "API tokens",
+          "desc": "Systems that access AXION."
+        },
+        "webhooks": {
+          "name": "Webhooks",
+          "desc": "Events sent to other systems."
+        }
+      },
+      "soon": {
+        "map": {
+          "title": "Ecosystem map",
+          "body": "Network view with the AI core in the middle and the modules around it."
+        },
+        "permissions": {
+          "title": "Permissions per connection",
+          "body": "Choose what the AI may access in each connection."
+        }
+      }
+    },
+    "lab": {
+      "title": "Test as a client without touching live support",
+      "soon": {
+        "simulate": {
+          "title": "Simulate a ticket",
+          "body": "Pick skill, knowledge and instruction version."
+        },
+        "rate": {
+          "title": "Rate the answer",
+          "body": "Correct, partial, wrong or inappropriate, with sources, time and tokens."
+        },
+        "compare": {
+          "title": "Compare versions",
+          "body": "See the current answer next to the new one before publishing."
+        }
+      }
+    },
+    "insights": {
+      "lead": "What needs your attention, with the number behind it. The AI changes nothing on its own.",
+      "none": "Nothing pending",
+      "noneBody": "No failures, negative ratings or known gaps right now.",
+      "impact": {
+        "high": "High impact",
+        "medium": "Medium impact",
+        "low": "Low impact"
+      },
+      "period": "Between {from} and {to}.",
+      "open": {
+        "feedback": "See ratings",
+        "knowledge": "See knowledge",
+        "activity": "See runs"
+      },
+      "items": {
+        "failures": {
+          "title": "Repeated failures",
+          "evidence": "{n, plural, one {# failure in 7 days:} other {# failures in 7 days:}}",
+          "action": "Check the engine in Integrations and the failed runs."
+        },
+        "negativeFeedback": {
+          "title": "Answers that did not help",
+          "evidence": "{n, plural, one {# negative rating not handled.} other {# negative ratings not handled.}}",
+          "action": "Turn the correction into a rule with “Teach the AI”."
+        },
+        "triageFailed": {
+          "title": "Failed automatic triages",
+          "evidence": "{n, plural, one {# ticket without triage in the last 30 days.} other {# tickets without triage in the last 30 days.}}",
+          "action": "Classify them by hand and check the engine."
+        },
+        "pendingDecisions": {
+          "title": "Suggestions waiting",
+          "evidence": "{n, plural, one {# suggestion waiting for more than a day.} other {# suggestions waiting for more than a day.}}",
+          "action": "Ask the team to approve or discard them."
+        },
+        "noKnowledge": {
+          "title": "The AI has no published articles",
+          "evidence": "{n, plural, =0 {No articles, not even drafts.} one {# draft waiting to be published.} other {# drafts waiting to be published.}}",
+          "action": "Publish your most common fixes: that is what it reads before answering."
+        },
+        "indexErrors": {
+          "title": "Articles missing from search",
+          "evidence": "{n, plural, one {# article failed to index.} other {# articles failed to index.}}",
+          "action": "Check the search service in Integrations."
+        },
+        "staleKnowledge": {
+          "title": "Content not reviewed",
+          "evidence": "{n, plural, one {# published article not reviewed for over 180 days.} other {# published articles not reviewed for over 180 days.}}",
+          "action": "Review or archive what is outdated."
+        }
+      },
+      "soon": {
+        "workflow": {
+          "title": "Approve, postpone and create tasks",
+          "body": "Each recommendation with status and owner."
+        },
+        "gaps": {
+          "title": "Unanswered questions",
+          "body": "Detect recurring subjects the knowledge base does not cover."
+        }
+      }
+    },
+    "governance": {
+      "lead": "What is live now, who may change it and who changed what.",
+      "production": "Live now",
+      "settings": "Change in Settings",
+      "model": "Model",
+      "module": "AI for the organisation",
+      "on": "On",
+      "off": "Off",
+      "assistantName": "Assistant name",
+      "triage": "Automatic triage",
+      "triageModes": {
+        "off": "Off",
+        "suggest": "Suggest only",
+        "auto_category": "Applies the category"
+      },
+      "rules": "Taught rules",
+      "rulesValue": "{active} active of {total}",
+      "dailyRuns": "Daily run limit",
+      "portalRuns": "Daily limit per portal client",
+      "noLimit": "No limit",
+      "versions": "Built-in instruction versions",
+      "prompts": {
+        "assistant": "Team assistant",
+        "portal": "Client portal",
+        "triage": "Triage",
+        "article": "Article draft",
+        "flow": "Flow step"
+      },
+      "permissions": "Who can do what",
+      "action": "Action",
+      "yes": "Allowed",
+      "no": "Not allowed",
+      "roles": {
+        "admin": "Admin",
+        "manager": "Manager",
+        "coordinator": "Coordinator",
+        "technician": "Technician",
+        "requester": "Client"
+      },
+      "can": {
+        "center": "Open the AI Center",
+        "rules": "Teach and restore rules",
+        "publish": "Publish knowledge",
+        "approve": "Approve ticket suggestions",
+        "settings": "Change AI settings",
+        "chat": "Chat with the AI"
+      },
+      "history": "Change history",
+      "historyHint": "Last 50 changes to what the AI knows or does. The log cannot be erased.",
+      "noHistory": "No changes recorded.",
+      "diff": "See what changed",
+      "restore": "Restore previous version",
+      "confirmRestore": "Restore rule \"{title}\" to how it was before this change?",
+      "restoreError": "Could not restore. Check the rules text limit.",
+      "actions": {
+        "ai_guidance_created": "Rule created",
+        "ai_guidance_updated": "Rule changed",
+        "ai_guidance_deleted": "Rule deleted",
+        "ai_guidance_restored": "Rule restored",
+        "ai_feedback_reviewed": "Rating handled",
+        "kb_article_created": "Article created",
+        "kb_article_updated": "Article updated",
+        "tenant_updated": "AI setting changed",
+        "platform_tenant_updated": "Plan or limits changed by the operator",
+        "ai_context_saved": "AI context changed"
+      },
+      "fields": {
+        "title": "Subject",
+        "content": "Instruction",
+        "audience": "Applies to",
+        "active": "Active",
+        "assistantName": "Assistant name",
+        "aiTriageMode": "Automatic triage",
+        "aiPortalDailyRuns": "Limit per client",
+        "voicePronunciations": "Pronunciations"
+      },
+      "soon": {
+        "cycle": {
+          "title": "Draft, test and approval",
+          "body": "Today changes apply immediately. You can test in the Lab, but there is no draft and approval yet."
+        },
+        "rollback": {
+          "title": "Roll back settings and articles",
+          "body": "Today only taught rules can be restored."
+        }
+      }
+    },
+    "rules": {
+      "soon": {
+        "documents": {
+          "title": "Teach with documents",
+          "body": "Upload PDF, DOCX, XLSX, TXT and CSV, processed in the background with a status per file."
+        },
+        "examples": {
+          "title": "Teach with examples",
+          "body": "Register real cases with the expected answer, to evaluate the AI."
+        },
+        "urls": {
+          "title": "Sources by URL",
+          "body": "Register documentation pages as knowledge sources."
+        }
+      }
+    },
     "training": {
       "lead": "Chat as if you were a requester and see why the AI answered. No ticket is changed: actions show only as a simulation.",
       "as": "Chat as",
@@ -3021,6 +3410,13 @@
         "internal": "Context: team only",
         "guidance": "Guidance (how to act)"
       }
+    },
+    "trainingTabs": {
+      "label": "Ways to teach",
+      "talk": "Chat",
+      "rules": "Rules",
+      "context": "Context",
+      "title": "Teach the AI"
     }
   },
   "knowledge": {
