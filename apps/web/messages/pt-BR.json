@@ -3008,30 +3008,65 @@
       "lastUpdated": "Última atualização em {when}"
     },
     "personality": {
-      "lead": "Como a IA se apresenta e se comporta.",
       "name": "Nome da assistente",
       "noName": "Sem nome próprio",
       "fixed": "Hoje vale o comportamento padrão do AXION: responde só sobre suporte e operação, consulta os dados antes de afirmar e não altera nada sem confirmação. Ajuste fino se faz pelas regras do Treinamento.",
       "changeName": "Alterar o nome",
-      "rules": "{n, plural, one {# regra ativa} other {# regras ativas}}",
-      "soon": {
+      "lead": "Como a IA responde, em geral e em cada lugar. As regras de segurança e o escopo não mudam por aqui.",
+      "scope": "Onde vale",
+      "hintGlobal": "Base para tudo.",
+      "hintModule": "Só o que você preencher aqui substitui o geral.",
+      "hintType": "Instrução extra para atendimentos desse tipo.",
+      "scopes": {
+        "global": "Geral",
+        "staff": "Assistente da equipe",
+        "portal": "Portal do cliente",
+        "triage": "Triagem de chamados",
+        "type_incident": "Incidentes",
+        "type_service_request": "Requisições",
+        "type_question": "Dúvidas",
+        "type_problem": "Problemas",
+        "type_change": "Mudanças"
+      },
+      "fields": {
+        "tone": "Tom",
+        "formality": "Formalidade",
+        "detail": "Nível de detalhe",
+        "language": "Linguagem",
+        "emoji": "Emojis"
+      },
+      "default": "Padrão do AXION",
+      "inherit": "Igual ao geral",
+      "options": {
         "tone": {
-          "title": "Tom e profundidade",
-          "body": "Formalidade, objetividade, nível técnico e idioma."
+          "friendly": "Cordial",
+          "neutral": "Neutro",
+          "direct": "Direto"
         },
-        "limits": {
-          "title": "Limites e escalonamento",
-          "body": "Quando recusar, quando pedir ajuda humana e o que fazer com informação incompleta."
+        "formality": {
+          "casual": "Informal",
+          "neutral": "Intermediária",
+          "formal": "Formal"
         },
-        "scoped": {
-          "title": "Instruções por módulo e habilidade",
-          "body": "Com uma hierarquia clara para não haver conflito."
+        "detail": {
+          "short": "Curto",
+          "balanced": "Equilibrado",
+          "detailed": "Detalhado"
         },
-        "preview": {
-          "title": "Prévia antes de publicar",
-          "body": "Testar o comportamento sem afetar o atendimento."
+        "language": {
+          "simple": "Simples",
+          "technical": "Técnica"
+        },
+        "emoji": {
+          "never": "Não usar",
+          "sometimes": "Com moderação"
         }
-      }
+      },
+      "instructions": "Instruções",
+      "instructionsHint": "Ex.: trate o cliente pelo primeiro nome e sempre confirme se o problema foi resolvido.",
+      "preview": "Prévia das instruções",
+      "previewHint": "O texto exato que é somado às instruções internas, com contexto e regras. Só o que está publicado.",
+      "previewEmpty": "Nada é acrescentado: a IA usa o comportamento padrão."
     },
     "integrations": {
       "lead": "{up} de {total} conexões ativas ou configuradas.",
@@ -3256,7 +3291,11 @@
         "kb_document_published": "Documento publicado",
         "kb_document_unpublished": "Documento retirado do ar",
         "kb_document_restored": "Versão de documento restaurada",
-        "kb_document_deleted": "Documento excluído"
+        "kb_document_deleted": "Documento excluído",
+        "ai_behavior_published": "Comportamento publicado",
+        "ai_behavior_drafted": "Rascunho de comportamento",
+        "ai_skill_published": "Habilidade ajustada",
+        "ai_skill_drafted": "Rascunho de habilidade"
       },
       "fields": {
         "title": "Assunto",
@@ -3266,7 +3305,15 @@
         "assistantName": "Nome da assistente",
         "aiTriageMode": "Triagem automática",
         "aiPortalDailyRuns": "Limite por cliente",
-        "voicePronunciations": "Pronúncias"
+        "voicePronunciations": "Pronúncias",
+        "tone": "Tom",
+        "formality": "Formalidade",
+        "detail": "Detalhe",
+        "language": "Linguagem",
+        "emoji": "Emojis",
+        "instructions": "Instruções",
+        "enabled": "Ligada",
+        "managersOnly": "Só gestores"
       },
       "soon": {
         "cycle": {
@@ -3507,6 +3554,40 @@
         "skill": "Habilidade relacionada",
         "audience": "Onde vale",
         "none": "Nenhuma"
+      }
+    },
+    "config": {
+      "version": "Versão {n}",
+      "live": "Em uso",
+      "past": "Anterior",
+      "draft": "Rascunho",
+      "restore": "Voltar para esta",
+      "publish": "Publicar",
+      "noVersions": "Nenhuma versão ainda.",
+      "publishNow": "Publicar agora",
+      "saveDraft": "Salvar rascunho",
+      "test": "Testar no Laboratório",
+      "history": "Histórico",
+      "saved": "Publicado: já está valendo.",
+      "draftSaved": "Rascunho salvo. Teste no Laboratório antes de publicar.",
+      "draftOutdated": "Há uma versão mais nova que este rascunho. Salve um rascunho novo.",
+      "error": "Não foi possível concluir. Tente de novo.",
+      "showingDraft": "Você está vendo um rascunho que ainda não vale."
+    },
+    "skillSettings": {
+      "manage": "Gerenciar",
+      "close": "Fechar",
+      "off": "Desligada",
+      "enabled": "Habilidade ligada",
+      "managersOnly": "Só administrador e gestor",
+      "instructions": "Instrução para esta habilidade",
+      "instructionsHint": "Ex.: só use prioridade crítica se a operação estiver parada.",
+      "examples": "{n, plural, =0 {Nenhum exemplo ligado.} one {# exemplo ligado.} other {# exemplos ligados.}}",
+      "seeExamples": "Ver exemplos",
+      "depends": {
+        "reads": "Só consulta. Respeita o papel de quem pergunta.",
+        "proposes": "Monta uma proposta; nada é gravado sem uma pessoa confirmar.",
+        "acts": "Aplica parte do resultado sozinha, conforme as Configurações."
       }
     }
   },

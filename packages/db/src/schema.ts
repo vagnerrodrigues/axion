@@ -1216,3 +1216,34 @@ export const aiExampleVersions = pgTable("ai_example_versions", {
   createdBy: uuid("created_by"),
   createdAt: ts("created_at"),
 });
+
+// ---- Personalidade e habilidades (0052) ----
+export const aiBehavior = pgTable("ai_behavior", {
+  tenantId: uuid("tenant_id").notNull(),
+  scope: text("scope").notNull(),
+  settings: jsonb("settings").$type<Record<string, unknown>>().notNull(),
+  updatedBy: uuid("updated_by"),
+  updatedAt: ts("updated_at"),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.scope] })]);
+
+export const aiSkillSettings = pgTable("ai_skill_settings", {
+  tenantId: uuid("tenant_id").notNull(),
+  skill: text("skill").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  managersOnly: boolean("managers_only").notNull().default(false),
+  instructions: text("instructions").notNull().default(""),
+  updatedBy: uuid("updated_by"),
+  updatedAt: ts("updated_at"),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.skill] })]);
+
+export const aiConfigVersions = pgTable("ai_config_versions", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  kind: text("kind").$type<"behavior" | "skill">().notNull(),
+  key: text("key").notNull(),
+  version: integer("version").notNull(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  published: boolean("published").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+});

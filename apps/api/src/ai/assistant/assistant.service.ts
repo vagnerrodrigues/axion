@@ -12,6 +12,7 @@ import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, environmentBl
 import { PortalTools } from "./portal-tools.js";
 import { AssistantTools } from "./tools.js";
 import { examplesBlock, relevantExamples } from "../center/examples.js";
+import { applySkills, behaviorBlock, loadConfig, type Config } from "../behavior.js";
 
 const HISTORY_MESSAGES = 30;
 const HISTORY_CHARS = 60_000;
@@ -20,7 +21,7 @@ const WARM_MS = 30_000;
 
 type Message = typeof aiMessages.$inferSelect;
 type Approval = typeof aiApprovals.$inferSelect;
-interface Turn { conversationId: string; title: string; input: SendInput; history: ChatRequest["history"]; context: string; guidance: string; proposals: ProposalState[] }
+interface Turn { conversationId: string; title: string; input: SendInput; history: ChatRequest["history"]; context: string; guidance: string; proposals: ProposalState[]; config: Config }
 
 /** Só vira link o registro citado na resposta: o código (#12) ou o nome, sem confundir #12 com #123. */
 export function citedRefs(text: string, refs: Iterable<Ref>): Ref[] {
@@ -175,8 +176,11 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
         .where(and(eq(aiGuidance.active, true), inArray(aiGuidance.audience, ["all", ctx.role === "requester" ? "portal" : "staff"])))
         .orderBy(asc(aiGuidance.createdAt), asc(aiGuidance.id));
       const [environment] = await tx.select().from(aiContext).limit(1);
+      const config = await loadConfig(tx);
       return {
+        config,
         conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals, guidance: environmentBlock(environment, ctx.role === "requester" ? "portal" : "staff") + guidanceBlock(guidance)
+          + behaviorBlock(config, ctx.role === "requester" ? "portal" : "staff")
           + examplesBlock(await relevantExamples(tx, input.message, ctx.role === "requester" ? "portal" : "staff")),
         context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", assistant: org?.assistantName ?? null, person: me?.name ?? "",
           role: ctx.role, locale: input.locale, page: input.page, proposals }),
@@ -188,7 +192,7 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
   async run(ctx: TenantCtx, turn: Turn, emit: (e: AssistantEvent) => void, signal: AbortSignal) {
     emit({ type: "start", conversationId: turn.conversationId, title: turn.title });
     const portal = ctx.role === "requester";
-    const box = portal ? this.portalTools.toolbox(ctx, turn.input.locale) : this.tools.toolbox(ctx);
+    const box = applySkills(portal ? this.portalTools.toolbox(ctx, turn.input.locale) : this.tools.toolbox(ctx), turn.config, ctx.role);
     const used: string[] = [];
     const r = await this.gateway.chat({
       system: (portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM) + turn.guidance, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: turn.context, history: turn.history, locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,

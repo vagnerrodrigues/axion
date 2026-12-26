@@ -20,9 +20,10 @@ const PERMISSIONS = [
 const PROMPTS = ["assistant", "portal", "triage", "article", "flow"] as const;
 const ACTIONS = ["ai.guidance_created", "ai.guidance_updated", "ai.guidance_deleted", "ai.guidance_restored", "ai.feedback_reviewed", "ai.context_saved",
   "kb.article_created", "kb.article_updated",
+  "ai.behavior_published", "ai.behavior_drafted", "ai.skill_published", "ai.skill_drafted",
   "ai.example_created", "ai.example_updated", "ai.example_restored", "ai.example_deleted",
   "kb.document_uploaded", "kb.document_replaced", "kb.document_refreshed", "kb.document_updated", "kb.document_published", "kb.document_unpublished", "kb.document_restored", "kb.document_deleted", "tenant.updated", "platform.tenant_updated"] as const;
-const FIELDS = ["title", "content", "audience", "active", "assistantName", "aiTriageMode", "aiPortalDailyRuns", "voicePronunciations"] as const;
+const FIELDS = ["tone", "formality", "detail", "language", "emoji", "instructions", "enabled", "managersOnly", "title", "content", "audience", "active", "assistantName", "aiTriageMode", "aiPortalDailyRuns", "voicePronunciations"] as const;
 
 export function Governance() {
   const t = useTranslations("aiCenter.governance");

@@ -3008,30 +3008,65 @@
       "lastUpdated": "Última actualización {when}"
     },
     "personality": {
-      "lead": "Cómo se presenta y se comporta la IA.",
       "name": "Nombre de la asistente",
       "noName": "Sin nombre propio",
       "fixed": "Hoy vale el comportamiento estándar de AXION: responde solo sobre soporte y operación, consulta los datos antes de afirmar y no cambia nada sin confirmación. El ajuste se hace con reglas de Entrenamiento.",
       "changeName": "Cambiar el nombre",
-      "rules": "{n, plural, one {# regla activa} other {# reglas activas}}",
-      "soon": {
+      "lead": "Cómo responde la IA, en general y en cada lugar. Las reglas de seguridad y el alcance no cambian aquí.",
+      "scope": "Dónde vale",
+      "hintGlobal": "Base para todo.",
+      "hintModule": "Solo lo que completes aquí sustituye al general.",
+      "hintType": "Instrucción extra para atenciones de este tipo.",
+      "scopes": {
+        "global": "General",
+        "staff": "Asistente del equipo",
+        "portal": "Portal del cliente",
+        "triage": "Triaje de tickets",
+        "type_incident": "Incidentes",
+        "type_service_request": "Solicitudes",
+        "type_question": "Dudas",
+        "type_problem": "Problemas",
+        "type_change": "Cambios"
+      },
+      "fields": {
+        "tone": "Tono",
+        "formality": "Formalidad",
+        "detail": "Nivel de detalle",
+        "language": "Lenguaje",
+        "emoji": "Emojis"
+      },
+      "default": "Predeterminado de AXION",
+      "inherit": "Igual que el general",
+      "options": {
         "tone": {
-          "title": "Tono y profundidad",
-          "body": "Formalidad, concisión, nivel técnico e idioma."
+          "friendly": "Cordial",
+          "neutral": "Neutro",
+          "direct": "Directo"
         },
-        "limits": {
-          "title": "Límites y escalamiento",
-          "body": "Cuándo rechazar, cuándo pedir ayuda humana y qué hacer con información incompleta."
+        "formality": {
+          "casual": "Informal",
+          "neutral": "Intermedia",
+          "formal": "Formal"
         },
-        "scoped": {
-          "title": "Instrucciones por módulo y habilidad",
-          "body": "Con una jerarquía clara para evitar conflictos."
+        "detail": {
+          "short": "Corto",
+          "balanced": "Equilibrado",
+          "detailed": "Detallado"
         },
-        "preview": {
-          "title": "Vista previa antes de publicar",
-          "body": "Probar el comportamiento sin afectar la atención."
+        "language": {
+          "simple": "Simple",
+          "technical": "Técnico"
+        },
+        "emoji": {
+          "never": "No usar",
+          "sometimes": "Con moderación"
         }
-      }
+      },
+      "instructions": "Instrucciones",
+      "instructionsHint": "Ej.: trata al cliente por su nombre y confirma siempre que el problema quedó resuelto.",
+      "preview": "Vista previa de las instrucciones",
+      "previewHint": "El texto exacto que se suma a las instrucciones internas, con contexto y reglas. Solo lo publicado.",
+      "previewEmpty": "No se añade nada: la IA usa su comportamiento predeterminado."
     },
     "integrations": {
       "lead": "{up} de {total} conexiones activas o configuradas.",
@@ -3256,7 +3291,11 @@
         "kb_document_published": "Documento publicado",
         "kb_document_unpublished": "Documento retirado",
         "kb_document_restored": "Versión de documento restaurada",
-        "kb_document_deleted": "Documento eliminado"
+        "kb_document_deleted": "Documento eliminado",
+        "ai_behavior_published": "Comportamiento publicado",
+        "ai_behavior_drafted": "Borrador de comportamiento",
+        "ai_skill_published": "Habilidad ajustada",
+        "ai_skill_drafted": "Borrador de habilidad"
       },
       "fields": {
         "title": "Asunto",
@@ -3266,7 +3305,15 @@
         "assistantName": "Nombre de la asistente",
         "aiTriageMode": "Triaje automático",
         "aiPortalDailyRuns": "Límite por cliente",
-        "voicePronunciations": "Pronunciaciones"
+        "voicePronunciations": "Pronunciaciones",
+        "tone": "Tono",
+        "formality": "Formalidad",
+        "detail": "Detalle",
+        "language": "Lenguaje",
+        "emoji": "Emojis",
+        "instructions": "Instrucciones",
+        "enabled": "Activada",
+        "managersOnly": "Solo gestores"
       },
       "soon": {
         "cycle": {
@@ -3507,6 +3554,40 @@
         "skill": "Habilidad relacionada",
         "audience": "Dónde vale",
         "none": "Ninguna"
+      }
+    },
+    "config": {
+      "version": "Versión {n}",
+      "live": "En uso",
+      "past": "Anterior",
+      "draft": "Borrador",
+      "restore": "Volver a esta",
+      "publish": "Publicar",
+      "noVersions": "Todavía no hay versiones.",
+      "publishNow": "Publicar ahora",
+      "saveDraft": "Guardar borrador",
+      "test": "Probar en el Laboratorio",
+      "history": "Historial",
+      "saved": "Publicado: ya se aplica.",
+      "draftSaved": "Borrador guardado. Pruébalo en el Laboratorio antes de publicar.",
+      "draftOutdated": "Hay una versión más nueva que este borrador. Guarda un borrador nuevo.",
+      "error": "No se pudo completar. Inténtalo de nuevo.",
+      "showingDraft": "Estás viendo un borrador que todavía no se aplica."
+    },
+    "skillSettings": {
+      "manage": "Gestionar",
+      "close": "Cerrar",
+      "off": "Desactivada",
+      "enabled": "Habilidad activada",
+      "managersOnly": "Solo administradores y gestores",
+      "instructions": "Instrucción para esta habilidad",
+      "instructionsHint": "Ej.: usa prioridad crítica solo si la operación está detenida.",
+      "examples": "{n, plural, =0 {Ningún ejemplo vinculado.} one {# ejemplo vinculado.} other {# ejemplos vinculados.}}",
+      "seeExamples": "Ver ejemplos",
+      "depends": {
+        "reads": "Solo consulta. Respeta el rol de quien pregunta.",
+        "proposes": "Arma una propuesta; nada se guarda sin que una persona confirme.",
+        "acts": "Aplica parte del resultado sola, según la Configuración."
       }
     }
   },

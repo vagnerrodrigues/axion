@@ -7,6 +7,8 @@ import { AiEcosystemService } from "./ecosystem.service.js";
 import { examplePatchSchema, exampleSchema, ExamplesService, type ExampleInput, type ExamplePatch } from "./examples.js";
 import { SKILL_KEYS } from "./skills.js";
 import { acceptSchema, contextSchema, guidancePatchSchema, guidanceSchema, TrainingService, type AcceptInput, type ContextInput, type GuidanceInput, type GuidancePatch } from "./training.service.js";
+import { AiConfigService, versionKind, type Kind } from "./config.js";
+import { MODULES, type Module } from "../behavior.js";
 
 const daysSchema = z.object({ days: z.enum(["7", "30", "90"]).default("30").transform(Number) });
 const runsSchema = z.object({
@@ -16,13 +18,15 @@ const runsSchema = z.object({
 });
 export type RunsFilter = z.infer<typeof runsSchema>;
 const feedbackFilter = z.object({ filter: z.enum(["pending", "all"]).default("pending") });
+const previewSchema = z.object({ module: z.enum(MODULES).default("staff") });
+const draftSchema = z.object({ draft: z.enum(["true", "false"]).default("false").transform((v) => v === "true") });
 const uuid = new ParseUUIDPipe({ version: undefined });
 
 /** Central da IA: o que a IA fez, com que resultado e o que ela sabe fazer. Só admin e gestor. */
 @Controller("ai/center")
 @Tenant(...MANAGERS)
 export class AiCenterController {
-  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService, private readonly examples: ExamplesService) {}
+  constructor(private readonly center: AiCenterService, private readonly training: TrainingService, private readonly ecosystem: AiEcosystemService, private readonly examples: ExamplesService, private readonly config: AiConfigService) {}
 
   @Get() overview(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.overview(c, q.days); }
   @Get("skills") skills(@Ctx() c: TenantCtx, @Query(new ZodPipe(daysSchema)) q: { days: number }) { return this.center.skills(c, q.days); }
@@ -37,6 +41,16 @@ export class AiCenterController {
   @Get("examples/:id/versions") exampleVersions(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.examples.versions(c, id); }
   @Post("examples/:id/versions/:version/restore") @HttpCode(204)
   async restoreExample(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Param("version", ParseIntPipe) version: number) { await this.examples.restore(c, id, version); }
+
+  @Get("behavior") behavior(@Ctx() c: TenantCtx) { return this.config.behavior(c); }
+  @Get("behavior/preview") preview(@Ctx() c: TenantCtx, @Query(new ZodPipe(previewSchema)) q: { module: Module }) { return this.config.preview(c, q.module); }
+  @Get("skill-settings") skillSettings(@Ctx() c: TenantCtx) { return this.config.skillSettings(c); }
+  @Put("config/:kind/:key") saveConfig(@Ctx() c: TenantCtx, @Param("kind", new ZodPipe(versionKind)) kind: Kind, @Param("key") key: string, @Query(new ZodPipe(draftSchema)) q: { draft: boolean }, @Body() body: unknown) {
+    return this.config.save(c, kind, key, body, q.draft);
+  }
+  @Get("config/:kind/:key/versions") configVersions(@Ctx() c: TenantCtx, @Param("kind", new ZodPipe(versionKind)) kind: Kind, @Param("key") key: string) { return this.config.versions(c, kind, key); }
+  @Post("config/:kind/:key/versions/:version/publish") @HttpCode(200)
+  publishConfig(@Ctx() c: TenantCtx, @Param("kind", new ZodPipe(versionKind)) kind: Kind, @Param("key") key: string, @Param("version", ParseIntPipe) version: number) { return this.config.publish(c, kind, key, version); }
 
   @Get("knowledge") knowledge(@Ctx() c: TenantCtx) { return this.ecosystem.knowledge(c); }
   @Get("integrations") integrations(@Ctx() c: TenantCtx) { return this.ecosystem.integrations(c); }

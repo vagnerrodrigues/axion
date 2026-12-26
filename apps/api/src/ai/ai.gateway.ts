@@ -82,7 +82,7 @@ export class AiGateway {
     return this.client;
   }
 
-  async triage(input: TriageInput): Promise<GatewayResult<Triage>> {
+  async triage(input: TriageInput, extra = ""): Promise<GatewayResult<Triage>> {
     const base = { provider: this.provider, model: this.model, promptVersion: TRIAGE_PROMPT_VERSION };
     const started = Date.now();
     if (this.provider === "mock") {
@@ -91,7 +91,7 @@ export class AiGateway {
     const clean = (out: Triage): Triage => ({ ...out, confidence: clamp01(out.confidence), categoryConfidence: out.category ? clamp01(out.categoryConfidence) : 0 });
     try {
       if (this.local) {
-        const { output, finish, ...res } = await this.local.json({ system: TRIAGE_SYSTEM, user: triageUserContent(input), schema: triageSchema, name: "triage", maxTokens: 1500 });
+        const { output, finish, ...res } = await this.local.json({ system: TRIAGE_SYSTEM + extra, user: triageUserContent(input), schema: triageSchema, name: "triage", maxTokens: 1500 });
         const usage = { model: res.model, inputTokens: res.inputTokens, outputTokens: res.outputTokens, latencyMs: Date.now() - started };
         return output ? { ...base, ...usage, status: "succeeded", output: clean(output), error: null }
           : { ...base, ...usage, status: "failed", output: null, error: `unparsed:${finish}` };
@@ -101,7 +101,7 @@ export class AiGateway {
         max_tokens: 4000,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
-        system: [{ type: "text", text: TRIAGE_SYSTEM, cache_control: { type: "ephemeral" } }],
+        system: [{ type: "text", text: TRIAGE_SYSTEM + extra, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: triageUserContent(input) }],
         output_config: { effort: this.effort, format: betaZodOutputFormat(triageSchema) },
       });
@@ -119,7 +119,7 @@ export class AiGateway {
   }
 
   /** Rascunho de artigo a partir de um chamado resolvido. */
-  async draftArticle(source: ArticleSource): Promise<GatewayResult<ArticleDraft>> {
+  async draftArticle(source: ArticleSource, extra = ""): Promise<GatewayResult<ArticleDraft>> {
     const base = { provider: this.provider, model: this.provider === "mock" ? "mock-article" : this.model, promptVersion: ARTICLE_PROMPT_VERSION };
     const started = Date.now();
     const usage = { inputTokens: 0, outputTokens: 0 };
@@ -132,7 +132,7 @@ export class AiGateway {
     };
     try {
       if (this.local) {
-        const res = await this.local.json({ system: ARTICLE_SYSTEM, user: articleUserContent(source), schema: articleDraftSchema, name: "article", maxTokens: 3000 });
+        const res = await this.local.json({ system: ARTICLE_SYSTEM + extra, user: articleUserContent(source), schema: articleDraftSchema, name: "article", maxTokens: 3000 });
         usage.inputTokens = res.inputTokens; usage.outputTokens = res.outputTokens;
         return finish(res.output, res.finish);
       }
@@ -141,7 +141,7 @@ export class AiGateway {
         max_tokens: 8000,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
-        system: ARTICLE_SYSTEM,
+        system: ARTICLE_SYSTEM + extra,
         messages: [{ role: "user", content: articleUserContent(source) }],
         output_config: { effort: this.effort, format: betaZodOutputFormat(articleDraftSchema) },
       });
@@ -185,7 +185,7 @@ export class AiGateway {
   }
 
   /** Proposta de uma etapa de fluxo: resposta e mudanças no chamado, para uma pessoa aprovar. */
-  async propose(input: FlowProposalInput): Promise<GatewayResult<FlowProposal>> {
+  async propose(input: FlowProposalInput, extra = ""): Promise<GatewayResult<FlowProposal>> {
     const base = { provider: this.provider, model: this.provider === "mock" ? "mock-flow" : this.model, promptVersion: FLOW_PROMPT_VERSION };
     const started = Date.now();
     const usage = { inputTokens: 0, outputTokens: 0 };
@@ -193,7 +193,7 @@ export class AiGateway {
     if (this.provider === "mock") return done({ status: "succeeded", output: mockFlowProposal(input), error: null });
     try {
       if (this.local) {
-        const res = await this.local.json({ system: FLOW_SYSTEM, user: flowUserContent(input), schema: flowProposalSchema, name: "flow_proposal", maxTokens: 1500 });
+        const res = await this.local.json({ system: FLOW_SYSTEM + extra, user: flowUserContent(input), schema: flowProposalSchema, name: "flow_proposal", maxTokens: 1500 });
         usage.inputTokens = res.inputTokens; usage.outputTokens = res.outputTokens;
         return res.output ? done({ model: res.model, status: "succeeded", output: { ...res.output, confidence: clamp01(res.output.confidence) }, error: null })
           : done({ model: res.model, status: "failed", output: null, error: `unparsed:${res.finish}` });
@@ -203,7 +203,7 @@ export class AiGateway {
         max_tokens: 4000,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
-        system: [{ type: "text", text: FLOW_SYSTEM, cache_control: { type: "ephemeral" } }],
+        system: [{ type: "text", text: FLOW_SYSTEM + extra, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: flowUserContent(input) }],
         output_config: { effort: this.effort, format: betaZodOutputFormat(flowProposalSchema) },
       });
