@@ -212,7 +212,7 @@ export class AssistantTools {
               names: { client, contact: contact?.name ?? null, assignee },
             },
           });
-          return { proposed: true, waiting_for: "human_confirmation", client, contact: contact?.name ?? null, assignee };
+          return { proposed: true, waiting_for: "human_confirmation", ticket_number: "ainda não existe: só depois de confirmar; não cite número", client, contact: contact?.name ?? null, assignee };
         },
       }),
       propose_ticket_update: tool({

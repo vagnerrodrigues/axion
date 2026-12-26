@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { Injectable, Logger } from "@nestjs/common";
 import type { ChatRequest, ToolSpec } from "./assistant/assistant.types.js";
 import { mockChat } from "./assistant/mock.js";
+import { ticketNumberGuard } from "./assistant/ticket-numbers.js";
 import { ARTICLE_PROMPT_VERSION, ARTICLE_SYSTEM, articleDraftSchema, articleUserContent, mockArticle, type ArticleDraft, type ArticleSource } from "./article.prompt.js";
 import { LocalModel, LocalModelError } from "./local.provider.js";
 import { FLOW_PROMPT_VERSION, FLOW_SYSTEM, flowProposalSchema, flowUserContent, mockFlowProposal, type FlowProposal, type FlowProposalInput } from "./flow-proposal.js";
@@ -218,14 +219,19 @@ export class AiGateway {
   }
 
   /** Conversa com ferramentas e resposta em streaming. Texto parcial sai por onText; o retorno traz o texto inteiro. */
-  async chat(r: ChatRequest): Promise<GatewayResult<string>> {
+  async chat(request: ChatRequest): Promise<GatewayResult<string>> {
+    // Nenhum número de chamado inventado chega à tela, à voz ou ao histórico.
+    const guard = ticketNumberGuard(request);
+    const r: ChatRequest = { ...request, run: guard.run };
     const base = { provider: this.provider, model: this.provider === "mock" ? "mock-assistant" : this.model, promptVersion: r.promptVersion };
     const started = Date.now();
     const usage = { inputTokens: 0, outputTokens: 0 };
-    const done = (x: Pick<GatewayResult<string>, "status" | "output" | "error"> & { model?: string }) =>
-      ({ ...base, ...usage, ...x, latencyMs: Date.now() - started });
+    const done = (x: Pick<GatewayResult<string>, "status" | "output" | "error"> & { model?: string }) => {
+      const clean = guard.end();
+      return { ...base, ...usage, ...x, output: x.output === null ? null : clean, latencyMs: Date.now() - started };
+    };
     let text = "";
-    const emit = (delta: string) => { text += delta; r.onText(delta); };
+    const emit = (delta: string) => { text += delta; guard.push(delta); };
     try {
       if (this.provider === "mock") {
         await mockChat({ ...r, onText: emit });
