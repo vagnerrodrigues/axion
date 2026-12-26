@@ -61,7 +61,6 @@ export interface AuthAdapter {
   signInWithPassword(email: string, password: string, opts?: { remember?: boolean }): Promise<AuthResult>;
   verifyMfa(mfaToken: string, code: string): Promise<AuthResult>;
   selectTenant(tenantId: string): Promise<{ status: "ok" }>;
-  requestPasswordReset(email: string): Promise<void>;
   /** First access: creates the organization and its admin, and signs in. */
   signUp(input: SignUpInput): Promise<{ status: "ok" | "pending" }>;
   /** Current session, or null when signed out or expired. */
@@ -142,9 +141,6 @@ export const mockAuthAdapter: AuthAdapter = {
     } catch {}
     return { status: "ok" };
   },
-  async requestPasswordReset() {
-    await wait(800);
-  },
   async signUp(input) {
     await wait(900);
     if (input.email.toLowerCase().startsWith("existe@")) throw new AuthError("email_taken");
@@ -215,7 +211,6 @@ export const httpAuthAdapter: AuthAdapter = {
     await post("select-tenant", { tenantId }, true);
     return { status: "ok" };
   },
-  requestPasswordReset: mockAuthAdapter.requestPasswordReset,
   async signUp(input) {
     const r = await post<{ status?: "pending"; token?: string }>("signup", input);
     return { status: r.status === "pending" ? "pending" : "ok" };

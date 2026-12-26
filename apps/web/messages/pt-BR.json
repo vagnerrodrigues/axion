@@ -94,10 +94,7 @@
     "forgot": {
       "back": "Voltar",
       "title": "Recuperar acesso",
-      "lead": "Enviaremos um link de redefinição válido por 15 minutos.",
-      "submit": "Enviar link",
-      "sending": "Enviando…",
-      "sent": "Se houver uma conta para esse e-mail, você receberá o link em instantes. Contas com SSO redefinem a senha no provedor da empresa."
+      "lead": "O AXION ainda não envia o link por e-mail. Peça um link de redefinição ao suporte de quem administra o seu AXION."
     },
     "footer": {
       "security": "Segurança",
