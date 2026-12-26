@@ -22,7 +22,7 @@ Postgres e Redis não ficam expostos fora do Docker.
 | `deploy/update.sh` / `update.ps1` | `git pull` + rebuild + up (Linux / Windows) |
 | `deploy/init-env.ps1` | gera o `.env.prod` com senhas aleatórias (Windows) |
 | `deploy/backup.ps1` / `restore.ps1` | backup diário (pg_dump + anexos `-attachments.tgz`, retenção) e restauração (Windows) |
-| `deploy/ensure-up.ps1` | espera o Docker, sobe a stack e confere `/v1/health` pela porta do host; sem resposta, reinicia o proxy (Docker Desktop às vezes perde o encaminhamento da porta). Chamado pelo `update.ps1` e pela tarefa "AXION Start" |
+| `deploy/ensure-up.ps1` | espera o Docker, sobe a stack e confere `/v1/health` pela porta do host; sem resposta, reinicia o proxy (Docker Desktop às vezes perde o encaminhamento da porta). Registra tudo em `axion-start.log`, na pasta acima do repositório. Chamado pelo `update.ps1` e pela tarefa "AXION Start" |
 | `deploy/register-tasks.ps1` | agenda backup diário e subida no logon (Windows, admin) |
 
 ## Primeira subida
@@ -64,6 +64,9 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
   Backup avulso: `.\deploy\backup.ps1 -Dir E:\AXION-backups`. Restaurar (apaga os dados atuais):
   `.\deploy\restore.ps1 -File E:\AXION-backups\axion-AAAA-MM-DD_HHMM.dump`.
   Guarde os backups em outro disco que não o do WSL e, de tempos em tempos, copie para fora da máquina.
+- Se a subida no logon falhar, veja `axion-start.log` (ao lado da pasta do repositório; vira `axion-start.log.1` ao passar de 1 MB).
+  Uma linha `AVISO: a execucao anterior nao registrou o fim` indica janela fechada, logoff ou reinício no meio da subida.
+  A tarefa roda com a janela oculta; quem a registrou antes precisa rodar o `register-tasks.ps1` de novo.
 - Para os containers voltarem sozinhos após reiniciar o Windows, deixe o Docker Desktop
   configurado para iniciar com o login (Settings > General).
 
@@ -126,8 +129,29 @@ AI_PROVIDER=local
 - Acompanhar: `docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f llm`.
 
 ### Com placa NVIDIA
-`COMPOSE_PROFILES=llm-gpu` no lugar de `llm`. Exige driver NVIDIA 570 ou mais novo e os contêineres enxergando a placa. O modelo inteiro
-cabe em 6 GB de memória de vídeo com folga pequena; o que não couber fica na CPU. **Ainda não testado em placa.**
+Exige driver NVIDIA **570 ou mais novo** no Windows/host (a imagem usa CUDA 12.8) e os contêineres enxergando a placa. Confira os dois antes:
+
+```powershell
+nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
+docker run --rm --gpus all --entrypoint nvidia-smi ghcr.io/ggml-org/llama.cpp:server-cuda -L
+```
+
+Para uma placa de 6 GB (testado numa GTX 1660, driver 621.47), no `.env.prod`:
+
+```
+COMPOSE_PROFILES=llm-gpu,voice
+AI_PROVIDER=local
+AI_LOCAL_URL=http://llm:8080
+LLM_CTX=16384
+LLM_PARALLEL=1
+```
+
+- Sem voz, use só `COMPOSE_PROFILES=llm-gpu`. Voz e escuta continuam na CPU.
+- `LLM_PARALLEL=1`: uma resposta por vez, as outras esperam na fila. `LLM_CTX / LLM_PARALLEL` continua igual a `AI_LOCAL_CONTEXT` (16384).
+- Trocando de CPU para placa, remova o contêiner antigo antes de rodar o `update.ps1`, senão os dois ficam no ar:
+  `docker compose -f docker-compose.prod.yml --env-file .env.prod --profile llm rm -sf llm`.
+- Para voltar para a CPU: `COMPOSE_PROFILES=llm,voice`, remova o `llm-gpu` (`--profile llm-gpu rm -sf llm-gpu`) e rode o `update.ps1`.
+- O modelo cabe nos 6 GB com folga pequena (3,7 GB em uso na medição). O que não couber fica na CPU.
 
 ### Em outra máquina ou na nuvem
 Suba lá qualquer servidor no formato da API da OpenAI e, no `.env.prod` do AXION, deixe `COMPOSE_PROFILES` sem `llm` e informe
@@ -143,7 +167,8 @@ As conversas passam por esse caminho: use rede privada ou HTTPS, sempre com chav
 
 | Onde | Custo aproximado | Quando |
 |---|---|---|
-| Servidor atual, CPU | sem custo extra | validar e começar a treinar |
+| Servidor atual, GTX 1660 de 6 GB | sem custo extra | em uso: uma resposta por vez |
+| Servidor atual, CPU | sem custo extra | reserva, se a placa não estiver disponível |
 | AWS São Paulo, `c7i.2xlarge` (8 vCPU, 16 GB, sem placa) | US$ 0,55/h, ~US$ 402/mês | poucos usuários ao mesmo tempo |
 | AWS São Paulo, `g4dn.xlarge` (placa T4 de 16 GB) | US$ 0,894/h, ~US$ 653/mês | produção: resposta rápida e modelo maior |
 | Placa alugada por hora (RunPod, A5000 de 24 GB) | US$ 0,27/h, ~US$ 197/mês | mais barato; confira o país antes, por causa da LGPD |
@@ -151,7 +176,17 @@ As conversas passam por esse caminho: use rede privada ou HTTPS, sempre com chav
 Preços sob demanda consultados em dezembro de 2026, mês de 730 horas, sem disco nem tráfego.
 
 ### O que foi medido
-S5-nano Q4_K_M em 4 núcleos de nuvem, sem placa: lê cerca de 50 tokens por segundo e escreve 4 a 5. Resposta simples: 5 a 30 s.
+S5-nano Q4_K_M no servidor atual, em 26/12/2026:
+
+| | CPU | GTX 1660 6 GB |
+|---|---|---|
+| Escrita (tokens/s) | 9,0 / 9,2 / 4,2 | ~52, estável |
+| Prompt de 25 tokens | 0,9 a 1,6 s | 193 a 264 ms |
+| Prompt de 2.521 tokens | não medido | 10,4 s (243 tokens/s) |
+| Memória de vídeo | não usa | 3,7 de 6,1 GB |
+| RAM do contêiner do modelo | 4,6 GB | 2,9 GB |
+
+Antes disso, S5-nano Q4_K_M em 4 núcleos de nuvem, sem placa: lê cerca de 50 tokens por segundo e escreve 4 a 5. Resposta simples: 5 a 30 s.
 Resposta que consulta a base ou os chamados: 45 s a mais de 2 min. O texto aparece enquanto é escrito, em geral a partir de 2 a 5 s.
 Outro servidor muda esses números: meça antes de decidir a máquina.
 

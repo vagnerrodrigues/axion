@@ -14,7 +14,8 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnB
 Register-ScheduledTask -TaskName "AXION Backup" -Force -Principal $principal -Settings $settings `
   -Action (New-ScheduledTaskAction -Execute $ps -Argument $backupArgs -WorkingDirectory $root) `
   -Trigger (New-ScheduledTaskTrigger -Daily -At $BackupTime) | Out-Null
-$startCmd = "-NoProfile -ExecutionPolicy Bypass -File `"$root\deploy\ensure-up.ps1`""
+# Janela oculta: fechar a janela no logon interrompia a subida (0xC000013A). Saida em axion-start.log.
+$startCmd = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$root\deploy\ensure-up.ps1`""
 Register-ScheduledTask -TaskName "AXION Start" -Force -Principal $principal -Settings $settings `
   -Action (New-ScheduledTaskAction -Execute $ps -Argument $startCmd -WorkingDirectory $root) `
   -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) | Out-Null
