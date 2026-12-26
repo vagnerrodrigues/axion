@@ -60,14 +60,24 @@ export class AiService {
     return { enabled: this.gateway.enabled, provider: this.gateway.provider, model: this.gateway.enabled ? this.gateway.model : null };
   }
 
-  /** Status visto pela organização: IA do servidor ligada E módulo ligado pelo operador. */
-  async tenantStatus(ctx: TenantCtx) {
-    const [lim, org] = await this.tx(ctx, async (tx) => [
+  private tenantRow(ctx: TenantCtx) {
+    return this.tx(ctx, async (tx) => [
       await tenantLimits(tx, ctx.tenantId),
       (await tx.select({ assistantName: tenants.assistantName, pronunciations: tenants.voicePronunciations }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1))[0],
     ] as const);
+  }
+
+  /** O que a voz precisa, sem perguntar ao modelo se está no ar: cada frase falada passa por aqui. */
+  async voiceTenant(ctx: TenantCtx) {
+    const [lim, org] = await this.tenantRow(ctx);
+    return { moduleEnabled: lim.modules.ai, pronunciations: org?.pronunciations ?? [] };
+  }
+
+  /** Status visto pela organização: IA do servidor ligada E módulo ligado pelo operador. */
+  async tenantStatus(ctx: TenantCtx) {
+    const [lim, org] = await this.tenantRow(ctx);
     const base = this.status();
-    return { ...base, assistantName: org?.assistantName ?? null, pronunciations: org?.pronunciations ?? [], enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, available: await this.gateway.available() };
+    return { ...base, assistantName: org?.assistantName ?? null, enabled: base.enabled && lim.modules.ai, moduleEnabled: lim.modules.ai, available: await this.gateway.available() };
   }
 
   /** Desligada e fora do ar são avisos diferentes: o segundo passa sozinho, e nada é gravado nem consumido. */

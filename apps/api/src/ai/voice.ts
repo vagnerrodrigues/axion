@@ -1,4 +1,4 @@
-import { geminiSpeak, geminiVoiceOn } from "./gemini-voice.js";
+import { geminiReady, geminiSpeak, geminiVoiceOn } from "./gemini-voice.js";
 import { BadRequestException, Body, Controller, Get, Headers, HttpCode, HttpException, HttpStatus, Injectable, Logger, Post, Res, ServiceUnavailableException, ForbiddenException } from "@nestjs/common";
 import type { Response } from "express";
 import { z } from "zod";
@@ -29,12 +29,12 @@ export class VoiceService {
   constructor(private readonly ai: AiService) {}
 
   async status(c: TenantCtx) {
-    const { moduleEnabled } = await this.ai.tenantStatus(c);
-    return { listen: moduleEnabled && !!url("AI_STT_URL"), speak: moduleEnabled && (!!url("AI_TTS_URL") || geminiVoiceOn()), ...(geminiVoiceOn() && { premium: true }) };
+    const { moduleEnabled } = await this.ai.voiceTenant(c);
+    return { listen: moduleEnabled && !!url("AI_STT_URL"), speak: moduleEnabled && (!!url("AI_TTS_URL") || geminiVoiceOn()), ...(geminiVoiceOn() && { premium: geminiReady() }) };
   }
 
   private async allow(c: TenantCtx, on: boolean) {
-    const tenant = await this.ai.tenantStatus(c);
+    const tenant = await this.ai.voiceTenant(c);
     if (!tenant.moduleEnabled) throw new ForbiddenException({ code: "module_disabled", module: "ai" });
     if (!on) throw new ServiceUnavailableException({ code: "voice_off" });
     const now = Date.now(), recent = (this.hits.get(c.identityId) ?? []).filter((t) => now - t < 60_000);

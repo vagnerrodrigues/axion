@@ -3,7 +3,7 @@ import { API_INIT, API_URL } from "@/lib/auth/adapter";
 import type { Audience } from "./api";
 import { pickVoice, sentences, speakable } from "./voice-text";
 import { bargeIn, loudEnough, PROFILES, rms, wav, type MicMode, type Sensitivity } from "./vad";
-import { ready } from "./speech-feed";
+import { ready, shortStart } from "./speech-feed";
 import { spoken, timeline, type Viseme } from "../ai-assistant/visemes";
 
 export interface VoiceStatus { listen: boolean; speak: boolean; /** Voz externa (Gemini) ligada: cada pedido gasta cota. */ premium?: boolean }
@@ -177,7 +177,7 @@ export interface Speech {
 const MAX_SPOKEN = 1500;
 
 /** Lê em voz alta enquanto o texto chega: voz do servidor quando ligada, senão uma voz feminina do próprio aparelho. */
-export function speak(audience: Audience, locale: string, server: boolean, premium = false, onFallback: (local: boolean) => void = () => {}): Speech {
+export function speak(audience: Audience, locale: string, server: boolean, premium = false, onFallback: (local: boolean) => void = () => {}, batch = premium): Speech {
   const abort = new AbortController();
   const queue: string[] = [];
   let level = () => 0;
@@ -186,13 +186,21 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
   let halt = () => {};
   let wake = () => {};
   let from = 0, closed = false, total = 0, context: AudioContext | null = null, own = !server;
+  // juntar texto só compensa enquanto a voz de cota está atendendo; na voz local, cada frase sai assim que fica pronta
+  let batching = batch;
+  // a frase seguinte é buscada enquanto a atual toca, para não ficar buraco entre elas
+  let ahead = null as { say: string; audio: Promise<AudioBuffer> } | null, playing = false;
 
   const load = async (say: string) => {
     context ??= new AudioContext();
     const res = await fetch(`${API_URL}/v1/${BASE[audience]}/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: say, locale }), signal: abort.signal });
     if (!res.ok) throw new Error("speak");
     // a voz externa responde em WAV; vindo outro formato, quem falou foi a voz local
-    if (premium) onFallback(!res.headers.get("content-type")?.includes("wav"));
+    if (premium) {
+      const local = !res.headers.get("content-type")?.includes("wav");
+      batching = !local;
+      onFallback(local);
+    }
     return context.decodeAudioData(await res.arrayBuffer());
   };
   const playServer = async (buffer: AudioBuffer, say: string) => {
@@ -231,10 +239,14 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
     });
   };
 
+  const prefetch = () => {
+    if (own || ahead || !queue.length || abort.signal.aborted) return;
+    const say = queue[0]!, audio = load(say);
+    audio.catch(() => {});
+    ahead = { say, audio };
+  };
+
   const done = (async () => {
-    // a frase seguinte é buscada enquanto a atual toca, para não ficar buraco entre elas
-    let ahead: { say: string; audio: Promise<AudioBuffer> } | null = null;
-    const prefetch = (say: string) => { const audio = load(say); audio.catch(() => {}); return { say, audio }; };
     while (!abort.signal.aborted) {
       const say = queue.shift();
       if (say === undefined) {
@@ -248,8 +260,10 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
           ahead = null;
           const buffer = await coming;
           if (abort.signal.aborted) break;
-          if (queue.length) ahead = prefetch(queue[0]!);
+          playing = true;
+          prefetch();
           await playServer(buffer, say);
+          playing = false;
           hush();
           continue;
         } catch { own = true; /* servidor sem voz ou áudio inválido: o que falta sai na voz do aparelho */ }
@@ -267,18 +281,20 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
     push: (text, last = false) => {
       if (closed) return;
       // com voz de cota, a primeira frase sai na hora e o resto vai junto: poucos pedidos por resposta
-      if (premium && !last && from > 0 && text.length - from < 600) return;
-      const { piece, next } = last ? { piece: text.slice(from), next: text.length } : ready(text, from);
+      if (batching && !last && from > 0 && text.length - from < 300) return;
+      const { piece, next } = last ? { piece: text.slice(from), next: text.length } : ready(text, from, from === 0);
       // resposta que chegou de uma vez: um pedido só
-      const whole = premium && last && from === 0;
+      const whole = batching && last && from === 0, opening = from === 0;
       from = next;
       closed = last;
-      const parts = sentences(speakable(piece, undefined, locale), locale, premium ? 700 : undefined);
-      for (const say of whole && parts.length ? [parts.join(" ")] : parts) {
+      const parts = sentences(speakable(piece, undefined, locale), locale, batching ? 400 : undefined);
+      for (const say of whole && parts.length ? [parts.join(" ")] : opening && !batching ? shortStart(parts) : parts) {
         if (total >= MAX_SPOKEN) break;
         total += say.length;
         queue.push(say);
       }
+      // já tocando: a próxima começa a ser sintetizada agora, não só quando esta terminar
+      if (playing) prefetch();
       wake();
     },
   };
