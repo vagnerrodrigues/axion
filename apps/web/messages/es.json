@@ -94,10 +94,7 @@
     "forgot": {
       "back": "Volver",
       "title": "Recuperar acceso",
-      "lead": "Te enviaremos un enlace de restablecimiento válido durante 15 minutos.",
-      "submit": "Enviar enlace",
-      "sending": "Enviando…",
-      "sent": "Si existe una cuenta con ese correo, recibirás el enlace en unos instantes. Las cuentas con SSO restablecen la contraseña en el proveedor de la empresa."
+      "lead": "AXION todavía no envía el enlace por correo. Pide un enlace de restablecimiento a quien administra tu AXION."
     },
     "footer": {
       "security": "Seguridad",

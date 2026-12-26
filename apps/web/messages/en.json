@@ -94,10 +94,7 @@
     "forgot": {
       "back": "Back",
       "title": "Recover access",
-      "lead": "We'll send a reset link that's valid for 15 minutes.",
-      "submit": "Send link",
-      "sending": "Sending…",
-      "sent": "If an account exists for that email, you'll get the link shortly. SSO accounts reset their password with the company's provider."
+      "lead": "AXION does not email reset links yet. Ask whoever runs your AXION for a password reset link."
     },
     "footer": {
       "security": "Security",

@@ -45,7 +45,6 @@ export function LoginForm() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [pickMode, setPickMode] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [resetSent, setResetSent] = useState(false);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const firstField = useRef<HTMLInputElement | null>(null);
 
@@ -183,14 +182,6 @@ export function LoginForm() {
     catch (err) { fail(err, setFormMsg); setBusy(null); }
   }
 
-  async function onForgot(e: FormEvent) {
-    e.preventDefault();
-    if (!EMAIL_RE.test(email)) { setFormMsg({ key: "errors.email", tone: "err" }); return; }
-    setBusy("forgot"); setFormMsg(null);
-    try { await authAdapter.requestPasswordReset(email); } catch { /* same message either way */ }
-    setResetSent(true); setBusy(null);
-  }
-
   /* OTP input helpers */
   function setDigits(from: number, raw: string) {
     const d = raw.replace(/\D/g, "").slice(0, 6 - from).split("");
@@ -321,23 +312,13 @@ export function LoginForm() {
     );
   }
 
+  // O AXION ainda não envia e-mail de redefinição: a tela diz como conseguir o link, sem fingir que mandou.
   if (view === "forgot")
     return (
       <section className={css.view}>
         {back()}
         <h2>{t("forgot.title")}</h2>
         <p className={css.lead}>{t("forgot.lead")}</p>
-        <form onSubmit={onForgot} noValidate>
-          <div className={css.field}>
-            <label htmlFor="fEmail">{t("login.email")}</label>
-            <input ref={firstField} id="fEmail" type="email" autoComplete="username" placeholder={t("login.emailPlaceholder")} value={email} onChange={(e) => { setEmail(e.target.value); setFormMsg(null); }} />
-            {hint(formMsg)}
-          </div>
-          <button className={`${css.btn} ${css.pri}`} type="submit" disabled={busy === "forgot"}>
-            {busy === "forgot" ? <><Spinner />{t("forgot.sending")}</> : t("forgot.submit")}
-          </button>
-        </form>
-        {resetSent && <div className={css.note} role="status">{t("forgot.sent")}</div>}
       </section>
     );
 
@@ -383,7 +364,7 @@ export function LoginForm() {
             </div>
             <div className={css.row}>
               <label className={css.chk}><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t("login.remember")}</label>
-              <button type="button" className={css.link} onClick={() => { setResetSent(false); go("forgot"); }}>{t("login.forgot")}</button>
+              <button type="button" className={css.link} onClick={() => go("forgot")}>{t("login.forgot")}</button>
             </div>
           </>
         )}
