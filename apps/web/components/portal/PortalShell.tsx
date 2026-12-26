@@ -12,7 +12,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import type { Me } from "@/lib/auth/adapter";
 
 // A personagem 3D (three.js + modelo) só é baixada quando o menu lateral aparece, depois da tela pronta.
-const AxionAssistant = dynamic(() => import("@/components/ai-assistant/AxionAssistant").then((m) => m.AxionAssistant), { ssr: false });
+const LiviaGlobe = dynamic(() => import("@/components/livia/LiviaGlobe").then((m) => m.LiviaGlobe), { ssr: false });
 
 const useMedia = (query: string) => useSyncExternalStore(
   (on) => { const m = matchMedia(query); m.addEventListener("change", on); return () => m.removeEventListener("change", on); },
@@ -94,13 +94,15 @@ export function PortalShell({ me, notices, onSignOut, onAssistant, assistantOpen
 function SideMenu({ items, talk, onAssistant, assistantOpen }: { items: Item[]; talk: string; onAssistant?: () => void; assistantOpen?: boolean }) {
   const t = useTranslations("portal");
   const wide = useMedia("(min-width: 64rem)");
-  // Espera a tela ficar pronta: a lista de chamados vem antes da personagem.
+  // Na abertura de chamado o globo já é a própria conversa.
+  const inCall = usePathname() === "/portal/new";
+  // Espera a tela ficar pronta: a lista de chamados vem antes do globo.
   const [ready, setReady] = useState(false);
   useEffect(() => { const id = setTimeout(() => setReady(true), 600); return () => clearTimeout(id); }, []);
   if (!wide) return null;
-  // Com a conversa aberta a personagem já está lá: não mantém duas cenas 3D na memória.
-  const face = <span className="block h-52 w-full overflow-hidden bg-[#04060c] [mask-image:linear-gradient(to_bottom,#000_82%,transparent)] [@media(max-height:700px)]:h-44">
-    {ready && !assistantOpen && <AxionAssistant />}</span>;
+  // Com a conversa aberta o globo já está lá: não mantém duas cenas 3D na memória.
+  const face = <span className="block h-52 w-full overflow-hidden bg-[#020714] [mask-image:linear-gradient(to_bottom,#000_82%,transparent)] [@media(max-height:700px)]:h-44">
+    {ready && !assistantOpen && !inCall && <LiviaGlobe />}</span>;
   return (
     <aside className="sticky top-16 flex h-[calc(100dvh-4rem)] w-[var(--ax-portal-side)] flex-none flex-col overflow-y-auto border-r border-ax-border bg-ax-sidebar/70 print:hidden">
       {onAssistant

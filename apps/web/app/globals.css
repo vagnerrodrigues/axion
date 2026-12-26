@@ -70,12 +70,17 @@ body {
 .ax-call {
   --ax-bg: #0a1220; --ax-surface: #070c17; --ax-surface-2: #0d1626; --ax-surface-3: #152238;
   --ax-border: #1a2740; --ax-border-strong: #26385a; --ax-text-muted: #94a3bd; --ax-text-subtle: #6c7b96;
+  --ax-accent: #2b8cff; --ax-accent-contrast: #ffffff;
   color: var(--ax-text); background: #03070f;
 }
 .ax-bars i { display: block; width: 3px; border-radius: 2px; background: currentColor; }
 @media (prefers-reduced-motion: no-preference) {
   .ax-bars[data-live] i { animation: ax-bar 0.9s ease-in-out infinite alternate; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .ax-globe-mark .ax-globe-orbit { transform-origin: center; animation: ax-globe-orbit 5s ease-in-out infinite alternate; }
+}
+@keyframes ax-globe-orbit { from { transform: rotate(-8deg); } to { transform: rotate(20deg); } }
 @keyframes ax-bar { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
 
 /* Portal do solicitante: fundo azul-marinho com brilho laranja e azul. No claro, só o brilho suave. */

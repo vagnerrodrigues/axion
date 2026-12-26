@@ -170,8 +170,8 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   };
   const micLevel = useRef<OpenMic | null>(null);
   useEffect(() => { micLevel.current = live; }, [live]);
-  const level = useCallback(() => recording.current?.level() ?? speech.current?.level() ?? micLevel.current?.level() ?? 0, []);
-  const viseme = useCallback(() => speech.current?.viseme() ?? null, []);
+  // com a resposta sendo falada vale o áudio dela (ou nada, se for a voz do aparelho), nunca o do microfone
+  const audio = useCallback(() => (recording.current ? recording.current.audio() : speech.current ? speech.current.audio() : micLevel.current?.audio() ?? null), []);
   const micReason = !micSupported() ? "micInsecure" as const : status && !status.listen ? "micOff" as const : null;
-  return { phase: phase === "off" && hearing ? "listening" as const : phase, problem, localVoice, muted, micReason, level, viseme, quiet, startSpeech, sensitivity, setSensitivity: sensitivityStore.write, toggleMic, toggleMute, openMic: openMicOn, micOpen: !!live, setOpenMic };
+  return { phase: phase === "off" && hearing ? "listening" as const : phase, problem, localVoice, muted, micReason, audio, quiet, startSpeech, sensitivity, setSensitivity: sensitivityStore.write, toggleMic, toggleMute, openMic: openMicOn, micOpen: !!live, setOpenMic };
 }

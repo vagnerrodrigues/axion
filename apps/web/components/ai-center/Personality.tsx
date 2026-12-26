@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AxionAIAvatar } from "@/components/ai-avatar/AxionAIAvatar";
+import { GlobeMark } from "@/components/livia/GlobeMark";
 import { useMe, useUpdateTenant } from "@/components/desk/AppShell";
 import { btn, Empty, ghostBtn, input } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
@@ -68,7 +68,7 @@ function NameCard({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card className="mb-4 flex flex-wrap items-center gap-5 p-5">
-      <AxionAIAvatar size={88} quality="low" className="overflow-hidden rounded-full ring-1 ring-ax-info/30" />
+      <GlobeMark className="size-22 rounded-full ring-1 ring-ax-info/30" />
       <div className="min-w-0 flex-1">
         <p className="text-xs text-ax-muted">{t("name")}</p>
         {draft === null ? <p className="text-lg font-semibold">{name ?? t("noName")}</p> : (

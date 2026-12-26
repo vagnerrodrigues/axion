@@ -3,7 +3,7 @@
 import { AlertTriangle, BookOpen, CheckCheck, Cpu, MessagesSquare, Timer, Users, Wrench, Zap } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
-import { AxionAIAvatar } from "@/components/ai-avatar/AxionAIAvatar";
+import { GlobeMark } from "@/components/livia/GlobeMark";
 import { LineChart } from "@/components/charts/LineChart";
 import { KpiCard, KpiSkeleton } from "@/components/dashboard/KpiCard";
 import { Empty } from "@/components/desk/ui";
@@ -59,7 +59,7 @@ function Panels({ d }: { d: Data }) {
     <>
       {d.demo && <DemoNote />}
       <Card className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-4 p-5">
-        <AxionAIAvatar size={96} state="idle" quality="low" className="overflow-hidden rounded-full ring-1 ring-ax-info/30" />
+        <GlobeMark className="size-24 rounded-full ring-1 ring-ax-info/30" />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-lg font-semibold tracking-tight">
             <span aria-hidden className={`size-2.5 rounded-full ${state === "on" ? "bg-ax-success" : state === "demo" ? "bg-ax-warning" : "bg-ax-danger"}`} />

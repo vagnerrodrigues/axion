@@ -4,7 +4,7 @@ import type { Audience } from "./api";
 import { pickVoice, sentences, speakable } from "./voice-text";
 import { bargeIn, loudEnough, PROFILES, rms, wav, type MicMode, type Sensitivity } from "./vad";
 import { ready, shortStart } from "./speech-feed";
-import { spoken, timeline, type Viseme } from "../ai-assistant/visemes";
+import type { AudioFrame } from "../livia/state";
 
 export interface VoiceStatus { listen: boolean; speak: boolean; /** Voz externa (Gemini) ligada: cada pedido gasta cota. */ premium?: boolean }
 const BASE = { staff: "ai/voice", portal: "portal/voice" } as const satisfies Record<Audience, string>;
@@ -14,8 +14,8 @@ export const voiceStatus = (audience: Audience) => api.get<VoiceStatus>(`${BASE[
 export const micSupported = () => typeof window !== "undefined" && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
 
 export interface Recording {
-  /** Volume atual, de 0 a 1. */
-  level(): number;
+  /** Volume e frequências do microfone agora. */
+  audio(): AudioFrame;
   stop(): void;
   cancel(): void;
   /** O áudio, ou null se nada foi dito ou se foi cancelado. */
@@ -27,6 +27,7 @@ const SILENCE_MS = 1400, GIVE_UP_MS = 7000, MAX_MS = 60_000, VOICE_LEVEL = 0.06;
 function meter(context: AudioContext, source: AudioNode) {
   const analyser = context.createAnalyser();
   analyser.fftSize = 512;
+  analyser.smoothingTimeConstant = 0.6;
   source.connect(analyser);
   const data = new Uint8Array(analyser.fftSize);
   const level = () => {
@@ -35,7 +36,19 @@ function meter(context: AudioContext, source: AudioNode) {
     for (const v of data) sum += ((v - 128) / 128) ** 2;
     return Math.min(1, Math.sqrt(sum / data.length) * 4);
   };
-  return { analyser, level };
+  const bins = new Uint8Array(analyser.frequencyBinCount), perBin = context.sampleRate / analyser.fftSize;
+  const band = (from: number, to: number) => {
+    const a = Math.max(1, Math.floor(from / perBin)), b = Math.min(bins.length, Math.ceil(to / perBin));
+    let sum = 0;
+    for (let i = a; i < b; i++) sum += bins[i]!;
+    return sum / Math.max(1, b - a) / 255;
+  };
+  const audio = (): AudioFrame => {
+    const volume = level();
+    analyser.getByteFrequencyData(bins);
+    return { level: volume, low: band(80, 400), mid: band(400, 2000), high: band(2000, 6000) };
+  };
+  return { analyser, level, audio };
 }
 
 /** Grava até a pessoa parar de falar (ou clicar de novo). Rejeita se o microfone for negado. */
@@ -43,7 +56,7 @@ export async function record(): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const context = new AudioContext();
   await context.resume();
-  const { level } = meter(context, context.createMediaStreamSource(stream));
+  const { level, audio } = meter(context, context.createMediaStreamSource(stream));
   const recorder = new MediaRecorder(stream);
   const chunks: Blob[] = [];
   let heard = false, quietSince = 0, cancelled = false;
@@ -65,11 +78,11 @@ export async function record(): Promise<Recording> {
     };
   });
   recorder.start();
-  return { level, stop, cancel: () => { cancelled = true; stop(); }, result };
+  return { audio, stop, cancel: () => { cancelled = true; stop(); }, result };
 }
 
 export interface OpenMic {
-  level(): number;
+  audio(): AudioFrame;
   setMode(mode: MicMode): void;
   close(): void;
 }
@@ -107,7 +120,7 @@ export async function openMic(sensitivity: Sensitivity, on: { phrase(audio: Blob
     void context.close();
   };
   try {
-    const { level } = meter(context, context.createMediaStreamSource(stream));
+    const { audio } = meter(context, context.createMediaStreamSource(stream));
     const base = "/vad/";
     await script(`${base}ort.wasm.min.js`);
     await script(`${base}bundle.min.js`);
@@ -140,7 +153,7 @@ export async function openMic(sensitivity: Sensitivity, on: { phrase(audio: Blob
     });
     await detector.start();
     return {
-      level,
+      audio,
       setMode: (next) => { if (!closed && next !== mode) { mode = next; held = 0; if (next !== "listen") on.voice(false); } },
       close: () => {
         closed = true;
@@ -165,9 +178,8 @@ export async function transcribe(audience: Audience, audio: Blob, locale: string
 }
 
 export interface Speech {
-  level(): number;
-  /** Formato de boca estimado agora (pelo texto e pela posição no áudio), ou null. */
-  viseme(): Viseme | null;
+  /** Áudio da voz agora; null quando quem fala é a voz do aparelho, que não entrega o fluxo. */
+  audio(): AudioFrame | null;
   stop(): void;
   done: Promise<void>;
   /** Recebe a resposta inteira até agora; fala o que já tem frase terminada. `last` fecha a resposta. */
@@ -180,9 +192,9 @@ const MAX_SPOKEN = 1500;
 export function speak(audience: Audience, locale: string, server: boolean, premium = false, onFallback: (local: boolean) => void = () => {}, batch = premium): Speech {
   const abort = new AbortController();
   const queue: string[] = [];
-  let level = () => 0;
-  let viseme: () => Viseme | null = () => null;
-  const hush = () => { level = () => 0; viseme = () => null; };
+  const silence = { level: 0, low: 0, mid: 0, high: 0 };
+  let current: () => AudioFrame | null = () => (own ? null : silence);
+  const hush = () => { current = () => (own ? null : silence); };
   let halt = () => {};
   let wake = () => {};
   let from = 0, closed = false, total = 0, context: AudioContext | null = null, own = !server;
@@ -203,21 +215,17 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
     }
     return context.decodeAudioData(await res.arrayBuffer());
   };
-  const playServer = async (buffer: AudioBuffer, say: string) => {
-    const shapes = timeline(say);
-    const [from, to] = spoken(buffer.getChannelData(0), buffer.sampleRate);
+  const playServer = async (buffer: AudioBuffer) => {
     const source = context!.createBufferSource();
     source.buffer = buffer;
     const m = meter(context!, source);
     m.analyser.connect(context!.destination);
-    level = m.level;
+    current = m.audio;
     await context!.resume();
     await new Promise<void>((resolve) => {
       source.onended = () => resolve();
       halt = () => { source.stop(); resolve(); };
       source.start();
-      const began = context!.currentTime;
-      viseme = () => shapes.at((context!.currentTime - began - from) / Math.max(0.1, to - from));
     });
   };
   const playDevice = async (say: string) => {
@@ -228,13 +236,8 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
       const u = new SpeechSynthesisUtterance(say);
       u.voice = voice; u.lang = voice.lang;
       u.onend = u.onerror = () => resolve();
-      level = () => Math.abs(Math.sin(performance.now() / 130) * Math.sin(performance.now() / 340));
+      current = () => null; // sem fluxo de áudio: a tela não finge sincronia
       halt = () => { synth.cancel(); resolve(); };
-      const shapes = timeline(say);
-      let began = performance.now();
-      u.onstart = () => { began = performance.now(); };
-      // a voz do aparelho não informa a duração: cerca de 14 letras por segundo
-      viseme = () => shapes.at(((performance.now() - began) / 1000) * 14 / Math.max(1, say.length));
       synth.speak(u);
     });
   };
@@ -262,7 +265,7 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
           if (abort.signal.aborted) break;
           playing = true;
           prefetch();
-          await playServer(buffer, say);
+          await playServer(buffer);
           playing = false;
           hush();
           continue;
@@ -274,8 +277,7 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
   })().finally(() => { hush(); void context?.close(); });
 
   return {
-    level: () => level(),
-    viseme: () => viseme(),
+    audio: () => current(),
     stop: () => { abort.abort(); halt(); wake(); },
     done,
     push: (text, last = false) => {
