@@ -18,6 +18,8 @@ const CACHE_BYTES = 24 * 1024 * 1024;
 const LANGUAGE = { "pt-BR": "speaking Brazilian Portuguese, with every English word or company name (for example Prime One) pronounced in natural native English", en: "in English", es: "in Spanish" } as const;
 
 const pausedUntil = new Map<string, number>();
+/** 429 seguidos no mesmo modelo: a cota não voltou, então a pausa dobra até a do limite diário. */
+const busy = new Map<string, number>();
 const cache = new Map<string, Buffer>();
 let cached = 0;
 
@@ -51,10 +53,13 @@ async function ask(model: string, text: string, locale: keyof typeof LANGUAGE, v
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    const pause = res.status === 429 ? (/PerDay/i.test(detail) ? PAUSE.day : PAUSE.minute) : [400, 401, 403, 404].includes(res.status) ? PAUSE.refused : 0;
+    const times = res.status === 429 ? (busy.get(model) ?? 0) + 1 : 0;
+    busy.set(model, times);
+    const pause = res.status === 429 ? (/PerDay/i.test(detail) ? PAUSE.day : Math.min(PAUSE.day, PAUSE.minute * 2 ** (times - 1))) : [400, 401, 403, 404].includes(res.status) ? PAUSE.refused : 0;
     if (pause) pausedUntil.set(model, Date.now() + pause);
     throw new Error(`${model} HTTP ${res.status}`);
   }
+  busy.delete(model);
   const data = (await res.json()) as { candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] } }[] };
   const part = data.candidates?.[0]?.content?.parts?.[0]?.inlineData;
   if (!part?.data) throw new Error(`${model} sem áudio`);
