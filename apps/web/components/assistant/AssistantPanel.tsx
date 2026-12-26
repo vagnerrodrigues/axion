@@ -2,15 +2,16 @@
 
 import { ArrowUp, CircleAlert, FlaskConical, GraduationCap, History, Maximize2, Mic, MicOff, Settings, Paperclip, PhoneOff, PictureInPicture2, ScreenShare, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { AvatarState } from "@/components/ai-avatar/AxionAIAvatar";
-import { AxionAssistant } from "@/components/ai-assistant/AxionAssistant";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { GlobeMark } from "@/components/livia/GlobeMark";
+import { LiviaGlobe } from "@/components/livia/LiviaGlobe";
 import { iconBtn, Spinner } from "@/components/desk/ticket/parts";
 import { useMe } from "@/components/desk/AppShell";
 import { Link, usePathname } from "@/i18n/navigation";
 import { ROUTES, sendMessage, type AiStatus, type AssistantMessage, type Audience, type ConversationSummary, type Proposal } from "@/lib/assistant/api";
 import { parseText, refHref, type Inline, type Ref } from "@/lib/assistant/text";
 import { api, ApiError } from "@/lib/desk/api";
+import type { GlobeState } from "@/lib/livia/state";
 import { Feedback } from "./Feedback";
 import { Mispronounced } from "./Mispronounced";
 import { Attached, Bars, CallClock, useOnline, type QueuedFile } from "./call";
@@ -19,6 +20,9 @@ import { SENSITIVITIES, type Sensitivity } from "@/lib/assistant/vad";
 import { useVoice } from "./useVoice";
 
 const MAX_CHARS = 4000;
+// controles maiores a partir daqui: o globo reserva mais espaço embaixo
+const WIDE = "(min-width: 48rem) and (min-height: 40rem)";
+const watchWide = (l: () => void) => { const q = matchMedia(WIDE); q.addEventListener("change", l); return () => q.removeEventListener("change", l); };
 const ERRORS = ["ai_quota", "ai_person_quota", "ai_disabled", "ai_unavailable", "module_disabled", "network", "trial_expired"] as const;
 type ErrorKey = (typeof ERRORS)[number] | "failed";
 const errorKey = (code: string): ErrorKey => (ERRORS as readonly string[]).includes(code) ? (code as ErrorKey) : "failed";
@@ -37,6 +41,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const firstName = me.identity.name.trim().split(/\s+/)[0]!;
   const pathname = usePathname();
   const [compact, setCompact] = useState(false);
+  const wideStage = useSyncExternalStore(watchWide, () => matchMedia(WIDE).matches, () => true);
   const [tab, setTab] = useState<"chat" | "notes" | "files">("chat");
   const [menu, setMenu] = useState(false);
   const [files, setFiles] = useState<QueuedFile[]>([]);
@@ -54,7 +59,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const input = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
-  // Sucesso e erro aparecem no rosto por um instante.
+  // Sucesso e erro aparecem no globo por um instante.
   const [flash, setFlash] = useState<"success" | "error" | null>(null);
   useEffect(() => {
     if (!flash) return;
@@ -171,8 +176,6 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   };
 
   const mock = status?.provider === "mock";
-  const face: AvatarState = voice.phase === "listening" ? "listening" : voice.phase === "speaking" || live?.text ? "responding"
-    : live?.tool ? "processing" : live || voice.phase === "transcribing" ? "thinking" : flash ?? "idle";
   const off = status && !status.enabled;
   const onTicket = /^\/tickets\/[\w-]+/.test(pathname);
   const suggestions = portal
@@ -191,6 +194,12 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     : voice.phase === "listening" ? "listening" : voice.phase === "speaking" ? "speaking"
     : voice.phase === "transcribing" || (live && (!live.text || live.tool)) ? "processing" : live ? "responding"
     : voice.micOpen ? "listening" : "micOff";
+  // O globo mostra o que está acontecendo de verdade; "executando" é consultar ou gravar algo no sistema.
+  const globe: GlobeState = voice.phase === "listening" ? "listening" : live?.tool ? "executing"
+    : voice.phase === "speaking" || live?.text ? "speaking" : live || voice.phase === "transcribing" ? "processing"
+    : flash === "success" ? "executing" : flash === "error" ? "alert" : voice.micOpen ? "listening" : "idle";
+  // resposta só escrita não reage ao microfone
+  const globeAudio = globe === "speaking" && voice.phase !== "speaking" ? undefined : voice.audio;
   const tone = { listening: "text-ax-success", speaking: "text-[#38d6ff]", responding: "text-[#38d6ff]", processing: "text-ax-warning", micOff: "text-white/60", offline: "text-ax-danger", lost: "text-ax-danger" }[presence];
   const lively = presence === "listening" || presence === "speaking";
   const muteLabel = t(voice.muted ? "voice.unmute" : "voice.mute");
@@ -342,7 +351,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
         <>
           {open && (
             <div className={`flex-none overflow-hidden bg-[#020817] transition-[height] duration-300 ${messages.length ? "h-36" : "h-60"}`}>
-              <AxionAssistant state={face} level={voice.level} viseme={voice.viseme} label={title} />
+              <LiviaGlobe state={globe} audio={globeAudio} label={title} />
             </div>
           )}
           {conversation}
@@ -365,7 +374,12 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
       {fileInput}
       <div className="flex h-full flex-col @3xl:flex-row">
         <div className="relative h-[46%] flex-none bg-[#03070f] @3xl:h-auto @3xl:min-w-0 @3xl:flex-1">
-          {open && <div className="absolute inset-0"><AxionAssistant state={face} level={voice.level} viseme={voice.viseme} label={title} /></div>}
+          {open && <div className="absolute inset-0"><LiviaGlobe state={globe} audio={globeAudio} label={title} top={wideStage ? 40 : 30} bottom={wideStage ? 150 : 92} /></div>}
+
+          <div className="pointer-events-none absolute left-6 top-[38%] hidden border-l-2 border-[#087bff] pl-5 text-white @7xl:block">
+            <p className="text-2xl font-semibold tracking-tight">{t("call.hello", { name: firstName })}</p>
+            <p className="mt-1 text-sm text-white/60">{t("call.helloSub")}</p>
+          </div>
 
           <div className="absolute left-3 top-3 flex flex-col items-start gap-3 @3xl:left-6 @3xl:top-5">
             <p className="flex items-center gap-4 text-white">
@@ -439,9 +453,8 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   );
 }
 
-/** O rosto da assistente ao lado das respostas. */
-// eslint-disable-next-line @next/next/no-img-element -- arquivo pequeno e fixo, sem otimização a fazer
-const Face = () => <img src="/ai-assistant/avatar.jpg" alt="" width={32} height={32} className="mt-1 size-8 flex-none rounded-full border border-ax-accent/60 object-cover" />;
+/** A marca da assistente ao lado das respostas. */
+const Face = () => <GlobeMark className="mt-1 size-8 flex-none rounded-full border border-[#2b8cff]/70" />;
 
 /** Fontes da resposta; propor uma ação não é consultar. */
 const consulted = (m: AssistantMessage) => (m.meta.tools ?? []).filter((n) => !n.startsWith("propose_"));

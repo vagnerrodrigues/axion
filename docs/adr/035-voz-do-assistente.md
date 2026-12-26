@@ -3,7 +3,7 @@
 **Estado:** proposto (2026-12-25).
 
 ## Contexto
-O assistente ganhou rosto (`AxionAIAvatar`) e precisa ouvir o pedido e responder com voz feminina e fluida.
+O assistente ganhou rosto (`AxionAIAvatar`, depois trocado pelo globo holográfico: ver ADR-048) e precisa ouvir o pedido e responder com voz feminina e fluida.
 A regra da casa continua: nada de IA externa. O reconhecimento de fala do navegador (Web Speech) envia o
 áudio a terceiros e foi descartado.
 

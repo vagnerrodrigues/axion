@@ -2569,6 +2569,8 @@
     },
     "talkTo": "Talk to {name}",
     "call": {
+      "hello": "Hi, {name}!",
+      "helloSub": "How can I help you today?",
       "title": "{name} | AXION Assistant",
       "greeting": "Hi, {name}! I am {assistant}. Tell me what brings you here. How can I help today?",
       "expand": "Open full screen",
