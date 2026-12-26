@@ -95,7 +95,7 @@ const ICONS: Record<string, typeof History> = {
   "ticket.created": Plus, "ticket.updated": PenLine, "ticket.message_added": MessageSquare, "ticket.attachment_uploaded": Paperclip,
   "time_entry.created": Timer, "time_entry.updated": Clock3, "time_entry.deleted": Trash2, "ai.ticket_triage": Bot,
   "ai.approval.approved": CheckCircle2, "ai.approval.rejected": Trash2, "ticket.approval_requested": ShieldCheck,
-  "ticket.approval_approved": ShieldCheck, "ticket.approval_rejected": ShieldCheck, "ticket.reopened": RefreshCw,
+  "ticket.approval_approved": ShieldCheck, "ticket.approval_rejected": ShieldCheck, "ticket.reopened": RefreshCw, "ticket.resolved": CheckCircle2,
   "ticket.sla_breached": Clock3, "ai.flow_proposal": Bot, "flow.started": Workflow, "flow.failed": Workflow, "flow.cancelled": Workflow, "flow.retried": Workflow,
   "flow.task_completed": CheckCircle2, "flow.task_overdue": Clock3,
 };

@@ -11,6 +11,7 @@ import { ChangesService } from "../../itsm/changes.js";
 import { ProblemsService } from "../../itsm/problems.js";
 import { OpsService } from "../../ops/ops.js";
 import { TeamService } from "../../team/team.service.js";
+import { parseStates, SEFAZ_DESCRIPTION } from "./sefaz.js";
 import type { Proposal, Ref } from "./assistant.types.js";
 import { AssistantQueries, hoursStatsSchema, ticketStatsSchema } from "./queries.js";
 import { makeToolbox, tool, ToolError, type Tool, type Toolbox } from "./toolbox.js";
@@ -173,10 +174,10 @@ export class AssistantTools {
         run: async (i) => ({ articles: (await this.kb.search(ctx, i.q)).map((a) => ({ title: a.title, body: a.body, partial: a.partial || undefined, similarity: a.similarity, visibility: a.visibility, updated_at: a.updatedAt })) }),
       }),
       sefaz_status: tool({
-        description: "Disponibilidade dos autorizadores da NF-e (SEFAZ) no monitor do AXION. Informe UFs (ex.: SP,MG) ou deixe vazio para todos. Se last_poll for nulo ou stale for true, o dado não é atual: diga isso.",
-        schema: z.object({ ufs: z.string().max(100).regex(/^[A-Za-z]{2}(,\s*[A-Za-z]{2})*$/).optional() }),
+        description: `${SEFAZ_DESCRIPTION} Informe UFs (ex.: SP,MG) ou deixe vazio para todos.`,
+        schema: z.object({ ufs: z.string().max(200).optional() }),
         run: async (i) => {
-          const r = await this.ops.sefaz(ctx, (i.ufs ?? "").toUpperCase().replace(/\s/g, ""));
+          const r = await this.ops.sefaz(ctx, parseStates(i.ufs));
           return {
             last_poll: r.lastPoll && { at: r.lastPoll.polledAt, ok: r.lastPoll.ok }, stale: r.stale,
             authorizers: r.authorizers.map((a) => ({
@@ -235,6 +236,17 @@ export class AssistantTools {
           const assigneeFrom = changes.assigneeId?.from ? (await this.team.people(ctx, [changes.assigneeId.from]))[0]?.name ?? null : null;
           propose({ action: "assistant.update_ticket", payload: { ticketId: t.id, number: t.number, subject: t.subject, changes, names: { assigneeFrom, assigneeTo } } });
           return { proposed: true, waiting_for: "human_confirmation", ticket: `#${t.number}`, changes };
+        },
+      }),
+      propose_note: tool({
+        description: "Propõe registrar uma nota interna (só a equipe vê) num chamado. Use para 'coloca uma nota', 'registra que...'. Para fechar ou resolver, use propose_ticket_update. Nada é gravado até a pessoa confirmar no cartão.",
+        schema: z.object({ number: z.number().int().positive(), note: z.string().trim().min(1).max(5000) }),
+        run: async (i) => {
+          const t = await findTicket(i.number);
+          ticketRef(t);
+          if (!t.assigneeId) throw new ToolError("this ticket has no assignee; someone must take it before the team can write on it");
+          propose({ action: "assistant.add_note", payload: { ticketId: t.id, number: t.number, subject: t.subject, note: i.note } });
+          return { proposed: true, waiting_for: "human_confirmation", ticket: `#${t.number}` };
         },
       }),
     };

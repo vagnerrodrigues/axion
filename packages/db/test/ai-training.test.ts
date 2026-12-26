@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { aiConversations, aiFeedback, aiGuidance, aiMessages, createDb, identities, memberships, tenants, withContext } from "../src/index.js";
+import { aiContext, aiContextVersions, aiTeachMessages, aiConversations, aiFeedback, clientContacts, clientOrgs, aiGuidance, aiMessages, createDb, identities, memberships, tenants, withContext } from "../src/index.js";
 import { APP_URL, OWNER_URL } from "./env.js";
 
 const { db, close } = createDb(APP_URL, { max: 2 });
@@ -57,5 +57,39 @@ describe("Treino da IA: isolamento entre organizações", () => {
     await withContext(db, { tenantId: T1, identityId: ana }, (tx) => tx.delete(aiConversations).where(eq(aiConversations.id, conversation)));
     const [kept] = await withContext(db, { tenantId: T1 }, (tx) => tx.select().from(aiFeedback));
     expect(kept).toMatchObject({ id: feedback, messageId: null, answer: "resposta" });
+  });
+});
+
+describe("Contexto da IA e conversa de treinamento", () => {
+  it("o contexto de uma organização não é lido, gravado nem alterado por outra", async () => {
+    await withContext(db, { tenantId: T1, identityId: ana }, (tx) => tx.insert(aiContext).values({ tenantId: T1, erp: "SAP B1" }));
+    await withContext(db, { tenantId: T2, identityId: caio }, async (tx) => {
+      expect(await tx.select().from(aiContext)).toEqual([]);
+      expect(await tx.update(aiContext).set({ erp: "x" }).returning()).toEqual([]);
+    });
+    expect(await pgError(withContext(db, { tenantId: T2, identityId: caio }, (tx) => tx.insert(aiContext).values({ tenantId: T1 })))).toContain("row-level security");
+  });
+
+  it("a conversa de treinamento não aponta para pessoa de outra organização", async () => {
+    const contact = await withContext(db, { tenantId: T1, identityId: ana }, async (tx) => {
+      const [org] = await tx.insert(clientOrgs).values({ tenantId: T1, name: "Acme" }).returning();
+      const [c] = await tx.insert(clientContacts).values({ tenantId: T1, clientOrgId: org!.id, name: "Cliente" }).returning();
+      return c!.id;
+    });
+    expect(await pgError(withContext(db, { tenantId: T2, identityId: caio }, (tx) => tx.insert(aiConversations).values({ tenantId: T2, identityId: caio, title: "t", trainingContactId: contact })))).toContain("foreign key");
+  });
+
+  it("o chat de ensino e as versões do contexto são de uma organização só, e versão não se altera", async () => {
+    await withContext(db, { tenantId: T1, identityId: ana }, async (tx) => {
+      await tx.insert(aiContextVersions).values({ tenantId: T1, data: { erp: "SAP" } });
+      await tx.insert(aiTeachMessages).values({ tenantId: T1, role: "user", content: "segredo" });
+    });
+    await withContext(db, { tenantId: T2, identityId: caio }, async (tx) => {
+      expect(await tx.select().from(aiContextVersions)).toEqual([]);
+      expect(await tx.select().from(aiTeachMessages)).toEqual([]);
+      expect(await tx.update(aiTeachMessages).set({ content: "x" }).returning()).toEqual([]);
+    });
+    expect(await pgError(withContext(db, { tenantId: T2, identityId: caio }, (tx) => tx.insert(aiTeachMessages).values({ tenantId: T1, role: "user", content: "x" })))).toContain("row-level security");
+    expect(await pgError(withContext(db, { tenantId: T1, identityId: ana }, (tx) => tx.delete(aiContextVersions)))).toContain("permission denied");
   });
 });

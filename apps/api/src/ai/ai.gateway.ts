@@ -6,6 +6,7 @@ import { mockChat } from "./assistant/mock.js";
 import { ARTICLE_PROMPT_VERSION, ARTICLE_SYSTEM, articleDraftSchema, articleUserContent, mockArticle, type ArticleDraft, type ArticleSource } from "./article.prompt.js";
 import { LocalModel, LocalModelError } from "./local.provider.js";
 import { FLOW_PROMPT_VERSION, FLOW_SYSTEM, flowProposalSchema, flowUserContent, mockFlowProposal, type FlowProposal, type FlowProposalInput } from "./flow-proposal.js";
+import { mockTeach, TEACH_PROMPT_VERSION, teachSchema, type Teach } from "./teach.prompt.js";
 import { mockTriage, TRIAGE_PROMPT_VERSION, TRIAGE_SYSTEM, triageSchema, triageUserContent, type Triage, type TriageInput } from "./triage.js";
 
 export type AiProvider = "local" | "anthropic" | "mock" | "off";
@@ -149,6 +150,35 @@ export class AiGateway {
     } catch (e) {
       const msg = errorCode(e);
       this.log.warn(`rascunho de artigo falhou: ${msg}`);
+      return done({ status: "failed", output: null, error: msg });
+    }
+  }
+
+  /** Chat de ensino: a resposta e, se houver, a informação a guardar. */
+  async teach(system: string, message: string): Promise<GatewayResult<Teach>> {
+    const base = { provider: this.provider, model: this.provider === "mock" ? "mock-teach" : this.model, promptVersion: TEACH_PROMPT_VERSION };
+    const started = Date.now();
+    const usage = { inputTokens: 0, outputTokens: 0 };
+    const done = (x: Pick<GatewayResult<Teach>, "status" | "output" | "error"> & { model?: string }) => ({ ...base, ...usage, ...x, latencyMs: Date.now() - started });
+    if (this.provider === "mock") return done({ status: "succeeded", output: mockTeach(message), error: null });
+    try {
+      if (this.local) {
+        const res = await this.local.json({ system, user: message, schema: teachSchema, name: "teach", maxTokens: 700 });
+        usage.inputTokens = res.inputTokens; usage.outputTokens = res.outputTokens;
+        return res.output ? done({ model: res.model, status: "succeeded", output: res.output, error: null })
+          : done({ model: res.model, status: "failed", output: null, error: `unparsed:${res.finish}` });
+      }
+      const res = await this.anthropic().beta.messages.parse({
+        model: this.model, max_tokens: 2000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", system,
+        messages: [{ role: "user", content: message }], output_config: { effort: this.effort, format: betaZodOutputFormat(teachSchema) },
+      });
+      usage.inputTokens = res.usage.input_tokens; usage.outputTokens = res.usage.output_tokens;
+      if (res.stop_reason === "refusal") return done({ status: "refused", output: null, error: res.stop_details?.category ?? "refusal" });
+      return res.parsed_output ? done({ model: res.model, status: "succeeded", output: res.parsed_output, error: null })
+        : done({ status: "failed", output: null, error: `unparsed:${res.stop_reason}` });
+    } catch (e) {
+      const msg = errorCode(e);
+      this.log.warn(`chat de ensino falhou: ${msg}`);
       return done({ status: "failed", output: null, error: msg });
     }
   }

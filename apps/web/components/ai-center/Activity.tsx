@@ -95,7 +95,8 @@ function RunItem({ r }: { r: Run }) {
   const S = STATUS[r.status];
   const ta = useTranslations("assistant.tools");
   const portal = r.kind === "portal_chat";
-  const chat = portal || r.kind === "assistant_chat";
+  const training = r.kind === "training_chat";
+  const chat = training || portal || r.kind === "assistant_chat";
   const toolName = (k: string) => (isSkill(k) ? t(`skill.${k}.name`) : ta.has(k as "other") ? ta(k as "other") : k);
   const Kind = chat ? MessagesSquare : Headset;
   const tokens = r.inputTokens + r.outputTokens;
@@ -104,7 +105,7 @@ function RunItem({ r }: { r: Run }) {
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-ax bg-ax-surface-3 text-ax-muted"><Kind className="size-[18px]" /></span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
-          <span className="font-medium">{chat ? t(portal ? "activity.portalChat" : "activity.chat") : t(`skill.${r.kind === "article_draft" || r.kind === "flow_proposal" ? r.kind : "ticket_triage"}.name`)}</span>
+          <span className="font-medium">{chat ? t(training ? "activity.trainingChat" : portal ? "activity.portalChat" : "activity.chat") : t(`skill.${r.kind === "article_draft" || r.kind === "flow_proposal" ? r.kind : "ticket_triage"}.name`)}</span>
           <span className={`inline-flex items-center gap-1 text-xs ${S.tone}`}><S.icon aria-hidden className="size-3.5" />{t(`runStatus.${r.status}`)}</span>
           {r.demo && <span className="rounded bg-ax-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-ax-warning">{t("activity.demoTag")}</span>}
           <time dateTime={r.createdAt} className="text-xs text-ax-muted sm:ml-auto">{format.dateTime(new Date(r.createdAt), { dateStyle: "short", timeStyle: "short" })}</time>

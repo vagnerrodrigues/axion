@@ -1,6 +1,6 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import { aiApprovals, aiConversations, aiFeedback, aiGuidance, aiMessages, aiRuns, identities, tenants, withContext, type Db, type Tx } from "@axion/db";
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { aiApprovals, aiContext, aiConversations, aiFeedback, aiGuidance, aiMessages, aiRuns, identities, tenants, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../../audit/audit.service.js";
 import { mapDbError, notFound } from "../../common/errors.js";
 import type { TenantCtx } from "../../common/tenant.guard.js";
@@ -8,7 +8,7 @@ import { InjectDb } from "../../db/db.module.js";
 import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
 import type { AssistantEvent, ChatRequest, FeedbackInput, ProposalState, MessageMeta, Ref, SendInput } from "./assistant.types.js";
-import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "./prompt.js";
+import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "./prompt.js";
 import { PortalTools } from "./portal-tools.js";
 import { AssistantTools } from "./tools.js";
 
@@ -94,7 +94,7 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
 
   list(ctx: TenantCtx) {
     return this.tx(ctx, (tx) => tx.select({ id: aiConversations.id, title: aiConversations.title, updatedAt: aiConversations.updatedAt })
-      .from(aiConversations).where(this.visible(ctx)).orderBy(desc(aiConversations.updatedAt)).limit(50));
+      .from(aiConversations).where(and(isNull(aiConversations.trainingContactId), this.visible(ctx))).orderBy(desc(aiConversations.updatedAt)).limit(50));
   }
 
   get(ctx: TenantCtx, id: string) {
@@ -113,20 +113,21 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
     return this.tx(ctx, async (tx) => {
       const [msg] = await tx.select().from(aiMessages).where(and(eq(aiMessages.id, messageId), eq(aiMessages.role, "assistant"))).limit(1);
       if (!msg) throw notFound("message");
-      await this.conversation(tx, ctx, msg.conversationId);
+      // Resposta do modo treinamento vale como resposta do portal: é o que ela simula.
+      const conv = await this.conversation(tx, ctx, msg.conversationId, { training: true });
       const [asked] = await tx.select({ content: aiMessages.content }).from(aiMessages)
         .where(and(eq(aiMessages.conversationId, msg.conversationId), eq(aiMessages.role, "user"), lte(aiMessages.createdAt, msg.createdAt)))
         .orderBy(desc(aiMessages.createdAt), desc(aiMessages.id)).limit(1);
       const rating = { helped: input.helped, correction: (!input.helped && input.correction) || null };
       const [row] = await tx.insert(aiFeedback).values({
-        tenantId: ctx.tenantId, identityId: ctx.identityId, messageId, audience: ctx.role === "requester" ? "portal" : "staff",
+        tenantId: ctx.tenantId, identityId: ctx.identityId, messageId, audience: ctx.role === "requester" || conv.trainingContactId ? "portal" : "staff",
         question: asked?.content ?? "", answer: msg.content, ...rating,
       }).onConflictDoUpdate({ target: [aiFeedback.tenantId, aiFeedback.messageId], set: { ...rating, reviewedAt: null, updatedAt: new Date() } }).returning();
       await this.audit.record(tx, {
         tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ai.feedback", targetType: "ai_feedback", targetId: row!.id,
         metadata: { helped: rating.helped, corrected: !!rating.correction }, ip: ctx.ip,
       });
-      return rating;
+      return { id: row!.id, ...rating };
     });
   }
 
@@ -140,8 +141,10 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
     });
   }
 
-  private async conversation(tx: Tx, ctx: TenantCtx, id: string) {
-    const [c] = await tx.select().from(aiConversations).where(and(eq(aiConversations.id, id), this.visible(ctx))).limit(1);
+  /** Conversa de treinamento fica na tela própria; aqui só entra quando quem chama pede. */
+  private async conversation(tx: Tx, ctx: TenantCtx, id: string, { training = false } = {}) {
+    const [c] = await tx.select().from(aiConversations)
+      .where(and(eq(aiConversations.id, id), training ? undefined : isNull(aiConversations.trainingContactId), this.visible(ctx))).limit(1);
     if (!c) throw notFound("conversation");
     return c;
   }
@@ -170,8 +173,9 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
       const guidance = await tx.select({ title: aiGuidance.title, content: aiGuidance.content }).from(aiGuidance)
         .where(and(eq(aiGuidance.active, true), inArray(aiGuidance.audience, ["all", ctx.role === "requester" ? "portal" : "staff"])))
         .orderBy(asc(aiGuidance.createdAt), asc(aiGuidance.id));
+      const [environment] = await tx.select().from(aiContext).limit(1);
       return {
-        conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals, guidance: guidanceBlock(guidance),
+        conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals, guidance: environmentBlock(environment, ctx.role === "requester" ? "portal" : "staff") + guidanceBlock(guidance),
         context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", assistant: org?.assistantName ?? null, person: me?.name ?? "",
           role: ctx.role, locale: input.locale, page: input.page, proposals }),
       };

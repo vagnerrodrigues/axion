@@ -70,7 +70,7 @@ afterAll(async () => { await app?.close(); await owner.end(); });
 describe("Assistente no portal do cliente", () => {
   it("só tem ferramentas do portal: nada de equipe, horas, custos ou outros clientes", () => {
     const names = tools.toolbox(ctx(anaId)).specs.map((s) => s.name);
-    expect(names).toEqual(["search_tickets", "get_ticket", "search_knowledge", "list_services", "propose_ticket", "propose_reply"]);
+    expect(names).toEqual(["search_tickets", "get_ticket", "search_knowledge", "list_services", "sefaz_status", "propose_resolve", "propose_ticket", "propose_reply"]);
     expect(staffTools.toolbox({ ...ctx(staffId), role: "technician" }).specs.map((s) => s.name)).toContain("operations_overview");
   });
 
