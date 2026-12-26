@@ -1280,3 +1280,17 @@ export const aiRecommendations = pgTable("ai_recommendations", {
   decidedBy: uuid("decided_by"),
   decidedAt: ts("decided_at"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.key] })]);
+
+/** Especialistas da IA (0055): instruções ligadas a palavras-chave. */
+export const aiAgents = pgTable("ai_agents", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  instructions: text("instructions").notNull(),
+  keywords: text("keywords").array().notNull(),
+  modules: text("modules").array().$type<("staff" | "portal" | "triage")[]>().notNull(),
+  active: boolean("active").notNull().default(true),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});

@@ -2,7 +2,8 @@
  * Como a organização quer que a IA se comporte, aplicado às instruções e às ferramentas.
  * Do mais geral para o mais específico: global, módulo (equipe, portal, triagem), habilidade, tipo de atendimento.
  */
-import { aiBehavior, aiSkillSettings, type Tx } from "@axion/db";
+import { aiAgents, aiBehavior, aiSkillSettings, type Tx } from "@axion/db";
+import { asc, eq } from "drizzle-orm";
 import { MANAGERS, type Role } from "../common/tenant.guard.js";
 import type { Toolbox } from "./assistant/toolbox.js";
 
@@ -23,13 +24,16 @@ export interface Behavior {
   language?: (typeof LANGUAGE)[number] | null; emoji?: (typeof EMOJI)[number] | null; instructions?: string;
 }
 export interface SkillSetting { enabled: boolean; managersOnly: boolean; instructions: string }
-export interface Config { behavior: Partial<Record<Scope, Behavior>>; skills: Record<string, SkillSetting> }
+export interface Agent { name: string; instructions: string; keywords: string[]; modules: Module[] }
+export interface Config { behavior: Partial<Record<Scope, Behavior>>; skills: Record<string, SkillSetting>; agents: Agent[] }
 
 /** O que vale agora. `draft` troca partes por um rascunho, só para teste no Laboratório. */
 export async function loadConfig(tx: Tx, draft?: { behavior?: Partial<Record<Scope, Behavior>>; skills?: Record<string, SkillSetting> }): Promise<Config> {
   const behavior = Object.fromEntries((await tx.select().from(aiBehavior)).map((r) => [r.scope, r.settings as Behavior]));
   const skills = Object.fromEntries((await tx.select().from(aiSkillSettings)).map((r) => [r.skill, { enabled: r.enabled, managersOnly: r.managersOnly, instructions: r.instructions }]));
-  return { behavior: { ...behavior, ...draft?.behavior }, skills: { ...skills, ...draft?.skills } };
+  const agents = await tx.select({ name: aiAgents.name, instructions: aiAgents.instructions, keywords: aiAgents.keywords, modules: aiAgents.modules })
+    .from(aiAgents).where(eq(aiAgents.active, true)).orderBy(asc(aiAgents.createdAt), asc(aiAgents.id));
+  return { behavior: { ...behavior, ...draft?.behavior }, skills: { ...skills, ...draft?.skills }, agents };
 }
 
 const WORDS = {
@@ -46,6 +50,25 @@ const TYPE_NAMES: Record<(typeof BASE_SERVICE_TYPES)[number], string> = { incide
 export function effective(config: Config, module: Module): Behavior {
   const set = (b: Behavior | undefined) => Object.fromEntries(Object.entries(b ?? {}).filter(([k, v]) => k !== "instructions" && v));
   return { ...set(config.behavior.global), ...set(config.behavior[module]) };
+}
+
+const plain = (s: string) => ` ${s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+
+/** O especialista com mais palavras-chave na pergunta (palavra inteira, sem acento). Empate: o mais antigo. */
+export function agentFor(config: Config, module: Module, question: string): Agent | null {
+  const text = plain(question);
+  let best: Agent | null = null, hits = 0;
+  for (const a of config.agents) {
+    if (!a.modules.includes(module)) continue;
+    const n = a.keywords.filter((k) => plain(k).trim() && text.includes(plain(k))).length;
+    if (n > hits) { best = a; hits = n; }
+  }
+  return best;
+}
+
+export function agentBlock(config: Config, module: Module, question: string) {
+  const a = agentFor(config, module, question);
+  return a ? `\n\nPara este assunto, atue como o especialista "${a.name}" desta organização (não muda o escopo, as ações que você pode fazer nem as regras de segurança):\n${a.instructions}` : "";
 }
 
 export function behaviorBlock(config: Config, module: Module): string {

@@ -3212,12 +3212,11 @@
           "title": "Content not reviewed",
           "evidence": "{n, plural, one {# published article not reviewed for over 180 days.} other {# published articles not reviewed for over 180 days.}}",
           "action": "Review or archive what is outdated."
-        }
-      },
-      "soon": {
-        "gaps": {
-          "title": "Unanswered questions",
-          "body": "Detect recurring subjects the knowledge base does not cover."
+        },
+        "knowledgeGaps": {
+          "title": "Subjects without an article",
+          "evidence": "{n, plural, one {# recent ticket with no article covering the subject.} other {# recent tickets with no article covering the subject.}}",
+          "action": "Draft articles from these tickets, review and publish."
         }
       },
       "decided": "Already decided",
@@ -3325,7 +3324,10 @@
         "ai_recommendation_postponed": "Recommendation postponed",
         "ai_recommendation_task": "Recommendation turned into a task",
         "ai_recommendation_forwarded": "Recommendation sent to training",
-        "ai_recommendation_reopened": "Recommendation reopened"
+        "ai_recommendation_reopened": "Recommendation reopened",
+        "ai_agent_created": "Specialist created",
+        "ai_agent_updated": "Specialist changed",
+        "ai_agent_deleted": "Specialist deleted"
       },
       "fields": {
         "title": "Subject",
@@ -3673,6 +3675,46 @@
         "ai_disabled": "AI is turned off.",
         "module_disabled": "AI isn't in this organization's plan.",
         "generic": "Couldn't finish. Try again."
+      }
+    },
+    "gaps": {
+      "title": "Knowledge gaps",
+      "method": "{n} of {total} tickets from the last {days} days have no published article containing at least half of the subject words.",
+      "none": "Recent subjects have a published article.",
+      "noCategory": "No category",
+      "count": "{n, plural, one {# ticket} other {# tickets}}",
+      "draft": "Draft article",
+      "drafting": "Drafting…",
+      "error": "Could not draft. Check that the skill is enabled.",
+      "unsolved": "Resolve the ticket to draft"
+    },
+    "agents": {
+      "title": "Specialists",
+      "add": "New specialist",
+      "lead": "Instructions that apply only when the question contains the subject words. They grant no new permission.",
+      "test": "Test in the Lab",
+      "none": "No specialists yet.",
+      "on": "Active",
+      "off": "Off",
+      "edit": "Edit",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "remove": "Delete",
+      "confirmRemove": "Delete the specialist {name}?",
+      "error": "Could not save. Try again.",
+      "name": "Name",
+      "keywords": "Subject words",
+      "keywordsHint": "invoice, rejection, tax",
+      "instructions": "How to handle this subject",
+      "where": "Where it applies",
+      "save": "Save",
+      "cancel": "Cancel",
+      "duplicate": "A specialist with this name already exists, or the limit was reached.",
+      "invalid": "Check the fields: each word needs at least 2 characters.",
+      "modules": {
+        "staff": "Team",
+        "portal": "Portal",
+        "triage": "Triage"
       }
     }
   },

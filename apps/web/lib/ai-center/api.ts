@@ -4,7 +4,7 @@ export type Period = (typeof PERIODS)[number];
 
 /** Mesma ordem do catálogo da API (apps/api/src/ai/center/skills.ts). O teste da API confere os nomes. */
 export const SKILL_KEYS = [
-  "ticket_triage", "propose_ticket", "propose_ticket_update", "propose_note", "operations_overview", "search_tickets", "get_ticket", "ticket_stats",
+  "ticket_triage", "article_draft", "flow_proposal", "search_knowledge", "propose_ticket", "propose_ticket_update", "propose_note", "operations_overview", "search_tickets", "get_ticket", "ticket_stats",
   "search_clients", "get_client", "search_people", "list_team", "hours_stats", "list_problems", "list_changes", "hour_banks", "profitability", "sefaz_status",
 ] as const;
 export type SkillKey = (typeof SKILL_KEYS)[number];
@@ -62,7 +62,7 @@ export interface Connection {
   key: (typeof CONNECTIONS)[number]; status: "up" | "down" | "configured" | "off"; external: boolean; detail: string | null; lastAt: string | null; errors: number;
 }
 export interface Integrations { checkedAt: string; items: Connection[] }
-export type InsightKey = "failures" | "negativeFeedback" | "triageFailed" | "pendingDecisions" | "noKnowledge" | "indexErrors" | "staleKnowledge";
+export type InsightKey = "knowledgeGaps" | "failures" | "negativeFeedback" | "triageFailed" | "pendingDecisions" | "noKnowledge" | "indexErrors" | "staleKnowledge";
 export interface Insight {
   key: InsightKey; impact: "high" | "medium" | "low"; area: "feedback" | "knowledge" | "activity"; count: number; detail: string | null;
   firstAt: string | null; lastAt: string | null;
@@ -134,3 +134,9 @@ export interface RunDetail {
   events: { action: string; actorType: "user" | "agent" | "system"; actor: string | null; createdAt: string }[];
   feedback: { helped: boolean; correction: string | null } | null;
 }
+export interface Gaps {
+  days: number; total: number; uncovered: number;
+  groups: { category: string | null; count: number; tickets: { id: string; number: number; subject: string; solved: boolean }[] }[];
+}
+export interface Agent { id: string; name: string; instructions: string; keywords: string[]; modules: ("staff" | "portal" | "triage")[]; active: boolean }
+export interface Agents { max: number; items: Agent[] }

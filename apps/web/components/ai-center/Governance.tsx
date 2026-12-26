@@ -20,7 +20,7 @@ const PERMISSIONS = [
 const PROMPTS = ["assistant", "portal", "triage", "article", "flow"] as const;
 const ACTIONS = ["ai.guidance_created", "ai.guidance_updated", "ai.guidance_deleted", "ai.guidance_restored", "ai.feedback_reviewed", "ai.context_saved",
   "kb.article_created", "kb.article_updated",
-  "ai.lab_published", "ai.recommendation_approved", "ai.recommendation_rejected", "ai.recommendation_postponed", "ai.recommendation_task", "ai.recommendation_forwarded", "ai.recommendation_reopened",
+  "ai.lab_published", "ai.agent_created", "ai.agent_updated", "ai.agent_deleted", "ai.recommendation_approved", "ai.recommendation_rejected", "ai.recommendation_postponed", "ai.recommendation_task", "ai.recommendation_forwarded", "ai.recommendation_reopened",
   "ai.behavior_published", "ai.behavior_drafted", "ai.skill_published", "ai.skill_drafted",
   "ai.example_created", "ai.example_updated", "ai.example_restored", "ai.example_deleted",
   "kb.document_uploaded", "kb.document_replaced", "kb.document_refreshed", "kb.document_updated", "kb.document_published", "kb.document_unpublished", "kb.document_restored", "kb.document_deleted", "tenant.updated", "platform.tenant_updated"] as const;

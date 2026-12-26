@@ -3212,12 +3212,11 @@
           "title": "Contenido sin revisión",
           "evidence": "{n, plural, one {# artículo sin revisión hace más de 180 días.} other {# artículos sin revisión hace más de 180 días.}}",
           "action": "Revise o archive lo desactualizado."
-        }
-      },
-      "soon": {
-        "gaps": {
-          "title": "Preguntas sin respuesta",
-          "body": "Detectar temas repetidos que la base no cubre."
+        },
+        "knowledgeGaps": {
+          "title": "Asuntos sin artículo",
+          "evidence": "{n, plural, one {# ticket reciente sin artículo que cubra el asunto.} other {# tickets recientes sin artículo que cubra el asunto.}}",
+          "action": "Redacta artículos a partir de estos tickets, revisa y publica."
         }
       },
       "decided": "Ya decididas",
@@ -3325,7 +3324,10 @@
         "ai_recommendation_postponed": "Recomendación pospuesta",
         "ai_recommendation_task": "Recomendación convertida en tarea",
         "ai_recommendation_forwarded": "Recomendación enviada al entrenamiento",
-        "ai_recommendation_reopened": "Recomendación reabierta"
+        "ai_recommendation_reopened": "Recomendación reabierta",
+        "ai_agent_created": "Especialista creado",
+        "ai_agent_updated": "Especialista modificado",
+        "ai_agent_deleted": "Especialista eliminado"
       },
       "fields": {
         "title": "Asunto",
@@ -3673,6 +3675,46 @@
         "ai_disabled": "La IA está apagada.",
         "module_disabled": "La IA no está en el plan de esta organización.",
         "generic": "No se pudo completar. Inténtalo de nuevo."
+      }
+    },
+    "gaps": {
+      "title": "Vacíos de conocimiento",
+      "method": "{n} de {total} tickets de los últimos {days} días sin artículo publicado que contenga al menos la mitad de las palabras del asunto.",
+      "none": "Los asuntos recientes tienen artículo publicado.",
+      "noCategory": "Sin categoría",
+      "count": "{n, plural, one {# ticket} other {# tickets}}",
+      "draft": "Redactar artículo",
+      "drafting": "Redactando…",
+      "error": "No se pudo redactar. Revisa si la habilidad está activada.",
+      "unsolved": "Resuelve el ticket para redactar"
+    },
+    "agents": {
+      "title": "Especialistas",
+      "add": "Nuevo especialista",
+      "lead": "Instrucciones que solo entran cuando la pregunta contiene las palabras del asunto. No dan ningún permiso nuevo.",
+      "test": "Probar en el Laboratorio",
+      "none": "Ningún especialista creado.",
+      "on": "Activo",
+      "off": "Desactivado",
+      "edit": "Editar",
+      "enable": "Activar",
+      "disable": "Desactivar",
+      "remove": "Eliminar",
+      "confirmRemove": "¿Eliminar el especialista {name}?",
+      "error": "No se pudo guardar. Inténtalo de nuevo.",
+      "name": "Nombre",
+      "keywords": "Palabras del asunto",
+      "keywordsHint": "factura, rechazo, impuesto",
+      "instructions": "Cómo atender este asunto",
+      "where": "Dónde se aplica",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "duplicate": "Ya existe un especialista con ese nombre, o se alcanzó el límite.",
+      "invalid": "Revisa los campos: cada palabra necesita al menos 2 letras.",
+      "modules": {
+        "staff": "Equipo",
+        "portal": "Portal",
+        "triage": "Triaje"
       }
     }
   },

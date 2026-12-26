@@ -3212,12 +3212,11 @@
           "title": "Conteúdo sem revisão",
           "evidence": "{n, plural, one {# artigo publicado sem revisão há mais de 180 dias.} other {# artigos publicados sem revisão há mais de 180 dias.}}",
           "action": "Revise ou arquive o que ficou velho."
-        }
-      },
-      "soon": {
-        "gaps": {
-          "title": "Perguntas sem resposta",
-          "body": "Detectar assuntos repetidos que a base não cobre."
+        },
+        "knowledgeGaps": {
+          "title": "Assuntos sem artigo",
+          "evidence": "{n, plural, one {# chamado recente sem artigo que cubra o assunto.} other {# chamados recentes sem artigo que cubra o assunto.}}",
+          "action": "Rascunhe artigos a partir desses chamados, revise e publique."
         }
       },
       "decided": "Já decididas",
@@ -3325,7 +3324,10 @@
         "ai_recommendation_postponed": "Recomendação adiada",
         "ai_recommendation_task": "Recomendação virou tarefa",
         "ai_recommendation_forwarded": "Recomendação enviada ao treinamento",
-        "ai_recommendation_reopened": "Recomendação reaberta"
+        "ai_recommendation_reopened": "Recomendação reaberta",
+        "ai_agent_created": "Especialista criado",
+        "ai_agent_updated": "Especialista alterado",
+        "ai_agent_deleted": "Especialista excluído"
       },
       "fields": {
         "title": "Assunto",
@@ -3673,6 +3675,46 @@
         "ai_disabled": "A IA está desligada.",
         "module_disabled": "A IA não está no plano desta organização.",
         "generic": "Não foi possível concluir. Tente de novo."
+      }
+    },
+    "gaps": {
+      "title": "Lacunas de conhecimento",
+      "method": "{n} de {total} chamados dos últimos {days} dias sem artigo publicado que contenha pelo menos metade das palavras do assunto.",
+      "none": "Os assuntos recentes têm artigo publicado.",
+      "noCategory": "Sem categoria",
+      "count": "{n, plural, one {# chamado} other {# chamados}}",
+      "draft": "Rascunhar artigo",
+      "drafting": "Rascunhando…",
+      "error": "Não foi possível rascunhar. Confira se a habilidade está ligada.",
+      "unsolved": "Resolva o chamado para rascunhar"
+    },
+    "agents": {
+      "title": "Especialistas",
+      "add": "Novo especialista",
+      "lead": "Instruções que entram só quando a pergunta contém as palavras do assunto. Não dão nenhuma permissão nova.",
+      "test": "Testar no Laboratório",
+      "none": "Nenhum especialista criado.",
+      "on": "Ativo",
+      "off": "Desligado",
+      "edit": "Editar",
+      "enable": "Ligar",
+      "disable": "Desligar",
+      "remove": "Excluir",
+      "confirmRemove": "Excluir o especialista {name}?",
+      "error": "Não foi possível salvar. Tente de novo.",
+      "name": "Nome",
+      "keywords": "Palavras do assunto",
+      "keywordsHint": "nfe, rejeição, sefaz",
+      "instructions": "Como atender esse assunto",
+      "where": "Onde vale",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "duplicate": "Já existe um especialista com esse nome, ou o limite foi atingido.",
+      "invalid": "Confira os campos: cada palavra precisa ter ao menos 2 letras.",
+      "modules": {
+        "staff": "Equipe",
+        "portal": "Portal",
+        "triage": "Triagem"
       }
     }
   },
