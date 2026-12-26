@@ -406,6 +406,8 @@ export const kbArticles = pgTable("kb_articles", {
   clientOrgId: uuid("client_org_id"),
   authorId: uuid("author_id"),
   publishedAt: tsNull("published_at"),
+  /** Depois desta data o artigo sai da busca da IA e do portal. */
+  validUntil: date("valid_until"),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
   search: tsvector("search").generatedAlwaysAs(sql`''`),
@@ -1138,5 +1140,79 @@ export const emailOutbox = pgTable("email_outbox", {
   runAfter: ts("run_after"),
   lastError: text("last_error"),
   sentAt: tsNull("sent_at"),
+  createdAt: ts("created_at"),
+});
+
+// ---- Documentos de conhecimento e exemplos de atendimento (0051) ----
+export const kbDocuments = pgTable("kb_documents", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  title: text("title").notNull(),
+  source: text("source").$type<"file" | "url">().notNull(),
+  fileName: text("file_name"),
+  url: text("url"),
+  storageKey: text("storage_key"),
+  sha256: text("sha256"),
+  sizeBytes: integer("size_bytes").notNull().default(0),
+  status: text("status").$type<"queued" | "processing" | "ready" | "failed">().notNull().default("queued"),
+  error: text("error"),
+  attempts: integer("attempts").notNull().default(0),
+  runAfter: ts("run_after"),
+  revision: uuid("revision").notNull().defaultRandom(),
+  content: text("content"),
+  contentSha256: text("content_sha256"),
+  truncated: boolean("truncated").notNull().default(false),
+  version: integer("version").notNull().default(0),
+  publishedVersion: integer("published_version"),
+  collection: text("collection"),
+  categoryId: uuid("category_id"),
+  clientOrgId: uuid("client_org_id"),
+  visibility: messageVisibility("visibility").notNull().default("internal"),
+  locale: localeCode("locale").notNull().default("pt-BR"),
+  validUntil: date("valid_until"),
+  articleId: uuid("article_id"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const kbDocumentVersions = pgTable("kb_document_versions", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  documentId: uuid("document_id").notNull(),
+  version: integer("version").notNull(),
+  fileName: text("file_name"),
+  content: text("content").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+});
+
+export const aiExamples = pgTable("ai_examples", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  context: text("context").notNull().default(""),
+  question: text("question").notNull(),
+  expectedAnswer: text("expected_answer").notNull(),
+  procedure: text("procedure").notNull().default(""),
+  avoidAnswer: text("avoid_answer").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  skill: text("skill"),
+  categoryId: uuid("category_id"),
+  audience: text("audience").$type<"all" | "staff" | "portal">().notNull().default("all"),
+  active: boolean("active").notNull().default(true),
+  version: integer("version").notNull().default(1),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const aiExampleVersions = pgTable("ai_example_versions", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  exampleId: uuid("example_id").notNull(),
+  version: integer("version").notNull(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  createdBy: uuid("created_by"),
   createdAt: ts("created_at"),
 });

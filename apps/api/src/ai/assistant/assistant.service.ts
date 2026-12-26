@@ -11,6 +11,7 @@ import type { AssistantEvent, ChatRequest, FeedbackInput, ProposalState, Message
 import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "./prompt.js";
 import { PortalTools } from "./portal-tools.js";
 import { AssistantTools } from "./tools.js";
+import { examplesBlock, relevantExamples } from "../center/examples.js";
 
 const HISTORY_MESSAGES = 30;
 const HISTORY_CHARS = 60_000;
@@ -175,7 +176,8 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
         .orderBy(asc(aiGuidance.createdAt), asc(aiGuidance.id));
       const [environment] = await tx.select().from(aiContext).limit(1);
       return {
-        conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals, guidance: environmentBlock(environment, ctx.role === "requester" ? "portal" : "staff") + guidanceBlock(guidance),
+        conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals, guidance: environmentBlock(environment, ctx.role === "requester" ? "portal" : "staff") + guidanceBlock(guidance)
+          + examplesBlock(await relevantExamples(tx, input.message, ctx.role === "requester" ? "portal" : "staff")),
         context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", assistant: org?.assistantName ?? null, person: me?.name ?? "",
           role: ctx.role, locale: input.locale, page: input.page, proposals }),
       };

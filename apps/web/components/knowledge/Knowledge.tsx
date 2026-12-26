@@ -20,7 +20,7 @@ const SECTIONS = { symptom: "min-h-28", cause: "min-h-28", solution: "min-h-28",
 type Section = keyof typeof SECTIONS;
 const SECTION_KEYS = Object.keys(SECTIONS) as Section[];
 const MAX: Record<Section, number> = { symptom: 5_000, cause: 5_000, solution: 10_000, steps: 10_000, notes: 30_000 };
-interface Article extends Record<Section, string | null> { id: string; title: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryId: string | null }
+interface Article extends Record<Section, string | null> { id: string; title: string; status: ArticleStatus; visibility: Visibility; locale: string; categoryId: string | null; documentId?: string | null }
 
 const PUBLISHERS = ["admin", "manager", "coordinator"];
 const TONE: Record<ArticleStatus, string> = { draft: "bg-ax-warning/15 text-ax-warning", published: "bg-ax-success/15 text-ax-success", archived: "bg-ax-surface-2 text-ax-muted" };
@@ -155,7 +155,7 @@ export function ArticleEditor({ id }: { id: string }) {
 
   if (!a || !categories) return <Page title={t("title")}><Empty>{missing ? t("notFound") : t("loading")}</Empty></Page>;
   const publisher = PUBLISHERS.includes(me.role ?? "");
-  const readOnly = !!me.support || (a.status !== "draft" && !publisher);
+  const readOnly = !!me.support || !!a.documentId || (a.status !== "draft" && !publisher);
 
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -178,6 +178,7 @@ export function ArticleEditor({ id }: { id: string }) {
 
   return (
     <Page title={creating ? t("new") : a.title} actions={!creating && <StatusPill s={a.status} />}>
+      {a.documentId && <p role="note" className="mb-4 text-sm text-ax-muted">{t("fromDocument")} <Link href="/ai/knowledge" className="text-ax-accent hover:underline">{t("openDocument")}</Link></p>}
       <form key={a.id} onSubmit={save} className={`${card} p-5`}>
         <fieldset disabled={readOnly || busy} className="grid gap-4 md:grid-cols-3">
           <label className="grid gap-1 text-sm md:col-span-3">{t("fields.title")}<input className={input} name="title" required minLength={3} maxLength={200} defaultValue={a.title} placeholder={t("fields.titleHint")} /></label>
@@ -205,7 +206,7 @@ export function ArticleEditor({ id }: { id: string }) {
             </div>
           )}
         </fieldset>
-        {(readOnly || !publisher) && <p className="mt-4 text-xs text-ax-muted">{t("publisherOnly")}</p>}
+        {!a.documentId && (readOnly || !publisher) && <p className="mt-4 text-xs text-ax-muted">{t("publisherOnly")}</p>}
         {notice && <p role={notice.ok ? "status" : "alert"} className={`mt-4 text-sm ${notice.ok ? "text-ax-success" : "text-ax-danger"}`}>{notice.text}</p>}
       </form>
     </Page>

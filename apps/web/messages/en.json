@@ -3005,25 +3005,7 @@
         "stale": "Not reviewed for {days} days"
       },
       "indexErrors": "{n, plural, one {# article failed to index} other {# articles failed to index}}",
-      "lastUpdated": "Last updated {when}",
-      "soon": {
-        "upload": {
-          "title": "Document upload",
-          "body": "Files become searchable knowledge, cited in answers."
-        },
-        "collections": {
-          "title": "Collections and categories",
-          "body": "Organise knowledge in folders, with owner and expiry."
-        },
-        "versions": {
-          "title": "Versions",
-          "body": "Replacing a document updates the index and drops the old version."
-        },
-        "duplicates": {
-          "title": "Duplicates",
-          "body": "Warn when two entries say the same thing."
-        }
-      }
+      "lastUpdated": "Last updated {when}"
     },
     "personality": {
       "lead": "How the AI introduces itself and behaves.",
@@ -3262,7 +3244,19 @@
         "kb_article_updated": "Article updated",
         "tenant_updated": "AI setting changed",
         "platform_tenant_updated": "Plan or limits changed by the operator",
-        "ai_context_saved": "AI context changed"
+        "ai_context_saved": "AI context changed",
+        "ai_example_created": "Example created",
+        "ai_example_updated": "Example changed",
+        "ai_example_restored": "Example restored",
+        "ai_example_deleted": "Example deleted",
+        "kb_document_uploaded": "Document uploaded",
+        "kb_document_replaced": "Document file replaced",
+        "kb_document_refreshed": "Document fetched again",
+        "kb_document_updated": "Document details changed",
+        "kb_document_published": "Document published",
+        "kb_document_unpublished": "Document unpublished",
+        "kb_document_restored": "Document version restored",
+        "kb_document_deleted": "Document deleted"
       },
       "fields": {
         "title": "Subject",
@@ -3282,22 +3276,6 @@
         "rollback": {
           "title": "Roll back settings and articles",
           "body": "Today only taught rules can be restored."
-        }
-      }
-    },
-    "rules": {
-      "soon": {
-        "documents": {
-          "title": "Teach with documents",
-          "body": "Upload PDF, DOCX, XLSX, TXT and CSV, processed in the background with a status per file."
-        },
-        "examples": {
-          "title": "Teach with examples",
-          "body": "Register real cases with the expected answer, to evaluate the AI."
-        },
-        "urls": {
-          "title": "Sources by URL",
-          "body": "Register documentation pages as knowledge sources."
         }
       }
     },
@@ -3416,7 +3394,120 @@
       "talk": "Chat",
       "rules": "Rules",
       "context": "Context",
-      "title": "Teach the AI"
+      "title": "Teach the AI",
+      "examples": "Examples"
+    },
+    "documents": {
+      "title": "Documents and sources",
+      "lead": "Text is extracted in the background. The AI only uses it after someone publishes it.",
+      "upload": "Upload file",
+      "addUrl": "Add address",
+      "send": "Send",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "search": "Search documents",
+      "empty": "No documents yet.",
+      "fileHint": "PDF, DOCX, XLSX, TXT, MD, CSV or HTML, up to {mb} MB. Image-only PDFs can't be read.",
+      "publish": "Publish",
+      "publishVersion": "Publish new version",
+      "unpublish": "Unpublish",
+      "details": "Details and versions",
+      "close": "Close",
+      "retry": "Try again",
+      "refetch": "Fetch again",
+      "delete": "Delete",
+      "confirmDelete": "Delete \"{title}\"? The published article and the versions are removed and this can't be undone.",
+      "version": "Version {n}",
+      "until": "Valid until {date}",
+      "expired": "Expired: the AI and the portal no longer use it.",
+      "truncated": "Large document: only the beginning was kept. Split it into parts.",
+      "duplicate": "Same text as \"{title}\".",
+      "saveMeta": "Save details",
+      "newVersion": "Upload new version",
+      "preview": "Show extracted text ({n} characters)",
+      "versions": "Versions",
+      "restore": "Restore",
+      "fields": {
+        "title": "Title",
+        "titleHint": "Left empty, the file name is used",
+        "url": "Address",
+        "file": "File",
+        "collection": "Collection",
+        "category": "Category",
+        "client": "Client",
+        "allClients": "All clients",
+        "none": "None",
+        "visibility": "Who can see it",
+        "locale": "Language",
+        "validUntil": "Valid until"
+      },
+      "status": {
+        "queued": "Queued",
+        "processing": "Processing",
+        "failed": "Failed",
+        "published": "Published",
+        "outdated": "Published (newer version waiting)",
+        "review": "Waiting to be published"
+      },
+      "visibility": {
+        "internal": "Team only",
+        "public": "Team and clients"
+      },
+      "errors": {
+        "unsupported_type": "File type not accepted.",
+        "no_text": "No text in the file (scanned PDFs need OCR).",
+        "corrupt_file": "The file is damaged or protected.",
+        "too_large": "The file is too large to process.",
+        "timeout": "Processing took too long.",
+        "private_address": "Internal network addresses are not allowed.",
+        "https_required": "The address must start with https.",
+        "invalid_url": "Invalid address.",
+        "duplicate_document": "That content was already sent.",
+        "file_too_large": "File over the limit.",
+        "empty_file": "Empty file.",
+        "url_credentials": "Addresses with user and password are not allowed.",
+        "too_many_redirects": "The address redirects too many times.",
+        "nothing_to_refresh": "Nothing to process again.",
+        "not_ready": "The document hasn't finished processing.",
+        "generic": "Couldn't finish. Try again.",
+        "load": "Couldn't load the documents.",
+        "failed": "Processing failed ({code})."
+      }
+    },
+    "examples": {
+      "lead": "Real situations with the expected answer. When a question is similar, the AI receives up to three examples.",
+      "new": "New example",
+      "empty": "No examples yet.",
+      "saveError": "Couldn't save.",
+      "version": "Version {n}",
+      "off": "Off",
+      "edit": "Edit",
+      "disable": "Turn off",
+      "enable": "Turn on",
+      "versions": "Versions",
+      "delete": "Delete",
+      "confirmDelete": "Delete the example \"{title}\" and its history?",
+      "restore": "Restore",
+      "save": "Save",
+      "cancel": "Cancel",
+      "audiences": {
+        "all": "Team and portal",
+        "staff": "Team only",
+        "portal": "Portal only"
+      },
+      "fields": {
+        "name": "Name",
+        "context": "Context",
+        "question": "Question",
+        "expectedAnswer": "Expected answer",
+        "procedure": "Correct procedure",
+        "avoidAnswer": "Answer to avoid",
+        "notes": "Notes (the AI doesn't read them)",
+        "category": "Category",
+        "skill": "Related skill",
+        "audience": "Where it applies",
+        "none": "None"
+      }
     }
   },
   "knowledge": {
@@ -3492,7 +3583,9 @@
       "similarity": "{pct}% similar",
       "byWords": "Found by words"
     },
-    "contentRequired": "Fill in at least one field of the article."
+    "contentRequired": "Fill in at least one field of the article.",
+    "fromDocument": "This article comes from a document; change the text through the document.",
+    "openDocument": "Open documents"
   },
   "notices": {
     "title": "Inbox",

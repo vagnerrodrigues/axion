@@ -80,3 +80,19 @@ export interface Governance {
   };
   history: Change[];
 }
+
+export interface DocumentRow {
+  id: string; title: string; source: "file" | "url"; fileName: string | null; url: string | null; sizeBytes: number;
+  status: "queued" | "processing" | "ready" | "failed"; error: string | null; truncated: boolean; version: number; publishedVersion: number | null;
+  collection: string | null; categoryId: string | null; categoryName: string | null; clientOrgId: string | null; clientName: string | null;
+  visibility: "public" | "internal"; locale: "pt-BR" | "en" | "es"; validUntil: string | null; expired: boolean; duplicateOf: string | null;
+  articleId: string | null; articleStatus: "draft" | "published" | "archived" | null; createdByName: string | null; updatedAt: string; chars: number;
+}
+export interface Documents { items: DocumentRow[]; maxBytes: number }
+export interface DocumentDetail extends DocumentRow { content: string | null; versions: { version: number; fileName: string | null; createdAt: string; person: string | null; chars: number }[] }
+
+export interface Example {
+  id: string; name: string; context: string; question: string; expectedAnswer: string; procedure: string; avoidAnswer: string; notes: string;
+  skill: string | null; categoryId: string | null; categoryName: string | null; audience: (typeof AUDIENCES)[number]; active: boolean; version: number; updatedAt: string;
+}
+export interface ExampleVersion { version: number; data: { expectedAnswer: string; question: string }; createdAt: string; person: string | null }

@@ -6,13 +6,14 @@ import { btn, Empty } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
 import type { Knowledge } from "@/lib/ai-center/api";
-import { Shell, Soon, useLoad } from "./common";
+import { Documents } from "./Documents";
+import { Shell, useLoad } from "./common";
 
 export function KnowledgeArea() {
   const t = useTranslations("aiCenter.knowledge");
   const tc = useTranslations("aiCenter");
   const format = useFormatter();
-  const { data, failed } = useLoad<Knowledge>("ai/center/knowledge");
+  const { data, failed, reload } = useLoad<Knowledge>("ai/center/knowledge");
   return (
     <Shell actions={<Link href="/knowledge" className={btn}>{t("open")}</Link>}>
       <p className="mb-4 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
@@ -31,7 +32,7 @@ export function KnowledgeArea() {
           {data.lastUpdatedAt && <p className="mt-4 text-xs text-ax-muted">{t("lastUpdated", { when: format.dateTime(new Date(data.lastUpdatedAt), { dateStyle: "short", timeStyle: "short" }) })}</p>}
         </Card>
       )}
-      <Soon items={(["upload", "collections", "versions", "duplicates"] as const).map((k) => ({ title: t(`soon.${k}.title`), body: t(`soon.${k}.body`) }))} />
+      <Documents onChange={reload} />
     </Shell>
   );
 }

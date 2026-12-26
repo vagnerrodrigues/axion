@@ -2,7 +2,7 @@
 
 import { BookOpen, BrainCircuit, Clock3, FlaskConical, Gauge, GraduationCap, History, Lightbulb, MessageCircleHeart, Network, ShieldCheck, ThumbsUp, Wrench } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useMe } from "@/components/desk/AppShell";
 import { Empty, Page } from "@/components/desk/ui";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -82,12 +82,14 @@ export function DemoNote() {
 export function useLoad<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const reload = useCallback(() => setTurn((n) => n + 1), []);
   useEffect(() => {
     let alive = true;
     api.get<T>(path).then((d) => { if (alive) { setData(d); setFailed(false); } }, () => alive && setFailed(true));
     return () => { alive = false; };
-  }, [path]);
-  return { data, failed };
+  }, [path, turn]);
+  return { data, failed, reload };
 }
 
 /** Nos números, a taxa só existe quando houve alguma decisão ou execução. */
@@ -121,7 +123,7 @@ export function Soon({ items }: { items: { title: string; body: string }[] }) {
   );
 }
 
-const TEACHING = [{ href: "/ai/training", key: "talk" }, { href: "/ai/training/rules", key: "rules" }, { href: "/ai/context", key: "context" }] as const;
+const TEACHING = [{ href: "/ai/training", key: "talk" }, { href: "/ai/training/rules", key: "rules" }, { href: "/ai/training/examples", key: "examples" }, { href: "/ai/context", key: "context" }] as const;
 
 /** Treinamento: ensinar conversando, as regras guardadas e o Contexto da organização. */
 export function TrainingTabs() {
