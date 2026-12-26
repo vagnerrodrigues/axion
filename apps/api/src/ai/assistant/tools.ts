@@ -40,6 +40,11 @@ export class AssistantTools {
     private readonly kb: KbService,
   ) {}
 
+  /** Artigos que respondem à pergunta, com o mesmo alcance da ferramenta: é o que o servidor anexa antes do modelo. */
+  knowledge(ctx: TenantCtx, q: string) {
+    return this.kb.answers(ctx, q);
+  }
+
   toolbox(ctx: TenantCtx): Toolbox {
     return makeToolbox((ref, propose) => this.tools(ctx, ref, propose));
   }
@@ -171,7 +176,7 @@ export class AssistantTools {
       search_knowledge: tool({
         description: "Procura artigos publicados na base de conhecimento, por sentido e por palavras. Descreva o problema numa frase, com programa, tela, código e texto do erro. similarity vai de 0 a 1 (null = achado só pelas palavras); confira se o artigo trata do mesmo problema antes de usar e cite o título. partial = artigo longo, vieram só os trechos mais próximos. visibility internal = só para a equipe, não copie para o cliente.",
         schema: z.object({ q: z.string().trim().min(3).max(300) }),
-        run: async (i) => ({ articles: (await this.kb.search(ctx, i.q)).map((a) => ({ title: a.title, body: a.body, partial: a.partial || undefined, similarity: a.similarity, visibility: a.visibility, updated_at: a.updatedAt })) }),
+        run: async (i) => ({ articles: (await this.kb.answers(ctx, i.q)).map((a) => ({ title: a.title, body: a.body, partial: a.partial || undefined, similarity: a.similarity, visibility: a.visibility, updated_at: a.updatedAt })) }),
       }),
       sefaz_status: tool({
         description: `${SEFAZ_DESCRIPTION} Informe UFs (ex.: SP,MG) ou deixe vazio para todos.`,

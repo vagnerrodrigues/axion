@@ -9,6 +9,7 @@ import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
 import type { AssistantEvent, ChatRequest, FeedbackInput, ProposalState, MessageMeta, Ref, SendInput } from "./assistant.types.js";
 import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "./prompt.js";
+import { groundTicket, missingSource, PRIORITY_MESSAGE, safeGround, withKnowledge } from "./grounding.js";
 import { nameGuard } from "./names.js";
 import { PortalTools } from "./portal-tools.js";
 import { AssistantTools } from "./tools.js";
@@ -22,7 +23,7 @@ const WARM_MS = 30_000;
 
 type Message = typeof aiMessages.$inferSelect;
 type Approval = typeof aiApprovals.$inferSelect;
-interface Turn { conversationId: string; title: string; input: SendInput; history: ChatRequest["history"]; context: string; guidance: string; proposals: ProposalState[]; config: Config; names: (string | null | undefined)[] }
+interface Turn { conversationId: string; title: string; input: SendInput; history: ChatRequest["history"]; context: string; guidance: string; proposals: ProposalState[]; config: Config; timezone: string; names: (string | null | undefined)[] }
 
 /** Só vira link o registro citado na resposta: o código (#12) ou o nome, sem confundir #12 com #123. */
 export function citedRefs(text: string, refs: Iterable<Ref>): Ref[] {
@@ -179,7 +180,7 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
       const [environment] = await tx.select().from(aiContext).limit(1);
       const config = await loadConfig(tx);
       return {
-        config,
+        config, timezone: org?.timezone ?? "America/Sao_Paulo",
         conversationId: conv.id, title: conv.title, input, history: trimHistory(usable), proposals, names: [me?.name, org?.assistantName], guidance: environmentBlock(environment, ctx.role === "requester" ? "portal" : "staff") + guidanceBlock(guidance)
           + behaviorBlock(config, ctx.role === "requester" ? "portal" : "staff")
           + agentBlock(config, ctx.role === "requester" ? "portal" : "staff", input.message)
@@ -200,8 +201,29 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
     let seen = turn.history.filter((m) => m.role === "user").map((m) => m.content).join("\n");
     const guard = nameGuard(turn.names, () => seen);
     const say = (delta: string) => { if (delta) emit({ type: "text", delta }); };
+    // A base é consultada antes do modelo, sem depender de ele lembrar de chamar a ferramenta (ADR-047).
+    const tools = portal ? this.portalTools : this.tools;
+    const knowledge = box.specs.some((t) => t.name === "search_knowledge")
+      ? await safeGround(turn.history, portal ? "portal" : "staff", (q) => tools.knowledge(ctx, q))
+      : { block: "", articles: [] };
+    if (knowledge.articles.length) {
+      used.push("search_knowledge");
+      emit({ type: "tool", name: "search_knowledge" });
+      seen += `\n${knowledge.block}`;
+    }
+    const ticket = portal ? await groundTicket(turn.history, {
+      ticket: (n) => this.portalTools.ticket(ctx, n).then((t) => { if (t) box.refs.set(`ticket:${t.id}`, { kind: "ticket", id: t.id, key: `#${t.number}`, label: t.subject }); return t; }),
+      openNumbers: () => this.portalTools.openNumbers(ctx),
+      // Pela caixa de ferramentas: vale a mesma regra de habilidade desligada e de chamado encerrado.
+      propose: async (number) => box.specs.some((t) => t.name === "propose_reply") && !(await box.run("propose_reply", { number, body: PRIORITY_MESSAGE[turn.input.locale] })).isError,
+    }, turn.timezone) : "";
+    if (ticket) {
+      used.push("get_ticket");
+      emit({ type: "tool", name: "get_ticket" });
+      seen += `\n${ticket}`;
+    }
     const r = await this.gateway.chat({
-      system: (portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM) + turn.guidance, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: turn.context, history: turn.history, locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
+      system: (portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM) + turn.guidance, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: withKnowledge(turn.context, knowledge) + (ticket ? `\n\n${ticket}` : ""), history: turn.history, locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
       onText: (delta) => say(guard.push(delta)),
       run: async (name, input) => {
         say(guard.end());
@@ -214,7 +236,10 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
     });
     say(guard.end());
     const ok = r.status === "succeeded";
-    const text = guard.fix(r.output ?? "");
+    let text = guard.fix(r.output ?? "");
+    const source = ok ? missingSource(text, knowledge.articles, turn.input.locale) : "";
+    say(source);
+    text += source;
     const meta: MessageMeta = { status: ok ? "ok" : r.status === "refused" ? "refused" : "failed", ...(r.error ? { error: r.error } : {}), tools: used, refs: citedRefs(text, box.refs.values()) };
 
     const message = await this.tx(ctx, async (tx) => {

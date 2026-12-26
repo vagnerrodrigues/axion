@@ -13,6 +13,7 @@ import { KbDocumentsService } from "../../kb/documents.js";
 import { activeCategories, chain } from "../../desk/classification.js";
 import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
+import { missingSource, safeGround, withKnowledge } from "../assistant/grounding.js";
 import { LOCALES } from "../assistant/assistant.types.js";
 import { PortalTools } from "../assistant/portal-tools.js";
 import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "../assistant/prompt.js";
@@ -147,9 +148,14 @@ export class LabService {
           : this.tools.toolbox(ctx),
         prepared.config, input.audience === "portal" ? "requester" : ctx.role);
       const system = (input.audience === "portal" ? PORTAL_SYSTEM : ASSISTANT_SYSTEM) + prepared.system + behavior + examplesBlock(prepared.examples) + prepared.tested;
+      const asContact = input.audience === "portal" ? { tenantId: ctx.tenantId, identityId: prepared.person!.identityId!, role: "requester" as const, ip: ctx.ip } : null;
+      const history = [{ role: "user" as const, content: input.description ? `${input.question}\n\n${input.description}` : input.question }];
+      const knowledge = box.specs.some((t) => t.name === "search_knowledge")
+        ? await safeGround(history, asContact ? "portal" : "staff", (q) => (asContact ? this.portalTools.knowledge(asContact, q) : this.tools.knowledge(ctx, q)))
+        : { block: "", articles: [] };
+      if (knowledge.articles.length) trace.calls.push({ name: "search_knowledge", input: { q: input.question }, ok: true, output: cut(knowledge.block, 1500)! });
       const r = await this.gateway.chat({
-        system, promptVersion: input.audience === "portal" ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: prepared.context,
-        history: [{ role: "user", content: input.description ? `${input.question}\n\n${input.description}` : input.question }],
+        system, promptVersion: input.audience === "portal" ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: withKnowledge(prepared.context, knowledge), history,
         locale: input.locale, proposals: [], tools: box.specs, signal: AbortSignal.timeout(TIMEOUT_MS), onText: () => {},
         run: async (name, args) => {
           const out = await box.run(name, args);
@@ -158,7 +164,7 @@ export class LabService {
         },
       });
       trace.proposals = box.proposals;
-      answer = r.output ?? "";
+      answer = (r.output ?? "") + (r.status === "succeeded" ? missingSource(r.output ?? "", knowledge.articles, input.locale) : "");
       result = r;
     }
 

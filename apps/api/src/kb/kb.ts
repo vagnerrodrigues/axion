@@ -12,6 +12,7 @@ import { AttachmentStore } from "../desk/attachment-store.js";
 import { KbDocumentsController, KbDocumentsService, KbDocumentWorker } from "./documents.js";
 import { Embeddings } from "./embeddings.js";
 import { KbIndexer } from "./kb.indexer.js";
+import { pickRelevant } from "./relevance.js";
 import { composeBody, SECTIONS } from "./sections.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
@@ -156,7 +157,7 @@ export class KbService {
    * Artigos publicados que podem responder à pergunta, por sentido e por palavras. `client` = quem lê é o cliente:
    * só o que foi liberado para clientes e vale para a empresa dele. A regra entra nas duas buscas.
    */
-  async search(ctx: TenantCtx, q: string, client?: { orgId: string | null }): Promise<KbHit[]> {
+  async search(ctx: TenantCtx, q: string, client?: { orgId: string | null }, limit = MAX_HITS): Promise<KbHit[]> {
     const vector = await this.embeddings.query(q); // fora da transação: não segura conexão enquanto o modelo responde
     const terms = searchTerms(q);
     if (!vector && !terms.length) return [];
@@ -170,7 +171,7 @@ export class KbService {
 
       const score = new Map<string, number>();
       for (const list of [byWords, byMeaning]) list.forEach((h, i) => score.set(h.id, (score.get(h.id) ?? 0) + 1 / (RRF_K + i + 1)));
-      const ids = [...score].sort((a, b) => b[1] - a[1]).slice(0, MAX_HITS).map(([id]) => id);
+      const ids = [...score].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([id]) => id);
       if (!ids.length) return [];
       const rows = await tx.select({ id: kbArticles.id, title: kbArticles.title, body: kbArticles.body, visibility: kbArticles.visibility, updatedAt: kbArticles.updatedAt })
         .from(kbArticles).where(inArray(kbArticles.id, ids));
@@ -184,6 +185,11 @@ export class KbService {
           similarity: near ? Math.round(near.similarity * 100) / 100 : null, passage: near?.passage ?? null }];
       });
     });
+  }
+
+  /** Só os artigos que tratam mesmo da pergunta: é o que a IA recebe. */
+  async answers(ctx: TenantCtx, q: string, client?: { orgId: string | null }): Promise<KbHit[]> {
+    return pickRelevant(q, await this.search(ctx, q, client, CANDIDATES));
   }
 
   private distance(vector: number[]) { return sql<number>`${kbChunks.embedding} <=> ${JSON.stringify(vector)}::vector`; }

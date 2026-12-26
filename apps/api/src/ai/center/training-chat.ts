@@ -11,6 +11,7 @@ import { InjectDb } from "../../db/db.module.js";
 import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
 import { trimHistory } from "../assistant/assistant.service.js";
+import { groundTicket, missingSource, PRIORITY_MESSAGE, safeGround, withKnowledge } from "../assistant/grounding.js";
 import { LOCALES, type AssistantEvent, type ChatRequest, type MessageMeta, type ProposalState, type Trace } from "../assistant/assistant.types.js";
 import { PortalTools } from "../assistant/portal-tools.js";
 import { contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "../assistant/prompt.js";
@@ -36,6 +37,7 @@ export const teachSendSchema = z.object({ message: z.string().trim().min(1).max(
 
 interface Turn {
   conversationId: string; title: string; input: TrainingSend; history: ChatRequest["history"]; context: string;
+  timezone: string;
   guidance: { title: string; content: string }[]; examples: Awaited<ReturnType<typeof relevantExamples>>; environment: string; config: Config; proposals: ProposalState[]; as: TenantCtx;
 }
 
@@ -127,7 +129,7 @@ export class TrainingChatService {
         .where(and(eq(aiGuidance.active, true), inArray(aiGuidance.audience, ["all", "portal"]))).orderBy(asc(aiGuidance.createdAt), asc(aiGuidance.id));
       const [environment] = await tx.select().from(aiContext).limit(1);
       return {
-        conversationId: conv.id, title: conv.title, input, environment: environmentBlock(environment, "portal"), history: trimHistory(usable), proposals, guidance,
+        conversationId: conv.id, title: conv.title, input, timezone: org?.timezone ?? "America/Sao_Paulo", environment: environmentBlock(environment, "portal"), history: trimHistory(usable), proposals, guidance,
         examples: await relevantExamples(tx, input.message, "portal"), config: await loadConfig(tx),
         // As ferramentas leem como a pessoa simulada: ela vê aqui o mesmo que veria no portal.
         as: { tenantId: ctx.tenantId, identityId: person.identityId!, role: "requester", ip: ctx.ip },
@@ -141,8 +143,21 @@ export class TrainingChatService {
     emit({ type: "start", conversationId: turn.conversationId, title: turn.title });
     const box = applySkills(this.portalTools.toolbox(turn.as, turn.input.locale), turn.config, "requester");
     const calls: Trace["calls"] = [];
+    const knowledge = box.specs.some((t) => t.name === "search_knowledge")
+      ? await safeGround(turn.history, "portal", (q) => this.portalTools.knowledge(turn.as, q))
+      : { block: "", articles: [] };
+    if (knowledge.articles.length) {
+      emit({ type: "tool", name: "search_knowledge" });
+      calls.push({ name: "search_knowledge", input: { q: turn.input.message }, ok: true, output: cut(knowledge.block) });
+    }
+    const ticket = await groundTicket(turn.history, {
+      ticket: (n) => this.portalTools.ticket(turn.as, n),
+      openNumbers: () => this.portalTools.openNumbers(turn.as),
+      propose: async (number) => box.specs.some((t) => t.name === "propose_reply") && !(await box.run("propose_reply", { number, body: PRIORITY_MESSAGE[turn.input.locale] })).isError,
+    }, turn.timezone);
+    if (ticket) calls.push({ name: "get_ticket", input: {}, ok: true, output: cut(ticket) });
     const r = await this.gateway.chat({
-      system: PORTAL_SYSTEM + turn.environment + guidanceBlock(turn.guidance) + behaviorBlock(turn.config, "portal") + agentBlock(turn.config, "portal", turn.input.message) + examplesBlock(turn.examples), promptVersion: PORTAL_PROMPT_VERSION, context: turn.context, history: turn.history,
+      system: PORTAL_SYSTEM + turn.environment + guidanceBlock(turn.guidance) + behaviorBlock(turn.config, "portal") + agentBlock(turn.config, "portal", turn.input.message) + examplesBlock(turn.examples), promptVersion: PORTAL_PROMPT_VERSION, context: withKnowledge(turn.context, knowledge) + (ticket ? `\n\n${ticket}` : ""), history: turn.history,
       locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
       onText: (delta) => emit({ type: "text", delta }),
       run: async (name, input) => {
@@ -153,6 +168,8 @@ export class TrainingChatService {
       },
     });
     const ok = r.status === "succeeded";
+    const source = ok ? missingSource(r.output ?? "", knowledge.articles, turn.input.locale) : "";
+    if (source) emit({ type: "text", delta: source });
     const used = [...new Set(calls.map((c) => c.name))];
     const meta: MessageMeta = {
       status: ok ? "ok" : r.status === "refused" ? "refused" : "failed", ...(r.error ? { error: r.error } : {}), tools: used,
@@ -169,7 +186,7 @@ export class TrainingChatService {
         metadata: { runId: run!.id, status: r.status, tools: used, requestedBy: ctx.identityId, asContact: turn.input.contactId }, ip: ctx.ip,
       });
       const [msg] = await tx.insert(aiMessages).values({
-        tenantId: ctx.tenantId, identityId: ctx.identityId, conversationId: turn.conversationId, role: "assistant", content: r.output ?? "", meta, runId: run!.id,
+        tenantId: ctx.tenantId, identityId: ctx.identityId, conversationId: turn.conversationId, role: "assistant", content: (r.output ?? "") + source, meta, runId: run!.id,
       }).returning();
       return { id: msg!.id, role: msg!.role, content: msg!.content, meta, createdAt: msg!.createdAt, proposals: [], feedback: null };
     });
