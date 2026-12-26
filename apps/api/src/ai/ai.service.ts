@@ -13,7 +13,7 @@ import { AiGateway } from "./ai.gateway.js";
 import { classificationNote, type ClassificationDoubt, type NoteLocale } from "./classification-note.js";
 import type { ProposalField } from "./flow-proposal.js";
 import type { Triage } from "./triage.js";
-import { createTicketPayload, portalCreatePayload, portalReplyPayload, updateTicketPayload } from "./assistant/assistant.types.js";
+import { createTicketPayload, portalCreatePayload, portalReplyPayload, portalResolvePayload, addNotePayload, updateTicketPayload } from "./assistant/assistant.types.js";
 
 const MAX_MSG = 4000;
 const INTAKE_TITLE = {
@@ -406,6 +406,17 @@ export class AiService {
       // Pedido feito pelo assistente segue a regra da tela: sem responsável, só encaminhar.
       if (!changes.assigneeId) await this.tickets.requireOwner(tx, p.ticketId);
       await this.tickets.updateInTx(tx, ctx, p.ticketId, { version: cur.version, ...changes }, { via: "ai_approval", approvalId: ap.id });
+      return { ticketId: p.ticketId, number: p.number };
+    }
+    if (ap.action === "portal.resolve") {
+      const p = portalResolvePayload.parse(ap.payload);
+      await this.portal.resolveInTx(tx, ctx, p.ticketId, p.note);
+      return { ticketId: p.ticketId, number: p.number };
+    }
+    if (ap.action === "assistant.add_note") {
+      const p = addNotePayload.parse(ap.payload);
+      await this.tickets.requireOwner(tx, p.ticketId);
+      await this.tickets.addMessageInTx(tx, ctx, p.ticketId, { body: p.note, visibility: "internal" }, { via: "ai_approval", approvalId: ap.id });
       return { ticketId: p.ticketId, number: p.number };
     }
     if (ap.action === "portal.create_ticket") {

@@ -34,7 +34,7 @@ export function Shell({ children, actions }: { children: ReactNode; actions?: Re
             <div key={g.group ?? "top"} className="contents lg:block">
               {g.group && <p className="hidden px-3 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wider text-ax-subtle lg:block">{t(`tabs.groups.${g.group}`)}</p>}
               {g.items.map((x) => {
-                const active = pathname === x.href;
+                const active = pathname === x.href || (x.key === "training" && (pathname === "/ai/context" || pathname.startsWith("/ai/training/")));
                 return (
                   <Link key={x.href} href={x.href} aria-current={active ? "page" : undefined}
                     className={`flex h-9 flex-none items-center gap-2.5 whitespace-nowrap rounded-ax px-3 transition-colors duration-150 ${active ? "bg-ax-surface-2 font-medium text-ax-text" : "text-ax-muted hover:bg-ax-surface hover:text-ax-text"}`}>
@@ -118,5 +118,21 @@ export function Soon({ items }: { items: { title: string; body: string }[] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+const TEACHING = [{ href: "/ai/training", key: "talk" }, { href: "/ai/training/rules", key: "rules" }, { href: "/ai/context", key: "context" }] as const;
+
+/** Treinamento: ensinar conversando, as regras guardadas e o Contexto da organização. */
+export function TrainingTabs() {
+  const t = useTranslations("aiCenter.trainingTabs");
+  const pathname = usePathname();
+  return (
+    <nav aria-label={t("label")} className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-ax-sm border border-ax-border p-0.5 text-sm">
+      {TEACHING.map((x) => (
+        <Link key={x.href} href={x.href} aria-current={pathname === x.href ? "page" : undefined}
+          className={`whitespace-nowrap rounded-[6px] px-3 py-1.5 ${pathname === x.href ? "bg-ax-surface-3 font-medium" : "text-ax-muted hover:text-ax-text"}`}>{t(x.key)}</Link>
+      ))}
+    </nav>
   );
 }

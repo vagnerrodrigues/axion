@@ -67,7 +67,7 @@ function Panels({ d }: { d: Data }) {
           </p>
           <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
             <Fact href="/ai/knowledge" icon={BookOpen} label={t("hero.knows")} value={knowledge ? t("hero.articles", { n: knowledge.published }) : "…"} />
-            <Fact href="/ai/training" icon={MessagesSquare} label={t("hero.learned")} value={governance ? t("hero.rules", { n: governance.production.rules.active }) : "…"} />
+            <Fact href="/ai/training/rules" icon={MessagesSquare} label={t("hero.learned")} value={governance ? t("hero.rules", { n: governance.production.rules.active }) : "…"} />
             <Fact href="/ai/skills" icon={Wrench} label={t("hero.does")} value={skills ? t("hero.skills", { n: skills.items.filter((s) => s.active).length }) : "…"} />
           </dl>
         </div>

@@ -18,7 +18,7 @@ const PERMISSIONS = [
   ["approve", ["admin", "manager", "coordinator", "technician"]], ["settings", ["admin"]], ["chat", ROLES],
 ] as const;
 const PROMPTS = ["assistant", "portal", "triage", "article", "flow"] as const;
-const ACTIONS = ["ai.guidance_created", "ai.guidance_updated", "ai.guidance_deleted", "ai.guidance_restored", "ai.feedback_reviewed",
+const ACTIONS = ["ai.guidance_created", "ai.guidance_updated", "ai.guidance_deleted", "ai.guidance_restored", "ai.feedback_reviewed", "ai.context_saved",
   "kb.article_created", "kb.article_updated", "tenant.updated", "platform.tenant_updated"] as const;
 const FIELDS = ["title", "content", "audience", "active", "assistantName", "aiTriageMode", "aiPortalDailyRuns", "voicePronunciations"] as const;
 

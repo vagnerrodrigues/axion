@@ -1,10 +1,11 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { aiFeedback, aiGuidance, auditEvents, identities, withContext, type Db, type Tx } from "@axion/db";
+import { aiContext, aiContextVersions, aiTeachMessages, aiFeedback, aiGuidance, auditEvents, identities, withContext, type Db, type Tx } from "@axion/db";
 import { AuditService } from "../../audit/audit.service.js";
 import { mapDbError, notFound } from "../../common/errors.js";
 import type { TenantCtx } from "../../common/tenant.guard.js";
+import { TEACH_TARGETS } from "../teach.prompt.js";
 import { InjectDb } from "../../db/db.module.js";
 
 /**
@@ -19,6 +20,16 @@ const fields = {
   audience: z.enum(["all", "staff", "portal"]),
   active: z.boolean(),
 };
+/** Teto da soma dos campos do Contexto da IA: entra em toda pergunta, como as orientações. */
+export const CONTEXT_BUDGET = 4000;
+const block = z.string().trim().max(CONTEXT_BUDGET).default("");
+export const contextSchema = z.object({ erp: block, addons: block, glossary: block, about: block, internal: block })
+  .refine((c) => Object.values(c).join("").length <= CONTEXT_BUDGET, { path: ["about"], message: "context_limit" });
+export type ContextInput = z.infer<typeof contextSchema>;
+
+export const acceptSchema = z.object({ target: z.enum(TEACH_TARGETS), title: z.string().trim().min(1).max(120), content: z.string().trim().min(1).max(2000) });
+export type AcceptInput = z.infer<typeof acceptSchema>;
+
 export const guidanceSchema = z.object({ ...fields, audience: fields.audience.default("all"), active: fields.active.default(true), feedbackId: z.uuid().optional() });
 export const guidancePatchSchema = z.object(fields).partial();
 export type GuidanceInput = z.infer<typeof guidanceSchema>;
@@ -68,6 +79,63 @@ export class TrainingService {
       const [row] = await tx.update(aiFeedback).set({ reviewedAt: new Date() }).where(eq(aiFeedback.id, id)).returning({ id: aiFeedback.id });
       if (!row) throw notFound("feedback");
       await this.record(tx, ctx, "ai.feedback_reviewed", "ai_feedback", id);
+    });
+  }
+
+  context(ctx: TenantCtx) {
+    return this.tx(ctx, async (tx) => {
+      const [row] = await tx.select().from(aiContext).limit(1);
+      const { erp = "", addons = "", glossary = "", about = "", internal = "" } = row ?? {};
+      return { erp, addons, glossary, about, internal, budget: CONTEXT_BUDGET, updatedAt: row?.updatedAt ?? null };
+    });
+  }
+
+  saveContext(ctx: TenantCtx, input: ContextInput) {
+    return this.tx(ctx, (tx) => this.writeContext(tx, ctx, input));
+  }
+
+  private async writeContext(tx: Tx, ctx: TenantCtx, input: ContextInput) {
+    const values = { ...input, updatedBy: ctx.identityId, updatedAt: new Date() };
+    await tx.insert(aiContext).values({ tenantId: ctx.tenantId, ...values }).onConflictDoUpdate({ target: aiContext.tenantId, set: values });
+    await tx.insert(aiContextVersions).values({ tenantId: ctx.tenantId, data: input, createdBy: ctx.identityId });
+    await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ai.context_saved", targetType: "tenant", targetId: ctx.tenantId,
+      metadata: { chars: Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v.length])) }, ip: ctx.ip });
+  }
+
+  contextVersions(ctx: TenantCtx) {
+    return this.tx(ctx, (tx) => tx.select({ id: aiContextVersions.id, data: aiContextVersions.data, createdAt: aiContextVersions.createdAt, person: identities.name })
+      .from(aiContextVersions).leftJoin(identities, eq(identities.id, aiContextVersions.createdBy)).orderBy(desc(aiContextVersions.createdAt), desc(aiContextVersions.id)).limit(20));
+  }
+
+  /** O que a pessoa aprovou no chat de ensino: vira orientação ou entra no fim do campo do contexto. */
+  async accept(ctx: TenantCtx, id: string, input: AcceptInput) {
+    return this.tx(ctx, async (tx) => {
+      const [msg] = await tx.select().from(aiTeachMessages).where(eq(aiTeachMessages.id, id)).limit(1).for("update");
+      if (!msg) throw notFound("message");
+      if (msg.status !== "pending") throw new ConflictException({ code: "already_decided" });
+      if (input.target === "guidance") {
+        const item = { title: input.title, content: input.content, audience: "all" as const, active: true };
+        await this.assertFits(tx, ctx, item);
+        const [g] = await tx.insert(aiGuidance).values({ ...item, tenantId: ctx.tenantId, createdBy: ctx.identityId }).returning();
+        await this.record(tx, ctx, "ai.guidance_created", "ai_guidance", g!.id, { after: snapshot(g!) });
+      } else {
+        // Trava por organização: dois "guardar" juntos não apagam um ao outro.
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"ai_context:" + ctx.tenantId}))`);
+        const [row] = await tx.select().from(aiContext).limit(1);
+        const { erp = "", addons = "", glossary = "", about = "", internal = "" } = row ?? {};
+        const next = { erp, addons, glossary, about, internal };
+        next[input.target] = [next[input.target], input.content].filter(Boolean).join("\n");
+        if (Object.values(next).join("").length > CONTEXT_BUDGET) throw new ConflictException({ code: "context_limit", budget: CONTEXT_BUDGET });
+        await this.writeContext(tx, ctx, next);
+      }
+      await tx.update(aiTeachMessages).set({ status: "saved", proposal: input }).where(eq(aiTeachMessages.id, id));
+    });
+  }
+
+  discard(ctx: TenantCtx, id: string) {
+    return this.tx(ctx, async (tx) => {
+      const [row] = await tx.update(aiTeachMessages).set({ status: "discarded" }).where(and(eq(aiTeachMessages.id, id), eq(aiTeachMessages.status, "pending"))).returning({ id: aiTeachMessages.id });
+      if (!row) throw notFound("message");
     });
   }
 

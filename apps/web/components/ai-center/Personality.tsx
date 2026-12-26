@@ -26,7 +26,7 @@ export function Personality() {
             <p className="mt-3 text-sm text-ax-muted">{t("fixed")}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {me.role === "admin" && <Link href="/settings" className={ghostBtn}>{t("changeName")}</Link>}
-              <Link href="/ai/training" className={ghostBtn}>{t("rules", { n: data.production.rules.active })}</Link>
+              <Link href="/ai/training/rules" className={ghostBtn}>{t("rules", { n: data.production.rules.active })}</Link>
             </div>
           </div>
         </Card>

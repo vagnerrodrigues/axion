@@ -1,10 +1,16 @@
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 import type { TenantCtx } from "../../common/tenant.guard.js";
+import { OpsService } from "../../ops/ops.js";
 import { portalTicketSchema, PortalService } from "../../portal/portal.js";
+import { parseStates, SEFAZ_DESCRIPTION, sefazSummary } from "./sefaz.js";
 import { PORTAL_TYPES, type Proposal, type Ref, type Locale } from "./assistant.types.js";
 import { cut, list } from "./tools.js";
 import { makeToolbox, tool, ToolError, type Toolbox, type Tools } from "./toolbox.js";
+
+const RESOLVED_NOTE: Record<Locale, string> = {
+  "pt-BR": "O problema foi resolvido.", en: "The problem has been solved.", es: "El problema se resolvió.",
+};
 
 /**
  * Tudo que o assistente alcança no portal do cliente. Só chama o PortalService, que já filtra pelos chamados
@@ -12,7 +18,7 @@ import { makeToolbox, tool, ToolError, type Toolbox, type Tools } from "./toolbo
  */
 @Injectable()
 export class PortalTools {
-  constructor(private readonly portal: PortalService) {}
+  constructor(private readonly portal: PortalService, private readonly ops: OpsService) {}
 
   toolbox(ctx: TenantCtx, locale: Locale = "pt-BR"): Toolbox {
     return makeToolbox((ref, propose) => this.tools(ctx, locale, ref, propose));
@@ -58,6 +64,26 @@ export class PortalTools {
         description: "Serviços do catálogo que a pessoa pode pedir por formulário no portal.",
         schema: z.object({}),
         run: async () => list(await this.portal.catalogItems(ctx), (c) => ({ name: c.name, description: cut(c.description, 300), needs_approval: c.requiresApproval, asks_for: c.fields.map((f) => f.label) }), 50),
+      }),
+      sefaz_status: tool({
+        description: SEFAZ_DESCRIPTION,
+        schema: z.object({ ufs: z.string().max(200).optional().describe("Siglas dos estados, ex.: SP,MG. Vazio = todos.") }),
+        run: async (i) => sefazSummary(await this.ops.sefaz(ctx, parseStates(i.ufs))),
+      }),
+      propose_resolve: tool({
+        description: "Use quando a pessoa disser que o problema de um chamado dela foi resolvido, ou pedir para fechar, encerrar, concluir ou registrar (nota, observação) que está resolvido. Propõe marcar o chamado como resolvido com essa nota. Nada muda até ela confirmar no cartão.",
+        schema: z.object({
+          number: z.number().int().positive(),
+          note: z.string().trim().max(5000).optional().describe("Como se resolveu, na voz da pessoa. Só o que ela contou."),
+        }),
+        run: async (i) => {
+          const t = await find(i.number);
+          ticketRef(t);
+          if (t.status === "closed" || t.status === "cancelled") throw new ToolError("this ticket is already closed; nothing to do");
+          if (t.status === "resolved") throw new ToolError("this ticket is already marked as resolved; nothing to do");
+          propose({ action: "portal.resolve", payload: { ticketId: t.id, number: t.number, subject: t.subject, note: i.note || RESOLVED_NOTE[locale] } });
+          return { proposed: true, waiting_for: "human_confirmation", ticket: `#${t.number}`, becomes: "resolved" };
+        },
       }),
       propose_ticket: tool({
         description: "Propõe abrir um chamado em nome da pessoa. Nada é criado até ela confirmar no cartão.",

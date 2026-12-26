@@ -169,7 +169,7 @@ export class AiEcosystemService {
         SELECT e.id, e.action, e.actor_type, i.name AS actor, e.target_type, e.metadata, e.created_at FROM audit_events e
         LEFT JOIN identities i ON i.id = e.actor_id
         WHERE e.tenant_id = ${ctx.tenantId} AND (
-          e.action LIKE 'ai.guidance\\_%' OR e.action IN ('ai.feedback_reviewed', 'kb.article_created', 'kb.article_updated', 'platform.tenant_updated')
+          e.action LIKE 'ai.guidance\\_%' OR e.action IN ('ai.feedback_reviewed', 'ai.context_saved', 'kb.article_created', 'kb.article_updated', 'platform.tenant_updated')
           OR (e.action = 'tenant.updated' AND jsonb_exists_any(e.metadata->'changes', ${sql.raw(`ARRAY['${AI_TENANT_FIELDS.join("','")}']`)})))
         ORDER BY e.id DESC LIMIT 50`);
       return {

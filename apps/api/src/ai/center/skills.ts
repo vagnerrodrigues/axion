@@ -22,6 +22,7 @@ export const SKILLS: readonly Skill[] = [
   { key: "search_knowledge", area: "tickets", autonomy: "reads", since: ASSISTANT, source: "assistant" },
   { key: "propose_ticket", area: "tickets", autonomy: "proposes", since: ASSISTANT, source: "assistant" },
   { key: "propose_ticket_update", area: "tickets", autonomy: "proposes", since: ASSISTANT, source: "assistant" },
+  { key: "propose_note", area: "tickets", autonomy: "proposes", since: "2026-12-25", source: "assistant" },
   { key: "operations_overview", area: "tickets", autonomy: "reads", since: ASSISTANT, source: "assistant" },
   { key: "search_tickets", area: "tickets", autonomy: "reads", since: ASSISTANT, source: "assistant" },
   { key: "get_ticket", area: "tickets", autonomy: "reads", since: ASSISTANT, source: "assistant" },
@@ -46,4 +47,5 @@ export const SKILL_ACTIONS: Record<string, string> = {
   [FLOW_SKILL]: "flow.apply",
   propose_ticket: "assistant.create_ticket",
   propose_ticket_update: "assistant.update_ticket",
+  propose_note: "assistant.add_note",
 };

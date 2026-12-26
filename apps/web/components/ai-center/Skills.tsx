@@ -51,6 +51,7 @@ function SkillCard({ s }: { s: SkillRow }) {
         <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${s.autonomy === "reads" ? "bg-ax-surface-3 text-ax-muted" : "bg-ax-accent/15 text-ax-accent"}`}>
           <Icon aria-hidden className="size-3" />{t(`autonomy.${s.autonomy}`)}
         </span>
+        {s.audiences.map((a) => <span key={a} className="rounded bg-ax-surface-3 px-1.5 py-0.5 text-ax-muted">{t(`skills.audiences.${a}`)}</span>)}
         {s.managersOnly && <span className="inline-flex items-center gap-1 rounded bg-ax-surface-3 px-1.5 py-0.5 text-ax-muted"><Lock aria-hidden className="size-3" />{t("skills.managersOnly")}</span>}
       </div>
       <h3 className="mt-2.5 text-sm font-semibold">{isSkill(s.key) ? t(`skill.${s.key}.name`) : s.key}</h3>

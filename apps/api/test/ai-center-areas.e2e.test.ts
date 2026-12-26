@@ -32,6 +32,10 @@ describe("Central da IA: visão geral", () => {
     const ticket = await request(http).post("/v1/tickets").set(A.auth).send({ subject: "Nota rejeitada", priority: "low", categoryId: category.id }).expect(201).then((r) => r.body);
     await request(http).post(`/v1/tickets/${ticket.id}/ai/triage`).set(A.auth).expect(201);
 
+    // Teste no Laboratório não conta como atendimento.
+    await owner`INSERT INTO ai_runs (tenant_id, kind, target_type, target_id, provider, model, prompt_version, status)
+      VALUES (${A.tenantId}, 'training_chat', 'conversation', ${randomUUID()}, 'mock', 'm', 'v', 'succeeded')`;
+
     const d = await get(A, "?days=7");
     expect(d.modules).toEqual([{ kind: "ticket_triage", count: 1 }]);
     expect(d.topics).toEqual([{ name: "Fiscal", count: 1 }]);

@@ -8,12 +8,12 @@ import { Link } from "@/i18n/navigation";
 import { DATA_CHANGED, ROUTES, type Audience, type Proposal } from "@/lib/assistant/api";
 import { api, ApiError } from "@/lib/desk/api";
 
-const KIND = { "assistant.create_ticket": "create", "portal.create_ticket": "create", "assistant.update_ticket": "update", "portal.reply": "reply" } as const;
-const DONE = { create: "created", update: "updated", reply: "replied" } as const;
-const ICON = { create: TicketPlus, update: PencilLine, reply: MessageSquareReply };
+const KIND = { "assistant.create_ticket": "create", "portal.create_ticket": "create", "assistant.update_ticket": "update", "portal.reply": "reply", "portal.resolve": "resolve", "assistant.add_note": "note" } as const;
+const DONE = { create: "created", update: "updated", reply: "replied", resolve: "resolved", note: "noted" } as const;
+const ICON = { create: TicketPlus, update: PencilLine, reply: MessageSquareReply, resolve: CircleCheck, note: PencilLine };
 
 /** Ação proposta pela IA. Mostra os dados gravados no servidor (não o texto do modelo); só vale depois de confirmar. */
-export function ProposalCard({ proposal: p, audience, onDecided, onNew }: { proposal: Proposal; audience: Audience; onDecided: (p: Proposal) => void; onNew?: () => void }) {
+export function ProposalCard({ proposal: p, audience, onDecided, onNew, simulated }: { proposal: Proposal; audience: Audience; onDecided?: (p: Proposal) => void; onNew?: () => void; simulated?: boolean }) {
   const t = useTranslations("assistant.proposal");
   const tp = useTranslations("desk.priority");
   const ts = useTranslations("desk.status");
@@ -27,10 +27,10 @@ export function ProposalCard({ proposal: p, audience, onDecided, onNew }: { prop
     setBusy(action); setError(null);
     try {
       const r = await api.post<{ approval: Pick<Proposal, "status" | "result"> }>(`${proposals}/${p.id}/${action}`, {});
-      onDecided({ ...p, status: r.approval.status, result: r.approval.result });
+      onDecided?.({ ...p, status: r.approval.status, result: r.approval.result });
       if (action === "approve") dispatchEvent(new Event(DATA_CHANGED));
     } catch (e) {
-      setError(t(e instanceof ApiError && e.code === "proposal_stale" ? "stale" : e instanceof ApiError && e.code === "approval_pending" ? "approvalPending" : e instanceof ApiError && e.code === "ticket_closed" ? "ticketClosed" : e instanceof ApiError && e.code === "assignee_required" ? "assigneeRequired" : "error"));
+      setError(t(e instanceof ApiError && e.code === "proposal_stale" ? "stale" : e instanceof ApiError && e.code === "approval_pending" ? "approvalPending" : e instanceof ApiError && e.code === "ticket_closed" ? "ticketClosed" : e instanceof ApiError && e.code === "already_resolved" ? "alreadyResolved" : e instanceof ApiError && e.code === "assignee_required" ? "assigneeRequired" : "error"));
     }
     setBusy(false);
   }
@@ -58,6 +58,9 @@ export function ProposalCard({ proposal: p, audience, onDecided, onNew }: { prop
   } else if (p.action === "portal.reply") {
     add(t("ticket"), <Link className="hover:underline" href={`${base}/tickets/${p.payload.ticketId}`}>#{p.payload.number} {p.payload.subject}</Link>);
     add(t("message"), <span className="whitespace-pre-wrap">{p.payload.message.body}</span>);
+  } else if (p.action === "portal.resolve" || p.action === "assistant.add_note") {
+    add(t("ticket"), <Link className="hover:underline" href={`${base}/tickets/${p.payload.ticketId}`}>#{p.payload.number} {p.payload.subject}</Link>);
+    add(t("noteLabel"), <span className="whitespace-pre-wrap">{p.payload.note}</span>);
   } else {
     const { changes: c, names } = p.payload;
     add(t("ticket"), <Link className="hover:underline" href={`/tickets/${p.payload.ticketId}`}>#{p.payload.number} {p.payload.subject}</Link>);
@@ -78,7 +81,7 @@ export function ProposalCard({ proposal: p, audience, onDecided, onNew }: { prop
       </dl>
       {p.action === "portal.create_ticket" && p.status === "pending" && <p className="mt-3 text-xs text-ax-muted">{t("attached")}</p>}
       {error && <p role="alert" className="mt-3 text-xs text-ax-danger">{error}</p>}
-      {p.status === "pending" ? (
+      {simulated ? <p role="status" className="mt-3 text-xs font-medium text-ax-warning">{t("simulated")}</p> : p.status === "pending" ? (
         <div className="mt-3.5 grid grid-cols-2 gap-2">
           <button type="button" className={primaryBtn} disabled={!!busy} onClick={() => decide("approve")}>{busy === "approve" ? <Spinner /> : <Check aria-hidden className="size-4" />}{t("confirm")}</button>
           <button type="button" className={secondaryBtn} disabled={!!busy} onClick={() => decide("reject")}>{busy === "reject" ? <Spinner /> : <X aria-hidden className="size-4" />}{t("discard")}</button>

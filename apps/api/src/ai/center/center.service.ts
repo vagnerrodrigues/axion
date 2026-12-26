@@ -9,6 +9,7 @@ import { AiService } from "../ai.service.js";
 import { tenantLimits } from "../../platform/modules.js";
 import { AssistantTools } from "../assistant/tools.js";
 import type { RunsFilter } from "./center.controller.js";
+import { PortalTools } from "../assistant/portal-tools.js";
 import { ARTICLE_SKILL, FLOW_SKILL, SKILL_ACTIONS, SKILLS, TRIAGE_SKILL } from "./skills.js";
 
 const PAGE = 30;
@@ -29,6 +30,7 @@ export class AiCenterService {
     private readonly gateway: AiGateway,
     private readonly ai: AiService,
     private readonly tools: AssistantTools,
+    private readonly portalTools: PortalTools,
   ) {}
 
   private tx<T>(ctx: TenantCtx, fn: (tx: Tx) => Promise<T>) {
@@ -49,7 +51,8 @@ export class AiCenterService {
       const zone = String(t?.timezone ?? "America/Sao_Paulo");
       // Período em dias inteiros no fuso da organização, incluindo hoje.
       const since = sql`((((now() AT TIME ZONE ${zone})::date - ${days - 1}::int)::timestamp) AT TIME ZONE ${zone})`;
-      const inScope = sql`r.tenant_id = ${ctx.tenantId} AND r.created_at >= ${since} AND ${this.scope(sql`r.provider`)}`;
+      // Treino e laboratório são de quem cuida da IA: não contam como atendimento.
+      const inScope = sql`r.tenant_id = ${ctx.tenantId} AND r.created_at >= ${since} AND r.kind NOT IN ('training_chat', 'teach_chat') AND ${this.scope(sql`r.provider`)}`;
 
       const totals = await one(sql`
         SELECT count(*) AS runs, count(*) FILTER (WHERE r.status = 'succeeded') AS succeeded,
@@ -133,6 +136,7 @@ export class AiCenterService {
   /** Catálogo de habilidades com o uso no período. Restrição de papel sai da própria caixa de ferramentas. */
   async skills(ctx: TenantCtx, days: number) {
     const open = new Set(this.tools.toolbox({ ...ctx, role: "technician" }).specs.map((s) => s.name));
+    const portal = new Set(this.portalTools.toolbox({ ...ctx, role: "requester" }).specs.map((s) => s.name));
     return this.tx(ctx, async (tx) => {
       const { modules } = await tenantLimits(tx, ctx.tenantId);
       const on = (key: string) => this.gateway.enabled && modules.ai && (key !== FLOW_SKILL || modules.flow);
@@ -147,7 +151,7 @@ export class AiCenterService {
           UNION ALL
           SELECT ${FLOW_SKILL}::text WHERE r.kind = 'flow_proposal'
           UNION ALL
-          SELECT jsonb_array_elements_text(r.output->'tools') WHERE r.kind = 'assistant_chat' AND jsonb_typeof(r.output->'tools') = 'array'
+          SELECT jsonb_array_elements_text(r.output->'tools') WHERE r.kind IN ('assistant_chat', 'portal_chat') AND jsonb_typeof(r.output->'tools') = 'array'
         ) u WHERE ${base} GROUP BY u.skill`)) as unknown as Row[];
       const decided = (await tx.execute(sql`
         SELECT a.action, count(*) FILTER (WHERE a.status = 'approved') AS approved, count(*) FILTER (WHERE a.status = 'rejected') AS rejected
@@ -163,7 +167,7 @@ export class AiCenterService {
           const u = uses.find((x) => x.skill === s.key);
           const d = decided.find((x) => x.action === SKILL_ACTIONS[s.key]);
           return {
-            ...s, active: on(s.key), autonomy: s.key === TRIAGE_SKILL && mode?.mode === "auto_category" ? "acts" as const : s.autonomy,
+            ...s, active: on(s.key), audiences: [...(s.source !== "assistant" || this.tools.toolbox({ ...ctx, role: "admin" }).specs.some((x) => x.name === s.key) ? ["staff" as const] : []), ...(portal.has(s.key) ? ["portal" as const] : [])], autonomy: s.key === TRIAGE_SKILL && mode?.mode === "auto_category" ? "acts" as const : s.autonomy,
             autoApplied: s.key === TRIAGE_SKILL ? num(auto?.n) : 0, managersOnly: s.source === "assistant" && !open.has(s.key), uses: num(u?.n), lastUsedAt: iso(u?.last_at),
             decisions: s.autonomy === "reads" || !SKILL_ACTIONS[s.key] ? null : { approved: num(d?.approved), rejected: num(d?.rejected) },
           };
@@ -182,7 +186,7 @@ export class AiCenterService {
     if (f.skill === TRIAGE_SKILL) w.push(sql`r.kind = 'ticket_triage'`);
     else if (f.skill === ARTICLE_SKILL) w.push(sql`r.kind = 'article_draft'`);
     else if (f.skill === FLOW_SKILL) w.push(sql`r.kind = 'flow_proposal'`);
-    else if (f.skill) w.push(sql`r.kind = 'assistant_chat' AND r.output->'tools' @> ${JSON.stringify([f.skill])}::jsonb`);
+    else if (f.skill) w.push(sql`r.kind IN ('assistant_chat', 'portal_chat') AND r.output->'tools' @> ${JSON.stringify([f.skill])}::jsonb`);
     return this.tx(ctx, async (tx) => {
       const rows = (await tx.execute(sql`
         SELECT r.id, r.kind, r.status, r.error, r.provider, r.model, r.prompt_version, r.input_tokens, r.output_tokens, r.latency_ms, r.created_at,

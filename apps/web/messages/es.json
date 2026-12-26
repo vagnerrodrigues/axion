@@ -650,6 +650,62 @@
           "already_member": "Ese correo ya pertenece a alguien del equipo.",
           "contact_inactive": "Reactive a la persona antes de invitar."
         }
+      },
+      "tabs": {
+        "requesters": "Solicitantes",
+        "team": "Equipo"
+      },
+      "access": "Portal",
+      "accessStatus": {
+        "active": "Activo",
+        "invited": "Invitado",
+        "none": "Sin acceso"
+      },
+      "unlinked": {
+        "title": "Sin empresa vinculada",
+        "lead": "Estas cuentas son de solicitantes, pero no están en ninguna empresa cliente. Vincule cada una.",
+        "chooseCompany": "Elija la empresa",
+        "companyOf": "Empresa de {name}",
+        "link": "Vincular",
+        "noAccess": "sin acceso",
+        "pendingInvite": "invitación pendiente, sin registro",
+        "revoke": "Revocar",
+        "duplicate": "Ya existe otra persona con ese correo y acceso propio.",
+        "error": "No se pudo completar."
+      },
+      "team": {
+        "title": "Equipo",
+        "inviteTitle": "Invitar persona",
+        "inviteLead": "Genera un enlace de invitación válido por 7 días y envíalo a la persona.",
+        "email": "Correo",
+        "role": "Rol",
+        "invite": "Generar invitación",
+        "linkReady": "Invitación creada. Copia el enlace y envíalo a la persona:",
+        "link": "Enlace de invitación",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "linkOnce": "Por seguridad, el enlace solo aparece ahora. Si lo pierdes, revócalo y genera otro.",
+        "expires": "expira el {when}",
+        "revoke": "Revocar",
+        "name": "Nombre",
+        "mfa": "MFA",
+        "mfaOn": "Activo",
+        "mfaOff": "Desactivado",
+        "status": "Estado",
+        "active": "Activo",
+        "inactive": "Desactivado",
+        "you": "tú",
+        "roleOf": "Rol de {name}",
+        "deactivate": "Desactivar",
+        "reactivate": "Reactivar",
+        "updated": "Actualizado.",
+        "empty": "Todavía no hay nadie.",
+        "lastAdmin": "La organización necesita al menos un administrador activo.",
+        "alreadyMember": "Esta persona ya forma parte de la organización.",
+        "forbiddenRole": "Solo los administradores pueden cambiar el rol de administrador.",
+        "duplicateInvite": "Ya existe una invitación abierta para este correo.",
+        "error": "No se pudo completar.",
+        "userLimit": "El plan permite hasta {n} usuarios (incluidas invitaciones abiertas). Contacta al soporte para ampliarlo."
       }
     },
     "search": {
@@ -1016,7 +1072,8 @@
           "ai_flow_proposal": "propuso una acción para un flujo",
           "ticket_reopened": "reabrió el ticket",
           "ticket_approval_approved": "aprobó la solicitud",
-          "ticket_approval_rejected": "rechazó la solicitud"
+          "ticket_approval_rejected": "rechazó la solicitud",
+          "ticket_resolved": "marcó como resuelto"
         }
       },
       "ticketClosed": "El ticket ya fue cerrado. Reábralo para responder al cliente.",
@@ -1135,7 +1192,6 @@
     "tabs": {
       "profile": "Mi perfil",
       "organization": "Organización",
-      "members": "Personas",
       "teams": "Equipos",
       "classification": "Clasificación",
       "privacy": "Soporte y datos",
@@ -1202,40 +1258,7 @@
         "failed": "No pude reproducirlo. ¿La voz del servidor está activa?"
       }
     },
-    "members": {
-      "title": "Personas",
-      "inviteTitle": "Invitar persona",
-      "inviteLead": "Genera un enlace de invitación válido por 7 días y envíalo a la persona.",
-      "email": "Correo",
-      "role": "Rol",
-      "invite": "Generar invitación",
-      "linkReady": "Invitación creada. Copia el enlace y envíalo a la persona:",
-      "link": "Enlace de invitación",
-      "copy": "Copiar",
-      "copied": "Copiado",
-      "linkOnce": "Por seguridad, el enlace solo aparece ahora. Si lo pierdes, revócalo y genera otro.",
-      "expires": "expira el {when}",
-      "revoke": "Revocar",
-      "name": "Nombre",
-      "mfa": "MFA",
-      "mfaOn": "Activo",
-      "mfaOff": "Desactivado",
-      "status": "Estado",
-      "active": "Activo",
-      "inactive": "Desactivado",
-      "you": "tú",
-      "roleOf": "Rol de {name}",
-      "deactivate": "Desactivar",
-      "reactivate": "Reactivar",
-      "updated": "Actualizado.",
-      "empty": "Todavía no hay nadie.",
-      "lastAdmin": "La organización necesita al menos un administrador activo.",
-      "alreadyMember": "Esta persona ya forma parte de la organización.",
-      "forbiddenRole": "Solo los administradores pueden cambiar el rol de administrador.",
-      "duplicateInvite": "Ya existe una invitación abierta para este correo.",
-      "error": "No se pudo completar.",
-      "userLimit": "El plan permite hasta {n} usuarios (incluidas invitaciones abiertas). Contacta al soporte para ampliarlo."
-    },
+    "members": {},
     "teams": {
       "title": "Equipos",
       "lead": "Colas de atención. Los líderes ven el equipo.",
@@ -2460,7 +2483,9 @@
       "other": "datos de AXION",
       "list_services": "catálogo de servicios",
       "propose_reply": "propuesta de respuesta",
-      "search_knowledge": "base de conocimiento"
+      "search_knowledge": "base de conocimiento",
+      "propose_resolve": "marcar como resuelto",
+      "propose_note": "nota interna"
     },
     "proposal": {
       "title": "Propuesta de la IA",
@@ -2499,7 +2524,14 @@
       "openedThanks": "¡Gracias! El equipo ya lo recibió y responderá en el propio ticket.",
       "follow": "Seguir el ticket",
       "another": "Abrir otro ticket",
-      "assigneeRequired": "El ticket no tiene responsable. Asúmalo o asígnelo antes de cambiarlo."
+      "assigneeRequired": "El ticket no tiene responsable. Asúmalo o asígnelo antes de cambiarlo.",
+      "resolve": "Marcar ticket como resuelto",
+      "note": "Registrar nota interna",
+      "noteLabel": "Nota",
+      "resolved": "Ticket resuelto:",
+      "noted": "Nota registrada:",
+      "alreadyResolved": "Este ticket ya está resuelto.",
+      "simulated": "Simulación: nada cambió. El cliente vería esta tarjeta para confirmar."
     },
     "demoPortal": "Modo de demostración: solo se reconocen pedidos simples.",
     "emptyTitlePortal": "¿Cómo puedo ayudar?",
@@ -2600,7 +2632,8 @@
       "failed": "No funcionó. Inténtalo de nuevo.",
       "full": "El diccionario está lleno. Quita algo en Configuración.",
       "invalid": "Usa solo letras, números, espacios, puntos, apóstrofos, guiones, & y +."
-    }
+    },
+    "training": "Modo entrenamiento"
   },
   "aiCenter": {
     "title": "Central de IA",
@@ -2739,7 +2772,11 @@
       "unused": "Sin uso en el período",
       "approved": "{pct} aprobadas en {n, plural, one {# decisión} other {# decisiones}}",
       "since": "Desde {date}",
-      "autoApplied": "{n, plural, one {# categoría aplicada} other {# categorías aplicadas}} sin aprobación"
+      "autoApplied": "{n, plural, one {# categoría aplicada} other {# categorías aplicadas}} sin aprobación",
+      "audiences": {
+        "staff": "Equipo",
+        "portal": "Portal"
+      }
     },
     "activity": {
       "skill": "Habilidad",
@@ -2758,7 +2795,9 @@
       "autoApplied": "Categoría aplicada por la IA, sin aprobación",
       "portalChat": "Conversación en el portal del cliente",
       "tokensSplit": "{input, number} tokens de entrada, {output, number} de salida",
-      "id": "Ejecución {id}"
+      "id": "Ejecución {id}",
+      "trainingChat": "Modo entrenamiento",
+      "teachChat": "Conversación de enseñanza"
     },
     "runStatus": {
       "pending": "Esperando decisión",
@@ -2861,6 +2900,10 @@
       "flow_proposal": {
         "name": "Etapa de flujo",
         "desc": "Propone respuesta y cambios en el ticket dentro de un flujo. Solo vale después de que una persona lo aprueba."
+      },
+      "propose_note": {
+        "name": "Proponer nota interna",
+        "desc": "Prepara una nota que solo ve el equipo; se guarda tras confirmar."
       }
     },
     "feedback": {
@@ -2909,20 +2952,6 @@
       "saveError": "No se pudo guardar. Inténtelo de nuevo."
     },
     "soon": "Próximamente",
-    "training": {
-      "documents": {
-        "title": "Enseñar con documentos",
-        "body": "Subir PDF, DOCX, XLSX, TXT y CSV, procesados en segundo plano con estado por archivo."
-      },
-      "examples": {
-        "title": "Enseñar con ejemplos",
-        "body": "Registrar casos reales con la respuesta esperada, para evaluar la IA."
-      },
-      "urls": {
-        "title": "Fuentes por URL",
-        "body": "Registrar páginas de documentación como fuentes de conocimiento."
-      }
-    },
     "hero": {
       "knows": "Qué sabe",
       "learned": "Qué aprendió",
@@ -3090,13 +3119,8 @@
       }
     },
     "lab": {
-      "title": "Laboratorio de pruebas",
-      "lead": "Aquí probará la IA sin afectar la atención real. El entorno aislado está en construcción.",
+      "title": "Probar como cliente sin afectar la atención",
       "soon": {
-        "sandbox": {
-          "title": "Chat aislado",
-          "body": "Preguntar como equipo o cliente sin abrir tickets ni guardar nada."
-        },
         "simulate": {
           "title": "Simular un ticket",
           "body": "Elegir habilidad, base y versión de instrucciones."
@@ -3237,7 +3261,8 @@
         "kb_article_created": "Artículo creado",
         "kb_article_updated": "Artículo actualizado",
         "tenant_updated": "Configuración de IA modificada",
-        "platform_tenant_updated": "Plan o límites cambiados por el operador"
+        "platform_tenant_updated": "Plan o límites cambiados por el operador",
+        "ai_context_saved": "Contexto de la IA modificado"
       },
       "fields": {
         "title": "Asunto",
@@ -3252,13 +3277,146 @@
       "soon": {
         "cycle": {
           "title": "Borrador, prueba y aprobación",
-          "body": "Hoy el cambio aplica al instante. El ciclo de publicación llega con el Laboratorio."
+          "body": "Hoy el cambio aplica al instante. Se puede probar en el Laboratorio, aún sin borrador ni aprobación."
         },
         "rollback": {
           "title": "Revertir configuración y artículos",
           "body": "Hoy solo se pueden restaurar las reglas enseñadas."
         }
       }
+    },
+    "rules": {
+      "soon": {
+        "documents": {
+          "title": "Enseñar con documentos",
+          "body": "Subir PDF, DOCX, XLSX, TXT y CSV, procesados en segundo plano con estado por archivo."
+        },
+        "examples": {
+          "title": "Enseñar con ejemplos",
+          "body": "Registrar casos reales con la respuesta esperada, para evaluar la IA."
+        },
+        "urls": {
+          "title": "Fuentes por URL",
+          "body": "Registrar páginas de documentación como fuentes de conocimiento."
+        }
+      }
+    },
+    "training": {
+      "lead": "Converse como si fuera un solicitante y vea por qué respondió la IA. Ningún ticket cambia: las acciones aparecen solo como simulación.",
+      "as": "Conversar como",
+      "nobody": "Ningún solicitante tiene acceso al portal. Invite a alguien desde Personas > Invitar al portal.",
+      "examples": "Ejemplos para probar",
+      "mine": "Sus correcciones (probar de nuevo)",
+      "new": "Nueva conversación",
+      "placeholder": "Escriba como lo haría el cliente",
+      "send": "Enviar",
+      "thinking": "Pensando…",
+      "example": {
+        "close": "Puede cerrar el ticket #{n}, ya se resolvió.",
+        "note": "Agregue una nota al ticket #{n} informando que se resolvió.",
+        "sefaz": "Necesito saber la disponibilidad de NF-e por estado."
+      },
+      "needsTicket": "Los ejemplos de cierre necesitan un ticket abierto de esta persona.",
+      "expected": "Esperado: {tool}",
+      "passed": "Usó la herramienta correcta",
+      "missed": "No usó la herramienta esperada ({tool})",
+      "why": "Por qué respondió así",
+      "noCalls": "No consultó ninguna herramienta: respondió con lo que ya sabe.",
+      "input": "Pidió",
+      "output": "Recibió",
+      "refused": "rechazado",
+      "guidance": "Orientaciones aplicadas: {list}",
+      "noGuidance": "No hay orientaciones activas para el portal.",
+      "engine": "Modelo {model} · {seconds}s · {tokens} tokens",
+      "right": "Acertó",
+      "wrong": "Falló",
+      "correction": "¿Cuál era la respuesta o la acción correcta?",
+      "asGuidance": "Convertir también en orientación (vale para todos los clientes)",
+      "guidanceTitle": "Asunto de la orientación",
+      "save": "Guardar",
+      "saved": "Guardado en las evaluaciones.",
+      "savedGuidance": "Guardado y ya vale como orientación.",
+      "again": "Preguntar de nuevo",
+      "error": "No fue posible terminar. Intente de nuevo.",
+      "limit": "Las orientaciones del portal llegaron al límite. Edite alguna en la pestaña Orientaciones.",
+      "modes": "Modo",
+      "mode": {
+        "teach": "Enseñar",
+        "test": "Probar como cliente"
+      }
+    },
+    "context": {
+      "lead": "Cuente a la IA con qué trabaja. Esto va en cada conversación, portal y equipo. Para enseñar cómo actuar en un tema específico, use Orientaciones.",
+      "loadError": "No fue posible cargar el contexto.",
+      "used": "{used} de {budget} caracteres",
+      "save": "Guardar",
+      "test": "Probar en modo entrenamiento",
+      "saved": "Guardado. Vale desde la próxima pregunta.",
+      "limit": "Superó el límite de caracteres.",
+      "saveError": "No fue posible guardar.",
+      "fields": {
+        "erp": {
+          "label": "ERP",
+          "help": "Qué ERP, versión y base de datos. Visible para la IA del portal.",
+          "hint": "SAP Business One 10.0 FP 2405, HANA"
+        },
+        "addons": {
+          "label": "Addons e integraciones",
+          "help": "Uno por línea: nombre y para qué sirve. Visible para la IA del portal.",
+          "hint": "TaxOne: facturación electrónica e impuestos"
+        },
+        "glossary": {
+          "label": "Términos y siglas",
+          "help": "Cómo llaman las cosas los clientes. Visible para la IA del portal.",
+          "hint": "NFi = NF-e; SN = socio de negocios"
+        },
+        "about": {
+          "label": "Otras informaciones",
+          "help": "Horarios, productos, qué atiende la empresa. Visible para la IA del portal.",
+          "hint": "Atendemos usuarios de SAP B1, de lunes a viernes."
+        },
+        "internal": {
+          "label": "Solo para el equipo",
+          "help": "No va al portal. No ponga contraseñas.",
+          "hint": "Escalar errores de HANA al equipo de infraestructura."
+        }
+      },
+      "history": "Versiones anteriores",
+      "restore": "Cargar en el editor"
+    },
+    "teach": {
+      "lead": "Cuente cómo es el ambiente y cómo debe actuar la IA. Nada se guarda sin su aprobación.",
+      "seeContext": "Ver lo que ya está guardado",
+      "placeholder": "Ej.: Usamos SAP Business One 10 con HANA. TaxOne emite las facturas.",
+      "send": "Enviar",
+      "thinking": "Pensando…",
+      "error": "La IA no respondió. Intente de nuevo.",
+      "ask": "Entendí esto. ¿Puedo guardarlo?",
+      "where": "Guardar en",
+      "title": "Asunto",
+      "content": "Texto",
+      "everyone": "Vale para el equipo y el portal: el cliente puede verlo en las respuestas.",
+      "staffOnly": "Solo la IA del equipo lo recibe.",
+      "save": "Guardar",
+      "discard": "Descartar",
+      "saved": "Guardado en {where}.",
+      "discarded": "Descartado.",
+      "limit": "Superó el límite de caracteres. Reduzca el Contexto o las Orientaciones.",
+      "targets": {
+        "erp": "Contexto: ERP",
+        "addons": "Contexto: addons",
+        "glossary": "Contexto: términos",
+        "about": "Contexto: otras informaciones",
+        "internal": "Contexto: solo equipo",
+        "guidance": "Orientación (cómo actuar)"
+      }
+    },
+    "trainingTabs": {
+      "label": "Formas de enseñar",
+      "talk": "Conversar",
+      "rules": "Reglas",
+      "context": "Contexto",
+      "title": "Enseñar a la IA"
     }
   },
   "knowledge": {

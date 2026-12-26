@@ -58,9 +58,14 @@ export const PORTAL_TYPES = ["incident", "service_request", "question"] as const
 export const portalCreatePayload = z.object({ ticket: portalTicketSchema.extend({ type: z.enum(PORTAL_TYPES).default("incident") }), locale: z.enum(LOCALES).default("pt-BR") });
 export const portalReplyPayload = z.object({ ticketId: z.uuid(), number: z.number().int(), subject: z.string(), message: portalMessageSchema });
 
+export const portalResolvePayload = z.object({ ticketId: z.uuid(), number: z.number().int(), subject: z.string(), note: z.string().trim().min(1).max(10_000) });
+export const addNotePayload = z.object({ ticketId: z.uuid(), number: z.number().int(), subject: z.string(), note: z.string().trim().min(1).max(10_000) });
+
 export type Proposal =
   | { action: "portal.create_ticket"; payload: z.infer<typeof portalCreatePayload> }
   | { action: "portal.reply"; payload: z.infer<typeof portalReplyPayload> }
+  | { action: "portal.resolve"; payload: z.infer<typeof portalResolvePayload> }
+  | { action: "assistant.add_note"; payload: z.infer<typeof addNotePayload> }
   | { action: "assistant.create_ticket"; payload: CreateTicketPayload }
   | { action: "assistant.update_ticket"; payload: UpdateTicketPayload };
 
@@ -86,7 +91,15 @@ export interface ChatRequest {
   signal: AbortSignal;
 }
 
-export interface MessageMeta { status?: "ok" | "failed" | "refused"; error?: string; tools?: string[]; refs?: Ref[] }
+export interface MessageMeta { status?: "ok" | "failed" | "refused"; error?: string; tools?: string[]; refs?: Ref[]; trace?: Trace }
+
+/** Modo treinamento: por que a IA respondeu assim. Nada disso é aplicado: `proposals` é o que o cliente confirmaria. */
+export interface Trace {
+  calls: { name: string; input: unknown; ok: boolean; output: string }[];
+  proposals: { action: string; payload: unknown }[];
+  guidance: string[];
+  model: string; latencyMs: number; inputTokens: number; outputTokens: number;
+}
 
 export type AssistantEvent =
   | { type: "start"; conversationId: string; title: string }
