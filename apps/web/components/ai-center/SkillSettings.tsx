@@ -57,7 +57,7 @@ export function SkillManage({ skill, onChange }: { skill: SkillRow; onChange: ()
         </div>
       </form>
       {notice && <p role={notice.ok ? "status" : "alert"} className={`mt-2 ${notice.ok ? "text-ax-success" : "text-ax-danger"}`}>{notice.text}</p>}
-      {history && <ConfigHistory kind="skill" id={skill.key} onPublish={(v) => void act(() => api.post(`ai/center/config/skill/${skill.key}/versions/${v}/publish`, {}), "saved")} />}
+      {history && <ConfigHistory key={turn} kind="skill" id={skill.key} onPublish={(v) => void act(() => api.post(`ai/center/config/skill/${skill.key}/versions/${v}/publish`, {}), "saved")} />}
     </div>
   );
 }

@@ -3136,21 +3136,8 @@
       }
     },
     "lab": {
-      "title": "Probar como cliente sin afectar la atención",
-      "soon": {
-        "simulate": {
-          "title": "Simular un ticket",
-          "body": "Elegir habilidad, base y versión de instrucciones."
-        },
-        "rate": {
-          "title": "Evaluar la respuesta",
-          "body": "Correcta, parcial, incorrecta o inadecuada, con fuentes, tiempo y tokens."
-        },
-        "compare": {
-          "title": "Comparar versiones",
-          "body": "Ver la respuesta actual junto a la nueva antes de publicar."
-        }
-      }
+      "title": "Prueba antes de que se aplique a todos",
+      "asClient": "Conversar como un cliente"
     },
     "insights": {
       "lead": "Lo que pide su atención, con el número que lo respalda. La IA no cambia nada sola.",
@@ -3295,7 +3282,8 @@
         "ai_behavior_published": "Comportamiento publicado",
         "ai_behavior_drafted": "Borrador de comportamiento",
         "ai_skill_published": "Habilidad ajustada",
-        "ai_skill_drafted": "Borrador de habilidad"
+        "ai_skill_drafted": "Borrador de habilidad",
+        "ai_lab_published": "Publicación aprobada en el Laboratorio"
       },
       "fields": {
         "title": "Asunto",
@@ -3314,16 +3302,6 @@
         "instructions": "Instrucciones",
         "enabled": "Activada",
         "managersOnly": "Solo gestores"
-      },
-      "soon": {
-        "cycle": {
-          "title": "Borrador, prueba y aprobación",
-          "body": "Hoy el cambio aplica al instante. Se puede probar en el Laboratorio, aún sin borrador ni aprobación."
-        },
-        "rollback": {
-          "title": "Revertir configuración y artículos",
-          "body": "Hoy solo se pueden restaurar las reglas enseñadas."
-        }
       }
     },
     "training": {
@@ -3588,6 +3566,71 @@
         "reads": "Solo consulta. Respeta el rol de quien pregunta.",
         "proposes": "Arma una propuesta; nada se guarda sin que una persona confirme.",
         "acts": "Aplica parte del resultado sola, según la Configuración."
+      }
+    },
+    "labTests": {
+      "title": "Pruebas",
+      "lead": "Prueba sin afectar a nadie: no se envía ni cambia nada en los tickets. Elige borradores o documentos, evalúa la respuesta y solo entonces publica.",
+      "audience": "Dónde probar",
+      "contact": "Solicitante",
+      "subject": "Asunto del ticket",
+      "question": "Pregunta",
+      "description": "Descripción o detalles (opcional)",
+      "versions": "Versiones en prueba",
+      "noVersions": "Sin borradores ni versiones anteriores.",
+      "versionN": "versión {n}",
+      "draft": "borrador",
+      "documents": "Documentos sin publicar",
+      "noDocuments": "Ningún documento esperando publicación.",
+      "knowledge": "Consultar la base de conocimiento",
+      "compare": "Comparar con lo publicado",
+      "run": "Probar",
+      "running": "Probando…",
+      "wait": "El modelo propio puede tardar unos minutos.",
+      "comparison": "Comparación",
+      "history": "Pruebas anteriores",
+      "empty": "Todavía no hay pruebas.",
+      "withChanges": "Con cambios",
+      "asPublished": "Como está publicado",
+      "published": "Publicado",
+      "noAnswer": "Sin respuesta.",
+      "why": "Por qué respondió así",
+      "triage": "Triaje: prioridad {priority}, tipo {type}, categoría {category}.",
+      "noTools": "No consultó herramientas.",
+      "applied": "Aplicado: {list}",
+      "proposals": "{n, plural, one {# acción propuesta (no aplicada)} other {# acciones propuestas (no aplicadas)}}",
+      "engine": "Modelo {model} · {seconds}s · {tokens} tokens",
+      "verdict": "Evaluación",
+      "comment": "Comentario",
+      "save": "Guardar evaluación",
+      "saved": "Guardado.",
+      "select": "Comparar",
+      "unselect": "Quitar de la comparación",
+      "publish": "Aprobar y publicar",
+      "confirmPublish": "¿Publicar los borradores y documentos de esta prueba? Se aplicarán a todos.",
+      "audiences": {
+        "staff": "Asistente del equipo",
+        "portal": "Portal del cliente",
+        "triage": "Triaje de ticket"
+      },
+      "verdicts": {
+        "correct": "Correcta",
+        "partial": "Parcial",
+        "incorrect": "Incorrecta",
+        "inappropriate": "Inadecuada",
+        "review": "Necesita revisión"
+      },
+      "errors": {
+        "ai_unavailable": "El modelo está fuera de línea.",
+        "ai_quota": "Se agotó el límite diario de la IA.",
+        "contact_required": "Elige un solicitante con acceso al portal.",
+        "draft_outdated": "Hay una versión más nueva que este borrador.",
+        "not_approved": "Marca la prueba como correcta antes de publicar.",
+        "nothing_to_publish": "Esta prueba no tiene borrador ni documento para publicar.",
+        "already_published": "Esta prueba ya fue publicada.",
+        "ai_disabled": "La IA está apagada.",
+        "module_disabled": "La IA no está en el plan de esta organización.",
+        "generic": "No se pudo completar. Inténtalo de nuevo."
       }
     }
   },

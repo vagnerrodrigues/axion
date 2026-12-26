@@ -53,7 +53,7 @@ export class AiCenterService {
       // Período em dias inteiros no fuso da organização, incluindo hoje.
       const since = sql`((((now() AT TIME ZONE ${zone})::date - ${days - 1}::int)::timestamp) AT TIME ZONE ${zone})`;
       // Treino e laboratório são de quem cuida da IA: não contam como atendimento.
-      const inScope = sql`r.tenant_id = ${ctx.tenantId} AND r.created_at >= ${since} AND r.kind NOT IN ('training_chat', 'teach_chat') AND ${this.scope(sql`r.provider`)}`;
+      const inScope = sql`r.tenant_id = ${ctx.tenantId} AND r.created_at >= ${since} AND r.kind NOT IN ('training_chat', 'teach_chat', 'lab') AND ${this.scope(sql`r.provider`)}`;
 
       const totals = await one(sql`
         SELECT count(*) AS runs, count(*) FILTER (WHERE r.status = 'succeeded') AS succeeded,

@@ -3136,21 +3136,8 @@
       }
     },
     "lab": {
-      "title": "Test as a client without touching live support",
-      "soon": {
-        "simulate": {
-          "title": "Simulate a ticket",
-          "body": "Pick skill, knowledge and instruction version."
-        },
-        "rate": {
-          "title": "Rate the answer",
-          "body": "Correct, partial, wrong or inappropriate, with sources, time and tokens."
-        },
-        "compare": {
-          "title": "Compare versions",
-          "body": "See the current answer next to the new one before publishing."
-        }
-      }
+      "title": "Test before it applies to everyone",
+      "asClient": "Chat as a client"
     },
     "insights": {
       "lead": "What needs your attention, with the number behind it. The AI changes nothing on its own.",
@@ -3295,7 +3282,8 @@
         "ai_behavior_published": "Behaviour published",
         "ai_behavior_drafted": "Behaviour draft",
         "ai_skill_published": "Skill adjusted",
-        "ai_skill_drafted": "Skill draft"
+        "ai_skill_drafted": "Skill draft",
+        "ai_lab_published": "Publication approved in the Lab"
       },
       "fields": {
         "title": "Subject",
@@ -3314,16 +3302,6 @@
         "instructions": "Instructions",
         "enabled": "Enabled",
         "managersOnly": "Managers only"
-      },
-      "soon": {
-        "cycle": {
-          "title": "Draft, test and approval",
-          "body": "Today changes apply immediately. You can test in the Lab, but there is no draft and approval yet."
-        },
-        "rollback": {
-          "title": "Roll back settings and articles",
-          "body": "Today only taught rules can be restored."
-        }
       }
     },
     "training": {
@@ -3588,6 +3566,71 @@
         "reads": "Read only. Respects the role of whoever asks.",
         "proposes": "Builds a proposal; nothing is saved until a person confirms.",
         "acts": "Applies part of the result on its own, as set in Settings."
+      }
+    },
+    "labTests": {
+      "title": "Tests",
+      "lead": "Test without affecting anyone: nothing is sent or changed in tickets. Pick drafts or documents, rate the answer and only then publish.",
+      "audience": "Where to test",
+      "contact": "Requester",
+      "subject": "Ticket subject",
+      "question": "Question",
+      "description": "Description or details (optional)",
+      "versions": "Versions under test",
+      "noVersions": "No drafts or older versions.",
+      "versionN": "version {n}",
+      "draft": "draft",
+      "documents": "Unpublished documents",
+      "noDocuments": "No document waiting to be published.",
+      "knowledge": "Consult the knowledge base",
+      "compare": "Compare with published",
+      "run": "Test",
+      "running": "Testing…",
+      "wait": "Our own model may take a few minutes.",
+      "comparison": "Comparison",
+      "history": "Previous tests",
+      "empty": "No tests yet.",
+      "withChanges": "With changes",
+      "asPublished": "As published",
+      "published": "Published",
+      "noAnswer": "No answer.",
+      "why": "Why it answered this",
+      "triage": "Triage: priority {priority}, type {type}, category {category}.",
+      "noTools": "No tools consulted.",
+      "applied": "Applied: {list}",
+      "proposals": "{n, plural, one {# proposed action (not applied)} other {# proposed actions (not applied)}}",
+      "engine": "Model {model} · {seconds}s · {tokens} tokens",
+      "verdict": "Rating",
+      "comment": "Comment",
+      "save": "Save rating",
+      "saved": "Saved.",
+      "select": "Compare",
+      "unselect": "Remove from comparison",
+      "publish": "Approve and publish",
+      "confirmPublish": "Publish the drafts and documents from this test? They'll apply to everyone.",
+      "audiences": {
+        "staff": "Team assistant",
+        "portal": "Client portal",
+        "triage": "Ticket triage"
+      },
+      "verdicts": {
+        "correct": "Correct",
+        "partial": "Partial",
+        "incorrect": "Incorrect",
+        "inappropriate": "Inappropriate",
+        "review": "Needs review"
+      },
+      "errors": {
+        "ai_unavailable": "The model is offline.",
+        "ai_quota": "The daily AI limit was reached.",
+        "contact_required": "Pick a requester with portal access.",
+        "draft_outdated": "There's a newer version than this draft.",
+        "not_approved": "Mark the test as correct before publishing.",
+        "nothing_to_publish": "This test has no draft or document to publish.",
+        "already_published": "This test was already published.",
+        "ai_disabled": "AI is turned off.",
+        "module_disabled": "AI isn't in this organization's plan.",
+        "generic": "Couldn't finish. Try again."
       }
     }
   },

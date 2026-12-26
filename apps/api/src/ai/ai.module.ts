@@ -27,11 +27,12 @@ import { AiEcosystemService } from "./center/ecosystem.service.js";
 import { TrainingService } from "./center/training.service.js";
 import { TrainingChatController, TrainingChatService } from "./center/training-chat.js";
 import { AiConfigService } from "./center/config.js";
+import { LabService } from "./center/lab.js";
 
 @Module({
   imports: [AuthModule, DeskModule, BusinessModule, InsightsModule, ItsmModule, TeamModule, OpsModule, PortalModule, KbModule],
   controllers: [AiController, AssistantController, PortalAssistantController, AiCenterController, TrainingChatController, ArticleDraftController, VoiceController, PortalVoiceController],
-  providers: [AiGateway, AiService, AiWorker, AssistantService, AssistantTools, PortalTools, AssistantQueries, AiCenterService, AiEcosystemService, ExamplesService, AiConfigService, TrainingService, TrainingChatService, ArticleDraftService, VoiceService, TenantGuard],
+  providers: [AiGateway, AiService, AiWorker, AssistantService, AssistantTools, PortalTools, AssistantQueries, AiCenterService, AiEcosystemService, ExamplesService, AiConfigService, LabService, TrainingService, TrainingChatService, ArticleDraftService, VoiceService, TenantGuard],
   exports: [AiService],
 })
 export class AiModule {}

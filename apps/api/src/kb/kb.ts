@@ -240,5 +240,5 @@ export class KbSearchController {
 }
 
 @Module({ imports: [AuthModule], controllers: [KbController, KbSearchController, KbDocumentsController],
-  providers: [KbService, KbIndexer, KbDocumentsService, KbDocumentWorker, AttachmentStore, Embeddings, TenantGuard], exports: [KbService, Embeddings] })
+  providers: [KbService, KbIndexer, KbDocumentsService, KbDocumentWorker, AttachmentStore, Embeddings, TenantGuard], exports: [KbService, KbDocumentsService, Embeddings] })
 export class KbModule {}
