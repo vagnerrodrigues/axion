@@ -23,6 +23,9 @@ export const useMe = () => useContext(MeContext)!;
 const UpdateMeContext = createContext<(patch: Partial<Me["identity"]>) => void>(() => {});
 /** Depois de salvar perfil ou preferência: o cabeçalho e as telas refletem na hora. */
 export const useUpdateMe = () => useContext(UpdateMeContext);
+const UpdateTenantContext = createContext<(patch: Partial<NonNullable<Me["tenant"]>>) => void>(() => {});
+/** Dado da organização alterado numa tela: menu e assistente mudam sem recarregar. */
+export const useUpdateTenant = () => useContext(UpdateTenantContext);
 /** IA no portal: null enquanto confere, depois se está ligada para a organização. */
 const PortalAiContext = createContext<boolean | null>(null);
 export const usePortalAi = () => useContext(PortalAiContext);
@@ -62,6 +65,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [router]);
 
   const updateMe = useCallback((patch: Partial<Me["identity"]>) => setMe((m) => m && { ...m, identity: { ...m.identity, ...patch } }), []);
+
+  const updateTenant = useCallback((patch: Partial<NonNullable<Me["tenant"]>>) => setMe((m) => m?.tenant ? { ...m, tenant: { ...m.tenant, ...patch } } : m), []);
 
   useLayoutEffect(restoreTheme, [locale]);
 
@@ -143,18 +148,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const signOut = async () => { await authAdapter.signOut(); applyTheme("dark"); router.replace("/login"); };
   if (me.role === "requester") {
     if (!pathname.startsWith("/portal")) return null; // o efeito acima leva ao portal
-    return <MeContext.Provider value={me}><UpdateMeContext.Provider value={updateMe}><PortalAiContext.Provider value={portalAi}>
+    return <MeContext.Provider value={me}><UpdateMeContext.Provider value={updateMe}><UpdateTenantContext.Provider value={updateTenant}><PortalAiContext.Provider value={portalAi}>
       <div className="flex min-h-screen">
         <div className="min-w-0 flex-1">
           <PortalShell me={me} notices={notices} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant}><AnnouncementBar />{children}</PortalShell>
         </div>
         {hasAssistant && <AssistantPanel audience="portal" open={assistant} onClose={() => setAssistant(false)} />}
       </div>
-    </PortalAiContext.Provider></UpdateMeContext.Provider></MeContext.Provider>;
+    </PortalAiContext.Provider></UpdateTenantContext.Provider></UpdateMeContext.Provider></MeContext.Provider>;
   }
   if (pathname.startsWith("/portal")) return null; // equipe não usa o portal: o efeito acima leva ao início
   return (
-    <MeContext.Provider value={me}><UpdateMeContext.Provider value={updateMe}>
+    <MeContext.Provider value={me}><UpdateMeContext.Provider value={updateMe}><UpdateTenantContext.Provider value={updateTenant}>
       <div className="flex min-h-screen">
         <aside className="sticky top-0 z-30 hidden print:!hidden h-dvh w-[var(--ax-sidebar-w)] shrink-0 border-r border-ax-border bg-ax-sidebar md:block">
           <Sidebar me={me} notices={master ? undefined : notices} onSearch={master ? undefined : openSearch} onSignOut={signOut} onAssistant={hasAssistant ? () => setAssistant((o) => !o) : undefined} assistantOpen={assistant} />
@@ -200,6 +205,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         {hasAssistant && <AssistantPanel open={assistant} onClose={() => setAssistant(false)} />}
         {!master && <CommandSearch />}
       </div>
-    </UpdateMeContext.Provider></MeContext.Provider>
+    </UpdateTenantContext.Provider></UpdateMeContext.Provider></MeContext.Provider>
   );
 }

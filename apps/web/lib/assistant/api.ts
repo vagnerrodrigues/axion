@@ -40,7 +40,7 @@ export interface AssistantMessage {
   proposals: Proposal[];
 }
 export interface ConversationSummary { id: string; title: string; updatedAt: string }
-export interface AiStatus { /** Nome definido em Configurações; null = "Assistente AXION". */ assistantName?: string | null; enabled: boolean; moduleEnabled: boolean; /** false = ligada, mas o modelo não responde agora. */ available: boolean; provider: "local" | "anthropic" | "mock" | "off" }
+export interface AiStatus { /** Nome definido na Central da IA > Personalidade; null = "Assistente AXION". */ assistantName?: string | null; enabled: boolean; moduleEnabled: boolean; /** false = ligada, mas o modelo não responde agora. */ available: boolean; provider: "local" | "anthropic" | "mock" | "off" }
 
 export type AssistantEvent =
   | { type: "start"; conversationId: string; title: string }

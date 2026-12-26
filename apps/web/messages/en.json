@@ -1236,8 +1236,6 @@
         "off": "Off",
         "offHint": "The analysis only runs when someone asks for it on the ticket."
       },
-      "assistantName": "Assistant name",
-      "assistantNameHint": "How the AI introduces itself in the app and the portal. Empty = AXION Assistant.",
       "portalLimit": {
         "title": "AI questions per client in the portal",
         "unlimited": "No limit",
@@ -3035,6 +3033,11 @@
       "noName": "No name set",
       "fixed": "Today the AXION default applies: it answers only support and operations, checks data before stating it and changes nothing without confirmation. Fine tuning is done with Training rules.",
       "changeName": "Change name",
+      "saveName": "Save name",
+      "cancelName": "Cancel",
+      "nameHint": "How the AI introduces itself in the system and the portal. Empty = AXION Assistant.",
+      "nameInvalid": "Use letters, spaces, hyphens or apostrophes only.",
+      "nameFailed": "The name could not be saved.",
       "lead": "How the AI answers, in general and in each place. Safety rules and scope don't change here.",
       "scope": "Where it applies",
       "hintGlobal": "Base for everything.",
