@@ -170,7 +170,9 @@ export class PortalService {
         priority: tickets.priority, type: tickets.type, createdAt: tickets.createdAt, updatedAt: tickets.updatedAt, resolvedAt: tickets.resolvedAt, closedAt: tickets.closedAt,
         approvalStatus: tickets.approvalStatus, customFields: tickets.customFields, catalogItemId: tickets.catalogItemId,
         typeName: ticketTypes.name, categoryName: ticketCategoryPath,
-      }).from(tickets).leftJoin(ticketTypes, eq(ticketTypes.id, tickets.typeId)).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1);
+        // Quem atende o chamado da própria pessoa: só o nome.
+        assignee: identities.name,
+      }).from(tickets).leftJoin(ticketTypes, eq(ticketTypes.id, tickets.typeId)).leftJoin(identities, eq(identities.id, tickets.assigneeId)).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1);
       if (!t) throw notFound("ticket");
       // Marca a leitura da conversa: a equipe vê "Lida às" nas respostas públicas.
       if (markRead) await tx.insert(ticketReads).values({ tenantId: ctx.tenantId, ticketId: id, identityId: ctx.identityId })
@@ -309,7 +311,7 @@ export class PortalService {
   /** Artigos liberados para clientes que podem resolver o problema. */
   async knowledge(ctx: TenantCtx, q: string) {
     const c = await this.tx(ctx, (tx) => this.contact(tx, ctx));
-    return this.kb.search(ctx, q, { orgId: c?.clientOrgId ?? null });
+    return this.kb.answers(ctx, q, { orgId: c?.clientOrgId ?? null });
   }
 
   catalogItems(ctx: TenantCtx) {

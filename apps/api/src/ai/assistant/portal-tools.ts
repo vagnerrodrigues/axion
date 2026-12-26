@@ -24,6 +24,28 @@ export class PortalTools {
     return makeToolbox((ref, propose) => this.tools(ctx, locale, ref, propose));
   }
 
+  /** Artigos que respondem à pergunta, com o mesmo alcance da ferramenta: é o que o servidor anexa antes do modelo. */
+  knowledge(ctx: TenantCtx, q: string) {
+    return this.portal.knowledge(ctx, q);
+  }
+
+  /** O que a pessoa pode saber de um chamado dela agora. null = não existe entre os chamados dela. */
+  async ticket(ctx: TenantCtx, number: number) {
+    const [found] = await this.portal.list(ctx, { number });
+    if (!found) return null;
+    const t = await this.portal.get(ctx, found.id, { markRead: false });
+    const reply = t.messages.findLast((m) => !m.mine);
+    return {
+      id: t.id, number: t.number, subject: t.subject, status: t.status, priority: t.priority, assignee: t.assignee,
+      updatedAt: t.updatedAt, lastReply: reply ? { by: reply.author, at: reply.createdAt, body: cut(reply.body, 600) ?? "" } : null,
+    };
+  }
+
+  /** Números dos chamados da pessoa ainda em andamento (até 2: basta para saber se há um só). */
+  async openNumbers(ctx: TenantCtx) {
+    return (await this.portal.list(ctx, { onlyOpen: true })).slice(0, 2).map((t) => t.number);
+  }
+
   private tools(ctx: TenantCtx, locale: Locale, ref: (r: Ref) => void, propose: (p: Proposal) => void): Tools {
     const ticketRef = (t: { id: string; number: number; subject: string }) => ref({ kind: "ticket", id: t.id, key: `#${t.number}`, label: t.subject });
     const find = async (number: number) => {
@@ -49,7 +71,7 @@ export class PortalTools {
           const t = await this.portal.get(ctx, i.id ?? (await find(i.number!)).id, { markRead: false });
           ticketRef(t);
           return {
-            number: t.number, subject: t.subject, description: cut(t.description, 4000), status: t.status, priority: t.priority, approval: t.approvalStatus,
+            number: t.number, subject: t.subject, description: cut(t.description, 4000), status: t.status, priority: t.priority, approval: t.approvalStatus, assignee: t.assignee,
             created_at: t.createdAt, updated_at: t.updatedAt, resolved_at: t.resolvedAt, messages_total: t.messages.length,
             last_messages: t.messages.slice(-20).map((m) => ({ at: m.createdAt, by: m.mine ? "this_person" : "support_team", body: cut(m.body, 1500), files: m.attachments.length ? m.attachments.map((a) => a.fileName) : undefined })),
           };

@@ -84,7 +84,7 @@ describe("Assistente no portal do cliente", () => {
 
     const t = await run(anaId, "get_ticket", { id: mine });
     expect(t.data.last_messages).toMatchObject([{ by: "support_team", body: "Estamos verificando" }]);
-    expect(t.content).not.toMatch(/NOTA-SECRETA|hours|assignee|sla|contract/i);
+    expect(t.content).not.toMatch(/NOTA-SECRETA|hours|sla|contract/i);
     expect(await owner`SELECT 1 FROM ticket_reads WHERE ticket_id = ${mine}`).toHaveLength(0);
 
     const [other] = await owner`SELECT id, number FROM tickets WHERE tenant_id = ${tenantId} AND subject = 'Impressora do Bruno'`;
