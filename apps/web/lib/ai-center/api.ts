@@ -96,3 +96,15 @@ export interface Example {
   skill: string | null; categoryId: string | null; categoryName: string | null; audience: (typeof AUDIENCES)[number]; active: boolean; version: number; updatedAt: string;
 }
 export interface ExampleVersion { version: number; data: { expectedAnswer: string; question: string }; createdAt: string; person: string | null }
+
+export const BEHAVIOR_MODULES = ["staff", "portal", "triage"] as const;
+export const BEHAVIOR_FIELDS = {
+  tone: ["friendly", "neutral", "direct"], formality: ["casual", "neutral", "formal"], detail: ["short", "balanced", "detailed"],
+  language: ["simple", "technical"], emoji: ["never", "sometimes"],
+} as const;
+export type Behavior = { [K in keyof typeof BEHAVIOR_FIELDS]: (typeof BEHAVIOR_FIELDS)[K][number] | null } & { instructions: string };
+export interface BehaviorSettings { scopes: { scope: string; settings: Behavior }[]; drafts: { key: string; version: number; data: Behavior }[] }
+export interface Preview { module: string; text: string }
+export interface SkillSetting { enabled: boolean; managersOnly: boolean; instructions: string }
+export interface SkillSettings { items: (SkillSetting & { key: string; examples: number })[]; drafts: { key: string; version: number; data: SkillSetting }[] }
+export interface ConfigVersion { version: number; data: Record<string, unknown>; published: boolean; createdAt: string; person: string | null }

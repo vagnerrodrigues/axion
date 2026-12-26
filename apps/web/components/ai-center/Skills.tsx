@@ -3,16 +3,17 @@
 import { Bot, Eye, HandHelping, Lock } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useState } from "react";
-import { Empty } from "@/components/desk/ui";
+import { Empty, ghostBtn } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
 import { AREAS, isSkill, type Period, type SkillRow, type Skills as Data } from "@/lib/ai-center/api";
+import { SkillManage } from "./SkillSettings";
 import { DemoNote, PeriodPicker, Shell, useLoad, usePercent } from "./common";
 
 export function Skills() {
   const t = useTranslations("aiCenter");
   const [days, setDays] = useState<Period>(30);
-  const { data, failed } = useLoad<Data>(`ai/center/skills?days=${days}`);
+  const { data, failed, reload } = useLoad<Data>(`ai/center/skills?days=${days}`);
   const used = data?.items.filter((s) => s.uses > 0).length ?? 0;
   return (
     <Shell actions={<PeriodPicker value={days} onChange={setDays} />}>
@@ -27,7 +28,7 @@ export function Skills() {
               return items.length > 0 && (
                 <section key={a} aria-labelledby={`area-${a}`}>
                   <h2 id={`area-${a}`} className="mb-3 text-[15px] font-semibold tracking-tight">{t(`areas.${a}`)}</h2>
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{items.map((s) => <SkillCard key={s.key} s={s} />)}</div>
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{items.map((s) => <SkillCard key={s.key} s={s} onChange={reload} />)}</div>
                 </section>
               );
             })}
@@ -38,8 +39,9 @@ export function Skills() {
   );
 }
 
-function SkillCard({ s }: { s: SkillRow }) {
+function SkillCard({ s, onChange }: { s: SkillRow; onChange: () => void }) {
   const t = useTranslations("aiCenter");
+  const [open, setOpen] = useState(false);
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const pct = usePercent();
@@ -52,6 +54,7 @@ function SkillCard({ s }: { s: SkillRow }) {
           <Icon aria-hidden className="size-3" />{t(`autonomy.${s.autonomy}`)}
         </span>
         {s.audiences.map((a) => <span key={a} className="rounded bg-ax-surface-3 px-1.5 py-0.5 text-ax-muted">{t(`skills.audiences.${a}`)}</span>)}
+        {!s.active && <span className="rounded bg-ax-warning/15 px-1.5 py-0.5 text-ax-warning">{t("skillSettings.off")}</span>}
         {s.managersOnly && <span className="inline-flex items-center gap-1 rounded bg-ax-surface-3 px-1.5 py-0.5 text-ax-muted"><Lock aria-hidden className="size-3" />{t("skills.managersOnly")}</span>}
       </div>
       <h3 className="mt-2.5 text-sm font-semibold">{isSkill(s.key) ? t(`skill.${s.key}.name`) : s.key}</h3>
@@ -67,6 +70,8 @@ function SkillCard({ s }: { s: SkillRow }) {
         </div>
         <span className="text-ax-muted">{t("skills.since", { date: format.dateTime(new Date(`${s.since}T00:00:00Z`), { dateStyle: "short", timeZone: "UTC" }) })}</span>
       </div>
+      <button type="button" className={`${ghostBtn} mt-3 self-start !py-1.5 text-xs`} aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "skillSettings.close" : "skillSettings.manage")}</button>
+      {open && <SkillManage skill={s} onChange={onChange} />}
     </Card>
   );
 }

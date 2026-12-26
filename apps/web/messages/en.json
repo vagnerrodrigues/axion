@@ -3008,30 +3008,65 @@
       "lastUpdated": "Last updated {when}"
     },
     "personality": {
-      "lead": "How the AI introduces itself and behaves.",
       "name": "Assistant name",
       "noName": "No name set",
       "fixed": "Today the AXION default applies: it answers only support and operations, checks data before stating it and changes nothing without confirmation. Fine tuning is done with Training rules.",
       "changeName": "Change name",
-      "rules": "{n, plural, one {# active rule} other {# active rules}}",
-      "soon": {
+      "lead": "How the AI answers, in general and in each place. Safety rules and scope don't change here.",
+      "scope": "Where it applies",
+      "hintGlobal": "Base for everything.",
+      "hintModule": "Only what you fill here replaces the general setting.",
+      "hintType": "Extra instruction for tickets of this type.",
+      "scopes": {
+        "global": "General",
+        "staff": "Team assistant",
+        "portal": "Client portal",
+        "triage": "Ticket triage",
+        "type_incident": "Incidents",
+        "type_service_request": "Service requests",
+        "type_question": "Questions",
+        "type_problem": "Problems",
+        "type_change": "Changes"
+      },
+      "fields": {
+        "tone": "Tone",
+        "formality": "Formality",
+        "detail": "Level of detail",
+        "language": "Language",
+        "emoji": "Emojis"
+      },
+      "default": "AXION default",
+      "inherit": "Same as general",
+      "options": {
         "tone": {
-          "title": "Tone and depth",
-          "body": "Formality, brevity, technical level and language."
+          "friendly": "Friendly",
+          "neutral": "Neutral",
+          "direct": "Direct"
         },
-        "limits": {
-          "title": "Limits and escalation",
-          "body": "When to refuse, when to ask for a human and how to handle missing information."
+        "formality": {
+          "casual": "Casual",
+          "neutral": "Neutral",
+          "formal": "Formal"
         },
-        "scoped": {
-          "title": "Instructions per module and skill",
-          "body": "With a clear hierarchy to avoid conflicts."
+        "detail": {
+          "short": "Short",
+          "balanced": "Balanced",
+          "detailed": "Detailed"
         },
-        "preview": {
-          "title": "Preview before publishing",
-          "body": "Test the behaviour without touching live support."
+        "language": {
+          "simple": "Plain",
+          "technical": "Technical"
+        },
+        "emoji": {
+          "never": "Don't use",
+          "sometimes": "Sparingly"
         }
-      }
+      },
+      "instructions": "Instructions",
+      "instructionsHint": "E.g.: call the client by first name and always confirm the problem is solved.",
+      "preview": "Instruction preview",
+      "previewHint": "The exact text added to the internal instructions, with context and rules. Published settings only.",
+      "previewEmpty": "Nothing is added: the AI uses its default behaviour."
     },
     "integrations": {
       "lead": "{up} of {total} connections active or configured.",
@@ -3256,7 +3291,11 @@
         "kb_document_published": "Document published",
         "kb_document_unpublished": "Document unpublished",
         "kb_document_restored": "Document version restored",
-        "kb_document_deleted": "Document deleted"
+        "kb_document_deleted": "Document deleted",
+        "ai_behavior_published": "Behaviour published",
+        "ai_behavior_drafted": "Behaviour draft",
+        "ai_skill_published": "Skill adjusted",
+        "ai_skill_drafted": "Skill draft"
       },
       "fields": {
         "title": "Subject",
@@ -3266,7 +3305,15 @@
         "assistantName": "Assistant name",
         "aiTriageMode": "Automatic triage",
         "aiPortalDailyRuns": "Limit per client",
-        "voicePronunciations": "Pronunciations"
+        "voicePronunciations": "Pronunciations",
+        "tone": "Tone",
+        "formality": "Formality",
+        "detail": "Detail",
+        "language": "Language",
+        "emoji": "Emojis",
+        "instructions": "Instructions",
+        "enabled": "Enabled",
+        "managersOnly": "Managers only"
       },
       "soon": {
         "cycle": {
@@ -3507,6 +3554,40 @@
         "skill": "Related skill",
         "audience": "Where it applies",
         "none": "None"
+      }
+    },
+    "config": {
+      "version": "Version {n}",
+      "live": "In use",
+      "past": "Previous",
+      "draft": "Draft",
+      "restore": "Go back to this",
+      "publish": "Publish",
+      "noVersions": "No versions yet.",
+      "publishNow": "Publish now",
+      "saveDraft": "Save draft",
+      "test": "Test in the Lab",
+      "history": "History",
+      "saved": "Published: it applies now.",
+      "draftSaved": "Draft saved. Test it in the Lab before publishing.",
+      "draftOutdated": "There's a newer version than this draft. Save a new draft.",
+      "error": "Couldn't finish. Try again.",
+      "showingDraft": "You're seeing a draft that doesn't apply yet."
+    },
+    "skillSettings": {
+      "manage": "Manage",
+      "close": "Close",
+      "off": "Off",
+      "enabled": "Skill enabled",
+      "managersOnly": "Admins and managers only",
+      "instructions": "Instruction for this skill",
+      "instructionsHint": "E.g.: only use critical priority if operations are stopped.",
+      "examples": "{n, plural, =0 {No linked examples.} one {# linked example.} other {# linked examples.}}",
+      "seeExamples": "See examples",
+      "depends": {
+        "reads": "Read only. Respects the role of whoever asks.",
+        "proposes": "Builds a proposal; nothing is saved until a person confirms.",
+        "acts": "Applies part of the result on its own, as set in Settings."
       }
     }
   },

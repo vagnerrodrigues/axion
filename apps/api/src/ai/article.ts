@@ -8,6 +8,8 @@ import { InjectDb } from "../db/db.module.js";
 import { KbService } from "../kb/kb.js";
 import { AiGateway } from "./ai.gateway.js";
 import { AiService } from "./ai.service.js";
+import { behaviorBlock, loadConfig, skillBlock, skillEnabled } from "./behavior.js";
+import { ARTICLE_SKILL } from "./center/skills.js";
 
 /** Transforma chamado resolvido em rascunho de artigo. Só uma pessoa publica: é assim que solução de um cliente chega a outro. */
 @Injectable()
@@ -29,9 +31,11 @@ export class ArticleDraftService {
       if (t.status !== "resolved" && t.status !== "closed") throw new ConflictException({ code: "ticket_not_resolved" });
       const messages = await tx.select({ body: ticketMessages.body, authorType: ticketMessages.authorType, visibility: ticketMessages.visibility })
         .from(ticketMessages).where(eq(ticketMessages.ticketId, ticketId)).orderBy(asc(ticketMessages.createdAt));
-      return { ...t, messages: messages.slice(-40) };
+      const config = await loadConfig(tx);
+      if (!skillEnabled(config, ARTICLE_SKILL)) throw new ConflictException({ code: "skill_disabled" });
+      return { ...t, messages: messages.slice(-40), extra: behaviorBlock(config, "staff") + skillBlock(config, ARTICLE_SKILL) };
     });
-    const r = await this.gateway.draftArticle(input);
+    const r = await this.gateway.draftArticle(input, input.extra);
     const saved = await this.tx(ctx, async (tx) => {
       const [run] = await tx.insert(aiRuns).values({
         tenantId: ctx.tenantId, kind: "article_draft", targetType: "ticket", targetId: ticketId, provider: r.provider, model: r.model, promptVersion: r.promptVersion,

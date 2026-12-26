@@ -1,37 +1,123 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AxionAIAvatar } from "@/components/ai-avatar/AxionAIAvatar";
 import { useMe } from "@/components/desk/AppShell";
-import { Empty, ghostBtn } from "@/components/desk/ui";
+import { btn, Empty, ghostBtn, input } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
 import { Link } from "@/i18n/navigation";
-import type { Governance } from "@/lib/ai-center/api";
-import { Shell, Soon, useLoad } from "./common";
+import { BEHAVIOR_FIELDS, BEHAVIOR_MODULES, type Behavior, type BehaviorSettings, type Governance, type Preview } from "@/lib/ai-center/api";
+import { api, ApiError } from "@/lib/desk/api";
+import { Shell, useLoad } from "./common";
+import { ConfigHistory } from "./ConfigHistory";
 
 export function Personality() {
   const t = useTranslations("aiCenter.personality");
   const tc = useTranslations("aiCenter");
   const me = useMe();
-  const { data, failed } = useLoad<Governance>("ai/center/governance");
+  const { data: governance } = useLoad<Governance>("ai/center/governance");
+  const [data, setData] = useState<BehaviorSettings | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [scope, setScope] = useState("global");
+  const [turn, setTurn] = useState(0);
+  const load = useCallback(() => api.get<BehaviorSettings>("ai/center/behavior").then((d) => { setData(d); setTurn((n) => n + 1); }, () => setFailed(true)), []);
+  useEffect(() => { void load(); }, [load]);
+
   return (
     <Shell>
       <p className="mb-4 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
-      {failed ? <Empty>{tc("loadError")}</Empty> : !data ? <Skeleton className="h-40 w-full rounded-ax-xl" /> : (
-        <Card className="flex flex-wrap items-center gap-6 p-5">
-          <AxionAIAvatar size={120} quality="low" className="overflow-hidden rounded-full ring-1 ring-ax-info/30" />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-ax-muted">{t("name")}</p>
-            <p className="text-lg font-semibold">{data.production.assistantName ?? t("noName")}</p>
-            <p className="mt-3 text-sm text-ax-muted">{t("fixed")}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {me.role === "admin" && <Link href="/settings" className={ghostBtn}>{t("changeName")}</Link>}
-              <Link href="/ai/training/rules" className={ghostBtn}>{t("rules", { n: data.production.rules.active })}</Link>
-            </div>
-          </div>
-        </Card>
+      <Card className="mb-4 flex flex-wrap items-center gap-5 p-5">
+        <AxionAIAvatar size={88} quality="low" className="overflow-hidden rounded-full ring-1 ring-ax-info/30" />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-ax-muted">{t("name")}</p>
+          <p className="text-lg font-semibold">{governance?.production.assistantName ?? t("noName")}</p>
+          <p className="mt-2 text-sm text-ax-muted">{t("fixed")}</p>
+        </div>
+        {me.role === "admin" && <Link href="/settings" className={ghostBtn}>{t("changeName")}</Link>}
+      </Card>
+      {failed ? <Empty>{tc("loadError")}</Empty> : !data ? <Skeleton className="h-64 w-full rounded-ax-xl" /> : (
+        <>
+          <Card className="p-5">
+            <label className="grid max-w-sm gap-1 text-sm">{t("scope")}
+              <select className={input} value={scope} onChange={(e) => setScope(e.target.value)}>
+                {data.scopes.map((s) => <option key={s.scope} value={s.scope}>{t(`scopes.${s.scope.replace(":", "_") as "global"}`)}</option>)}
+              </select>
+            </label>
+            <p className="mt-2 text-xs text-ax-muted">{t(scope === "global" ? "hintGlobal" : scope.startsWith("type:") ? "hintType" : "hintModule")}</p>
+            <ScopeForm key={`${scope}:${turn}`} scope={scope} initial={data.drafts.find((d) => d.key === scope)?.data as Behavior | undefined ?? data.scopes.find((s) => s.scope === scope)!.settings}
+              hasDraft={data.drafts.some((d) => d.key === scope)} onSaved={load} />
+          </Card>
+          <PreviewCard key={turn} />
+        </>
       )}
-      <Soon items={(["tone", "limits", "scoped", "preview"] as const).map((k) => ({ title: t(`soon.${k}.title`), body: t(`soon.${k}.body`) }))} />
     </Shell>
+  );
+}
+
+function ScopeForm({ scope, initial, hasDraft, onSaved }: { scope: string; initial: Behavior; hasDraft: boolean; onSaved: () => void }) {
+  const t = useTranslations("aiCenter.personality");
+  const tg = useTranslations("aiCenter.config");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [history, setHistory] = useState(false);
+  const styled = !scope.startsWith("type:");
+  async function act(action: () => Promise<unknown>, done: string) {
+    setBusy(true); setNotice(null);
+    try { await action(); setNotice({ ok: true, text: tg(done as "saved") }); onSaved(); }
+    catch (e) { setNotice({ ok: false, text: tg(e instanceof ApiError && e.code === "draft_outdated" ? "draftOutdated" : "error") }); }
+    setBusy(false);
+  }
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const draft = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "draft";
+    const f = new FormData(e.currentTarget);
+    const body = { ...Object.fromEntries(Object.keys(BEHAVIOR_FIELDS).map((k) => [k, String(f.get(k) ?? "") || null])), instructions: String(f.get("instructions") ?? "") };
+    await act(() => api.put(`ai/center/config/behavior/${scope}${draft ? "?draft=true" : ""}`, body), draft ? "draftSaved" : "saved");
+  }
+  return (
+    <>
+      {hasDraft && <p role="note" className="mt-3 text-sm text-ax-warning">{tg("showingDraft")}</p>}
+      <form onSubmit={save} className="mt-4 grid gap-4 md:grid-cols-3">
+        {styled && (Object.keys(BEHAVIOR_FIELDS) as (keyof typeof BEHAVIOR_FIELDS)[]).map((k) => (
+          <label key={k} className="grid gap-1 text-sm">{t(`fields.${k}`)}
+            <select className={input} name={k} defaultValue={initial[k] ?? ""}>
+              <option value="">{t(scope === "global" ? "default" : "inherit")}</option>
+              {BEHAVIOR_FIELDS[k].map((v) => <option key={v} value={v}>{t(`options.${k}.${v}` as never)}</option>)}
+            </select>
+          </label>
+        ))}
+        <label className="grid gap-1 text-sm md:col-span-3">{t("instructions")}
+          <textarea className={`${input} min-h-28`} name="instructions" maxLength={1500} defaultValue={initial.instructions} placeholder={t("instructionsHint")} />
+        </label>
+        <div className="flex flex-wrap gap-2 md:col-span-3">
+          <button className={btn} disabled={busy}>{tg("publishNow")}</button>
+          <button className={ghostBtn} disabled={busy} value="draft">{tg("saveDraft")}</button>
+          <Link href="/ai/lab" className={ghostBtn}>{tg("test")}</Link>
+          <button type="button" className={ghostBtn} aria-expanded={history} onClick={() => setHistory(!history)}>{tg("history")}</button>
+        </div>
+      </form>
+      {notice && <p role={notice.ok ? "status" : "alert"} className={`mt-3 text-sm ${notice.ok ? "text-ax-success" : "text-ax-danger"}`}>{notice.text}</p>}
+      {history && <ConfigHistory kind="behavior" id={scope} onPublish={(v) => void act(() => api.post(`ai/center/config/behavior/${scope}/versions/${v}/publish`, {}), "saved")} />}
+    </>
+  );
+}
+
+function PreviewCard() {
+  const t = useTranslations("aiCenter.personality");
+  const [module, setModule] = useState<(typeof BEHAVIOR_MODULES)[number]>("staff");
+  const { data } = useLoad<Preview>(`ai/center/behavior/preview?module=${module}`);
+  return (
+    <Card className="mt-4 p-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="flex-1 text-[15px] font-semibold tracking-tight">{t("preview")}</h2>
+        <select className={`${input} !w-auto`} aria-label={t("scope")} value={module} onChange={(e) => setModule(e.target.value as typeof module)}>
+          {BEHAVIOR_MODULES.map((m) => <option key={m} value={m}>{t(`scopes.${m}`)}</option>)}
+        </select>
+      </div>
+      <p className="mt-1 text-xs text-ax-muted">{t("previewHint")}</p>
+      {data && (data.text ? <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-ax bg-ax-bg p-3 font-sans text-xs text-ax-muted">{data.text}</pre>
+        : <p className="mt-3 text-sm text-ax-muted">{t("previewEmpty")}</p>)}
+    </Card>
   );
 }

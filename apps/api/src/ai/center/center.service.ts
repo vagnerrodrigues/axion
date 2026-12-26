@@ -11,6 +11,7 @@ import { AssistantTools } from "../assistant/tools.js";
 import type { RunsFilter } from "./center.controller.js";
 import { PortalTools } from "../assistant/portal-tools.js";
 import { ARTICLE_SKILL, FLOW_SKILL, SKILL_ACTIONS, SKILLS, TRIAGE_SKILL } from "./skills.js";
+import { loadConfig, skillEnabled } from "../behavior.js";
 
 const PAGE = 30;
 type Row = Record<string, unknown>;
@@ -139,7 +140,8 @@ export class AiCenterService {
     const portal = new Set(this.portalTools.toolbox({ ...ctx, role: "requester" }).specs.map((s) => s.name));
     return this.tx(ctx, async (tx) => {
       const { modules } = await tenantLimits(tx, ctx.tenantId);
-      const on = (key: string) => this.gateway.enabled && modules.ai && (key !== FLOW_SKILL || modules.flow);
+      const config = await loadConfig(tx);
+      const on = (key: string) => this.gateway.enabled && modules.ai && (key !== FLOW_SKILL || modules.flow) && skillEnabled(config, key);
       const since = sql`now() - make_interval(days => ${days}::int)`;
       const base = sql`r.tenant_id = ${ctx.tenantId} AND r.created_at >= ${since} AND ${this.scope(sql`r.provider`)}`;
       const uses = (await tx.execute(sql`

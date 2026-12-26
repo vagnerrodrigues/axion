@@ -17,6 +17,7 @@ import { contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, P
 import { streamEvents } from "../assistant/sse.js";
 import { settleTeach, TEACH_SYSTEM } from "../teach.prompt.js";
 import { examplesBlock, relevantExamples } from "./examples.js";
+import { applySkills, behaviorBlock, loadConfig, type Config } from "../behavior.js";
 
 const HISTORY_MESSAGES = 30;
 const TRACE_CHARS = 1_500;
@@ -35,7 +36,7 @@ export const teachSendSchema = z.object({ message: z.string().trim().min(1).max(
 
 interface Turn {
   conversationId: string; title: string; input: TrainingSend; history: ChatRequest["history"]; context: string;
-  guidance: { title: string; content: string }[]; examples: Awaited<ReturnType<typeof relevantExamples>>; environment: string; proposals: ProposalState[]; as: TenantCtx;
+  guidance: { title: string; content: string }[]; examples: Awaited<ReturnType<typeof relevantExamples>>; environment: string; config: Config; proposals: ProposalState[]; as: TenantCtx;
 }
 
 const cut = (s: string) => (s.length > TRACE_CHARS ? `${s.slice(0, TRACE_CHARS)}…` : s);
@@ -127,7 +128,7 @@ export class TrainingChatService {
       const [environment] = await tx.select().from(aiContext).limit(1);
       return {
         conversationId: conv.id, title: conv.title, input, environment: environmentBlock(environment, "portal"), history: trimHistory(usable), proposals, guidance,
-        examples: await relevantExamples(tx, input.message, "portal"),
+        examples: await relevantExamples(tx, input.message, "portal"), config: await loadConfig(tx),
         // As ferramentas leem como a pessoa simulada: ela vê aqui o mesmo que veria no portal.
         as: { tenantId: ctx.tenantId, identityId: person.identityId!, role: "requester", ip: ctx.ip },
         context: contextBlock({ now: new Date(), timezone: org?.timezone ?? "America/Sao_Paulo", organization: org?.name ?? "", assistant: org?.assistantName ?? null,
@@ -138,10 +139,10 @@ export class TrainingChatService {
 
   async run(ctx: TenantCtx, turn: Turn, emit: (e: AssistantEvent) => void, signal: AbortSignal) {
     emit({ type: "start", conversationId: turn.conversationId, title: turn.title });
-    const box = this.portalTools.toolbox(turn.as, turn.input.locale);
+    const box = applySkills(this.portalTools.toolbox(turn.as, turn.input.locale), turn.config, "requester");
     const calls: Trace["calls"] = [];
     const r = await this.gateway.chat({
-      system: PORTAL_SYSTEM + turn.environment + guidanceBlock(turn.guidance) + examplesBlock(turn.examples), promptVersion: PORTAL_PROMPT_VERSION, context: turn.context, history: turn.history,
+      system: PORTAL_SYSTEM + turn.environment + guidanceBlock(turn.guidance) + behaviorBlock(turn.config, "portal") + examplesBlock(turn.examples), promptVersion: PORTAL_PROMPT_VERSION, context: turn.context, history: turn.history,
       locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
       onText: (delta) => emit({ type: "text", delta }),
       run: async (name, input) => {

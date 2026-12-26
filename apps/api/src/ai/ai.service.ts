@@ -14,6 +14,8 @@ import { classificationNote, type ClassificationDoubt, type NoteLocale } from ".
 import type { ProposalField } from "./flow-proposal.js";
 import type { Triage } from "./triage.js";
 import { createTicketPayload, portalCreatePayload, portalReplyPayload, portalResolvePayload, addNotePayload, updateTicketPayload } from "./assistant/assistant.types.js";
+import { behaviorBlock, loadConfig, skillBlock, skillEnabled } from "./behavior.js";
+import { FLOW_SKILL, TRIAGE_SKILL } from "./center/skills.js";
 
 const MAX_MSG = 4000;
 const INTAKE_TITLE = {
@@ -109,6 +111,7 @@ export class AiService {
       if (!org || org.mode === "off") return "mode_off";
       const [t] = await tx.select({ status: tickets.status }).from(tickets).where(eq(tickets.id, ticketId)).limit(1);
       if (!t || CLOSED.includes(t.status)) return "ticket_closed";
+      if (!skillEnabled(await loadConfig(tx), TRIAGE_SKILL)) return "skill_disabled";
       const [done] = await tx.select({ id: aiRuns.id }).from(aiRuns)
         .where(and(eq(aiRuns.targetType, "ticket"), eq(aiRuns.targetId, ticketId), eq(aiRuns.kind, "ticket_triage"), eq(aiRuns.status, "succeeded"))).limit(1);
       return done ? "already_triaged" : null;
@@ -143,11 +146,13 @@ export class AiService {
       const msgs = await tx.select({ body: ticketMessages.body, authorType: ticketMessages.authorType }).from(ticketMessages)
         .where(and(eq(ticketMessages.ticketId, ticketId), eq(ticketMessages.visibility, "public"))).orderBy(desc(ticketMessages.createdAt)).limit(10);
       const cats = step.allow.includes("category") ? await this.categoryOptions(tx) : [];
-      return { cats, base: { priority: t.priority, type: t.type, categoryId: t.categoryId }, proposal: {
+      const config = await loadConfig(tx);
+      if (!skillEnabled(config, FLOW_SKILL)) throw new ConflictException({ code: "skill_disabled" });
+      return { extra: behaviorBlock(config, "staff") + skillBlock(config, FLOW_SKILL), cats, base: { priority: t.priority, type: t.type, categoryId: t.categoryId }, proposal: {
         instruction: step.instruction, allow: step.allow, subject: t.subject, description: t.description?.slice(0, MAX_MSG) ?? null, clientName: t.clientName,
         priority: t.priority, type: t.type, messages: msgs.reverse().map((m) => m.body.slice(0, MAX_MSG)), categories: cats.map((c) => c.name) } };
     });
-    const r = await this.gateway.propose(input.proposal);
+    const r = await this.gateway.propose(input.proposal, input.extra);
     return this.tx(ctx, async (tx) => {
       const [run] = await tx.insert(aiRuns).values({
         tenantId, kind: "flow_proposal", targetType: "ticket", targetId: ticketId, provider: r.provider, model: r.model, promptVersion: r.promptVersion,
@@ -210,10 +215,13 @@ export class AiService {
           or(...Object.values(INTAKE_TITLE).map((title) => like(ticketMessages.body, `${title}%`)))))
         .orderBy(asc(ticketMessages.createdAt)).limit(1);
       const cats = await this.categoryOptions(tx);
+      const config = await loadConfig(tx);
+      if (!skillEnabled(config, TRIAGE_SKILL)) throw new ConflictException({ code: "skill_disabled" });
       const [client] = t.clientOrgId
         ? await tx.select({ name: clientOrgs.name }).from(clientOrgs).where(eq(clientOrgs.id, t.clientOrgId)).limit(1)
         : [];
       return {
+        extra: behaviorBlock(config, "triage") + skillBlock(config, TRIAGE_SKILL),
         cats, base: { priority: t.priority, type: t.type, categoryId: t.categoryId },
         triage: {
           subject: t.subject,
@@ -226,7 +234,7 @@ export class AiService {
       };
     });
 
-    const r = await this.gateway.triage(input.triage);
+    const r = await this.gateway.triage(input.triage, input.extra);
 
     return this.tx(ctx, async (tx) => {
       const [run] = await tx.insert(aiRuns).values({
