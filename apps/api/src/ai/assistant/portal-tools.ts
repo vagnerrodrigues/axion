@@ -93,7 +93,7 @@ export class PortalTools {
         }),
         run: async (i) => {
           propose({ action: "portal.create_ticket", payload: { ticket: i, locale } });
-          return { proposed: true, waiting_for: "human_confirmation" };
+          return { proposed: true, waiting_for: "human_confirmation", ticket_number: "ainda não existe: só depois de confirmar; não cite número" };
         },
       }),
       propose_reply: tool({

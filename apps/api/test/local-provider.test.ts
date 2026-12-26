@@ -199,3 +199,45 @@ describe("triagem e disponibilidade", () => {
     expect(await make({ AI_PROVIDER: "mock" }).available()).toBe(true);
   });
 });
+
+// O modelo já propôs "Chamado proposto: #1" e o chamado abriu como #7.
+describe("número de chamado só depois de registrado", () => {
+  const propose = [{ tool_calls: [{ index: 0, id: "p", type: "function", function: { name: "propose_ticket", arguments: "{}" } }] }];
+  const reply = 'Vou abrir o chamado para analisarmos a denegação.\n\nChamado proposto: #1 — "Nota fiscal denegada em SP".\n\nFalta só você confirmar o chamado número 1 no cartão.';
+  const clean = 'Vou abrir o chamado para analisarmos a denegação.\n\nChamado proposto: "Nota fiscal denegada em SP".\n\nFalta só você confirmar o chamado no cartão.';
+  const found = async () => ({ content: '{"items":[{"number":1},{"number":3}]}', isError: false });
+  const pieces = (s: string) => s.match(/[\s\S]{1,3}/g)!.map(say);
+
+  it("tira o número inventado do texto transmitido e do gravado, mesmo chegando em pedaços", async () => {
+    replies = [{ deltas: propose, finish: "tool_calls" }, { deltas: pieces(reply) }];
+    const { result, text } = await ask(local());
+    expect(result.output).toBe(clean);
+    expect(text).toBe(clean);
+  });
+
+  it("número de outro chamado também não passa por número do novo", async () => {
+    replies = [{ deltas: call(0, "a", "{}"), finish: "tool_calls" }, { deltas: propose, finish: "tool_calls" }, { deltas: pieces("O novo chamado #3 (#1) falta confirmar.") }];
+    const { result, text } = await ask(local(), { run: found });
+    expect(result.output).toBe("O novo chamado falta confirmar.");
+    expect(text).toBe(result.output);
+  });
+
+  it("número escrito antes de chamar a ferramenta não chega à tela nem à voz", async () => {
+    replies = [{ deltas: pieces("Chamado proposto: #1. Confirme no cartão.") }, { deltas: propose, finish: "tool_calls" }];
+    const { result, text } = await ask(local(), { tools: [{ name: "propose_ticket", description: "d", inputSchema: { type: "object" } }] });
+    expect(text).not.toContain("#1");
+    expect(result.output).not.toContain("#1");
+  });
+
+  it("número que veio de registro continua: ferramenta, fala da pessoa e confirmação anterior", async () => {
+    replies = [{ deltas: call(0, "a", "{}"), finish: "tool_calls" }, { deltas: pieces("Achei o #3 e o chamado #1. O #42 da sua mensagem e o #7 aberto seguem com a equipe.") }];
+    const { result, text } = await ask(local(), { run: found, context: '{"propostas_desta_conversa":[{"status":"approved","summary":"#7"}]}', history: [{ role: "user", content: "e o chamado 42?" }] });
+    expect(result.output).toBe("Achei o #3 e o chamado #1. O #42 da sua mensagem e o #7 aberto seguem com a equipe.");
+    expect(text).toBe(result.output);
+  });
+
+  it("sem registro nenhum, número não aparece", async () => {
+    replies = [{ deltas: pieces("Vou abrir o #9 agora. Há 3 chamados parecidos.") }];
+    expect((await ask(local())).result.output).toBe("Vou abrir o novo chamado agora. Há 3 chamados parecidos.");
+  });
+});
