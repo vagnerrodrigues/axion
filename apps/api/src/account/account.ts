@@ -12,6 +12,7 @@ import { AuditService } from "../audit/audit.service.js";
 import { Auth, AuthGuard, type AuthContext } from "../auth/auth.guard.js";
 import { AuthModule } from "../auth/auth.module.js";
 import { encryptionKey } from "../auth/totp.js";
+import { AVATAR_THEMES } from "../common/avatar-themes.js";
 import { Ctx, Tenant, TenantGuard, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import { InjectDb } from "../db/db.module.js";
@@ -30,6 +31,8 @@ export const accountSchema = z.strictObject({
 const channels = z.strictObject({ portal: z.boolean().optional(), email: z.boolean().optional() });
 export const preferencesSchema = z.strictObject({
   theme: z.enum(["dark", "light", "system"]).optional(),
+  // null = volta a seguir o padrão da organização.
+  assistantAvatar: z.enum(AVATAR_THEMES).nullable().optional(),
   notifications: z.strictObject(Object.fromEntries(EVENTS.map((e) => [e, channels.optional()])) as Record<(typeof EVENTS)[number], z.ZodOptional<typeof channels>>).optional(),
 });
 type AccountInput = z.infer<typeof accountSchema>;
@@ -70,7 +73,7 @@ export class AccountService {
     return {
       name: i.name, email: i.email, createdAt: i.createdAt, mfaEnabled: !!i.mfaEnabledAt, mfaAvailable: !!encryptionKey(),
       contact: contact && { phone: contact.phone, jobTitle: contact.jobTitle, clientName: contact.clientName },
-      theme: i.theme, notifications: resolvePrefs(i.notifyPrefs), emailAvailable: !!mailConfig(),
+      theme: i.theme, assistantAvatar: i.assistantAvatar, notifications: resolvePrefs(i.notifyPrefs), emailAvailable: !!mailConfig(),
     };
   }
 
@@ -92,9 +95,9 @@ export class AccountService {
     const i = await this.identity(a.identityId);
     const next = { ...i.notifyPrefs };
     for (const e of EVENTS) if (input.notifications?.[e]) next[e] = { ...next[e], ...input.notifications[e] };
-    await this.db.update(identities).set({ ...(input.theme ? { theme: input.theme } : {}), notifyPrefs: next, updatedAt: new Date() })
+    await this.db.update(identities).set({ ...(input.theme ? { theme: input.theme } : {}), ...(input.assistantAvatar !== undefined ? { assistantAvatar: input.assistantAvatar } : {}), notifyPrefs: next, updatedAt: new Date() })
       .where(eq(identities.id, a.identityId));
-    return { theme: input.theme ?? i.theme, notifications: resolvePrefs(next) };
+    return { theme: input.theme ?? i.theme, assistantAvatar: input.assistantAvatar !== undefined ? input.assistantAvatar : i.assistantAvatar, notifications: resolvePrefs(next) };
   }
 
   // ---- Foto ----

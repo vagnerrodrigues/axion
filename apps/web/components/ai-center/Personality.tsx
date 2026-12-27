@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { GlobeMark } from "@/components/livia/GlobeMark";
+import { AvatarMark } from "@/components/avatar/AvatarMark";
+import { OrgAvatarPicker } from "@/components/avatar/AvatarPicker";
 import { useMe, useUpdateTenant } from "@/components/desk/AppShell";
 import { btn, Empty, ghostBtn, input } from "@/components/desk/ui";
 import { Card, Skeleton } from "@/components/ui/primitives";
@@ -15,6 +16,7 @@ import { ConfigHistory } from "./ConfigHistory";
 export function Personality() {
   const t = useTranslations("aiCenter.personality");
   const tc = useTranslations("aiCenter");
+  const me = useMe();
   const [data, setData] = useState<BehaviorSettings | null>(null);
   const [failed, setFailed] = useState(false);
   const [scope, setScope] = useState("global");
@@ -26,6 +28,7 @@ export function Personality() {
     <Shell>
       <p className="mb-4 max-w-3xl text-sm text-ax-muted">{t("lead")}</p>
       <NameCard onSaved={load} />
+      {me.role === "admin" && <OrgAvatarPicker />}
       {failed ? <Empty>{tc("loadError")}</Empty> : !data ? <Skeleton className="h-64 w-full rounded-ax-xl" /> : (
         <>
           <Card className="p-5">
@@ -68,7 +71,7 @@ function NameCard({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card className="mb-4 flex flex-wrap items-center gap-5 p-5">
-      <GlobeMark className="size-22 rounded-full ring-1 ring-ax-info/30" />
+      <AvatarMark className="size-22 rounded-full ring-1 ring-ax-info/30" />
       <div className="min-w-0 flex-1">
         <p className="text-xs text-ax-muted">{t("name")}</p>
         {draft === null ? <p className="text-lg font-semibold">{name ?? t("noName")}</p> : (

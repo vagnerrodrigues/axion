@@ -5254,6 +5254,37 @@
       "browserOn": "{browser} on {os}"
     }
   },
+  "avatarThemes": {
+    "title": "Assistant avatar",
+    "lead": "Applies only to you, on any device you sign in to.",
+    "orgTitle": "Organization default avatar",
+    "orgLead": "People who don't pick their own avatar see this one.",
+    "useDefault": "Organization default ({name})",
+    "preview": "Preview",
+    "previewState": "Show state",
+    "saved": "Saved.",
+    "error": "Could not save. Try again.",
+    "names": {
+      "globe": "Globe",
+      "humanoid": "Humanoid",
+      "aurora": "Aurora",
+      "pulse": "Pulse"
+    },
+    "hints": {
+      "globe": "Holographic globe with data orbits.",
+      "humanoid": "3D face with gaze, blinking and a mouth that follows speech.",
+      "aurora": "A plasma sphere that flows and breathes.",
+      "pulse": "Spectrum ring and sound waves."
+    },
+    "states": {
+      "idle": "Idle",
+      "listening": "Listening",
+      "processing": "Processing",
+      "speaking": "Speaking",
+      "executing": "Executing",
+      "alert": "Alert"
+    }
+  },
   "insights": {
     "title": "Indicators",
     "new": "New dashboard",

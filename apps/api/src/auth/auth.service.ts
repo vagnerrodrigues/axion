@@ -178,7 +178,7 @@ export class AuthService {
   async me(identityId: string, tenantId: string | null, supportGrantId: string | null = null) {
     const [identity] = await this.db
       .select({ id: identities.id, email: identities.email, name: identities.name, locale: identities.locale, timezone: identities.timezone,
-        mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL`, mustChangePassword: identities.mustChangePassword, theme: identities.theme,
+        mfaEnabled: sql<boolean>`${identities.mfaEnabledAt} IS NOT NULL`, mustChangePassword: identities.mustChangePassword, theme: identities.theme, assistantAvatar: identities.assistantAvatar,
         avatarVersion: sql<string | null>`CASE WHEN ${identities.avatarKey} IS NULL THEN NULL ELSE (extract(epoch from ${identities.avatarUpdatedAt}) * 1000)::bigint::text END` })
       .from(identities).where(eq(identities.id, identityId)).limit(1);
     const platformAdmin = await this.isPlatformAdmin(identityId);
@@ -188,7 +188,7 @@ export class AuthService {
       // Modo suporte: o operador vê a organização como gestor, só leitura, até a autorização vencer.
       const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
         tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency,
-          plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules, assistantName: tenants.assistantName, expiresAt: supportAccessGrants.expiresAt })
+          plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules, assistantName: tenants.assistantName, assistantAvatar: tenants.assistantAvatar, expiresAt: supportAccessGrants.expiresAt })
           .from(tenants).innerJoin(supportAccessGrants, eq(supportAccessGrants.tenantId, tenants.id))
           .where(and(eq(tenants.id, tenantId), eq(supportAccessGrants.id, supportGrantId))).limit(1));
       if (!row) return { identity, tenant: null, role: null, platformAdmin, platformRole };
@@ -197,7 +197,7 @@ export class AuthService {
     }
     const [row] = await withContext(this.db, { tenantId, identityId }, (tx) =>
       tx.select({ id: tenants.id, name: tenants.name, defaultLocale: tenants.defaultLocale, currency: tenants.currency, role: memberships.role,
-        plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules, assistantName: tenants.assistantName })
+        plan: tenants.plan, trialEndsAt: tenants.trialEndsAt, modules: tenants.modules, assistantName: tenants.assistantName, assistantAvatar: tenants.assistantAvatar })
         .from(tenants).innerJoin(memberships, and(eq(memberships.tenantId, tenants.id), eq(memberships.identityId, identityId)))
         .where(eq(tenants.id, tenantId)).limit(1));
     if (!row) return { identity, tenant: null, role: null, platformAdmin, platformRole };

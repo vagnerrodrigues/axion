@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TYPES } from "../desk/tickets.schemas.js";
+import { AVATAR_THEMES } from "../common/avatar-themes.js";
 
 export const ROLES = ["admin", "manager", "coordinator", "technician", "requester"] as const;
 
@@ -37,6 +38,7 @@ export const tenantSchema = z.object({
   // Perguntas à IA por cliente do portal em 24 h; null = sem limite.
   voicePronunciations: z.array(z.object({ from: spoken(40), to: spoken(60) })).max(50).optional(),
   aiPortalDailyRuns: z.number().int().min(1).max(100000).nullable().optional(),
+  assistantAvatar: z.enum(AVATAR_THEMES).nullable().optional(),
   // Só nome: entra no contexto do modelo, então nada de pontuação que pareça instrução.
   assistantName: z.string().trim().max(40).regex(/^(\p{L}[\p{L}\p{M} '-]*)?$/u).transform((v) => v || null).nullable().optional(),
 });
