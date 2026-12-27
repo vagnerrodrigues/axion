@@ -1,8 +1,9 @@
 /**
- * Anima o retrato num único shader: para cada pixel da tela calcula de onde ele vem na foto (cabeça,
- * pálpebras, olhar, sobrancelhas, sorriso e boca). Nada é redesenhado: os traços são sempre os da imagem.
+ * Anima o retrato num único shader: para cada pixel da tela calcula de onde ele vem na foto. O giro da
+ * cabeça vem de campos de movimento gerados por um modelo neural (ADR-052); pálpebras, olhar,
+ * sobrancelhas, sorriso e boca são calculados aqui. Os pixels são sempre os da imagem original.
  */
-import { IMAGE, type Framing, type Pose } from "./motion";
+import { FIELD, IMAGE, type Framing, type Pose } from "./motion";
 
 const VERTEX = `attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
 
@@ -11,9 +12,10 @@ const FRAGMENT = `
 precision highp float;
 uniform sampler2D uTex;
 uniform vec3 uView;   // escala (px do canvas por px da imagem) e origem
-uniform float uHeight, uTime, uBlink, uBreath, uSmile, uBrow, uHolo;
+uniform float uHeight, uTime, uBlink, uBreath, uSmile, uBrow, uHolo, uLean, uSway;
 uniform vec2 uGaze, uMouth;
-uniform vec3 uHead;
+uniform vec3 uHead, uHair;   // giro, aceno, inclinação
+uniform sampler2D uMotion;
 
 const vec2 SIZE = vec2(${IMAGE.width}.0, ${IMAGE.height}.0);
 const float PI = 3.14159265;
@@ -23,6 +25,21 @@ float curve(float x, float mid, float c0, float c1, float c2, float c3, float c4
   return c0 + t * (c1 + t * (c2 + t * (c3 + t * c4)));
 }
 float spot(vec2 d, vec2 r) { d /= r; return exp(-dot(d, d)); }
+
+// deslocamento (px da imagem) de um dos seis campos empilhados em uMotion
+vec2 field(vec2 uv, float index) {
+  return (texture2D(uMotion, vec2(uv.x, (index + uv.y) / ${FIELD.count}.0)).rg * 255.0 - 128.0) / 127.0 * ${FIELD.range}.0;
+}
+vec2 turn(vec2 q) {
+  vec2 uv = (q - vec2(${FIELD.x}.0, ${FIELD.y}.0)) / ${FIELD.size}.0;
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec2(0.0);
+  uv = clamp(uv, 0.006, 0.994); // não misturar campos vizinhos
+  // longe do rosto é cabelo: usa a pose atrasada
+  vec3 a = mix(uHead, uHair, smoothstep(135.0, 250.0, length((q - vec2(470.0, 370.0)) * vec2(1.0, 0.72))));
+  return max(a.x, 0.0) * field(uv, 0.0) + max(-a.x, 0.0) * field(uv, 1.0)
+    + max(a.y, 0.0) * field(uv, 2.0) + max(-a.y, 0.0) * field(uv, 3.0)
+    + max(a.z, 0.0) * field(uv, 4.0) + max(-a.z, 0.0) * field(uv, 5.0);
+}
 
 // devolve o y de origem de um olho; a borda da pálpebra desce com os cílios
 float lid(inout vec2 q, float x0, float x1, float yu, float yl) {
@@ -45,13 +62,18 @@ void main() {
   p = (p - uView.yz) / uView.x;
   float px = 1.0 / uView.x;
 
-  // cabeça (com o cabelo) gira pouco em volta do pescoço; o tronco só respira
+  // corpo: mudança de postura (a base fica parada), respiração pelos ombros e aproximar/afastar
   float head = 1.0 - smoothstep(520.0, 760.0, p.y);
-  vec2 pivot = vec2(470.0, 560.0);
-  float angle = (0.0436 + uHead.z) * head; // 0.0436: endireita a inclinação da foto
-  vec2 d = p - uHead.xy * head - pivot;
-  vec2 q = pivot + vec2(cos(angle) * d.x + sin(angle) * d.y, -sin(angle) * d.x + cos(angle) * d.y);
-  q.y += uBreath * (1.0 - smoothstep(600.0, 900.0, q.y));
+  vec2 q = p;
+  q.x -= uSway * (1.0 - smoothstep(600.0, 930.0, p.y));
+  float shoulders = 1.0 + 0.7 * smoothstep(150.0, 330.0, abs(p.x - 470.0));
+  q.y += uBreath * shoulders * (1.0 - smoothstep(640.0, 920.0, p.y));
+  vec2 chin = vec2(470.0, 590.0);
+  q = chin + (q - chin) / (1.0 + uLean * head);
+  float angle = 0.0436 * head; // endireita a inclinação da foto
+  vec2 pivot = vec2(470.0, 560.0), d = q - pivot;
+  q = pivot + vec2(cos(angle) * d.x + sin(angle) * d.y, -sin(angle) * d.x + cos(angle) * d.y);
+  q += turn(q);
 
   // sorriso e sobrancelhas
   q.y += uSmile * 3.2 * (spot(q - vec2(412.0, 450.0), vec2(17.0, 15.0)) + spot(q - vec2(527.0, 446.0), vec2(17.0, 15.0)));
@@ -95,7 +117,7 @@ void main() {
   // luz do anel na silhueta e, processando, uma varredura holográfica
   float around = min(min(texture2D(uTex, uv + vec2(7.0, 0.0) / SIZE).a, texture2D(uTex, uv - vec2(7.0, 0.0) / SIZE).a),
     texture2D(uTex, uv - vec2(0.0, 7.0) / SIZE).a);
-  c.rgb += vec3(0.02, 0.28, 0.85) * max(c.a - around, 0.0) * (0.22 + 0.4 * uHolo);
+  c.rgb += vec3(0.02, 0.28, 0.85) * max(c.a - around, 0.0) * (0.08 + 0.3 * uHolo);
   float sweep = exp(-pow((q.y - mod(uTime * 260.0, 1400.0) + 200.0) / 70.0, 2.0));
   float lines = 0.75 + 0.25 * sin(q.y * 1.3);
   c.rgb += vec3(0.02, 0.16, 0.42) * sweep * lines * uHolo * c.a;
@@ -109,10 +131,14 @@ export interface Portrait {
 }
 
 /** Lança se não houver WebGL ou se a imagem falhar; quem chama mostra o retrato parado. */
-export async function createPortrait(canvas: HTMLCanvasElement, src: string): Promise<Portrait> {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
+export async function createPortrait(canvas: HTMLCanvasElement, src: string, motionSrc: string): Promise<Portrait> {
+  const load = async (url: string) => {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image;
+  };
+  const [image, motion] = await Promise.all([load(src), load(motionSrc)]);
   const options = { alpha: true, premultipliedAlpha: true, antialias: false };
   const gl2 = canvas.getContext("webgl2", options) as WebGL2RenderingContext | null;
   const gl = (gl2 ?? canvas.getContext("webgl", options)) as WebGLRenderingContext | null;
@@ -146,11 +172,24 @@ export async function createPortrait(canvas: HTMLCanvasElement, src: string): Pr
   if (gl2) gl2.generateMipmap(gl2.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl2 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
 
+  // os campos são dados, não cor: sem pré-multiplicar nem converter perfil
+  const fields = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, fields);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, motion);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = {
     view: at("uView"), height: at("uHeight"), time: at("uTime"), blink: at("uBlink"), breath: at("uBreath"),
-    smile: at("uSmile"), brow: at("uBrow"), holo: at("uHolo"), gaze: at("uGaze"), mouth: at("uMouth"), head: at("uHead"),
+    smile: at("uSmile"), brow: at("uBrow"), holo: at("uHolo"), gaze: at("uGaze"), mouth: at("uMouth"), head: at("uHead"), hair: at("uHair"),
+    lean: at("uLean"), sway: at("uSway"),
   };
+  gl.uniform1i(at("uMotion"), 1);
 
   return {
     draw(pose, view, width, height, time) {
@@ -168,11 +207,15 @@ export async function createPortrait(canvas: HTMLCanvasElement, src: string): Pr
       gl.uniform1f(u.holo, pose.holo);
       gl.uniform2f(u.gaze, pose.gazeX, pose.gazeY);
       gl.uniform2f(u.mouth, pose.open, pose.wide);
-      gl.uniform3f(u.head, pose.headX, pose.headY, pose.tilt);
+      gl.uniform3f(u.head, pose.yaw, pose.pitch, pose.roll);
+      gl.uniform3f(u.hair, pose.hairYaw, pose.hairPitch, pose.hairRoll);
+      gl.uniform1f(u.lean, pose.lean);
+      gl.uniform1f(u.sway, pose.sway);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     dispose() {
       gl.deleteTexture(texture);
+      gl.deleteTexture(fields);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
     },

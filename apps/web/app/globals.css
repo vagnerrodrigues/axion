@@ -70,7 +70,7 @@ body {
 .ax-call {
   --ax-bg: #0a1220; --ax-surface: #070c17; --ax-surface-2: #0d1626; --ax-surface-3: #152238;
   --ax-border: #1a2740; --ax-border-strong: #26385a; --ax-text-muted: #94a3bd; --ax-text-subtle: #6c7b96;
-  --ax-accent: #2b8cff; --ax-accent-contrast: #ffffff;
+  --ax-accent: #2b8cff; --ax-accent-contrast: #ffffff; --ax-focus: #3ea2ff; /* nada laranja na chamada */
   color: var(--ax-text); background: #03070f;
 }
 .ax-bars i { display: block; width: 3px; border-radius: 2px; background: currentColor; }
@@ -108,16 +108,15 @@ body {
 .ax-livia-ring circle { fill: none; transform-origin: 0 0; transition: opacity 0.6s; }
 .ax-livia-ring .halo { stroke: #087bff; stroke-width: 34; opacity: calc(0.2 + var(--level, 0) * 0.35); filter: blur(14px); }
 .ax-livia-ring .base { stroke: #1d7dff; stroke-width: 6; opacity: 0.55; }
-.ax-livia-ring .arc { stroke: #58b4ff; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 14 19 9 23 17 18; filter: drop-shadow(0 0 9px #087bff); }
+.ax-livia-ring .arc { stroke: #58b4ff; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 34 16 34 16; filter: drop-shadow(0 0 9px #087bff); }
 .ax-livia-ring .inner { stroke: #1f6fe0; stroke-width: 2; opacity: 0.28; }
 .ax-livia-ring .pulse { stroke: #3ea2ff; stroke-width: 3; opacity: 0; }
-.ax-livia-ring .scan { stroke: #00d9ff; stroke-width: 3; stroke-dasharray: 1 2.2; opacity: 0; }
-.ax-livia[data-livia="processing"] .scan, .ax-livia[data-livia="executing"] .scan { opacity: 0.7; }
+/* processando: um único traço longo de luz percorre o anel */
+.ax-livia[data-livia="processing"] .arc, .ax-livia[data-livia="executing"] .arc { stroke: #00d9ff; stroke-dasharray: 22 78; }
 .ax-livia[data-livia="alert"] .ax-livia-ring { opacity: 0.45; }
 @media (prefers-reduced-motion: no-preference) {
   .ax-livia-ring .arc { animation: ax-livia-spin 48s linear infinite; }
-  .ax-livia[data-livia="processing"] .arc, .ax-livia[data-livia="executing"] .arc { animation-duration: 9s; }
-  .ax-livia[data-livia="processing"] .scan, .ax-livia[data-livia="executing"] .scan { animation: ax-livia-spin 7s linear infinite reverse; }
+  .ax-livia[data-livia="processing"] .arc, .ax-livia[data-livia="executing"] .arc { animation-duration: 6s; }
   .ax-livia[data-livia="listening"] .pulse { animation: ax-livia-pulse 2.2s ease-out infinite; }
 }
 .ax-livia[data-livia="listening"] .base { opacity: 0.85; }

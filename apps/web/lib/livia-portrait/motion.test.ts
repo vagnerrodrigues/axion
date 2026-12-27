@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { animator, framing, IMAGE, mouthShape } from "./motion.ts";
+import { animator, framing, IMAGE, mouthShape, type Pose } from "./motion.ts";
 
 test("o rosto fica no centro e o logotipo acima dos controles em telas de mesa", () => {
   for (const [w, h] of [[1460, 1080], [1170, 730], [900, 700]] as const) {
@@ -18,18 +18,37 @@ test("sem áudio a boca fica fechada; com áudio abre conforme o som", () => {
   assert.ok(mouthShape(0.5, null).open > 0);
 });
 
-test("a pose pisca, fala só no estado de fala e fica parada com movimento reduzido", () => {
-  const run = (state: "idle" | "speaking", still: boolean) => {
-    const step = animator(() => 0.5);
-    let blink = 0, open = 0, head = 0;
-    for (let i = 0; i < 600; i++) {
-      const p = step(1 / 60, { state, level: 0.7, viseme: "A", still });
-      blink = Math.max(blink, p.blink); open = Math.max(open, p.open); head = Math.max(head, Math.abs(p.headX));
+// sorteio repetível
+const seeded = (seed = 11) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+type State = "idle" | "listening" | "processing" | "speaking";
+const run = (state: State, seconds = 90, still = false) => {
+  const step = animator(seeded());
+  return Array.from({ length: seconds * 60 }, () => ({ ...step(1 / 60, { state, level: 0.7, viseme: "A", still }) }));
+};
+const peak = (list: Pose[], key: keyof Pose) => Math.max(...list.map((p) => Math.abs(p[key])));
+
+test("a cabeça se move em três eixos, dentro do alcance e sem solavanco", () => {
+  for (const state of ["idle", "listening", "processing", "speaking"] as const) {
+    const poses = run(state);
+    for (const key of ["yaw", "pitch", "roll"] as const) {
+      assert.ok(peak(poses, key) > 0.1 && peak(poses, key) < 1, `${state} ${key}: ${peak(poses, key)}`);
+      assert.ok(poses.every((p, i) => i === 0 || Math.abs(p[key] - poses[i - 1]![key]) < 0.05), `${state} ${key} saltou`);
     }
-    return { blink, open, head };
-  };
-  assert.ok(run("idle", false).blink > 0.9);
-  assert.equal(run("idle", false).open, 0);
-  assert.ok(run("speaking", false).open > 10);
-  assert.deepEqual([run("idle", true).blink, run("idle", true).head], [0, 0]);
+    assert.ok(poses.some((p) => Math.abs(p.yaw) < 0.05 && Math.abs(p.roll) < 0.05), "volta ao centro");
+  }
+});
+
+test("as piscadas têm intervalos variados", () => {
+  const starts = run("idle").flatMap((p, i, all) => (p.blink > 0 && !all[i - 1]?.blink ? [i / 60] : []));
+  const gaps = starts.slice(1).map((t, i) => t - starts[i]!);
+  assert.ok(gaps.length > 12);
+  assert.ok(new Set(gaps.map((g) => g.toFixed(1))).size > gaps.length / 2);
+});
+
+test("fala só no estado de fala; com movimento reduzido só a boca se mexe", () => {
+  assert.equal(peak(run("idle"), "open"), 0);
+  assert.ok(peak(run("speaking"), "open") > 10);
+  const still = run("speaking", 30, true);
+  assert.ok(peak(still, "open") > 10);
+  for (const key of ["yaw", "pitch", "roll", "blink", "gazeX", "breath", "lean", "sway"] as const) assert.equal(peak(still, key), 0, key);
 });
