@@ -1,5 +1,6 @@
 "use client";
 
+import { PortalSurveys } from "@/components/surveys/PortalSurveys";
 import { Check, ChevronRight, CircleCheck, ClipboardList, Headset, LayoutGrid, Plus, Reply, Search, SearchX, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -89,6 +90,8 @@ export function PortalHome() {
         </div>
         <Link href="/portal/new" className={`${btn} inline-flex h-11 flex-none items-center gap-2 rounded-ax-lg px-5 shadow-ax-accent`}><Plus className="size-4" aria-hidden />{t("nav.new")}</Link>
       </div>
+
+      <PortalSurveys />
 
       {/* Busca e filtros numa linha só: a lista tem que aparecer logo. */}
       <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:gap-3">

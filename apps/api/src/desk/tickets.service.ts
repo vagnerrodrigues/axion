@@ -12,7 +12,9 @@ import { has, matches, searchNumber } from "../common/search.js";
 import { MANAGERS, withToken, type TenantCtx } from "../common/tenant.guard.js";
 import { InjectDb } from "../db/db.module.js";
 import { MentionService } from "../mail/mention.service.js";
+import { queueNewTicket } from "../mail/queue.js";
 import { RequesterNotices } from "../mail/requester-notices.js";
+import { onTicketStatus } from "../surveys/surveys.js";
 import { resolveModules } from "../platform/modules.js";
 import { defaultTeam, resolveType, ticketCategoryPath } from "./classification.js";
 import { AttachmentStore, imageType } from "./attachment-store.js";
@@ -153,6 +155,7 @@ export class TicketsService {
     if (!row!.categoryId) await this.enqueueTriage(tx, ctx, row!.id);
     // Aberto pela equipe (ou por um fluxo) em nome do cliente: ele fica sabendo. Aberto por ele mesmo, não há aviso.
     await this.requester.opened(tx, ctx.tenantId, row!, system ? null : ctx.identityId);
+    await queueNewTicket(tx, ctx.tenantId, row!, system ? null : ctx.identityId);
     return row!;
   }
 
@@ -356,7 +359,10 @@ export class TicketsService {
           ...(status !== cur.status ? { status: { from: cur.status, to: status } } : {}),
         },
       }, actor);
-      if (status !== cur.status) await this.requester.status(tx, ctx.tenantId, row, actor === "system" ? null : ctx.identityId);
+      if (status !== cur.status) {
+        await this.requester.status(tx, ctx.tenantId, row, actor === "system" ? null : ctx.identityId);
+        await onTicketStatus(tx, ctx.tenantId, row);
+      }
       const { search: _s, ...ticket } = row as typeof row & { search?: unknown };
       return ticket;
     }

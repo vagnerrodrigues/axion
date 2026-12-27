@@ -286,6 +286,7 @@ function PortalAccess({ p, onChange }: { p: ContactDetail; onChange: () => Promi
   const me = useMe();
   const canManage = ["admin", "manager", "coordinator"].includes(me.role ?? "") && !me.support;
   const [link, setLink] = useState<string | null>(null);
+  const [emailed, setEmailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -293,7 +294,8 @@ function PortalAccess({ p, onChange }: { p: ContactDetail; onChange: () => Promi
   async function invite() {
     setBusy(true); setError(null); setCopied(false);
     try {
-      const r = await api.post<{ token: string }>(`contacts/${p.id}/portal-invite`, {});
+      const r = await api.post<{ token: string; emailed?: boolean }>(`contacts/${p.id}/portal-invite`, {});
+      setEmailed(!!r.emailed);
       setLink(`${location.origin}${location.pathname.replace(/\/contacts.*$/, "")}/invite#${r.token}`);
       await onChange();
     } catch (e) {
@@ -330,7 +332,7 @@ function PortalAccess({ p, onChange }: { p: ContactDetail; onChange: () => Promi
       {!p.email && <p className="text-xs text-ax-warning">{t("needsEmail")}</p>}
       {link && (
         <div className="space-y-2 rounded-ax-sm border border-ax-accent/40 bg-ax-accent/5 p-3">
-          <p className="text-xs">{t("linkHint", { email: p.email ?? "" })}</p>
+          <p className="text-xs">{t(emailed ? "linkEmailed" : "linkHint", { email: p.email ?? "" })}</p>
           <div className="flex gap-2">
             <input className={`${input} font-mono text-xs`} readOnly value={link} aria-label={t("link")} onFocus={(e) => e.currentTarget.select()} />
             <button className={ghostBtn} type="button" onClick={copy}>{copied ? t("copied") : t("copy")}</button>

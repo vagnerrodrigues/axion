@@ -10,6 +10,8 @@ import { assertSeat } from "../team/team.service.js";
 import { resolveModules, trialExpired } from "../platform/modules.js";
 import { AuditService } from "../audit/audit.service.js";
 import { InjectDb } from "../db/db.module.js";
+import { mailConfig } from "../mail/mail.config.js";
+import { queuePasswordReset } from "../mail/queue.js";
 import type { AcceptInvitationInput, ChangePasswordInput, LoginInput, MfaDisableInput, ProfileInput, SignupInput } from "./auth.schemas.js";
 import { encryptionKey, newRecoveryCodes, newTotpSecret, normalizeRecovery, open, otpauthUrl, seal, verifyTotp } from "./totp.js";
 import { hashToken, newSessionToken } from "./tokens.js";
@@ -383,6 +385,19 @@ export class AuthService {
   }
 
   // ---- Redefinição de senha por link (uso único) ----
+  /** "Esqueci a senha". A resposta é a mesma exista a conta ou não. */
+  async passwordResetRequest(email: string, ip: string | null) {
+    if (!mailConfig()) return { emailEnabled: false };
+    const token = newSessionToken();
+    const [r] = (await withContext(this.db, {}, (tx) => tx.execute(sql`SELECT * FROM password_reset_request(${email}, ${hashToken(token)})`))) as unknown as
+      { identity_id: string; tenant_id: string }[];
+    if (r) await withContext(this.db, { tenantId: r.tenant_id }, async (tx) => {
+      await queuePasswordReset(tx, { tenantId: r.tenant_id, identityId: r.identity_id, token, expiresAt: new Date(Date.now() + 2 * 3_600_000) });
+      await this.audit.record(tx, { tenantId: r.tenant_id, actorType: "system", actorId: null, action: "auth.password_reset_requested", targetType: "identity", targetId: r.identity_id, ip });
+    });
+    return { emailEnabled: true };
+  }
+
   async passwordResetPeek(token: string) {
     const [r] = await withContext(this.db, {}, (tx) => tx.execute(sql`SELECT password_reset_peek(${hashToken(token)}) AS email`)) as unknown as { email: string | null }[];
     if (!r?.email) throw new GoneException({ code: "reset_invalid" });

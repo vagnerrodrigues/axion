@@ -1,5 +1,8 @@
 # AXION
 
+> **Software proprietário — todos os direitos reservados.** Ver [LICENSE](LICENSE). Não é permitido usar, copiar,
+> distribuir ou oferecer como serviço sem autorização por escrito.
+
 **Autonomous Operations Platform** — the intelligence behind every operation.
 
 Monorepo da plataforma. Leia [AGENTS.md](AGENTS.md) para estrutura, regras e comandos, e

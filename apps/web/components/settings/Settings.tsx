@@ -16,8 +16,8 @@ import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import {
   api, ApiError, TRIAGE_MODES, type Person, type Team, type TenantInfo,
 } from "@/lib/desk/api";
-
-type Tab = "profile" | "organization" | "teams" | "classification" | "api" | "privacy";
+import { EmailSettings } from "./Email";
+type Tab = "profile" | "email" | "organization" | "teams" | "classification" | "api" | "privacy";
 const LOCALES = ["pt-BR", "en", "es"] as const;
 
 /** Configurações: meu perfil, organização, times e classificação dos chamados. Cada aba aparece só para quem pode usá-la. */
@@ -26,7 +26,7 @@ export function Settings() {
   const me = useMe();
   const role = me.role ?? "requester";
   const tabs: Tab[] = ["profile"];
-  if (role === "admin") tabs.push("organization");
+  if (role === "admin") tabs.push("organization", "email");
   if (role !== "requester") tabs.push("teams", "classification");
   if (role === "admin") tabs.push("api", "privacy");
   const [tab, setTab] = useState<Tab>("profile");
@@ -44,6 +44,7 @@ export function Settings() {
       <div role="tabpanel">
         {tab === "profile" && <Profile />}
         {tab === "organization" && <Organization />}
+        {tab === "email" && <EmailSettings />}
         {tab === "teams" && <Teams canEdit={role !== "technician"} />}
         {tab === "classification" && <Classification canEdit={role !== "technician"} />}
         {tab === "api" && <ApiTokens />}

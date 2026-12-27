@@ -1,5 +1,6 @@
 "use client";
 
+import { TicketSurveyPanel } from "@/components/surveys/TicketSurveyPanel";
 import {
   ArrowLeft, BookOpen, Building2, CheckCircle2, ChevronDown, Copy, Ellipsis, FileText, Flag, Hourglass, Link2, ListChecks, Lock, MessagesSquare, NotebookPen,
   Paperclip, PanelRightClose, PanelRightOpen, PauseCircle, RefreshCw, Shapes, Timer, User, UserCheck, UserMinus, Users, History, X,
@@ -143,6 +144,7 @@ export function TicketDetail({ id }: { id: string }) {
       <DetailsPanel ticket={ticket} />
       <ManagementPanel ticket={ticket} readOnly={readOnly} onPatch={patch} />
       <StatusTimePanel ticketId={id} refreshKey={ticket.version} />
+      <TicketSurveyPanel ticketId={id} refreshKey={ticket.version} />
       <TicketFlows ticketId={id} onChanged={load} notify={push} />
       <AiPanel ticketId={id} readOnly={readOnly} current={{ priority: ticket.priority, type: ticket.type }} onApplied={load}
         onUseDraft={(text) => { setTab("chat"); setDrawer(false); void ensureOwner().then((ok) => { if (ok) setTimeout(() => { composer.current?.applyDraft(text); push("success", t("draftApplied")); }, 50); }); }} />

@@ -17,6 +17,7 @@ import { parseIntake } from "@/lib/desk/intake";
 import { formatBytes, iconBtn } from "@/components/desk/ticket/parts";
 import { MAX_BYTES, MAX_FILES } from "@/components/desk/ticket/useUploads";
 import { pastedFiles } from "@/lib/desk/paste";
+import { PortalSurveys } from "@/components/surveys/PortalSurveys";
 import { PortalStatus } from "./status";
 import { TicketComposer } from "./TicketComposer";
 import { useLatest } from "./useLatest";
@@ -198,6 +199,7 @@ export function PortalTicketView({ id }: { id: string }) {
       {!["closed", "cancelled"].includes(tk.status) && tk.approvalStatus !== "pending" && tk.approvalStatus !== "rejected" && (
         <p className={`mb-4 rounded-ax px-3 py-2 text-sm ${tk.status === "pending_customer" ? "bg-ax-warning/10 text-ax-warning" : "bg-ax-surface text-ax-muted"}`}>{t(`ticket.next.${tk.status as "open"}`)}</p>
       )}
+      <PortalSurveys ticketId={id} status={tk.status} />
       {tk.approvalStatus === "pending" && <p className="mb-4 rounded-ax bg-ax-warning/10 px-3 py-2 text-sm text-ax-warning">{t("ticket.awaitingApproval")}</p>}
       {tk.approvalStatus === "rejected" && <p className="mb-4 rounded-ax bg-ax-danger/10 px-3 py-2 text-sm text-ax-danger">{t("ticket.rejected")}</p>}
 

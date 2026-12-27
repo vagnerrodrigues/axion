@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { clientContacts, emailOutbox, identities, memberships, notifications, type Tx } from "@axion/db";
 import { resolvePrefs, type NoticeEvent } from "../account/preferences.js";
 import { mailConfig } from "./mail.config.js";
+import { queueContactNotice } from "./queue.js";
 
 interface About { id: string; number: number; subject: string; status: string; requesterIdentityId: string | null; contactId: string | null }
 
@@ -28,6 +29,13 @@ export class RequesterNotices {
     const [contact] = t.contactId
       ? await tx.select({ identityId: clientContacts.identityId }).from(clientContacts).where(and(eq(clientContacts.tenantId, tenantId), eq(clientContacts.id, t.contactId)))
       : [];
+    // Contato sem acesso ao portal recebe por e-mail; de status, só a conclusão.
+    if (t.contactId && (event !== "status" || ["resolved", "closed"].includes(t.status)) && !(actorId && contact?.identityId === actorId)) {
+      const body = extra.excerpt ?? "";
+      await queueContactNotice(tx, tenantId, t.contactId, event, {
+        ticketId: t.id, ticketNumber: t.number, subject: t.subject, status: extra.status, excerpt: mailConfig()?.excerpt ? body : "",
+      });
+    }
     const wanted = [...new Set([t.requesterIdentityId, contact?.identityId])].filter((x): x is string => !!x && x !== actorId);
     if (!wanted.length) return;
     // Só o solicitante ativo do portal: gente da equipe que abriu o chamado acompanha pela tela da equipe.

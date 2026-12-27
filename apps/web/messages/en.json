@@ -94,7 +94,12 @@
     "forgot": {
       "back": "Back",
       "title": "Recover access",
-      "lead": "AXION does not email reset links yet. Ask whoever runs your AXION for a password reset link."
+      "lead": "Enter your e-mail. If there is an account, we'll send a link to set a new password.",
+      "email": "E-mail",
+      "send": "Send link",
+      "sent": "If there is an account for this e-mail, the link arrives in a few minutes. It is valid for 2 hours.",
+      "disabled": "E-mail sending is not on yet. Ask whoever runs your AXION for a password reset link.",
+      "error": "We couldn't send it now. Try again shortly."
     },
     "footer": {
       "security": "Security",
@@ -263,7 +268,8 @@
       "flowRuns": "Tracking",
       "flowWebhooks": "Webhooks",
       "processes": "Processes",
-      "forms": "Forms"
+      "forms": "Forms",
+      "satisfaction": "Satisfaction"
     },
     "priority": {
       "critical": "Critical",
@@ -646,7 +652,8 @@
           "email_required": "The person needs an email.",
           "already_member": "That email already belongs to a team member.",
           "contact_inactive": "Reactivate the person before inviting."
-        }
+        },
+        "linkEmailed": "Invitation sent to {email}. If it doesn't arrive, copy the link."
       },
       "tabs": {
         "requesters": "Requesters",
@@ -702,7 +709,8 @@
         "forbiddenRole": "Only administrators can change the administrator role.",
         "duplicateInvite": "There is already an open invitation for this email.",
         "error": "Couldn't complete.",
-        "userLimit": "Your plan allows up to {n} users (open invitations included). Contact support to increase it."
+        "userLimit": "Your plan allows up to {n} users (open invitations included). Contact support to increase it.",
+        "emailed": "We e-mailed the invitation. If it doesn't arrive, copy the link below."
       }
     },
     "search": {
@@ -1192,7 +1200,8 @@
       "teams": "Teams",
       "classification": "Classification",
       "privacy": "Support and data",
-      "api": "API"
+      "api": "API",
+      "email": "E-mail and surveys"
     },
     "profile": {
       "title": "My profile",
@@ -5282,6 +5291,118 @@
       "speaking": "Speaking",
       "executing": "Executing",
       "alert": "Alert"
+    }
+  },
+  "surveys": {
+    "form": {
+      "csatQuestion": "How would you rate the support?",
+      "npsQuestion": "From 0 to 10, how likely are you to recommend us to a colleague?",
+      "csatLow": "Very poor",
+      "csatHigh": "Excellent",
+      "npsLow": "Not at all",
+      "npsHigh": "Definitely",
+      "comment": "Anything else? (optional)",
+      "send": "Send rating",
+      "thanks": "Thanks for answering!",
+      "alreadyAnswered": "This survey was already answered.",
+      "expired": "This survey has expired.",
+      "error": "Couldn't send it. Try again."
+    },
+    "public": {
+      "pageTitle": "Satisfaction survey",
+      "csatTitle": "How was the support?",
+      "npsTitle": "Your opinion on {organization}",
+      "invalid": "This survey link is not valid."
+    },
+    "portal": {
+      "title": "Support rating",
+      "answered": "You rated this support {score}. Thank you!"
+    },
+    "ticket": {
+      "title": "Client rating",
+      "score": "{score} out of 5",
+      "waiting": "Survey sent, waiting for an answer."
+    },
+    "page": {
+      "title": "Satisfaction",
+      "loading": "Loading…",
+      "error": "Couldn't load.",
+      "period": "Period",
+      "days": "{n} days",
+      "client": "Client",
+      "technician": "Technician",
+      "all": "All",
+      "sendNps": "Send NPS to this client",
+      "npsSent": "{n, plural, =0 {Nobody to survey right now} one {# survey created} other {# surveys created}}",
+      "csatSatisfied": "Satisfied clients (CSAT)",
+      "csatSub": "average {avg} of 5 · {n} answers",
+      "responseRate": "Response rate",
+      "responseSub": "{n, plural, one {# support survey} other {# support surveys}}",
+      "npsSub": "{n} answers",
+      "npsSplit": "Promoters / passives / detractors",
+      "npsSplitSub": "scores 9-10, 7-8 and 0-6",
+      "byClient": "By client",
+      "byTechnician": "By technician",
+      "responses": "Answers and surveys",
+      "name": "Name",
+      "answers": "Answers",
+      "empty": "Nothing in this period.",
+      "waiting": "waiting"
+    }
+  },
+  "email": {
+    "error": "Couldn't complete that.",
+    "saved": "Saved.",
+    "save": "Save",
+    "disabled": "E-mail sending is off on this server (SMTP not configured). You can already edit the texts; nothing is sent until it is on.",
+    "rules": {
+      "title": "Sending rules",
+      "lead": "Choose what the platform sends and how surveys work.",
+      "events": "E-mails sent",
+      "csatEnabled": "Ask for satisfaction when a ticket is completed",
+      "csatOn": "Send when the ticket is",
+      "onClosed": "Closed",
+      "onResolved": "Resolved",
+      "csatExpiryDays": "Link validity (days)",
+      "npsEnabled": "Send periodic NPS to client contacts",
+      "npsEveryDays": "Days between NPS surveys",
+      "minIntervalDays": "Minimum days between two survey e-mails to the same person"
+    },
+    "editor": {
+      "title": "E-mail texts",
+      "lead": "Edit subject and body per event and language.",
+      "event": "Event",
+      "locale": "Language",
+      "locales": {
+        "pt-BR": "Portuguese",
+        "en": "English",
+        "es": "Spanish"
+      },
+      "custom": "customised",
+      "subject": "Subject",
+      "body": "Message",
+      "variables": "Insert:",
+      "hint": "A line with only the link variable becomes the button. Lines whose variables are empty are left out.",
+      "preview": "Preview",
+      "test": "Send me a test",
+      "tested": "Test sent to {to}.",
+      "restore": "Restore default",
+      "restored": "Default text restored.",
+      "unknown": "Variable that doesn't exist for this event: {names}",
+      "missing": "Missing from the text: {names}",
+      "failed": "The mail server refused the message."
+    },
+    "events": {
+      "invitation": "User invitation",
+      "password_reset": "Password reset",
+      "ticket_new_team": "New ticket (team)",
+      "mention": "@mention",
+      "ticket_opened": "Ticket opened on the client's behalf",
+      "ticket_reply": "Reply to the client",
+      "ticket_status": "Status change (client)",
+      "survey_csat": "Satisfaction survey (CSAT)",
+      "survey_nps": "NPS survey",
+      "contact_email": "E-mail contacts without portal access"
     }
   }
 }
