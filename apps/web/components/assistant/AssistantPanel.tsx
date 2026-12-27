@@ -3,8 +3,8 @@
 import { ArrowUp, CircleAlert, FlaskConical, GraduationCap, History, Maximize2, Mic, MicOff, Settings, Paperclip, PhoneOff, PictureInPicture2, ScreenShare, Search, Sparkles, Square, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { GlobeMark } from "@/components/livia/GlobeMark";
-import { LiviaGlobe } from "@/components/livia/LiviaGlobe";
+import { AssistantAvatar } from "@/components/avatar/AssistantAvatar";
+import { AvatarMark } from "@/components/avatar/AvatarMark";
 import { iconBtn, Spinner } from "@/components/desk/ticket/parts";
 import { useMe } from "@/components/desk/AppShell";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -59,7 +59,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
   const input = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
-  // Sucesso e erro aparecem no globo por um instante.
+  // Sucesso e erro aparecem no avatar por um instante.
   const [flash, setFlash] = useState<"success" | "error" | null>(null);
   useEffect(() => {
     if (!flash) return;
@@ -194,7 +194,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     : voice.phase === "listening" ? "listening" : voice.phase === "speaking" ? "speaking"
     : voice.phase === "transcribing" || (live && (!live.text || live.tool)) ? "processing" : live ? "responding"
     : voice.micOpen ? "listening" : "micOff";
-  // O globo mostra o que está acontecendo de verdade; "executando" é consultar ou gravar algo no sistema.
+  // O avatar mostra o que está acontecendo de verdade; "executando" é consultar ou gravar algo no sistema.
   const globe: GlobeState = voice.phase === "listening" ? "listening" : live?.tool ? "executing"
     : voice.phase === "speaking" || live?.text ? "speaking" : live || voice.phase === "transcribing" ? "processing"
     : flash === "success" ? "executing" : flash === "error" ? "alert" : voice.micOpen ? "listening" : "idle";
@@ -351,7 +351,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
         <>
           {open && (
             <div className={`flex-none overflow-hidden bg-[#020817] transition-[height] duration-300 ${messages.length ? "h-36" : "h-60"}`}>
-              <LiviaGlobe state={globe} audio={globeAudio} label={title} />
+              <AssistantAvatar state={globe} audio={globeAudio} mouth={voice.mouth} label={title} />
             </div>
           )}
           {conversation}
@@ -374,7 +374,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
       {fileInput}
       <div className="flex h-full flex-col @3xl:flex-row">
         <div className="relative h-[46%] flex-none bg-[#03070f] @3xl:h-auto @3xl:min-w-0 @3xl:flex-1">
-          {open && <div className="absolute inset-0"><LiviaGlobe state={globe} audio={globeAudio} label={title} top={wideStage ? 40 : 30} bottom={wideStage ? 150 : 92} /></div>}
+          {open && <div className="absolute inset-0"><AssistantAvatar state={globe} audio={globeAudio} mouth={voice.mouth} label={title} top={wideStage ? 40 : 30} bottom={wideStage ? 150 : 92} /></div>}
 
           <div className="pointer-events-none absolute left-6 top-[38%] hidden border-l-2 border-[#087bff] pl-5 text-white @7xl:block">
             <p className="text-2xl font-semibold tracking-tight">{t("call.hello", { name: firstName })}</p>
@@ -454,7 +454,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
 }
 
 /** A marca da assistente ao lado das respostas. */
-const Face = () => <GlobeMark className="mt-1 size-8 flex-none rounded-full border border-[#2b8cff]/70" />;
+const Face = () => <AvatarMark className="mt-1 size-8 flex-none rounded-full border border-[#2b8cff]/70" />;
 
 /** Fontes da resposta; propor uma ação não é consultar. */
 const consulted = (m: AssistantMessage) => (m.meta.tools ?? []).filter((n) => !n.startsWith("propose_"));

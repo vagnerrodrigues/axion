@@ -3,7 +3,7 @@
 import { Check, RotateCcw, Send, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { GlobeMark } from "@/components/livia/GlobeMark";
+import { AvatarMark } from "@/components/avatar/AvatarMark";
 import { ProposalCard } from "@/components/assistant/ProposalCard";
 import { btn, Empty, ghostBtn, input } from "@/components/desk/ui";
 import { Spinner } from "@/components/desk/ticket/parts";
@@ -30,7 +30,7 @@ export function Lab() {
   return (
     <Shell>
       <div className="mb-4 flex items-center gap-4">
-        <GlobeMark className="size-18 flex-none rounded-full ring-1 ring-ax-info/30" />
+        <AvatarMark className="size-18 flex-none rounded-full ring-1 ring-ax-info/30" />
         <h2 className="text-lg font-semibold">{t("title")}</h2>
       </div>
       <LabTests />

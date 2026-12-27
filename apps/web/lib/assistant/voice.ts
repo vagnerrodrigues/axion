@@ -5,6 +5,10 @@ import { pickVoice, sentences, speakable } from "./voice-text";
 import { bargeIn, loudEnough, PROFILES, rms, wav, type MicMode, type Sensitivity } from "./vad";
 import { ready, shortStart } from "./speech-feed";
 import type { AudioFrame } from "../livia/state";
+import { spoken, timeline, type Viseme } from "../ai-assistant/visemes";
+
+/** Para temas com boca: volume e formato estimado agora, pelo texto e pela posição no áudio. */
+export interface Mouth { level: number; viseme: Viseme | null }
 
 export interface VoiceStatus { listen: boolean; speak: boolean; /** Voz externa (Gemini) ligada: cada pedido gasta cota. */ premium?: boolean }
 const BASE = { staff: "ai/voice", portal: "portal/voice" } as const satisfies Record<Audience, string>;
@@ -180,6 +184,8 @@ export async function transcribe(audience: Audience, audio: Blob, locale: string
 export interface Speech {
   /** Áudio da voz agora; null quando quem fala é a voz do aparelho, que não entrega o fluxo. */
   audio(): AudioFrame | null;
+  /** Boca da fala em andamento (vale também para a voz do aparelho), ou null em silêncio. */
+  mouth(): Mouth | null;
   stop(): void;
   done: Promise<void>;
   /** Recebe a resposta inteira até agora; fala o que já tem frase terminada. `last` fecha a resposta. */
@@ -194,7 +200,8 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
   const queue: string[] = [];
   const silence = { level: 0, low: 0, mid: 0, high: 0 };
   let current: () => AudioFrame | null = () => (own ? null : silence);
-  const hush = () => { current = () => (own ? null : silence); };
+  let mouth: () => Mouth | null = () => null;
+  const hush = () => { current = () => (own ? null : silence); mouth = () => null; };
   let halt = () => {};
   let wake = () => {};
   let from = 0, closed = false, total = 0, context: AudioContext | null = null, own = !server;
@@ -215,7 +222,9 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
     }
     return context.decodeAudioData(await res.arrayBuffer());
   };
-  const playServer = async (buffer: AudioBuffer) => {
+  const playServer = async (buffer: AudioBuffer, say: string) => {
+    const shapes = timeline(say);
+    const [from, to] = spoken(buffer.getChannelData(0), buffer.sampleRate);
     const source = context!.createBufferSource();
     source.buffer = buffer;
     const m = meter(context!, source);
@@ -226,6 +235,8 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
       source.onended = () => resolve();
       halt = () => { source.stop(); resolve(); };
       source.start();
+      const began = context!.currentTime;
+      mouth = () => ({ level: m.level(), viseme: shapes.at((context!.currentTime - began - from) / Math.max(0.1, to - from)) });
     });
   };
   const playDevice = async (say: string) => {
@@ -238,6 +249,11 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
       u.onend = u.onerror = () => resolve();
       current = () => null; // sem fluxo de áudio: a tela não finge sincronia
       halt = () => { synth.cancel(); resolve(); };
+      const shapes = timeline(say);
+      let began = performance.now();
+      u.onstart = () => { began = performance.now(); };
+      // a voz do aparelho não informa volume nem duração: ritmo estimado, cerca de 14 letras por segundo
+      mouth = () => ({ level: Math.abs(Math.sin(performance.now() / 130) * Math.sin(performance.now() / 340)), viseme: shapes.at(((performance.now() - began) / 1000) * 14 / Math.max(1, say.length)) });
       synth.speak(u);
     });
   };
@@ -265,7 +281,7 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
           if (abort.signal.aborted) break;
           playing = true;
           prefetch();
-          await playServer(buffer);
+          await playServer(buffer, say);
           playing = false;
           hush();
           continue;
@@ -278,6 +294,7 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
 
   return {
     audio: () => current(),
+    mouth: () => mouth(),
     stop: () => { abort.abort(); halt(); wake(); },
     done,
     push: (text, last = false) => {

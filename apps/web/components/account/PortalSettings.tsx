@@ -3,6 +3,7 @@
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { PersonalAvatarPicker } from "@/components/avatar/AvatarPicker";
 import { useUpdateMe } from "@/components/desk/AppShell";
 import { ghostBtn } from "@/components/desk/ui";
 import { Mfa } from "@/components/settings/Settings";
@@ -31,6 +32,7 @@ export function PortalSettings() {
         : !account ? <Skeleton className="h-64 w-full" />
         : <>
           <Appearance account={account} onChange={(theme) => setAccount((a) => a && { ...a, theme })} />
+          <PersonalAvatarPicker />
           <Language />
           <Notifications account={account} onChange={(notifications) => setAccount((a) => a && { ...a, notifications })} />
           <Security account={account} />

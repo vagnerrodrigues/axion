@@ -21,7 +21,7 @@ const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOStrin
 /** Artigo publicado sem revisão há mais tempo que isto entra nas pendências. */
 export const STALE_DAYS = 180;
 /** Campos da organização que mudam o comportamento da IA. */
-export const AI_TENANT_FIELDS = ["assistantName", "aiTriageMode", "aiPortalDailyRuns", "voicePronunciations"];
+export const AI_TENANT_FIELDS = ["assistantName", "assistantAvatar", "aiTriageMode", "aiPortalDailyRuns", "voicePronunciations"];
 
 export type ConnectionStatus = "up" | "down" | "configured" | "off";
 export interface Connection {
