@@ -5274,14 +5274,14 @@
     "saved": "Salvo.",
     "error": "Não foi possível salvar. Tente de novo.",
     "names": {
+      "livia": "Lívia",
       "globe": "Globo",
-      "humanoid": "Humanoide",
       "aurora": "Aurora",
       "pulse": "Pulso"
     },
     "hints": {
+      "livia": "Retrato animado: olha para você, pisca e fala com a voz.",
       "globe": "Globo holográfico com órbitas de dados.",
-      "humanoid": "Rosto 3D com olhar, piscadas e boca que acompanha a fala.",
       "aurora": "Esfera de plasma que flui e respira.",
       "pulse": "Anel de espectro e ondas sonoras."
     },
