@@ -43,7 +43,7 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   const sensitivity = useSyncExternalStore(sensitivityStore.watch, sensitivityStore.read, () => "normal" as const);
   const [live, setLive] = useState<OpenMic | null>(null);
   const [hearing, setHearing] = useState(false);
-  const [localVoice, setLocalVoice] = useState(false);
+  const [voiceFailed, setVoiceFailed] = useState(false);
   const said = useRef({ text: "", at: 0 });
   const visible = useRef(open);
   const recording = useRef<Recording | null>(null);
@@ -144,7 +144,8 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   const startSpeech = () => {
     if (!visible.current || muting.read()) return null;
     speech.current?.stop();
-    const s = speak(audience, locale, !!status?.speak, !!status?.premium, setLocalVoice, !!status?.premium && !localVoice);
+    setVoiceFailed(false);
+    const s = speak(audience, locale, !!status?.speak, !!status?.premium, () => setVoiceFailed(true));
     speech.current = s;
     said.current = { text: "", at: Date.now() };
     setPhase("speaking");
@@ -174,5 +175,5 @@ export function useVoice(audience: Audience, locale: string, open: boolean, busy
   const audio = useCallback(() => (recording.current ? recording.current.audio() : speech.current ? speech.current.audio() : micLevel.current?.audio() ?? null), []);
   const mouth = useCallback(() => speech.current?.mouth() ?? null, []);
   const micReason = !micSupported() ? "micInsecure" as const : status && !status.listen ? "micOff" as const : null;
-  return { phase: phase === "off" && hearing ? "listening" as const : phase, problem, localVoice, muted, micReason, audio, mouth, quiet, startSpeech, sensitivity, setSensitivity: sensitivityStore.write, toggleMic, toggleMute, openMic: openMicOn, micOpen: !!live, setOpenMic };
+  return { phase: phase === "off" && hearing ? "listening" as const : phase, problem, voiceFailed, muted, micReason, audio, mouth, quiet, startSpeech, sensitivity, setSensitivity: sensitivityStore.write, toggleMic, toggleMute, openMic: openMicOn, micOpen: !!live, setOpenMic };
 }

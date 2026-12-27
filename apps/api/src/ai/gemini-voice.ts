@@ -1,5 +1,5 @@
 /**
- * Voz pelo Gemini (ADR-035, opção do dono do servidor). O texto da resposta sai para o Google; o áudio do
+ * Voz pelo Gemini (ADR-035): opção manual, desligada por padrão (AI_TTS_GEMINI=on). O texto da resposta sai para o Google; o áudio do
  * microfone não. A chave só vai no cabeçalho e nunca aparece em log.
  *
  * A cota grátis é pequena e vale por modelo: usamos uma lista em ordem, cada um com sua própria pausa, e
@@ -11,7 +11,7 @@ const BASE = "https://generativelanguage.googleapis.com";
 const DEFAULT_MODELS = "gemini-3.8-flash-lite-tts,gemini-3.8-flash-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts";
 /** Limite por minuto passa logo; o do dia só renova mais tarde; chave recusada ou modelo inexistente não mudam sozinhos. */
 const PAUSE = { minute: 65_000, day: 60 * 60_000, refused: 10 * 60_000 } as const;
-/** Quem espera é a pessoa: passou disso, a voz local atende. Vale para a lista inteira, não por modelo. */
+/** Quem espera é a pessoa: passou disso, a frase fica só no texto. Vale para a lista inteira, não por modelo. */
 const DEADLINE_MS = 7_000;
 const CACHE_BYTES = 24 * 1024 * 1024;
 /** O modelo adivinha o idioma pelo texto; em frase curta com nome próprio ele erra, então dizemos. */
@@ -23,7 +23,7 @@ const busy = new Map<string, number>();
 const cache = new Map<string, Buffer>();
 let cached = 0;
 
-export const geminiVoiceOn = () => process.env.AI_TTS_PROVIDER === "gemini" && !!process.env.GEMINI_API_KEY;
+export const geminiVoiceOn = () => process.env.AI_TTS_GEMINI === "on" && !!process.env.GEMINI_API_KEY;
 const models = () => (process.env.AI_TTS_GEMINI_MODEL || DEFAULT_MODELS).split(",").map((m) => m.trim()).filter(Boolean);
 /** Há algum modelo que valha a pena tentar agora? */
 export const geminiReady = () => geminiVoiceOn() && models().some((m) => Date.now() >= (pausedUntil.get(m) ?? 0));

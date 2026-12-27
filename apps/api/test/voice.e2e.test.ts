@@ -31,7 +31,7 @@ beforeAll(async () => {
         else if (geminiStatus !== 200) res.writeHead(geminiStatus).end();
         else res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from("WAV").toString("base64") } }] } }] }));
       }
-      else res.writeHead(200, { "Content-Type": "audio/mpeg" }).end(Buffer.from("MP3"));
+      else res.writeHead(200, { "Content-Type": "audio/wav" }).end(Buffer.from("WAV-LOCAL"));
     });
   });
   await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
@@ -51,7 +51,7 @@ beforeAll(async () => {
 afterAll(async () => {
   delete process.env.AI_STT_URL;
   delete process.env.AI_TTS_URL;
-  for (const k of ["AI_TTS_PROVIDER", "GEMINI_API_KEY", "GEMINI_API_URL"]) delete process.env[k];
+  for (const k of ["AI_TTS_GEMINI", "AI_TTS_VOICE", "GEMINI_API_KEY", "GEMINI_API_URL"]) delete process.env[k];
   await app?.close();
   fake?.close();
 });
@@ -76,9 +76,16 @@ describe("Voz do assistente", () => {
     expect(seen.map((x) => x.path)).toEqual(["/v1/audio/transcriptions", "/v1/models/Systran/faster-whisper-small", "/v1/audio/transcriptions"]);
     expect(seen.at(-1)!.body).toContain('filename="fala.webm"');
     expect(seen.at(-1)!.body).toMatch(/name="language"\r\n\r\npt\r\n/);
-    const mp3 = await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "Há um chamado aberto." }).expect(200);
-    expect(mp3.headers["content-type"]).toContain("audio/mpeg");
-    expect(JSON.parse(Buffer.from(seen.at(-1)!.body, "latin1").toString("utf8"))).toMatchObject({ voice: "pf_dora", input: "Há um chamado aberto." });
+    const spoken = await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "Há um chamado aberto." }).expect(200);
+    expect(spoken.headers["content-type"]).toContain("audio/wav");
+    expect(JSON.parse(Buffer.from(seen.at(-1)!.body, "latin1").toString("utf8"))).toMatchObject({ model: "supertonic-3", voice: "F5", lang: "pt", input: "Há um chamado aberto." });
+    // valor antigo do Kokoro no .env não derruba a voz; um válido troca
+    for (const [env, voice] of [["pf_dora", "F5"], ["F2", "F2"]] as const) {
+      process.env.AI_TTS_VOICE = env;
+      await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "Oi." }).expect(200);
+      expect(seen.at(-1)!.body).toContain(`"voice":"${voice}"`);
+    }
+    delete process.env.AI_TTS_VOICE;
   });
 
   it("usa o nome que a organização deu à assistente, sem vazar para outra", async () => {
@@ -116,9 +123,9 @@ describe("Voz do assistente", () => {
     await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "x".repeat(1501) }).expect(400);
   });
 
-  it("usa o Gemini quando ligado e volta para a voz local quando ele recusa", async () => {
+  it("só usa o Gemini quando ligado à mão, e nunca troca de voz se ele recusar", async () => {
     const address = fake.address() as AddressInfo;
-    Object.assign(process.env, { AI_TTS_URL: `http://127.0.0.1:${address.port}`, AI_TTS_PROVIDER: "gemini", GEMINI_API_KEY: "chave-teste", GEMINI_API_URL: `http://127.0.0.1:${address.port}` });
+    Object.assign(process.env, { AI_TTS_URL: `http://127.0.0.1:${address.port}`, AI_TTS_GEMINI: "on", GEMINI_API_KEY: "chave-teste", GEMINI_API_URL: `http://127.0.0.1:${address.port}` });
     const say = (text = "Olá <sigh> Ana") => request(http).post("/v1/ai/voice/speak").set(staff).send({ text }).expect(200);
     const asked = () => seen.filter((x) => x.path.includes(":generateContent")).map((x) => /models\/(.+):/.exec(x.path)![1]);
     const ok = await say();
@@ -135,11 +142,19 @@ describe("Voz do assistente", () => {
     expect(asked().slice(1)).toEqual(["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]);
     await say("Terceira frase.");
     expect(asked().slice(3)).toEqual(["gemini-3.8-flash-tts"]);
-    // todos recusando: voz local, e depois nem tenta o Google
+    // todos recusando: erro, sem cair em outra voz; depois nem tenta o Google
     geminiStatus = 429;
-    expect((await say("Quarta frase.")).headers["content-type"]).toContain("audio/mpeg");
+    const local = seen.filter((x) => x.path === "/v1/audio/speech").length;
+    await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "Quarta frase." }).expect(503);
     const calls = asked().length;
-    await say("Quinta frase.");
+    await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "Quinta frase." }).expect(503);
     expect(asked()).toHaveLength(calls);
+    expect(seen.filter((x) => x.path === "/v1/audio/speech")).toHaveLength(local);
+    // a configuração antiga (AI_TTS_PROVIDER=gemini) não liga mais nada
+    delete process.env.AI_TTS_GEMINI;
+    process.env.AI_TTS_PROVIDER = "gemini";
+    await say("Sexta frase.");
+    expect(asked()).toHaveLength(calls);
+    delete process.env.AI_TTS_PROVIDER;
   });
 });

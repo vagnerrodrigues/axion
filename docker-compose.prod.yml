@@ -90,7 +90,7 @@ services:
       AI_STT_MODEL: ${AI_STT_MODEL:-}
       AI_TTS_URL: ${AI_TTS_URL:-}
       AI_TTS_VOICE: ${AI_TTS_VOICE:-}
-      AI_TTS_PROVIDER: ${AI_TTS_PROVIDER:-}
+      AI_TTS_GEMINI: ${AI_TTS_GEMINI:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       AI_TTS_GEMINI_VOICE: ${AI_TTS_GEMINI_VOICE:-}
       AI_TTS_GEMINI_MODEL: ${AI_TTS_GEMINI_MODEL:-}
@@ -193,12 +193,13 @@ services:
     volumes: [voicemodels:/home/ubuntu/.cache/huggingface/hub]
 
   tts:
-    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:e4a6c05b7d751236a71c00d14d9345e27e0dcae599d28de557dd6a80d4c5cd49
+    build: { context: deploy/tts }
+    image: axion-tts:latest
     profiles: ["voice"]
     restart: unless-stopped
-    mem_limit: ${TTS_MEMORY:-3g}
-    # sem teto a voz pega quase 5 núcleos e briga com o modelo (LLM_THREADS), e os dois ficam lentos
-    environment: { OMP_NUM_THREADS: "${TTS_THREADS:-4}", MKL_NUM_THREADS: "${TTS_THREADS:-4}" }
+    mem_limit: ${TTS_MEMORY:-1500m}
+    # sem teto a voz pega todos os núcleos e briga com o modelo (LLM_THREADS), e os dois ficam lentos
+    environment: { SUPERTONIC_INTRA_OP_THREADS: "${TTS_THREADS:-4}" }
 
   # Opcional (perfil "pool"): concentra as conexões quando houver várias réplicas da API ou
   # workers. Modo transaction é compatível com withContext (set_config(..., true) vive na transação).

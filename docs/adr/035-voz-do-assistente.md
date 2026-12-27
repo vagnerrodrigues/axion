@@ -28,3 +28,11 @@ fale o formato OpenAI.
 A pedido do dono do produto (voz local soou robotizada), `AI_TTS_PROVIDER=gemini` troca só a **fala** para a
 API do Gemini. É exceção à regra de não usar IA externa: desligado por padrão, escuta continua local, voz
 local de reserva. Antes de vender para terceiros: plano pago, aviso ao cliente (LGPD) e opção por tenant.
+
+## Adendo (2026-12-27) — voz local única
+A cota grátis do Gemini acabava rápido e a voz mudava no meio do uso. Decisão do dono do produto: uma voz local
+fixa. **Fala:** Supertonic 3 (código MIT, modelo OpenRAIL-M), voz `F5`, no lugar do Kokoro, que em português só
+tem uma voz feminina. Gemini vira opção manual (`AI_TTS_GEMINI=on`; o antigo `AI_TTS_PROVIDER` não é mais lido)
+e não há troca automática de motor. Medido em 4 núcleos, 8 frases em pt, com transcrição pelo Whisper small:
+erro de palavras 9,8% nos dois motores (boa parte é grafia de "SAP B1"), tempo por frase ~1,0 s nos dois,
+memória ~0,7 GB (Kokoro no servidor: ~1,1 GB). Naturalidade e sotaque só o ouvido decide: não foram medidos.

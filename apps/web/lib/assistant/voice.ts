@@ -194,8 +194,8 @@ export interface Speech {
 
 const MAX_SPOKEN = 1500;
 
-/** Lê em voz alta enquanto o texto chega: voz do servidor quando ligada, senão uma voz feminina do próprio aparelho. */
-export function speak(audience: Audience, locale: string, server: boolean, premium = false, onFallback: (local: boolean) => void = () => {}, batch = premium): Speech {
+/** Lê em voz alta enquanto o texto chega, sempre na mesma voz: a do servidor, ou a do aparelho se ele não tem voz. */
+export function speak(audience: Audience, locale: string, server: boolean, premium = false, onError: () => void = () => {}): Speech {
   const abort = new AbortController();
   const queue: string[] = [];
   const silence = { level: 0, low: 0, mid: 0, high: 0 };
@@ -204,9 +204,11 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
   const hush = () => { current = () => (own ? null : silence); mouth = () => null; };
   let halt = () => {};
   let wake = () => {};
-  let from = 0, closed = false, total = 0, context: AudioContext | null = null, own = !server;
-  // juntar texto só compensa enquanto a voz de cota está atendendo; na voz local, cada frase sai assim que fica pronta
-  let batching = batch;
+  let from = 0, closed = false, total = 0, context: AudioContext | null = null;
+  // voz do aparelho só quando o servidor não tem voz nenhuma: nunca no lugar dela quando ela falha
+  const own = !server;
+  // juntar texto só compensa na voz de cota; na voz local, cada frase sai assim que fica pronta
+  const batching = premium;
   // a frase seguinte é buscada enquanto a atual toca, para não ficar buraco entre elas
   let ahead = null as { say: string; audio: Promise<AudioBuffer> } | null, playing = false;
 
@@ -214,12 +216,6 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
     context ??= new AudioContext();
     const res = await fetch(`${API_URL}/v1/${BASE[audience]}/speak`, { ...API_INIT, method: "POST", body: JSON.stringify({ text: say, locale }), signal: abort.signal });
     if (!res.ok) throw new Error("speak");
-    // a voz externa responde em WAV; vindo outro formato, quem falou foi a voz local
-    if (premium) {
-      const local = !res.headers.get("content-type")?.includes("wav");
-      batching = !local;
-      onFallback(local);
-    }
     return context.decodeAudioData(await res.arrayBuffer());
   };
   const playServer = async (buffer: AudioBuffer, say: string) => {
@@ -285,7 +281,11 @@ export function speak(audience: Audience, locale: string, server: boolean, premi
           playing = false;
           hush();
           continue;
-        } catch { own = true; /* servidor sem voz ou áudio inválido: o que falta sai na voz do aparelho */ }
+        } catch {
+          // servidor sem voz ou áudio inválido: cala o resto da resposta (o texto está na tela)
+          if (!abort.signal.aborted) onError();
+          break;
+        }
       }
       if (!abort.signal.aborted) await playDevice(say);
       hush();
