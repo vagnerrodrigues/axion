@@ -18,8 +18,8 @@ const PER_MINUTE = 150;
 const TIMEOUT_MS = 60_000;
 /** O primeiro uso baixa o modelo de escuta (~460 MB). */
 const INSTALL_MS = 300_000;
-/** Vozes femininas do Kokoro por idioma. */
-const VOICES = { "pt-BR": "pf_dora", en: "af_heart", es: "ef_dora" } as const;
+/** Uma voz só, a mesma nos três idiomas (Pocket TTS). AI_TTS_VOICE troca; valor desconhecido é ignorado. */
+const localVoice = () => /^(anna|alba|estelle|lola)$/.exec(process.env.AI_TTS_VOICE?.trim() ?? "")?.[0] ?? "anna";
 const url = (name: "AI_STT_URL" | "AI_TTS_URL") => (process.env[name] ?? "").replace(/\/+$/, "");
 
 @Injectable()
@@ -76,6 +76,7 @@ export class VoiceService {
 
   async speak(c: TenantCtx, input: z.infer<typeof speakSchema>) {
     const { pronunciations } = await this.allow(c, !!url("AI_TTS_URL") || geminiVoiceOn());
+    // Um motor por vez: se falhar, não troca de voz no meio da conversa; o texto continua na tela.
     if (geminiVoiceOn()) {
       try {
         const said = pronounce(input.text, pronunciations), started = Date.now();
@@ -85,15 +86,14 @@ export class VoiceService {
         return { audio, type: "audio/wav" };
       } catch (e) {
         this.log.warn(`voz do Gemini indisponível: ${e instanceof Error ? e.message : e}`);
-        if (!url("AI_TTS_URL")) throw new ServiceUnavailableException({ code: "voice_unavailable" });
+        throw new ServiceUnavailableException({ code: "voice_unavailable" });
       }
     }
-    const voice = (input.locale === "pt-BR" && process.env.AI_TTS_VOICE) || VOICES[input.locale];
     const res = await this.call(`${url("AI_TTS_URL")}/v1/audio/speech`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "kokoro", input: pronounce(input.text, pronunciations, input.locale === "pt-BR" ? LOCAL_DEFAULTS : []), voice, response_format: "mp3" }),
+      body: JSON.stringify({ input: pronounce(input.text, pronunciations, input.locale === "pt-BR" ? LOCAL_DEFAULTS : []), voice: localVoice(), lang: input.locale.slice(0, 2), response_format: "wav" }),
     });
-    return { audio: Buffer.from(await res.arrayBuffer()), type: "audio/mpeg" };
+    return { audio: Buffer.from(await res.arrayBuffer()), type: "audio/wav" };
   }
 }
 

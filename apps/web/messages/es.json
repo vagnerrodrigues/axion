@@ -2575,7 +2575,7 @@
         "normal": "Normal",
         "high": "Alta"
       },
-      "localFallback": "La voz Gemini no está disponible (cuota gratuita agotada o fallo). Hablando con la voz local por ahora."
+      "speakFailed": "La voz falló ahora. La respuesta está en el texto."
     },
     "talkTo": "Hablar con {name}",
     "call": {

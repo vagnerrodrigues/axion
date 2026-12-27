@@ -28,3 +28,14 @@ fale o formato OpenAI.
 A pedido do dono do produto (voz local soou robotizada), `AI_TTS_PROVIDER=gemini` troca só a **fala** para a
 API do Gemini. É exceção à regra de não usar IA externa: desligado por padrão, escuta continua local, voz
 local de reserva. Antes de vender para terceiros: plano pago, aviso ao cliente (LGPD) e opção por tenant.
+
+## Adendo (2026-12-27) — voz local única
+A cota grátis do Gemini acabava rápido e a voz mudava no meio do uso. Decisão do dono do produto: uma voz local
+fixa. **Fala:** Kyutai Pocket TTS (código MIT, modelo CC BY 4.0), voz `anna` (corpus VCTK, CC BY 4.0), escolhida
+por ele de ouvido entre amostras de Kokoro, Supertonic e Pocket. Gemini vira opção manual (`AI_TTS_GEMINI=on`; o
+antigo `AI_TTS_PROVIDER` não é mais lido) e não há troca automática de motor.
+
+Medido em 4 núcleos com o modelo português de 24 camadas em int8: gera em ~0,8 s cada 1 s de fala, ~1,4 GB
+parado e ~2,7 GB de pico ao carregar. Contrapartidas aceitas: erra mais palavras que Kokoro e Supertonic (por
+transcrição automática) e a voz de origem não é de uma falante brasileira. O modelo de 6 camadas é três vezes
+mais rápido, com outro timbre.

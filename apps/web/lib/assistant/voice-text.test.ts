@@ -26,7 +26,7 @@ test("microfone aberto ignora ruído e a própria voz dela", () => {
 });
 test("prepara siglas, valores e datas e divide em frases", () => {
   assert.deepEqual(sentences("O SLA do SAP B1 vence 25/12 às 14h30. A NF-e nº 10 é de R$ 1.250,50"), [
-    "O esse ele á do sap bê um vence 25 de dezembro às 14 horas e 30.",
+    "O ésse éle á do sap bê um vence 25 de dezembro às 14 horas e 30.",
     "A nota fiscal eletrônica número 10 é de 1.250 reais e 50 centavos.",
   ]);
   assert.deepEqual(sentences("Um.\nDois\nTrês? Quatro."), ["Um.", "Dois. Três? Quatro."]);

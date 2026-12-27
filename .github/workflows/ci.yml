@@ -47,3 +47,6 @@ jobs:
       - name: Build web
         uses: docker/build-push-action@v6
         with: { context: ., target: web, push: false, cache-from: type=gha, cache-to: "type=gha,mode=max" }
+      - name: Build tts
+        uses: docker/build-push-action@v6
+        with: { context: deploy/tts, push: false, cache-from: "type=gha,scope=tts", cache-to: "type=gha,mode=max,scope=tts" }

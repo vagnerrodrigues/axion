@@ -61,26 +61,36 @@ SAP B1, TI), valores, horas e datas são reescritos antes, em `apps/web/lib/assi
   que não é voz não dispara, e voz distante é descartada. Em **Sensibilidade**: Baixa (ambiente barulhento),
   Normal, Alta (quem fala baixo).
 
-## Voz do Gemini (opcional)
-No `.env.prod`, nunca no código ou no chat:
+## Qual voz fala
+Uma só, do próprio servidor: **Kyutai Pocket TTS, voz feminina `anna`**, em pt-BR, en e es. Sem cota, sem internet e sem troca
+automática. Se a voz falhar, a tela avisa e a resposta fica no texto.
+
+Para trocar, no `.env.prod` e depois `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d api`:
 
 ```
-AI_TTS_PROVIDER=gemini
+AI_TTS_VOICE=alba    # anna (padrão), alba, estelle, lola
+```
+
+Os números são escritos por extenso antes de virar áudio (o modelo lê algarismos errado).
+Créditos: modelo Pocket TTS da Kyutai e voz a partir do corpus VCTK, ambos CC BY 4.0.
+
+## Voz do Gemini (manual, desligada)
+Só se quiser, no `.env.prod`, nunca no código ou no chat:
+
+```
+AI_TTS_GEMINI=on
 GEMINI_API_KEY=sua-chave
-AI_TTS_GEMINI_VOICE=Kore      # outras femininas: Aoede, Leda, Zephyr
+AI_TTS_GEMINI_VOICE=Leda      # outras femininas: Kore, Aoede, Zephyr
 ```
 
 - Sai para o Google só o **texto da resposta** (que pode citar clientes e chamados). O áudio do microfone é
   transcrito no seu servidor.
-- No plano gratuito o Google pode usar o conteúdo e revisores podem lê-lo; os termos pedem para não enviar
-  dado pessoal ou confidencial. Com cliente real, use o plano pago.
-- Cota estourada ou chave recusada: 10 minutos sem tentar, e a voz local (`AI_TTS_URL`) atende.
+- No plano gratuito o Google pode usar o conteúdo e revisores podem lê-lo. Com cliente real, use o plano pago.
+- Ligada, ela **substitui** a voz local. Cota estourada deixa a frase sem som; não há reserva.
 - Vale para todos os tenants do servidor.
-- Precisa que o servidor alcance `generativelanguage.googleapis.com`.
 
-## Cota do Gemini (voz externa)
+### Cota
 - `AI_TTS_GEMINI_MODEL` aceita uma lista separada por vírgula, em ordem. Vazio usa os quatro modelos de TTS do Google.
-  Cada um tem sua pausa: 429 por minuto (65 s, dobrando se repetir), por dia (1 h); 400/401/403/404 (10 min). Esgotados todos, fala a voz local.
+  Cada um tem sua pausa: 429 por minuto (65 s, dobrando se repetir), por dia (1 h); 400/401/403/404 (10 min).
 - Áudio de frases repetidas fica em memória (24 MB, por organização) e não gasta pedido.
 - A resposta vira no máximo dois pedidos (a primeira frase e o resto), em blocos de até 700 caracteres.
-- A lista inteira tem 7 s para responder. A voz local usa `TTS_THREADS` (4) núcleos, para não disputar com o modelo.
