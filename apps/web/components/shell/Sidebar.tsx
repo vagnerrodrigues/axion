@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartPie, CheckCheck, ClipboardList, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Search, Server, Settings, ShieldCheck, Sparkles, Users, Webhook, Workflow, type LucideIcon,
+  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartColumn, ChartPie, CheckCheck, ClipboardList, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Search, Server, Settings, ShieldCheck, Sparkles, Users, Webhook, Workflow, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -13,7 +13,7 @@ import { AxionLogo } from "./AxionLogo";
 import { NoticesButton, type NoticesState } from "./Notices";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "sla" | "settings" | "platform"
-  | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "processes" | "forms" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
+  | "dashboards" | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "processes" | "forms" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
 export interface NavGroup { key: "start" | "manage" | "flow" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
@@ -25,7 +25,7 @@ export function navFor(me: Me): NavGroup[] {
   if (!me.tenant) return [{ key: "system", items: [{ href: "/platform", key: "platform", icon: Server }, { href: "/settings", key: "settings", icon: Settings }] }];
   const managers = ["admin", "manager"].includes(me.role ?? "");
   return [
-    { key: "start", items: [{ href: "/", key: "home", icon: House }, ...(managers ? [{ href: "/ai", key: "aiCenter" as const, icon: BrainCircuit }] : [])] },
+    { key: "start", items: [{ href: "/", key: "home", icon: House }, { href: "/dashboards", key: "dashboards", icon: ChartColumn }, ...(managers ? [{ href: "/ai", key: "aiCenter" as const, icon: BrainCircuit }] : [])] },
     {
       key: "manage", items: [
         { href: "/tickets", key: "tickets", icon: Headset },
