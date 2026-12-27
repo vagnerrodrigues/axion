@@ -5,12 +5,13 @@
  * Sem WebGL fica o mesmo retrato parado, no mesmo enquadramento.
  */
 import { useEffect, useRef, useState } from "react";
-import { animator, framing, IMAGE, RING, restPose } from "@/lib/livia-portrait/motion";
+import { animator, framing, IMAGE, RING } from "@/lib/livia-portrait/motion";
 import { createPortrait, type Portrait } from "@/lib/livia-portrait/renderer";
 import { useReducedMotion } from "./device";
 import type { AvatarProps } from "./types";
 
 const SRC = "/livia/portrait.webp";
+const MOTION = "/livia/motion.png";
 
 export function LiviaPortrait({ state = "idle", audio, mouth, label, bottom = 0 }: AvatarProps) {
   const stage = useRef<HTMLDivElement>(null);
@@ -32,7 +33,7 @@ export function LiviaPortrait({ state = "idle", audio, mouth, label, bottom = 0 
   useEffect(() => {
     let alive = true, frame = 0, portrait: Portrait | null = null;
     const step = animator();
-    createPortrait(canvas.current!, SRC).then((created) => {
+    createPortrait(canvas.current!, SRC, MOTION).then((created) => {
       if (!alive) return created.dispose();
       portrait = created;
       let before = performance.now(), voice = 0;
@@ -43,7 +44,7 @@ export function LiviaPortrait({ state = "idle", audio, mouth, label, bottom = 0 
         const spoken = l.mouth?.();
         const level = spoken?.level ?? l.audio?.()?.level ?? 0;
         const pose = step(dt, { state: l.state, level, viseme: spoken?.viseme ?? null, still: l.still });
-        if (l.size.width && l.size.height) created.draw(l.still ? { ...pose, smile: restPose().smile } : pose, l.view, l.size.width, l.size.height, now / 1000);
+        if (l.size.width && l.size.height) created.draw(pose, l.view, l.size.width, l.size.height, now / 1000);
         voice += (level - voice) * Math.min(1, dt * 12);
         stage.current?.style.setProperty("--level", voice.toFixed(3));
         frame = requestAnimationFrame(loop);
@@ -71,7 +72,6 @@ export function LiviaPortrait({ state = "idle", audio, mouth, label, bottom = 0 
           <circle className="arc" r={RING.r} pathLength={100} />
           <circle className="inner" r={335} />
           <circle className="pulse" r={RING.r} />
-          <circle className="scan" r={378} pathLength={100} />
         </svg>
       )}
       <canvas ref={canvas} className={`absolute inset-0 size-full transition-opacity duration-500 ${status === "ready" ? "" : "opacity-0"}`} />
