@@ -1301,6 +1301,33 @@ export const aiAgents = pgTable("ai_agents", {
   updatedAt: ts("updated_at"),
 });
 
+/** Painéis de indicadores (0060): o que mostrar, quem vê e o padrão de cada papel. */
+export const dashboards = pgTable("dashboards", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  ownerId: uuid("owner_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  visibility: text("visibility").$type<"private" | "shared" | "org">().notNull().default("private"),
+  widgets: jsonb("widgets").$type<unknown[]>().notNull().default([]),
+  filters: jsonb("filters").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+
+export const dashboardShares = pgTable("dashboard_shares", {
+  tenantId: uuid("tenant_id").notNull(),
+  dashboardId: uuid("dashboard_id").notNull(),
+  teamId: uuid("team_id"),
+  role: memberRole("role"),
+});
+
+export const dashboardRoleDefaults = pgTable("dashboard_role_defaults", {
+  tenantId: uuid("tenant_id").notNull(),
+  role: memberRole("role").notNull(),
+  dashboardId: uuid("dashboard_id").notNull(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.role] })]);
+
 export const notificationTemplates = pgTable("notification_templates", {
   tenantId: uuid("tenant_id").notNull(),
   event: text("event").notNull(),

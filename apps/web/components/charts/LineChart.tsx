@@ -11,15 +11,16 @@ export interface LineSeries { key: string; label: string; color: string; values:
  * Um eixo só; a série principal é desenhada por último (fica por cima).
  * Uma tabela equivalente vai para leitores de tela.
  */
-export function LineChart({ series, labels, tooltipLabels, height = 240, ariaLabel, dayHeader }:
-  { series: LineSeries[]; labels: string[]; tooltipLabels?: string[]; height?: number; ariaLabel: string; dayHeader: string }) {
+export function LineChart({ series, labels, tooltipLabels, height = 240, ariaLabel, dayHeader, format = String }:
+  { series: LineSeries[]; labels: string[]; tooltipLabels?: string[]; height?: number; ariaLabel: string; dayHeader: string; format?: (v: number) => string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const gid = useId();
   const [hover, setHover] = useState<number | null>(null);
   const n = labels.length;
-  const padL = 34, padR = 12, padT = 12, padB = 26;
-  const iw = width - padL - padR, ih = height - padT - padB;
   const { max, ticks } = niceScale(Math.max(1, ...series.flatMap((s) => s.values)));
+  // Margem esquerda acompanha o maior rótulo do eixo (ex.: "1d 4h", "100%").
+  const padL = Math.max(34, 12 + 6.5 * Math.max(...ticks.map((v) => format(v).length))), padR = 12, padT = 12, padB = 26;
+  const iw = width - padL - padR, ih = height - padT - padB;
   const x = (i: number) => padL + (n <= 1 ? iw / 2 : (i / (n - 1)) * iw);
   const y = (v: number) => padT + ih - (v / max) * ih;
   // Rótulos do eixo x sem colisão: no máximo um a cada ~64px.
@@ -48,7 +49,7 @@ export function LineChart({ series, labels, tooltipLabels, height = 240, ariaLab
         {ticks.map((t) => (
           <g key={t}>
             <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke="var(--ax-chart-grid)" strokeDasharray={t === 0 ? undefined : "3 4"} />
-            <text x={padL - 8} y={y(t) + 3.5} textAnchor="end" className="fill-ax-subtle text-[10.5px] tabular-nums">{t}</text>
+            <text x={padL - 8} y={y(t) + 3.5} textAnchor="end" className="fill-ax-subtle text-[10.5px] tabular-nums">{format(t)}</text>
           </g>
         ))}
         {labels.map((l, i) => (i % every === 0 || i === n - 1) && (n - 1 - i >= every || i === n - 1) ? (
@@ -79,7 +80,7 @@ export function LineChart({ series, labels, tooltipLabels, height = 240, ariaLab
             <p key={s.key} className="flex items-center gap-2 text-ax-muted">
               <span className="size-2 rounded-full" style={{ background: s.color }} />
               <span className="flex-1">{s.label}</span>
-              <span className="pl-3 font-semibold tabular-nums text-ax-text">{s.values[hover]}</span>
+              <span className="pl-3 font-semibold tabular-nums text-ax-text">{format(s.values[hover] ?? 0)}</span>
             </p>
           ))}
         </div>
@@ -87,7 +88,7 @@ export function LineChart({ series, labels, tooltipLabels, height = 240, ariaLab
       <table className="sr-only">
         <caption>{ariaLabel}</caption>
         <thead><tr><th>{dayHeader}</th>{series.map((s) => <th key={s.key}>{s.label}</th>)}</tr></thead>
-        <tbody>{labels.map((l, i) => <tr key={i}><td>{tooltipLabels?.[i] ?? l}</td>{series.map((s) => <td key={s.key}>{s.values[i]}</td>)}</tr>)}</tbody>
+        <tbody>{labels.map((l, i) => <tr key={i}><td>{tooltipLabels?.[i] ?? l}</td>{series.map((s) => <td key={s.key}>{format(s.values[i] ?? 0)}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
