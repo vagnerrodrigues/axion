@@ -78,9 +78,9 @@ describe("Voz do assistente", () => {
     expect(seen.at(-1)!.body).toMatch(/name="language"\r\n\r\npt\r\n/);
     const spoken = await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "Há um chamado aberto." }).expect(200);
     expect(spoken.headers["content-type"]).toContain("audio/wav");
-    expect(JSON.parse(Buffer.from(seen.at(-1)!.body, "latin1").toString("utf8"))).toMatchObject({ model: "supertonic-3", voice: "F5", lang: "pt", input: "Há um chamado aberto." });
+    expect(JSON.parse(Buffer.from(seen.at(-1)!.body, "latin1").toString("utf8"))).toMatchObject({ voice: "anna", lang: "pt", input: "Há um chamado aberto." });
     // valor antigo do Kokoro no .env não derruba a voz; um válido troca
-    for (const [env, voice] of [["pf_dora", "F5"], ["F2", "F2"]] as const) {
+    for (const [env, voice] of [["pf_dora", "anna"], ["lola", "lola"]] as const) {
       process.env.AI_TTS_VOICE = env;
       await request(http).post("/v1/ai/voice/speak").set(staff).send({ text: "Oi." }).expect(200);
       expect(seen.at(-1)!.body).toContain(`"voice":"${voice}"`);

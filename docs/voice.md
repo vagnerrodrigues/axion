@@ -62,14 +62,17 @@ SAP B1, TI), valores, horas e datas são reescritos antes, em `apps/web/lib/assi
   Normal, Alta (quem fala baixo).
 
 ## Qual voz fala
-Uma só, do próprio servidor: **Supertonic 3, voz F5**, em pt-BR, en e es. Sem cota, sem internet e sem troca
+Uma só, do próprio servidor: **Kyutai Pocket TTS, voz feminina `anna`**, em pt-BR, en e es. Sem cota, sem internet e sem troca
 automática. Se a voz falhar, a tela avisa e a resposta fica no texto.
 
 Para trocar, no `.env.prod` e depois `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d api`:
 
 ```
-AI_TTS_VOICE=F3      # F1 a F5 (femininas), M1 a M5 (masculinas)
+AI_TTS_VOICE=alba    # anna (padrão), alba, estelle, lola
 ```
+
+Os números são escritos por extenso antes de virar áudio (o modelo lê algarismos errado).
+Créditos: modelo Pocket TTS da Kyutai e voz a partir do corpus VCTK, ambos CC BY 4.0.
 
 ## Voz do Gemini (manual, desligada)
 Só se quiser, no `.env.prod`, nunca no código ou no chat:

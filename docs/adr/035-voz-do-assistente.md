@@ -31,8 +31,11 @@ local de reserva. Antes de vender para terceiros: plano pago, aviso ao cliente (
 
 ## Adendo (2026-12-27) — voz local única
 A cota grátis do Gemini acabava rápido e a voz mudava no meio do uso. Decisão do dono do produto: uma voz local
-fixa. **Fala:** Supertonic 3 (código MIT, modelo OpenRAIL-M), voz `F5`, no lugar do Kokoro, que em português só
-tem uma voz feminina. Gemini vira opção manual (`AI_TTS_GEMINI=on`; o antigo `AI_TTS_PROVIDER` não é mais lido)
-e não há troca automática de motor. Medido em 4 núcleos, 8 frases em pt, com transcrição pelo Whisper small:
-erro de palavras 9,8% nos dois motores (boa parte é grafia de "SAP B1"), tempo por frase ~1,0 s nos dois,
-memória ~0,7 GB (Kokoro no servidor: ~1,1 GB). Naturalidade e sotaque só o ouvido decide: não foram medidos.
+fixa. **Fala:** Kyutai Pocket TTS (código MIT, modelo CC BY 4.0), voz `anna` (corpus VCTK, CC BY 4.0), escolhida
+por ele de ouvido entre amostras de Kokoro, Supertonic e Pocket. Gemini vira opção manual (`AI_TTS_GEMINI=on`; o
+antigo `AI_TTS_PROVIDER` não é mais lido) e não há troca automática de motor.
+
+Medido em 4 núcleos com o modelo português de 24 camadas em int8: gera em ~0,8 s cada 1 s de fala, ~1,4 GB
+parado e ~2,7 GB de pico ao carregar. Contrapartidas aceitas: erra mais palavras que Kokoro e Supertonic (por
+transcrição automática) e a voz de origem não é de uma falante brasileira. O modelo de 6 camadas é três vezes
+mais rápido, com outro timbre.

@@ -18,8 +18,8 @@ const PER_MINUTE = 150;
 const TIMEOUT_MS = 60_000;
 /** O primeiro uso baixa o modelo de escuta (~460 MB). */
 const INSTALL_MS = 300_000;
-/** Uma voz só, a mesma nos três idiomas (Supertonic 3). AI_TTS_VOICE troca; valor desconhecido é ignorado. */
-const localVoice = () => /^[FM][1-5]$/.exec(process.env.AI_TTS_VOICE?.trim() ?? "")?.[0] ?? "F5";
+/** Uma voz só, a mesma nos três idiomas (Pocket TTS). AI_TTS_VOICE troca; valor desconhecido é ignorado. */
+const localVoice = () => /^(anna|alba|estelle|lola)$/.exec(process.env.AI_TTS_VOICE?.trim() ?? "")?.[0] ?? "anna";
 const url = (name: "AI_STT_URL" | "AI_TTS_URL") => (process.env[name] ?? "").replace(/\/+$/, "");
 
 @Injectable()
@@ -91,7 +91,7 @@ export class VoiceService {
     }
     const res = await this.call(`${url("AI_TTS_URL")}/v1/audio/speech`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "supertonic-3", input: pronounce(input.text, pronunciations, input.locale === "pt-BR" ? LOCAL_DEFAULTS : []), voice: localVoice(), lang: input.locale.slice(0, 2), response_format: "wav" }),
+      body: JSON.stringify({ input: pronounce(input.text, pronunciations, input.locale === "pt-BR" ? LOCAL_DEFAULTS : []), voice: localVoice(), lang: input.locale.slice(0, 2), response_format: "wav" }),
     });
     return { audio: Buffer.from(await res.arrayBuffer()), type: "audio/wav" };
   }

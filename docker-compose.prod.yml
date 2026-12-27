@@ -197,9 +197,8 @@ services:
     image: axion-tts:latest
     profiles: ["voice"]
     restart: unless-stopped
-    mem_limit: ${TTS_MEMORY:-1500m}
-    # sem teto a voz pega todos os núcleos e briga com o modelo (LLM_THREADS), e os dois ficam lentos
-    environment: { SUPERTONIC_INTRA_OP_THREADS: "${TTS_THREADS:-4}" }
+    # usa ~1,5 GB parado; sobe a ~2,7 GB enquanto carrega o modelo
+    mem_limit: ${TTS_MEMORY:-3g}
 
   # Opcional (perfil "pool"): concentra as conexões quando houver várias réplicas da API ou
   # workers. Modo transaction é compatível com withContext (set_config(..., true) vive na transação).
