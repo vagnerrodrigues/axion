@@ -94,7 +94,12 @@
     "forgot": {
       "back": "Voltar",
       "title": "Recuperar acesso",
-      "lead": "O AXION ainda não envia o link por e-mail. Peça um link de redefinição ao suporte de quem administra o seu AXION."
+      "lead": "Informe o seu e-mail. Se houver uma conta, enviamos um link para criar uma nova senha.",
+      "email": "E-mail",
+      "send": "Enviar link",
+      "sent": "Se existir uma conta com esse e-mail, o link chega em alguns minutos. Ele vale por 2 horas.",
+      "disabled": "O envio de e-mail ainda não está ligado. Peça um link de redefinição a quem administra o seu AXION.",
+      "error": "Não foi possível enviar agora. Tente de novo em instantes."
     },
     "footer": {
       "security": "Segurança",
@@ -264,6 +269,7 @@
       "flowWebhooks": "Webhooks",
       "processes": "Processos",
       "forms": "Formulários",
+      "satisfaction": "Satisfação",
       "dashboards": "Indicadores"
     },
     "priority": {
@@ -647,7 +653,8 @@
           "email_required": "A pessoa precisa de e-mail.",
           "already_member": "Esse e-mail já é de alguém da equipe.",
           "contact_inactive": "Reative a pessoa antes de convidar."
-        }
+        },
+        "linkEmailed": "Convite enviado para {email}. Se não chegar, copie o link."
       },
       "tabs": {
         "requesters": "Solicitantes",
@@ -703,7 +710,8 @@
         "forbiddenRole": "Só administradores podem mexer no papel de administrador.",
         "duplicateInvite": "Já existe um convite aberto para esse e-mail.",
         "error": "Não foi possível concluir.",
-        "userLimit": "O plano permite até {n} usuários (contando convites abertos). Fale com o suporte para ampliar."
+        "userLimit": "O plano permite até {n} usuários (contando convites abertos). Fale com o suporte para ampliar.",
+        "emailed": "Enviamos o convite por e-mail. Se não chegar, copie o link abaixo."
       }
     },
     "search": {
@@ -1193,7 +1201,8 @@
       "teams": "Times",
       "classification": "Classificação",
       "privacy": "Suporte e dados",
-      "api": "API"
+      "api": "API",
+      "email": "E-mails e pesquisas"
     },
     "profile": {
       "title": "Meu perfil",
@@ -5283,6 +5292,118 @@
       "speaking": "Falando",
       "executing": "Executando",
       "alert": "Alerta"
+    }
+  },
+  "surveys": {
+    "form": {
+      "csatQuestion": "Como você avalia o atendimento?",
+      "npsQuestion": "De 0 a 10, quanto você nos recomendaria a um colega?",
+      "csatLow": "Muito ruim",
+      "csatHigh": "Excelente",
+      "npsLow": "Não recomendaria",
+      "npsHigh": "Com certeza",
+      "comment": "Quer contar mais? (opcional)",
+      "send": "Enviar avaliação",
+      "thanks": "Obrigado pela resposta!",
+      "alreadyAnswered": "Esta pesquisa já foi respondida.",
+      "expired": "Esta pesquisa expirou.",
+      "error": "Não foi possível enviar. Tente de novo."
+    },
+    "public": {
+      "pageTitle": "Pesquisa de satisfação",
+      "csatTitle": "Como foi o atendimento?",
+      "npsTitle": "Sua opinião sobre {organization}",
+      "invalid": "Este link de pesquisa não é válido."
+    },
+    "portal": {
+      "title": "Avaliação do atendimento",
+      "answered": "Você avaliou este atendimento com nota {score}. Obrigado!"
+    },
+    "ticket": {
+      "title": "Avaliação do cliente",
+      "score": "Nota {score} de 5",
+      "waiting": "Pesquisa enviada, aguardando resposta."
+    },
+    "page": {
+      "title": "Satisfação",
+      "loading": "Carregando…",
+      "error": "Não foi possível carregar.",
+      "period": "Período",
+      "days": "{n} dias",
+      "client": "Cliente",
+      "technician": "Técnico",
+      "all": "Todos",
+      "sendNps": "Enviar NPS a este cliente",
+      "npsSent": "{n, plural, =0 {Ninguém para pesquisar agora} one {# pesquisa criada} other {# pesquisas criadas}}",
+      "csatSatisfied": "Clientes satisfeitos (CSAT)",
+      "csatSub": "média {avg} de 5 · {n} respostas",
+      "responseRate": "Taxa de resposta",
+      "responseSub": "{n, plural, one {# pesquisa de atendimento} other {# pesquisas de atendimento}}",
+      "npsSub": "{n} respostas",
+      "npsSplit": "Promotores / neutros / detratores",
+      "npsSplitSub": "notas 9-10, 7-8 e 0-6",
+      "byClient": "Por cliente",
+      "byTechnician": "Por técnico",
+      "responses": "Respostas e pesquisas",
+      "name": "Nome",
+      "answers": "Respostas",
+      "empty": "Nada no período.",
+      "waiting": "aguardando"
+    }
+  },
+  "email": {
+    "error": "Não foi possível concluir.",
+    "saved": "Salvo.",
+    "save": "Salvar",
+    "disabled": "O envio de e-mail está desligado neste servidor (SMTP não configurado). Você já pode ajustar os textos; nada é enviado até ligar.",
+    "rules": {
+      "title": "Regras de envio",
+      "lead": "Escolha o que a plataforma envia e como funcionam as pesquisas.",
+      "events": "E-mails enviados",
+      "csatEnabled": "Pesquisar a satisfação quando o chamado for concluído",
+      "csatOn": "Disparar quando o chamado for",
+      "onClosed": "Fechado",
+      "onResolved": "Resolvido",
+      "csatExpiryDays": "Validade do link (dias)",
+      "npsEnabled": "Enviar NPS periódico aos contatos dos clientes",
+      "npsEveryDays": "Intervalo entre pesquisas NPS (dias)",
+      "minIntervalDays": "Mínimo entre dois e-mails de pesquisa para a mesma pessoa (dias)"
+    },
+    "editor": {
+      "title": "Textos dos e-mails",
+      "lead": "Edite assunto e corpo por evento e idioma.",
+      "event": "Evento",
+      "locale": "Idioma",
+      "locales": {
+        "pt-BR": "Português",
+        "en": "Inglês",
+        "es": "Espanhol"
+      },
+      "custom": "personalizado",
+      "subject": "Assunto",
+      "body": "Mensagem",
+      "variables": "Inserir:",
+      "hint": "Uma linha só com a variável do link vira o botão. Linhas cujas variáveis estiverem vazias não aparecem.",
+      "preview": "Pré-visualizar",
+      "test": "Enviar teste para mim",
+      "tested": "Teste enviado para {to}.",
+      "restore": "Restaurar padrão",
+      "restored": "Texto padrão restaurado.",
+      "unknown": "Variável que não existe neste evento: {names}",
+      "missing": "Falta no texto: {names}",
+      "failed": "O servidor de e-mail recusou o envio."
+    },
+    "events": {
+      "invitation": "Convite de usuário",
+      "password_reset": "Redefinição de senha",
+      "ticket_new_team": "Chamado novo (equipe)",
+      "mention": "Citação com @",
+      "ticket_opened": "Chamado aberto em nome do cliente",
+      "ticket_reply": "Resposta ao cliente",
+      "ticket_status": "Mudança de status (cliente)",
+      "survey_csat": "Pesquisa de satisfação (CSAT)",
+      "survey_nps": "Pesquisa NPS",
+      "contact_email": "Escrever a contatos sem acesso ao portal"
     }
   },
   "insights": {

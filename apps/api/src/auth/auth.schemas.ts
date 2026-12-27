@@ -51,4 +51,5 @@ export type MfaCodeInput = z.infer<typeof mfaCodeSchema>;
 export type MfaSetupInput = z.infer<typeof mfaSetupSchema>;
 export type MfaDisableInput = z.infer<typeof mfaDisableSchema>;
 
+export const passwordResetRequestSchema = z.object({ email: z.email().max(320).transform((e) => e.toLowerCase()) });
 export const passwordResetSchema = z.object({ newPassword: z.string().min(12).max(256) });

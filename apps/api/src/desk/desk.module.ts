@@ -14,6 +14,6 @@ import { TicketsService } from "./tickets.service.js";
   imports: [AuthModule],
   controllers: [TicketsController, ReportsController],
   providers: [TicketsService, StatusTimeService, AttachmentStore, TenantGuard, NotificationsService, MentionService, RequesterNotices, MailWorker],
-  exports: [TicketsService, AttachmentStore],
+  exports: [TicketsService, AttachmentStore, MailWorker],
 })
 export class DeskModule {}

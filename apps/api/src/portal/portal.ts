@@ -20,6 +20,7 @@ import { clientArticles, KbModule, KbService } from "../kb/kb.js";
 import { ItsmModule } from "../itsm/itsm.module.js";
 
 const uuid = new ParseUUIDPipe({ version: undefined });
+import { onTicketStatus } from "../surveys/surveys.js";
 /** Teto de arquivos por solicitante em 24 h: a conta do portal é de fora da organização. */
 const DAY_BYTES = 200 * 1024 * 1024;
 
@@ -289,6 +290,7 @@ export class PortalService {
       tenantId: ctx.tenantId, ticketId: id, visibility: "public", authorType: "user", authorId: ctx.identityId, body: note,
     }).returning({ id: ticketMessages.id });
     await tx.update(tickets).set(await this.tickets.statusPatch(tx, t, "resolved")).where(eq(tickets.id, id));
+    await onTicketStatus(tx, ctx.tenantId, { ...t, status: "resolved" });
     await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ticket.resolved",
       targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, via: "portal", changes: { status: { from: t.status, to: "resolved" } } }, ip: ctx.ip });
     return msg!;

@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { AuthError, authAdapter, type Tenant } from "@/lib/auth/adapter";
+import { ForgotForm } from "./ForgotForm";
 import css from "./login.module.css";
 
 type View = "login" | "sso" | "mfa" | "tenant" | "forgot";
@@ -312,13 +313,12 @@ export function LoginForm() {
     );
   }
 
-  // O AXION ainda não envia e-mail de redefinição: a tela diz como conseguir o link, sem fingir que mandou.
   if (view === "forgot")
     return (
       <section className={css.view}>
         {back()}
         <h2>{t("forgot.title")}</h2>
-        <p className={css.lead}>{t("forgot.lead")}</p>
+        <ForgotForm initial={email} />
       </section>
     );
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
+import { createDb, surveys, withContext } from "@axion/db";
 import { METRICS, TIME_DIMS } from "../dist/insights/metrics.js";
 import { TEMPLATES } from "../dist/insights/templates.js";
 import { widgetSchema } from "../dist/insights/dashboards.schemas.js";
@@ -107,5 +108,20 @@ describe("Indicadores e painéis", () => {
     await request(http).post("/v1/dashboards/builtin:operations/duplicate").set(admin).send({ name: "Cópia" }).expect(201);
     await request(http).delete(`/v1/dashboards/${d.body.id}`).set(admin).expect(204);
     expect((await request(http).get("/v1/dashboards").set(tech).expect(200)).body.defaultId).toBe("builtin:mine");
+  });
+
+  it("NPS sai das pesquisas respondidas", async () => {
+    const A = await signup("Painel NPS");
+    const tenantId = (await request(http).get("/v1/auth/me").set(A).expect(200)).body.tenant.id as string;
+    const { db, close } = createDb(process.env.DATABASE_APP_URL!, { max: 1 });
+    const survey = (score: number | null) => ({
+      tenantId, kind: "nps" as const, score, tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 86_400_000),
+      answeredAt: score == null ? null : new Date(), answeredVia: score == null ? null : ("link" as const),
+    });
+    await withContext(db, { tenantId }, (tx) => tx.insert(surveys).values([survey(10), survey(9), survey(8), survey(2), survey(null)]));
+    await close();
+    const r = await data(A, { metric: "nps" }).expect(200);
+    expect(r.body).toMatchObject({ available: true, total: 25, n: 4 });
+    expect((await data(A, { metric: "nps", groupBy: "month" }).expect(200)).body.rows.at(-1).value).toBe(25);
   });
 });

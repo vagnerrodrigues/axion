@@ -1134,7 +1134,11 @@ export const flowSteps = pgTable("flow_steps", {
 export const emailOutbox = pgTable("email_outbox", {
   id: uuid("id").primaryKey().default(sql`uuid_v7()`),
   tenantId: uuid("tenant_id").notNull(),
-  identityId: uuid("identity_id").notNull(),
+  identityId: uuid("identity_id"),
+  /** Destinatário sem vínculo (convite, contato sem portal). */
+  toEmail: citext("to_email"),
+  toName: text("to_name"),
+  toLocale: text("to_locale"),
   kind: text("kind").notNull(),
   data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
   status: text("status").$type<"pending" | "sending" | "sent" | "failed" | "skipped">().notNull().default("pending"),
@@ -1323,3 +1327,45 @@ export const dashboardRoleDefaults = pgTable("dashboard_role_defaults", {
   role: memberRole("role").notNull(),
   dashboardId: uuid("dashboard_id").notNull(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.role] })]);
+
+export const notificationTemplates = pgTable("notification_templates", {
+  tenantId: uuid("tenant_id").notNull(),
+  event: text("event").notNull(),
+  locale: text("locale").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  updatedBy: uuid("updated_by"),
+  updatedAt: ts("updated_at"),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.event, t.locale] })]);
+
+export const notificationSettings = pgTable("notification_settings", {
+  tenantId: uuid("tenant_id").primaryKey(),
+  disabledEvents: text("disabled_events").array().notNull().default(sql`'{}'`),
+  csatEnabled: boolean("csat_enabled").notNull().default(true),
+  csatOn: text("csat_on").$type<"closed" | "resolved">().notNull().default("closed"),
+  csatExpiryDays: smallint("csat_expiry_days").notNull().default(14),
+  npsEnabled: boolean("nps_enabled").notNull().default(false),
+  npsEveryDays: smallint("nps_every_days").notNull().default(90),
+  minIntervalDays: smallint("min_interval_days").notNull().default(7),
+  updatedAt: ts("updated_at"),
+});
+
+/** Pesquisas CSAT (1 a 5) e NPS (0 a 10). Respondida = answeredAt preenchido. */
+export const surveys = pgTable("surveys", {
+  id: uuid("id").primaryKey().default(sql`uuid_v7()`),
+  tenantId: uuid("tenant_id").notNull(),
+  kind: text("kind").$type<"csat" | "nps">().notNull(),
+  ticketId: uuid("ticket_id"),
+  contactId: uuid("contact_id"),
+  identityId: uuid("identity_id"),
+  clientOrgId: uuid("client_org_id"),
+  technicianId: uuid("technician_id"),
+  tokenHash: text("token_hash").notNull().unique(),
+  score: smallint("score"),
+  comment: text("comment"),
+  answeredVia: text("answered_via").$type<"link" | "portal">(),
+  answeredAt: tsNull("answered_at"),
+  emailedAt: tsNull("emailed_at"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: ts("created_at"),
+});
