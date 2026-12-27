@@ -11,7 +11,7 @@ import { InjectDb } from "../../db/db.module.js";
 import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
 import { trimHistory } from "../assistant/assistant.service.js";
-import { groundTicket, missingSource, PRIORITY_MESSAGE, safeGround, withKnowledge } from "../assistant/grounding.js";
+import { groundTicket, isSocial, missingSource, NO_SEARCH, PRIORITY_MESSAGE, safeGround, withKnowledge } from "../assistant/grounding.js";
 import { LOCALES, type AssistantEvent, type ChatRequest, type MessageMeta, type ProposalState, type Trace } from "../assistant/assistant.types.js";
 import { PortalTools } from "../assistant/portal-tools.js";
 import { contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "../assistant/prompt.js";
@@ -161,6 +161,7 @@ export class TrainingChatService {
       locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
       onText: (delta) => emit({ type: "text", delta }),
       run: async (name, input) => {
+        if (name === "search_knowledge" && isSocial(turn.input.message)) return NO_SEARCH;
         emit({ type: "tool", name });
         const out = await box.run(name, input);
         calls.push({ name, input, ok: !out.isError, output: cut(out.content) });

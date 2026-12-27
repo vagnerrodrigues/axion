@@ -17,7 +17,39 @@ export interface Grounding {
 /** Total de texto de artigos que vai junto com a pergunta. */
 const BUDGET = 7_000;
 
-const SMALL_TALK = /^\s*(?:(?:oi|ol[áa]|bom dia|boa (?:tarde|noite)|hi|hello|hola|ok|okay|sim|n[ãa]o|certo|beleza|blz|valeu|obrigad[oa]|obg|brigad[oa]|thanks|thank you|gracias|pode (?:abrir|ser)|confirmo|resolveu|funcionou|deu certo)[\s!.,?]*)+$/i;
+/**
+ * Conversa sem assunto (saudação, agradecimento, despedida, confirmação) não consulta nada: nem a base, nem o chamado.
+ * Tira da mensagem as expressões sociais; se não sobrar palavra, é só conversa. "Não funcionou" não é confirmação.
+ */
+const SOCIAL_PHRASES = [
+  // saudação e despedida
+  /\b(oi+|ola|opa|e ai|hi|hello|hey|hola|bom dia|boa (tarde|noite)|bo[am] (descanso|fim de semana|final de semana|feriado|trabalho|semana))\b/g,
+  /\b(good (morning|afternoon|evening|night)|bye|see you|buen(os|as) (dias|tardes|noches)|adios|hasta (luego|manana))\b/g,
+  /\b(tchau|abracos?|abs|ate (mais|logo|breve|amanha|segunda|depois|a proxima|mais tarde)|tudo (bem|bom|certo|joia)|como vai|como voce esta|how are you|como estas?)\b/g,
+  // agradecimento
+  /\b(obrigad[oa]s?|obg|brigad[oa]|valeu|vlw|agradec\w+|grat[oa]|thanks?( you)?|gracias)\b/g,
+  /\b(pel[oa]s? |for (your |the )?|por (su |la )?)((sua|seu|suas|seus) )?(ajuda|informac(ao|oes)|atencao|explicac(ao|oes)|suporte|atendimento|retorno|resposta|dicas?|apoio|orientac(ao|oes)|paciencia|help|support|ayuda)\b/g,
+  // encerramento e confirmação
+  /\b(nao (tenho|temos|ficou) (mais )?(nenhuma )?duvidas?|sem (mais )?duvidas?|no (more )?questions|no tengo (mas )?dudas)\b/g,
+  /\b((era|e) (so )?isso|so isso|por enquanto( e (so|isso))?|nada mais|nao preciso de mais nada|de nada|fico no aguardo|aguardo)\b/g,
+  /(?<!\b(nao|not)( me)? )\b(resolveu|resolvi|resolvido|funcionou|deu certo|consegui|entendi|entendido|ficou claro|me ajudou|ajudou muito)\b/g,
+  /\b(vou (testar|tentar|verificar|conferir|fazer o teste)|pode (ser|abrir|deixar)|confirmo|combinado|fechado)\b/g,
+  /\b(ok(ay)?|certo|beleza|blz|show|perfeito|otimo|excelente|legal|joia|sim|nao|claro|great|perfect|yes|no|si|vale|listo)\b/g,
+];
+const SOCIAL_WORDS = new Set("muchas muchisimas much very you a o e de da do pra para por que muito mesmo ai aqui entao tudo so mais ja agora hoje amanha depois tambem um uma sua seu voce vc pessoal equipe livia axion".split(" "));
+
+const leftover = (text: string) => {
+  let t = normalize(text);
+  for (const phrase of SOCIAL_PHRASES) t = t.replace(phrase, " ");
+  return (t.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !SOCIAL_WORDS.has(w));
+};
+export const isSocial = (text: string) => leftover(text).length === 0;
+
+/** Sinais de que a mensagem continua a pergunta anterior ("você olhou na base?", "e depois?", "não apareceu"). */
+const FOLLOW_UP = /\b(base|artigos?|passo|depois|continu\w*|explic\w*|detalh\w*|verifi\w*|procur\w*|olh[aeo]\w*|outr[ao]|nao (funcionou|resolveu|deu|apareceu|achei|encontrei|entendi|consegui))\b/;
+/** Só herda o assunto quem pergunta, cobra ou corrige; uma frase solta não traz o artigo anterior de volta. */
+const followsUp = (text: string) => text.includes("?") || isHowTo(text) || FOLLOW_UP.test(normalize(text)) || leftover(text).length <= 4;
+
 const HOW_TO = /\b(como|onde|how|where|cómo|dónde|passo a passo|step by step|nao consigo|nao estou conseguindo|erro|error|importo|importar|cadastr\w*|configur\w*|emit\w*|gerar?|lancar?|lanco)\b/;
 
 export const isHowTo = (text: string) => HOW_TO.test(normalize(text));
@@ -83,7 +115,7 @@ export interface TicketAccess {
  */
 export async function groundTicket(history: ChatRequest["history"], access: TicketAccess, timezone: string): Promise<string> {
   const current = history.findLast((m) => m.role === "user")?.content ?? "";
-  if (!isTicketMessage(current) || OPENING.test(normalize(current))) return "";
+  if (isSocial(current) || !isTicketMessage(current) || OPENING.test(normalize(current))) return "";
   try {
     let number = ticketNumber(history);
     if (!number) {
@@ -106,15 +138,18 @@ export const PRIORITY_MESSAGE: Record<Locale, string> = {
   es: "Pido prioridad en la atención de este ticket, por favor.",
 };
 
+/** Resposta a uma busca que o modelo pediu numa mensagem sem assunto: nada é consultado e o selo não aparece. */
+export const NO_SEARCH = { content: "A mensagem é só cumprimento, agradecimento ou confirmação: não há o que procurar. Responda em uma ou duas frases.", isError: false };
+
 export function groundingQueries(history: ChatRequest["history"]): string[] {
   const asked = history.filter((m) => m.role === "user").map((m) => m.content.trim()).reverse();
   const [current = "", ...before] = asked;
-  if (SMALL_TALK.test(current) || isTicketMessage(current)) return [];
+  if (isSocial(current) || isTicketMessage(current)) return [];
   const terms = questionTerms(current);
-  const previous = before.filter((m) => !SMALL_TALK.test(m) && !isTicketMessage(m) && questionTerms(m).length >= 2).slice(0, 2);
+  const previous = before.filter((m) => !isSocial(m) && !isTicketMessage(m) && questionTerms(m).length >= 2).slice(0, 2);
   const out = terms.length ? [current] : [];
   // Pergunta nova e completa não herda o assunto anterior: seria a mistura que se quer evitar.
-  if (!(isHowTo(current) && terms.length >= 2)) out.push(...previous);
+  if (!(isHowTo(current) && terms.length >= 2) && followsUp(current)) out.push(...previous);
   return out.map((q) => q.slice(0, 300).padEnd(3));
 }
 
