@@ -15,6 +15,8 @@ import { ItsmModule } from "./itsm/itsm.module.js";
 import { PortalModule } from "./portal/portal.js";
 import { KbModule } from "./kb/kb.js";
 import { OpsModule } from "./ops/ops.js";
+import { MailSettingsModule } from "./mail/settings.js";
+import { SurveysModule } from "./surveys/surveys.module.js";
 import { FlowModule } from "./flow/flow.module.js";
 import { IntegrationsModule } from "./integrations/integrations.module.js";
 import { HealthController } from "./health/health.controller.js";
@@ -38,6 +40,8 @@ import { HealthController } from "./health/health.controller.js";
     OpsModule,
     TeamModule,
     PlatformModule,
+    MailSettingsModule,
+    SurveysModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

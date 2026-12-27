@@ -1,94 +1,159 @@
-export interface MentionData { actor: string; ticketId: string; ticketNumber: number; subject: string; internal: boolean; excerpt: string }
+/** Catálogo dos e-mails da plataforma: texto padrão por idioma e a montagem a partir do template (ADR-049). */
+export const MAIL_EVENTS = [
+  "invitation", "password_reset", "ticket_new_team", "mention", "ticket_opened", "ticket_reply", "ticket_status", "survey_csat", "survey_nps",
+] as const;
+export type MailEvent = (typeof MAIL_EVENTS)[number];
+export const MAIL_LOCALES = ["pt-BR", "en", "es"] as const;
+export type MailLocale = (typeof MAIL_LOCALES)[number];
+export const mailLocale = (l: string | null | undefined): MailLocale => (MAIL_LOCALES.includes(l as MailLocale) ? (l as MailLocale) : "pt-BR");
 
-const TEXT = {
+/** `required`: sem ela o e-mail não serve para nada. `optional`: a organização pode desligar o envio. */
+export const CATALOG: Record<MailEvent, { variables: string[]; required: string[]; optional: boolean }> = {
+  invitation: { variables: ["organization", "email", "role", "link", "expires"], required: ["link"], optional: false },
+  password_reset: { variables: ["name", "organization", "link", "expires"], required: ["link"], optional: false },
+  ticket_new_team: { variables: ["name", "organization", "number", "subject", "client", "priority", "excerpt", "link"], required: [], optional: true },
+  mention: { variables: ["name", "organization", "actor", "where", "number", "subject", "excerpt", "link"], required: [], optional: true },
+  ticket_opened: { variables: ["name", "organization", "number", "subject", "excerpt", "link"], required: [], optional: true },
+  ticket_reply: { variables: ["name", "organization", "number", "subject", "excerpt", "link"], required: [], optional: true },
+  ticket_status: { variables: ["name", "organization", "number", "subject", "status", "link"], required: [], optional: true },
+  survey_csat: { variables: ["name", "organization", "number", "subject", "link", "expires"], required: ["link"], optional: true },
+  survey_nps: { variables: ["name", "organization", "link", "expires"], required: ["link"], optional: true },
+};
+
+type Text = { subject: string; body: string; action: string };
+const t = (subject: string, action: string, ...lines: string[]): Text => ({ subject, action, body: lines.join("\n") });
+
+export const DEFAULTS: Record<MailLocale, Record<MailEvent, Text>> = {
   "pt-BR": {
-    one: (a: string, n: number) => `${a} citou você no chamado #${n}`,
-    many: (n: number) => `Você foi citado ${n} vezes no AXION`,
-    hello: (name: string) => `Olá, ${name}.`,
-    where: (a: string, n: number, internal: boolean) => `${a} citou você ${internal ? "em uma nota interna" : "em uma resposta"} do chamado #${n}`,
-    open: "Abrir chamado",
-    footer: "Você recebeu este e-mail porque foi citado com @ no AXION.",
+    invitation: t("Convite para o AXION de {{organization}}", "Aceitar convite",
+      "Olá.", "", "Você foi convidado para o AXION de {{organization}} como {{role}}.", "Crie o seu acesso pelo link abaixo. Ele vale até {{expires}}.", "", "{{link}}", "", "Se você não esperava este convite, ignore este e-mail."),
+    password_reset: t("Redefinição de senha do AXION", "Criar nova senha",
+      "Olá, {{name}}.", "", "Recebemos um pedido para redefinir a sua senha.", "O link abaixo vale uma vez, até {{expires}}.", "", "{{link}}", "", "Se não foi você, ignore este e-mail: a senha continua a mesma."),
+    ticket_new_team: t("Novo chamado #{{number}}: {{subject}}", "Abrir chamado",
+      "Olá, {{name}}.", "", "Novo chamado #{{number}}: {{subject}}", "Cliente: {{client}}", "Prioridade: {{priority}}", "", "{{excerpt}}", "", "{{link}}"),
+    mention: t("{{actor}} citou você no chamado #{{number}}", "Abrir chamado",
+      "Olá, {{name}}.", "", "{{actor}} citou você {{where}} do chamado #{{number}}: {{subject}}", "", "\"{{excerpt}}\"", "", "{{link}}"),
+    ticket_opened: t("Chamado #{{number}} aberto em seu nome", "Ver chamado",
+      "Olá, {{name}}.", "", "Abrimos o chamado #{{number}} em seu nome: {{subject}}", "", "{{link}}", "", "{{organization}}"),
+    ticket_reply: t("Nova resposta no chamado #{{number}}", "Ver chamado",
+      "Olá, {{name}}.", "", "Há uma nova resposta no chamado #{{number}}: {{subject}}", "", "\"{{excerpt}}\"", "", "{{link}}", "", "{{organization}}"),
+    ticket_status: t("Chamado #{{number}}: {{status}}", "Ver chamado",
+      "Olá, {{name}}.", "", "O chamado #{{number}} ({{subject}}) agora está: {{status}}.", "", "{{link}}", "", "{{organization}}"),
+    survey_csat: t("Como foi o atendimento do chamado #{{number}}?", "Avaliar atendimento",
+      "Olá, {{name}}.", "", "O chamado #{{number}} ({{subject}}) foi concluído.", "Conta para a gente como foi? Leva menos de um minuto.", "", "{{link}}", "", "O link vale até {{expires}}.", "{{organization}}"),
+    survey_nps: t("De 0 a 10, quanto você recomendaria {{organization}}?", "Responder",
+      "Olá, {{name}}.", "", "Queremos saber como está a sua experiência com {{organization}}.", "É uma pergunta só.", "", "{{link}}", "", "O link vale até {{expires}}."),
+  },
+  en: {
+    invitation: t("Invitation to {{organization}} on AXION", "Accept invitation",
+      "Hi,", "", "You were invited to {{organization}} on AXION as {{role}}.", "Create your access with the link below. It is valid until {{expires}}.", "", "{{link}}", "", "If you weren't expecting this, ignore this e-mail."),
+    password_reset: t("Reset your AXION password", "Set a new password",
+      "Hi {{name}},", "", "We got a request to reset your password.", "The link below works once, until {{expires}}.", "", "{{link}}", "", "If it wasn't you, ignore this e-mail: your password stays the same."),
+    ticket_new_team: t("New ticket #{{number}}: {{subject}}", "Open ticket",
+      "Hi {{name}},", "", "New ticket #{{number}}: {{subject}}", "Client: {{client}}", "Priority: {{priority}}", "", "{{excerpt}}", "", "{{link}}"),
+    mention: t("{{actor}} mentioned you on ticket #{{number}}", "Open ticket",
+      "Hi {{name}},", "", "{{actor}} mentioned you {{where}} on ticket #{{number}}: {{subject}}", "", "\"{{excerpt}}\"", "", "{{link}}"),
+    ticket_opened: t("Ticket #{{number}} opened on your behalf", "View ticket",
+      "Hi {{name}},", "", "We opened ticket #{{number}} on your behalf: {{subject}}", "", "{{link}}", "", "{{organization}}"),
+    ticket_reply: t("New reply on ticket #{{number}}", "View ticket",
+      "Hi {{name}},", "", "There is a new reply on ticket #{{number}}: {{subject}}", "", "\"{{excerpt}}\"", "", "{{link}}", "", "{{organization}}"),
+    ticket_status: t("Ticket #{{number}}: {{status}}", "View ticket",
+      "Hi {{name}},", "", "Ticket #{{number}} ({{subject}}) is now: {{status}}.", "", "{{link}}", "", "{{organization}}"),
+    survey_csat: t("How was the support on ticket #{{number}}?", "Rate the support",
+      "Hi {{name}},", "", "Ticket #{{number}} ({{subject}}) was completed.", "How did it go? It takes less than a minute.", "", "{{link}}", "", "The link is valid until {{expires}}.", "{{organization}}"),
+    survey_nps: t("From 0 to 10, how likely are you to recommend {{organization}}?", "Answer",
+      "Hi {{name}},", "", "We'd like to know how your experience with {{organization}} is going.", "It's a single question.", "", "{{link}}", "", "The link is valid until {{expires}}."),
+  },
+  es: {
+    invitation: t("Invitación al AXION de {{organization}}", "Aceptar invitación",
+      "Hola.", "", "Te invitaron al AXION de {{organization}} como {{role}}.", "Crea tu acceso con el enlace de abajo. Vale hasta {{expires}}.", "", "{{link}}", "", "Si no esperabas esta invitación, ignora este correo."),
+    password_reset: t("Restablecer tu contraseña de AXION", "Crear nueva contraseña",
+      "Hola, {{name}}.", "", "Recibimos un pedido para restablecer tu contraseña.", "El enlace de abajo sirve una vez, hasta {{expires}}.", "", "{{link}}", "", "Si no fuiste tú, ignora este correo: tu contraseña no cambia."),
+    ticket_new_team: t("Nuevo ticket #{{number}}: {{subject}}", "Abrir ticket",
+      "Hola, {{name}}.", "", "Nuevo ticket #{{number}}: {{subject}}", "Cliente: {{client}}", "Prioridad: {{priority}}", "", "{{excerpt}}", "", "{{link}}"),
+    mention: t("{{actor}} te mencionó en el ticket #{{number}}", "Abrir ticket",
+      "Hola, {{name}}.", "", "{{actor}} te mencionó {{where}} del ticket #{{number}}: {{subject}}", "", "\"{{excerpt}}\"", "", "{{link}}"),
+    ticket_opened: t("Ticket #{{number}} abierto en tu nombre", "Ver ticket",
+      "Hola, {{name}}.", "", "Abrimos el ticket #{{number}} en tu nombre: {{subject}}", "", "{{link}}", "", "{{organization}}"),
+    ticket_reply: t("Nueva respuesta en el ticket #{{number}}", "Ver ticket",
+      "Hola, {{name}}.", "", "Hay una nueva respuesta en el ticket #{{number}}: {{subject}}", "", "\"{{excerpt}}\"", "", "{{link}}", "", "{{organization}}"),
+    ticket_status: t("Ticket #{{number}}: {{status}}", "Ver ticket",
+      "Hola, {{name}}.", "", "El ticket #{{number}} ({{subject}}) ahora está: {{status}}.", "", "{{link}}", "", "{{organization}}"),
+    survey_csat: t("¿Qué tal la atención del ticket #{{number}}?", "Valorar la atención",
+      "Hola, {{name}}.", "", "El ticket #{{number}} ({{subject}}) se completó.", "¿Qué tal fue? Toma menos de un minuto.", "", "{{link}}", "", "El enlace vale hasta {{expires}}.", "{{organization}}"),
+    survey_nps: t("De 0 a 10, ¿cuánto recomendarías {{organization}}?", "Responder",
+      "Hola, {{name}}.", "", "Queremos saber cómo va tu experiencia con {{organization}}.", "Es una sola pregunta.", "", "{{link}}", "", "El enlace vale hasta {{expires}}."),
+  },
+};
+
+/** Palavras que entram nas variáveis, no idioma de quem recebe. */
+export const WORDS = {
+  "pt-BR": {
+    status: { new: "recebido", open: "em atendimento", pending_customer: "aguardando você", pending_vendor: "aguardando fornecedor", on_hold: "em espera", resolved: "resolvido", closed: "encerrado", cancelled: "cancelado" },
+    priority: { critical: "crítica", high: "alta", medium: "média", low: "baixa" },
+    role: { admin: "administrador", manager: "gestor", coordinator: "coordenador", technician: "técnico", requester: "cliente (portal)" },
+    internal: "em uma nota interna", reply: "em uma resposta",
+    many: { mention: (n: number) => `Você foi citado ${n} vezes no AXION`, portal: (n: number) => `${n} novidades nos seus chamados`, team: (n: number) => `${n} chamados novos` },
     test: "Teste de e-mail do AXION: se você recebeu, o envio está funcionando.",
   },
   en: {
-    one: (a: string, n: number) => `${a} mentioned you on ticket #${n}`,
-    many: (n: number) => `You were mentioned ${n} times in AXION`,
-    hello: (name: string) => `Hi ${name},`,
-    where: (a: string, n: number, internal: boolean) => `${a} mentioned you in ${internal ? "an internal note" : "a reply"} on ticket #${n}`,
-    open: "Open ticket",
-    footer: "You got this e-mail because you were @mentioned in AXION.",
+    status: { new: "received", open: "being handled", pending_customer: "waiting for you", pending_vendor: "waiting for a supplier", on_hold: "on hold", resolved: "resolved", closed: "closed", cancelled: "cancelled" },
+    priority: { critical: "critical", high: "high", medium: "medium", low: "low" },
+    role: { admin: "administrator", manager: "manager", coordinator: "coordinator", technician: "technician", requester: "client (portal)" },
+    internal: "in an internal note", reply: "in a reply",
+    many: { mention: (n: number) => `You were mentioned ${n} times in AXION`, portal: (n: number) => `${n} updates on your tickets`, team: (n: number) => `${n} new tickets` },
     test: "AXION e-mail test: if you received this, sending works.",
   },
   es: {
-    one: (a: string, n: number) => `${a} te mencionó en el ticket #${n}`,
-    many: (n: number) => `Te mencionaron ${n} veces en AXION`,
-    hello: (name: string) => `Hola, ${name}.`,
-    where: (a: string, n: number, internal: boolean) => `${a} te mencionó en ${internal ? "una nota interna" : "una respuesta"} del ticket #${n}`,
-    open: "Abrir ticket",
-    footer: "Recibiste este correo porque te mencionaron con @ en AXION.",
+    status: { new: "recibido", open: "en atención", pending_customer: "esperándote", pending_vendor: "esperando al proveedor", on_hold: "en espera", resolved: "resuelto", closed: "cerrado", cancelled: "cancelado" },
+    priority: { critical: "crítica", high: "alta", medium: "media", low: "baja" },
+    role: { admin: "administrador", manager: "gestor", coordinator: "coordinador", technician: "técnico", requester: "cliente (portal)" },
+    internal: "en una nota interna", reply: "en una respuesta",
+    many: { mention: (n: number) => `Te mencionaron ${n} veces en AXION`, portal: (n: number) => `${n} novedades en tus tickets`, team: (n: number) => `${n} tickets nuevos` },
     test: "Prueba de correo de AXION: si lo recibiste, el envío funciona.",
   },
 };
+export const testText = (locale: string) => WORDS[mailLocale(locale)].test;
 
+const VARIABLE = /\{\{\s*([a-z_]+)\s*\}\}/g;
+export const variablesIn = (text: string) => [...text.matchAll(VARIABLE)].map((m) => m[1]!);
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
-export const testText = (locale: string) => (TEXT[locale as keyof typeof TEXT] ?? TEXT["pt-BR"]).test;
+const linkify = (escaped: string) => escaped.replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`);
 
-/** Texto e HTML comuns aos e-mails: saudação, um bloco por novidade e o rodapé. */
-function body(hello: string, blocks: { title: string; ticket: string; excerpt: string; url: string }[], open: string, footer: string) {
-  const text = [hello, ...blocks.map((b) => [`${b.title}: ${b.ticket}`, b.excerpt && `"${b.excerpt}"`, `${open}: ${b.url}`].filter(Boolean).join("\n")), footer].join("\n\n");
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2430;max-width:560px">
-<p>${esc(hello)}</p>${blocks.map((b) => `
-<div style="border-left:3px solid #f97316;padding:4px 0 4px 12px;margin:16px 0">
-<p style="margin:0"><b>${esc(b.title)}</b><br>${esc(b.ticket)}</p>${b.excerpt ? `
-<p style="margin:8px 0;color:#555;white-space:pre-line">${esc(b.excerpt)}</p>` : ""}
-<p style="margin:8px 0 0"><a href="${esc(b.url)}">${esc(open)}</a></p>
-</div>`).join("")}
-<p style="color:#888;font-size:12px">${esc(footer)}</p></div>`;
-  return { text, html };
+/**
+ * Troca as variáveis. Uma linha cujas variáveis estão todas vazias some (ex.: trecho desligado, contato sem portal).
+ * Só a linha "{{link}}" vira botão. O conteúdo das variáveis nunca é interpretado como HTML nem como variável.
+ */
+export function render(tpl: { subject: string; body: string }, vars: Record<string, string>, action: string) {
+  const fill = (s: string) => s.replace(VARIABLE, (_, k: string) => vars[k] ?? "");
+  const text: string[] = [];
+  const html: string[] = [];
+  let para: string[] = [];
+  const flush = () => {
+    if (para.length) html.push(`<p style="margin:0 0 12px;white-space:pre-line">${linkify(esc(para.join("\n")))}</p>`);
+    para = [];
+  };
+  for (const raw of tpl.body.replace(/\r/g, "").split("\n")) {
+    const used = variablesIn(raw);
+    if (used.length && used.every((k) => !vars[k])) continue;
+    if (raw.trim() === "{{link}}" && vars.link) {
+      flush();
+      html.push(`<p style="margin:16px 0"><a href="${esc(vars.link)}" style="display:inline-block;background:#f97316;color:#111;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:8px">${esc(action)}</a></p>`);
+      text.push(`${action}: ${vars.link}`);
+      continue;
+    }
+    const line = fill(raw);
+    if (line.trim()) para.push(line);
+    else flush();
+    if (line.trim() || (text.length && text.at(-1) !== "")) text.push(line);
+  }
+  flush();
+  return { subject: oneLine(fill(tpl.subject)).slice(0, 200), text: text.join("\n").trim(), html: html.join("\n") };
 }
 
-/** Um e-mail para uma ou várias citações da mesma pessoa. */
-export function mentionEmail(locale: string, name: string, items: MentionData[], baseUrl: string) {
-  const key = (locale in TEXT ? locale : "pt-BR") as keyof typeof TEXT;
-  const t = TEXT[key];
-  const subject = oneLine(items.length === 1 ? t.one(items[0]!.actor, items[0]!.ticketNumber) : t.many(items.length)).slice(0, 200);
-  const blocks = items.map((i) => ({
-    title: t.where(i.actor, i.ticketNumber, i.internal), ticket: oneLine(i.subject), excerpt: i.excerpt,
-    url: `${baseUrl}/${key}/tickets/${i.ticketId}`,
-  }));
-  return { subject, ...body(t.hello(name), blocks, t.open, t.footer) };
-}
-
-export interface RequesterData { type: "opened" | "reply" | "status"; ticketId: string; ticketNumber: number; subject: string; status?: string; excerpt: string }
-
-const REQUESTER = {
-  "pt-BR": {
-    opened: (n: number) => `Chamado #${n} aberto em seu nome`, reply: (n: number) => `Nova resposta no chamado #${n}`,
-    status: (n: number, s: string) => `Chamado #${n}: ${s}`, many: (n: number) => `${n} novidades nos seus chamados`,
-    footer: "Você recebeu este e-mail porque ligou os avisos por e-mail nas configurações do portal. É lá que se desliga.",
-    states: { new: "recebido", open: "em atendimento", pending_customer: "aguardando você", pending_vendor: "aguardando fornecedor", on_hold: "em espera", resolved: "resolvido", closed: "encerrado", cancelled: "cancelado" },
-  },
-  en: {
-    opened: (n: number) => `Ticket #${n} opened on your behalf`, reply: (n: number) => `New reply on ticket #${n}`,
-    status: (n: number, s: string) => `Ticket #${n}: ${s}`, many: (n: number) => `${n} updates on your tickets`,
-    footer: "You got this e-mail because you turned on e-mail notices in the portal settings. You can turn them off there.",
-    states: { new: "received", open: "being handled", pending_customer: "waiting for you", pending_vendor: "waiting for a supplier", on_hold: "on hold", resolved: "resolved", closed: "closed", cancelled: "cancelled" },
-  },
-  es: {
-    opened: (n: number) => `Ticket #${n} abierto en tu nombre`, reply: (n: number) => `Nueva respuesta en el ticket #${n}`,
-    status: (n: number, s: string) => `Ticket #${n}: ${s}`, many: (n: number) => `${n} novedades en tus tickets`,
-    footer: "Recibiste este correo porque activaste los avisos por correo en la configuración del portal. Allí puedes desactivarlos.",
-    states: { new: "recibido", open: "en atención", pending_customer: "esperándote", pending_vendor: "esperando al proveedor", on_hold: "en espera", resolved: "resuelto", closed: "cerrado", cancelled: "cancelado" },
-  },
-};
-
-/** Avisos do solicitante: um e-mail para uma ou várias novidades. */
-export function requesterEmail(locale: string, name: string, items: RequesterData[], baseUrl: string) {
-  const key = (locale in REQUESTER ? locale : "pt-BR") as keyof typeof REQUESTER;
-  const t = REQUESTER[key];
-  const title = (i: RequesterData) => (i.type === "status" ? t.status(i.ticketNumber, (t.states as Record<string, string>)[i.status ?? ""] ?? i.status ?? "") : t[i.type](i.ticketNumber));
-  const subject = oneLine(items.length === 1 ? title(items[0]!) : t.many(items.length)).slice(0, 200);
-  const blocks = items.map((i) => ({ title: title(i), ticket: oneLine(i.subject), excerpt: i.excerpt, url: `${baseUrl}/${key}/portal/tickets/${i.ticketId}` }));
-  return { subject, ...body(TEXT[key].hello(name), blocks, TEXT[key].open, t.footer) };
+/** Moldura do e-mail em HTML; vários blocos viram um e-mail só. */
+export function frame(blocks: string[]) {
+  return `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#1f2430;max-width:560px;border-top:3px solid #f97316;padding-top:16px">
+${blocks.join('\n<hr style="border:0;border-top:1px solid #e5e7eb;margin:20px 0">\n')}</div>`;
 }

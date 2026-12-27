@@ -5,6 +5,7 @@ import {
 } from "@axion/db";
 import { AuditService } from "../audit/audit.service.js";
 import { hashToken, newSessionToken } from "../auth/tokens.js";
+import { queueInvitation } from "../mail/queue.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import type { TenantCtx } from "../common/tenant.guard.js";
 import { assertPlacement } from "../desk/classification.js";
@@ -131,7 +132,8 @@ export class TeamService {
         invitedBy: ctx.identityId, expiresAt: new Date(Date.now() + INVITE_TTL_MS),
       }).returning({ id: invitations.id, email: invitations.email, role: invitations.role, expiresAt: invitations.expiresAt });
       await this.log(tx, ctx, "team.invited", "invitation", inv!.id, { email: input.email, role: input.role });
-      return { ...inv!, token };
+      const emailed = await queueInvitation(tx, { tenantId: ctx.tenantId, invitationId: inv!.id, email: input.email, role: input.role, token, expiresAt: inv!.expiresAt });
+      return { ...inv!, token, emailed };
     });
   }
 

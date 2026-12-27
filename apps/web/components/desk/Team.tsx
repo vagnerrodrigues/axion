@@ -21,6 +21,7 @@ export function TeamMembers() {
   const [invites, setInvites] = useState<Invitation[]>([]);
   const [form, setForm] = useState<{ email: string; role: Role }>({ email: "", role: "technician" });
   const [link, setLink] = useState<string | null>(null);
+  const [emailed, setEmailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
 
@@ -47,9 +48,10 @@ export function TeamMembers() {
   async function invite(e: FormEvent) {
     e.preventDefault(); setMsg({}); setLink(null); setCopied(false);
     try {
-      const inv = await api.post<Invitation>("team/invitations", { email: form.email.trim(), role: form.role });
+      const inv = await api.post<Invitation & { emailed?: boolean }>("team/invitations", { email: form.email.trim(), role: form.role });
       setLink(`${location.origin}${location.pathname.replace(/\/contacts.*$/, "")}/invite#${inv.token}`);
       setForm((f) => ({ ...f, email: "" }));
+      setEmailed(!!inv.emailed);
       await refresh();
     } catch (x) { setMsg({ err: errorText(x) }); }
   }
@@ -83,7 +85,7 @@ export function TeamMembers() {
         </form>
         {link && (
           <div className="mt-4 rounded-ax border border-ax-accent/40 bg-ax-accent/5 p-3 text-sm">
-            <p className="mb-2">{t("linkReady")}</p>
+            <p className="mb-2">{emailed ? t("emailed") : t("linkReady")}</p>
             <div className="flex gap-2">
               <input className={`${input} font-mono text-xs`} readOnly value={link} onFocus={(e) => e.target.select()} aria-label={t("link")} />
               <button className={ghostBtn} type="button" onClick={copy}>{copied ? t("copied") : t("copy")}</button>

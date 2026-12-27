@@ -8,6 +8,7 @@ import {
 import { AuditService } from "../audit/audit.service.js";
 import { mapDbError, notFound } from "../common/errors.js";
 import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
+import { queueInvitation } from "../mail/queue.js";
 import { InjectDb } from "../db/db.module.js";
 import { insertSlaPolicy, standardSlaPolicy } from "./sla-defaults.js";
 import type { CreateClient, CreateContact, CreateContract, CreateSlaPolicy, LinkRequester, ListContacts, UpdateClient, UpdateContact, UpdateContract } from "./business.schemas.js";
@@ -194,7 +195,8 @@ export class BusinessService {
         expiresAt: new Date(Date.now() + 7 * 24 * 3_600_000), contactId: c.id,
       }).returning({ id: invitations.id, expiresAt: invitations.expiresAt });
       await this.log(tx, ctx, "contact.portal_invited", "client_contact", c.id, { invitationId: inv!.id });
-      return { token, expiresAt: inv!.expiresAt };
+      const emailed = await queueInvitation(tx, { tenantId: ctx.tenantId, invitationId: inv!.id, email: c.email, name: c.name, locale: c.locale, role: "requester", token, expiresAt: inv!.expiresAt });
+      return { token, expiresAt: inv!.expiresAt, emailed };
     });
   }
 

@@ -16,6 +16,7 @@ import { hashToken, newSessionToken } from "../auth/tokens.js";
 import { setSupportCookie } from "../auth/session-cookie.js";
 import { insertSlaPolicy, standardSlaPolicy } from "../business/sla-defaults.js";
 import { ZodPipe } from "../common/zod.pipe.js";
+import { queueInvitation, queuePasswordReset } from "../mail/queue.js";
 import { InjectDb } from "../db/db.module.js";
 import { MODULE_KEYS, resolveModules } from "./modules.js";
 import { AiGateway } from "../ai/ai.gateway.js";
@@ -314,9 +315,10 @@ export class PlatformService {
         tenantId, email: input.email, role: input.role, tokenHash: hashToken(token), invitedBy: null, expiresAt: new Date(Date.now() + INVITE_TTL_MS),
       }).returning({ id: invitations.id, expiresAt: invitations.expiresAt });
       await this.audit.record(tx, { tenantId, actorType: "user", actorId: identityId, action: "platform.invitation_created", targetType: "invitation", targetId: i!.id, metadata: { platform: true, email: input.email, role: input.role }, ip });
-      return i!;
+      const emailed = await queueInvitation(tx, { tenantId, invitationId: i!.id, email: input.email, role: input.role, token, expiresAt: i!.expiresAt });
+      return { ...i!, emailed };
     });
-    return { id: inv.id, email: input.email, role: input.role, token, expiresAt: inv.expiresAt };
+    return { id: inv.id, email: input.email, role: input.role, token, expiresAt: inv.expiresAt, emailed: inv.emailed };
   }
 
   async resetMfa(identityId: string, tenantId: string, target: string, ip: string | null) {
@@ -337,7 +339,9 @@ export class PlatformService {
     await withContext(this.db, { tenantId, identityId }, (tx) => this.audit.record(tx, {
       tenantId, actorType: "user", actorId: identityId, action: "platform.password_reset_link", targetType: "identity", targetId: target, metadata: { platform: true }, ip,
     }));
-    return { identityId: target, token, expiresAt: new Date(Date.now() + 24 * 3_600_000) };
+    const expiresAt = new Date(Date.now() + 24 * 3_600_000);
+    const emailed = await withContext(this.db, { tenantId, identityId }, (tx) => queuePasswordReset(tx, { tenantId, identityId: target, token, expiresAt }));
+    return { identityId: target, token, expiresAt, emailed };
   }
 
   async admins(identityId: string, tenantId: string) {
@@ -409,6 +413,7 @@ export class PlatformService {
       }).returning({ id: invitations.id, expiresAt: invitations.expiresAt });
       await this.audit.record(tx, { tenantId, actorType: "user", actorId: identityId, action: "tenant.created", targetType: "tenant", targetId: tenantId, metadata: { platform: true, adminEmail: input.adminEmail }, ip });
       await this.audit.record(tx, { tenantId, actorType: "system", actorId: null, action: "sla_policy.created", targetType: "sla_policy", targetId: sla.id, metadata: { standard: true }, ip });
+      await queueInvitation(tx, { tenantId, invitationId: i!.id, email: input.adminEmail, role: "admin", token, expiresAt: i!.expiresAt });
       return i!;
     }).catch((e) => {
       if ((e as { cause?: { code?: string } }).cause?.code === "23505") throw new ConflictException({ code: "duplicate" });
