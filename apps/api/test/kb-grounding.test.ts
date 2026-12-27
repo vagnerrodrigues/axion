@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pickRelevant } from "../dist/kb/relevance.js";
-import { asksPriority, ground, groundingQueries, groundTicket, isTicketMessage, missingSource, ticketNumber } from "../dist/ai/assistant/grounding.js";
+import { asksPriority, ground, groundingQueries, groundTicket, isSocial, isTicketMessage, missingSource, ticketNumber } from "../dist/ai/assistant/grounding.js";
 
 /**
  * Artigos reais da base (SAP B1) e a semelhança de cada pergunta com cada um, medida com o BGE-M3 (o mesmo modelo
@@ -51,6 +51,33 @@ describe("Consulta à base antes do modelo", () => {
 
   it("cumprimento e \"ok\" não consultam a base", () => {
     for (const m of ["Oi", "ok, obrigado!", "Sim, resolveu!"]) expect(groundingQueries([user(XML), bot("x"), user(m)])).toEqual([]);
+  });
+
+  const before = [user(XML), bot("Passos...")];
+
+  it.each([
+    "Boa noite, obrigado", "Não tenho mais dúvidas. Obrigado pela sua informação. Boa noite.", "Obrigado pela ajuda, Lívia!",
+    "Perfeito, era só isso. Até mais!", "Oi, tudo bem?", "Entendi, vou testar aqui amanhã. Valeu!", "Deu certo, muito obrigada pelo atendimento",
+    "Show, ficou claro. Bom fim de semana!", "Obrigado pelo retorno, boa noite", "thanks, bye", "Muchas gracias, hasta luego",
+  ])("conversa sem assunto não consulta nada: %s", async (m) => {
+    let calls = 0;
+    const g = await ground([...before, user(m)], "portal", async () => { calls++; return []; });
+    expect(isSocial(m)).toBe(true);
+    expect(calls).toBe(0);
+    expect(g).toEqual({ block: "", articles: [] });
+  });
+
+  it.each([
+    "Boa noite! Como importo o XML da nota de entrada?", "Obrigado, mas como cadastro uma filial?", "não funcionou", "Ainda não deu certo",
+    "O sistema não resolveu meu pedido de venda", "Bom dia, preciso cancelar uma nota fiscal", "Ok, mas você olhou na base de conhecimento?",
+  ])("dúvida real consulta: %s", (m) => {
+    expect(isSocial(m)).toBe(false);
+    expect(groundingQueries([...before, user(m)]).length).toBeGreaterThan(0);
+  });
+
+  it("frase solta não traz de volta o artigo da pergunta anterior", () => {
+    const m = "Semana que vem o pessoal do financeiro começa a usar";
+    expect(groundingQueries([...before, user(m)])).toEqual([m]);
   });
 
   it("resposta com passos sem dizer o artigo ganha a fonte; quem já citou não repete", () => {
