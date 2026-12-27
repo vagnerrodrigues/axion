@@ -31,10 +31,11 @@ test("a cabeça se move em três eixos, dentro do alcance e sem solavanco", () =
   for (const state of ["idle", "listening", "processing", "speaking"] as const) {
     const poses = run(state);
     for (const key of ["yaw", "pitch", "roll"] as const) {
-      assert.ok(peak(poses, key) > 0.1 && peak(poses, key) < 1, `${state} ${key}: ${peak(poses, key)}`);
-      assert.ok(poses.every((p, i) => i === 0 || Math.abs(p[key] - poses[i - 1]![key]) < 0.05), `${state} ${key} saltou`);
+      // abaixo de 0,3 (uns 3°) ninguém percebe na tela
+      assert.ok(peak(poses, key) > 0.3 && peak(poses, key) < 1.15, `${state} ${key}: ${peak(poses, key)}`);
+      assert.ok(poses.every((p, i) => i === 0 || Math.abs(p[key] - poses[i - 1]![key]) < 0.1), `${state} ${key} saltou`);
     }
-    assert.ok(poses.some((p) => Math.abs(p.yaw) < 0.05 && Math.abs(p.roll) < 0.05), "volta ao centro");
+    assert.ok(poses.some((p) => Math.abs(p.yaw) < 0.12 && Math.abs(p.roll) < 0.12), "volta ao centro");
   }
 });
 

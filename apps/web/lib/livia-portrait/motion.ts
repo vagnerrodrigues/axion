@@ -47,10 +47,10 @@ export function mouthShape(level: number, viseme: Viseme | null): MouthShape {
 }
 
 /** Região (px da imagem) e alcance dos campos de movimento em `public/livia/motion.png` (ADR-052). */
-export const FIELD = { x: 136, y: -12, size: 672, range: 40, count: 6 } as const;
+export const FIELD = { x: 136, y: -12, size: 672, range: 64, count: 6 } as const;
 
 export interface Pose {
-  /** Cabeça: -1..1 é o alcance dos campos (cerca de 8° de giro, 7° de aceno, 6° de inclinação). */
+  /** Cabeça: -1..1 é o alcance dos campos (cerca de 14° de giro, 11° de aceno e de inclinação). */
   yaw: number; pitch: number; roll: number;
   /** O cabelo segue a cabeça com um pequeno atraso. */
   hairYaw: number; hairPitch: number; hairRoll: number;
@@ -84,10 +84,10 @@ type Mode = "idle" | "listening" | "thinking" | "speaking";
 type Gesture = "center" | "shift" | "tilt" | "nod" | "lean" | "posture";
 // o que ela tende a fazer em cada estado (pesos) e de quanto em quanto tempo (s)
 const HABITS: Record<Mode, { every: [number, number]; does: [Gesture, number][] }> = {
-  idle: { every: [2.8, 7], does: [["center", 35], ["shift", 35], ["tilt", 12], ["posture", 12], ["lean", 6]] },
-  listening: { every: [1.8, 4.5], does: [["nod", 38], ["tilt", 22], ["center", 22], ["shift", 12], ["lean", 6]] },
+  idle: { every: [1.8, 4.5], does: [["center", 28], ["shift", 42], ["tilt", 12], ["posture", 12], ["lean", 6]] },
+  listening: { every: [1.4, 3.4], does: [["nod", 32], ["tilt", 24], ["center", 18], ["shift", 20], ["lean", 6]] },
   thinking: { every: [2, 4], does: [["shift", 45], ["center", 40], ["tilt", 15]] },
-  speaking: { every: [1.2, 3.2], does: [["shift", 45], ["nod", 22], ["tilt", 15], ["center", 14], ["posture", 4]] },
+  speaking: { every: [0.9, 2.4], does: [["shift", 45], ["nod", 22], ["tilt", 15], ["center", 14], ["posture", 4]] },
 };
 
 /**
@@ -111,34 +111,36 @@ export function animator(random: () => number = Math.random) {
   const hair = { yaw: spring(5, 0.45), pitch: spring(5.5, 0.5), roll: spring(4.5, 0.4) };
 
   function gesture(kind: Gesture) {
-    if (kind === "center") Object.assign(rest, { yaw: 0, pitch: 0, roll: 0, lean: mode === "listening" ? 0.006 : 0 });
+    if (kind === "center") Object.assign(rest, { yaw: 0, pitch: 0, roll: 0, lean: mode === "listening" ? 0.012 : 0 });
     else if (kind === "shift") {
-      const reach = mode === "speaking" ? 0.42 : 0.28;
-      Object.assign(rest, { yaw: between(-reach, reach), pitch: between(-reach, reach) * 0.6, roll: between(-reach, reach) * 0.7 });
+      const reach = mode === "speaking" ? 0.75 : 0.6;
+      // sempre um movimento que se percebe: sorteia o lado e uma força mínima
+      const move = () => either() * between(0.35, 1) * reach;
+      Object.assign(rest, { yaw: move(), pitch: move() * 0.6, roll: move() * 0.7, sway: between(-9, 9) });
     } else if (kind === "tilt") {
-      rest.roll = either() * between(0.3, mode === "listening" ? 0.65 : 0.45);
+      rest.roll = either() * between(0.5, mode === "listening" ? 0.9 : 0.7);
       holdUntil = time + between(1.4, 3.5);
     } else if (kind === "lean") {
-      rest.lean = mode === "idle" ? between(-0.008, 0.008) : between(0.006, 0.014);
+      rest.lean = mode === "idle" ? between(-0.018, 0.018) : between(0.014, 0.028);
       holdUntil = time + between(2, 5);
-    } else if (kind === "posture") rest.sway = between(-4, 4);
+    } else if (kind === "posture") rest.sway = either() * between(6, 12);
     else {
       nods = random() < 0.55 ? 1 : random() < 0.8 ? 2 : 3;
       nodStart = time;
       nodLength = between(0.42, 0.62);
-      nodDepth = between(0.22, mode === "listening" ? 0.55 : 0.4);
+      nodDepth = between(0.45, mode === "listening" ? 0.85 : 0.65);
     }
   }
 
   function enter(next: Mode) {
     mode = next;
-    if (next === "listening") { gesture(random() < 0.6 ? "tilt" : "center"); rest.lean = between(0.008, 0.014); away = [0, 0]; awayUntil = 0; }
+    if (next === "listening") { gesture(random() < 0.6 ? "tilt" : "center"); rest.lean = between(0.018, 0.028); away = [0, 0]; awayUntil = 0; }
     if (next === "thinking") {
       // pensa olhando um pouco para o lado e para cima, e volta
       const side = either();
       away = [side * between(2.6, 3.8), -between(1.2, 2.4)];
       awayUntil = time + between(1, 2.2);
-      Object.assign(rest, { yaw: -side * between(0.2, 0.35), pitch: -between(0.1, 0.25), roll: side * between(0.15, 0.35), lean: -0.004 });
+      Object.assign(rest, { yaw: -side * between(0.45, 0.65), pitch: -between(0.25, 0.45), roll: side * between(0.3, 0.6), lean: -0.012 });
     }
     if (next === "speaking") { awayUntil = 0; rest.lean = 0.004; }
     nextGesture = time + between(1, 2.2);
@@ -178,7 +180,7 @@ export function animator(random: () => number = Math.random) {
     }
 
     pose.yaw = head.yaw(rest.yaw, dt);
-    pose.pitch = head.pitch(rest.pitch + nod + (speaking ? level * 0.22 : 0), dt);
+    pose.pitch = head.pitch(rest.pitch + nod + (speaking ? level * 0.35 : 0), dt);
     pose.roll = head.roll(rest.roll, dt);
     pose.lean = head.lean(rest.lean, dt);
     pose.sway = head.sway(rest.sway, dt);
@@ -186,7 +188,7 @@ export function animator(random: () => number = Math.random) {
     pose.hairPitch = hair.pitch(pose.pitch, dt);
     pose.hairRoll = hair.roll(pose.roll, dt);
     // respiração: ritmo que varia devagar, sem repetir igual
-    pose.breath = (Math.sin(time * 1.5 + 0.8 * Math.sin(time * 0.23)) * 0.5 + 0.5) * (2.4 + 0.6 * Math.sin(time * 0.11));
+    pose.breath = (Math.sin(time * 1.5 + 0.8 * Math.sin(time * 0.23)) * 0.5 + 0.5) * (5 + 1.2 * Math.sin(time * 0.11));
 
     if (time >= nextBlink) {
       blinkStart = time;
@@ -210,8 +212,8 @@ export function animator(random: () => number = Math.random) {
     const look = time < awayUntil ? away : fixation;
     // os olhos compensam o giro da cabeça e continuam na pessoa
     const k = 1 - Math.exp(-28 * dt);
-    pose.gazeX += (look[0] + pose.yaw * 1.6 - pose.gazeX) * k;
-    pose.gazeY += (look[1] - pose.pitch * 1.2 - pose.gazeY) * k;
+    pose.gazeX += (look[0] + pose.yaw * 2.6 - pose.gazeX) * k;
+    pose.gazeY += (look[1] - pose.pitch * 1.8 - pose.gazeY) * k;
 
     ease("smile", mode === "listening" ? 0.45 : speaking ? 0.3 : mode === "thinking" || state === "alert" ? 0 : 0.22, 2.5);
     ease("brow", mode === "listening" ? 1.4 : speaking ? level * level * 5 : mode === "thinking" ? 1.1 : 0, 6);
