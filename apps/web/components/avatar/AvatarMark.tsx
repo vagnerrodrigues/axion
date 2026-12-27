@@ -11,7 +11,7 @@ export function ThemeMark({ theme, className = "", label }: { theme: AvatarTheme
   if (theme === "globe") return <GlobeMark className={className} label={label} />;
   const a11y = { role: label ? "img" : undefined, "aria-label": label, "aria-hidden": label ? undefined : true } as const;
   // eslint-disable-next-line @next/next/no-img-element -- arquivo pequeno e fixo, sem otimização a fazer
-  if (theme === "humanoid") return <img {...a11y} src="/ai-assistant/avatar.jpg" alt="" width={96} height={96} className={`object-cover ${className}`} />;
+  if (theme === "livia") return <img {...a11y} src="/livia/face.webp" alt="" width={96} height={96} className={`object-cover ${className}`} />;
   return (
     <span {...a11y} className={`inline-grid place-items-center ${back} ${className}`}>
       <svg viewBox="0 0 64 64" className="size-[86%]" fill="none">

@@ -4,9 +4,10 @@ import { test } from "node:test";
 import { AVATAR_THEMES, resolveAvatar } from "./themes.ts";
 
 test("a escolha da pessoa vence a da organização; valor desconhecido é ignorado", () => {
-  assert.equal(resolveAvatar(null, null), "globe");
+  assert.equal(resolveAvatar(null, null), "livia");
+  assert.equal(resolveAvatar("humanoid", "globe"), "livia");
   assert.equal(resolveAvatar(null, "aurora"), "aurora");
-  assert.equal(resolveAvatar("humanoid", "aurora"), "humanoid");
+  assert.equal(resolveAvatar("globe", "aurora"), "globe");
   assert.equal(resolveAvatar("apagado", "pulse"), "pulse");
 });
 test("a API aceita exatamente os temas que a tela desenha, e todos têm nome nos três idiomas", () => {

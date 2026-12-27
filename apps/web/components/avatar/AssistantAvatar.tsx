@@ -7,8 +7,8 @@ import type { AvatarProps } from "./types";
 
 // Cada tema é baixado só quando é o escolhido.
 const THEMES: Record<AvatarTheme, React.ComponentType<AvatarProps>> = {
+  livia: dynamic(() => import("./LiviaPortrait").then((m) => m.LiviaPortrait), { ssr: false }),
   globe: dynamic(() => import("@/components/livia/LiviaGlobe").then((m) => m.LiviaGlobe), { ssr: false }),
-  humanoid: dynamic(() => import("./HumanoidAvatar").then((m) => m.HumanoidAvatar), { ssr: false }),
   aurora: dynamic(() => import("./ShaderAvatar").then((m) => m.AuroraAvatar), { ssr: false }),
   pulse: dynamic(() => import("./ShaderAvatar").then((m) => m.PulseAvatar), { ssr: false }),
 };
