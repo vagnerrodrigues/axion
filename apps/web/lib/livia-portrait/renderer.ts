@@ -110,7 +110,8 @@ void main() {
   }
 
   vec2 uv = q / SIZE;
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0) { gl_FragColor = vec4(0.0); return; }
+  // Sem sair antes de amostrar: a borda da foto já é transparente (CLAMP_TO_EDGE) e um desvio aqui
+  // criava traços coloridos no contorno do recorte em algumas GPUs.
   vec4 c = texture2D(uTex, vec2(uv.x, min(uv.y, 0.999)));
   c.rgb = mix(c.rgb, inner * c.a, cavity);
 
@@ -140,8 +141,7 @@ export async function createPortrait(canvas: HTMLCanvasElement, src: string, mot
   };
   const [image, motion] = await Promise.all([load(src), load(motionSrc)]);
   const options = { alpha: true, premultipliedAlpha: true, antialias: false };
-  const gl2 = canvas.getContext("webgl2", options) as WebGL2RenderingContext | null;
-  const gl = (gl2 ?? canvas.getContext("webgl", options)) as WebGLRenderingContext | null;
+  const gl = (canvas.getContext("webgl2", options) ?? canvas.getContext("webgl", options)) as WebGLRenderingContext | null;
   if (!gl) throw new Error("webgl");
 
   const program = gl.createProgram()!;
@@ -168,9 +168,8 @@ export async function createPortrait(canvas: HTMLCanvasElement, src: string, mot
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  // mipmap de imagem não quadrada em potência de 2 só existe no WebGL 2
-  if (gl2) gl2.generateMipmap(gl2.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl2 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  // sem mipmap: a imagem é ampliada na tela, e a escolha de nível falhava nas bordas em algumas GPUs
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 
   // os campos são dados, não cor: sem pré-multiplicar nem converter perfil
   const fields = gl.createTexture();
