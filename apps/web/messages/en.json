@@ -5274,14 +5274,14 @@
     "saved": "Saved.",
     "error": "Could not save. Try again.",
     "names": {
+      "livia": "Lívia",
       "globe": "Globe",
-      "humanoid": "Humanoid",
       "aurora": "Aurora",
       "pulse": "Pulse"
     },
     "hints": {
+      "livia": "Animated portrait: looks at you, blinks and speaks with the voice.",
       "globe": "Holographic globe with data orbits.",
-      "humanoid": "3D face with gaze, blinking and a mouth that follows speech.",
       "aurora": "A plasma sphere that flows and breathes.",
       "pulse": "Spectrum ring and sound waves."
     },

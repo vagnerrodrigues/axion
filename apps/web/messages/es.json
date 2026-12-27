@@ -5274,14 +5274,14 @@
     "saved": "Guardado.",
     "error": "No se pudo guardar. Inténtelo de nuevo.",
     "names": {
+      "livia": "Lívia",
       "globe": "Globo",
-      "humanoid": "Humanoide",
       "aurora": "Aurora",
       "pulse": "Pulso"
     },
     "hints": {
+      "livia": "Retrato animado: te mira, parpadea y habla con la voz.",
       "globe": "Globo holográfico con órbitas de datos.",
-      "humanoid": "Rostro 3D con mirada, parpadeo y boca que sigue el habla.",
       "aurora": "Una esfera de plasma que fluye y respira.",
       "pulse": "Anillo de espectro y ondas sonoras."
     },

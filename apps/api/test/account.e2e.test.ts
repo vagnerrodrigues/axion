@@ -81,12 +81,12 @@ describe("Conta, preferências e avisos do solicitante", () => {
     await request(http).patch("/v1/tenant").set(C).send({ assistantAvatar: "aurora" }).expect(403);
     await request(http).patch("/v1/tenant").set(A).send({ assistantAvatar: "aurora" }).expect(200);
     expect((await me(C)).tenant.assistantAvatar).toBe("aurora");
-    await request(http).patch("/v1/account/preferences").set(C).send({ assistantAvatar: "humanoid" }).expect(200);
-    expect((await me(C)).identity.assistantAvatar).toBe("humanoid");
+    await request(http).patch("/v1/account/preferences").set(C).send({ assistantAvatar: "livia" }).expect(200);
+    expect((await me(C)).identity.assistantAvatar).toBe("livia");
     expect((await me(A)).identity.assistantAvatar).toBeNull();
     // outra preferência não mexe no avatar; null volta a seguir a organização
     await request(http).patch("/v1/account/preferences").set(C).send({ theme: "dark" }).expect(200);
-    expect((await me(C)).identity.assistantAvatar).toBe("humanoid");
+    expect((await me(C)).identity.assistantAvatar).toBe("livia");
     await request(http).patch("/v1/account/preferences").set(C).send({ assistantAvatar: null }).expect(200);
     expect((await me(C)).identity.assistantAvatar).toBeNull();
     for (const bad of ["robo", ""]) await request(http).patch("/v1/account/preferences").set(C).send({ assistantAvatar: bad }).expect(400);

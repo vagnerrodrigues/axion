@@ -97,3 +97,29 @@ body {
   --ax-bg: #050a16; --ax-sidebar: #060c1a; --ax-surface: #0b1426; --ax-surface-2: #111d34; --ax-surface-3: #182846;
   --ax-border: #1b2a47; --ax-border-strong: #2c4470; --ax-text-muted: #9aa9c4; --ax-text-subtle: #6f809f; --ax-info: #3d8bff;
 }
+
+/* Tema "Lívia": fundo azul-marinho e anel holográfico atrás do retrato. */
+.ax-livia {
+  background:
+    radial-gradient(60% 75% at 50% 38%, rgb(12 74 190 / 0.42), transparent 70%),
+    radial-gradient(90% 40% at 50% 104%, rgb(8 90 230 / 0.22), transparent 70%),
+    linear-gradient(180deg, #030a1c 0%, #04112e 55%, #020817 100%);
+}
+.ax-livia-ring circle { fill: none; transform-origin: 0 0; transition: opacity 0.6s; }
+.ax-livia-ring .halo { stroke: #087bff; stroke-width: 34; opacity: calc(0.2 + var(--level, 0) * 0.35); filter: blur(14px); }
+.ax-livia-ring .base { stroke: #1d7dff; stroke-width: 6; opacity: 0.55; }
+.ax-livia-ring .arc { stroke: #58b4ff; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 14 19 9 23 17 18; filter: drop-shadow(0 0 9px #087bff); }
+.ax-livia-ring .inner { stroke: #1f6fe0; stroke-width: 2; opacity: 0.28; }
+.ax-livia-ring .pulse { stroke: #3ea2ff; stroke-width: 3; opacity: 0; }
+.ax-livia-ring .scan { stroke: #00d9ff; stroke-width: 3; stroke-dasharray: 1 2.2; opacity: 0; }
+.ax-livia[data-livia="processing"] .scan, .ax-livia[data-livia="executing"] .scan { opacity: 0.7; }
+.ax-livia[data-livia="alert"] .ax-livia-ring { opacity: 0.45; }
+@media (prefers-reduced-motion: no-preference) {
+  .ax-livia-ring .arc { animation: ax-livia-spin 48s linear infinite; }
+  .ax-livia[data-livia="processing"] .arc, .ax-livia[data-livia="executing"] .arc { animation-duration: 9s; }
+  .ax-livia[data-livia="processing"] .scan, .ax-livia[data-livia="executing"] .scan { animation: ax-livia-spin 7s linear infinite reverse; }
+  .ax-livia[data-livia="listening"] .pulse { animation: ax-livia-pulse 2.2s ease-out infinite; }
+}
+.ax-livia[data-livia="listening"] .base { opacity: 0.85; }
+@keyframes ax-livia-spin { to { transform: rotate(360deg); } }
+@keyframes ax-livia-pulse { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.09); opacity: 0; } }

@@ -200,7 +200,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
     : flash === "success" ? "executing" : flash === "error" ? "alert" : voice.micOpen ? "listening" : "idle";
   // resposta só escrita não reage ao microfone
   const globeAudio = globe === "speaking" && voice.phase !== "speaking" ? undefined : voice.audio;
-  const tone = { listening: "text-ax-success", speaking: "text-[#38d6ff]", responding: "text-[#38d6ff]", processing: "text-ax-warning", micOff: "text-white/60", offline: "text-ax-danger", lost: "text-ax-danger" }[presence];
+  const tone = { listening: "text-ax-success", speaking: "text-[#38d6ff]", responding: "text-[#38d6ff]", processing: "text-[#38d6ff]", micOff: "text-white/60", offline: "text-ax-danger", lost: "text-ax-danger" }[presence];
   const lively = presence === "listening" || presence === "speaking";
   const muteLabel = t(voice.muted ? "voice.unmute" : "voice.mute");
   const micLabel = voice.openMic ? t("voice.closeMic") : t(voice.phase === "listening" ? "voice.micStop" : "voice.mic");
@@ -376,7 +376,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
         <div className="relative h-[46%] flex-none bg-[#03070f] @3xl:h-auto @3xl:min-w-0 @3xl:flex-1">
           {open && <div className="absolute inset-0"><AssistantAvatar state={globe} audio={globeAudio} mouth={voice.mouth} label={title} top={wideStage ? 40 : 30} bottom={wideStage ? 150 : 92} /></div>}
 
-          <div className="pointer-events-none absolute left-6 top-[38%] hidden border-l-2 border-[#087bff] pl-5 text-white @7xl:block">
+          <div className="pointer-events-none absolute left-6 top-[38%] hidden border-l-2 border-[#087bff] pl-5 text-white @5xl:block">
             <p className="text-2xl font-semibold tracking-tight">{t("call.hello", { name: firstName })}</p>
             <p className="mt-1 text-sm text-white/60">{t("call.helloSub")}</p>
           </div>
@@ -433,7 +433,7 @@ export function AssistantPanel({ open, onClose, audience = "staff", inline = fal
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col border-ax-border bg-ax-surface @3xl:w-[26%] @3xl:min-w-[340px] @3xl:max-w-[560px] @3xl:flex-none @3xl:border-l">
+        <div className="flex min-h-0 flex-1 flex-col border-ax-border bg-ax-surface @3xl:w-[23%] @3xl:min-w-[320px] @3xl:max-w-[460px] @3xl:flex-none @3xl:border-l">
           <div role="tablist" aria-label={title} className="flex flex-none border-b border-ax-border">
             {tabs.map((k) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setView("chat"); }}
