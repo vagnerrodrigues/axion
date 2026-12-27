@@ -9,7 +9,7 @@ import { AiGateway } from "../ai.gateway.js";
 import { AiService } from "../ai.service.js";
 import type { AssistantEvent, ChatRequest, FeedbackInput, ProposalState, MessageMeta, Ref, SendInput } from "./assistant.types.js";
 import { ASSISTANT_PROMPT_VERSION, ASSISTANT_SYSTEM, contextBlock, environmentBlock, guidanceBlock, PORTAL_PROMPT_VERSION, PORTAL_SYSTEM } from "./prompt.js";
-import { groundTicket, missingSource, PRIORITY_MESSAGE, safeGround, withKnowledge } from "./grounding.js";
+import { groundTicket, isSocial, missingSource, NO_SEARCH, PRIORITY_MESSAGE, safeGround, withKnowledge } from "./grounding.js";
 import { nameGuard } from "./names.js";
 import { PortalTools } from "./portal-tools.js";
 import { AssistantTools } from "./tools.js";
@@ -226,6 +226,7 @@ export class AssistantService implements OnApplicationBootstrap, OnApplicationSh
       system: (portal ? PORTAL_SYSTEM : ASSISTANT_SYSTEM) + turn.guidance, promptVersion: portal ? PORTAL_PROMPT_VERSION : ASSISTANT_PROMPT_VERSION, context: withKnowledge(turn.context, knowledge) + (ticket ? `\n\n${ticket}` : ""), history: turn.history, locale: turn.input.locale, proposals: turn.proposals, tools: box.specs, signal,
       onText: (delta) => say(guard.push(delta)),
       run: async (name, input) => {
+        if (name === "search_knowledge" && isSocial(turn.input.message)) return NO_SEARCH;
         say(guard.end());
         if (!used.includes(name)) used.push(name);
         emit({ type: "tool", name });

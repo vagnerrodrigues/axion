@@ -50,6 +50,7 @@ export const identities = pgTable("identities", {
   avatarKey: text("avatar_key"),
   avatarUpdatedAt: timestamp("avatar_updated_at", { withTimezone: true }),
   theme: text("theme").$type<"dark" | "light" | "system">().notNull().default("dark"),
+  assistantAvatar: text("assistant_avatar"),
   notifyPrefs: jsonb("notify_prefs").$type<Record<string, { portal?: boolean; email?: boolean }>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -72,6 +73,7 @@ export const tenants = pgTable("tenants", {
   modules: jsonb("modules").$type<Record<string, boolean>>().notNull().default({}),
   aiTriageMode: text("ai_triage_mode").$type<"off" | "suggest" | "auto_category">().notNull().default("auto_category"),
   assistantName: text("assistant_name"),
+  assistantAvatar: text("assistant_avatar"),
   voicePronunciations: jsonb("voice_pronunciations").$type<{ from: string; to: string }[]>().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

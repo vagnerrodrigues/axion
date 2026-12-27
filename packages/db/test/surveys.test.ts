@@ -23,7 +23,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await owner`DELETE FROM tenants WHERE id IN (${A}, ${B})`; await close(); await owner.end(); });
 
-describe("templates e pesquisas (0056)", () => {
+describe("templates e pesquisas (0057)", () => {
   it("isolados por organização", async () => {
     for (const table of [surveys, notificationTemplates, notificationSettings]) {
       expect(await withContext(db, { tenantId: A }, (tx) => tx.select().from(table))).toHaveLength(1);

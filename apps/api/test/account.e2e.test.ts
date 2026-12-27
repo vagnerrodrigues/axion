@@ -75,6 +75,23 @@ describe("Conta, preferências e avisos do solicitante", () => {
     await request(http).patch("/v1/account/preferences").set(C).send({ notifications: { status: { portal: true } } }).expect(200);
   });
 
+  it("tema do avatar: a pessoa escolhe o seu, só o admin define o padrão da organização", async () => {
+    const me = async (who: Record<string, string>) => (await request(http).get("/v1/auth/me").set(who).expect(200)).body;
+    expect((await me(C)).identity.assistantAvatar).toBeNull();
+    await request(http).patch("/v1/tenant").set(C).send({ assistantAvatar: "aurora" }).expect(403);
+    await request(http).patch("/v1/tenant").set(A).send({ assistantAvatar: "aurora" }).expect(200);
+    expect((await me(C)).tenant.assistantAvatar).toBe("aurora");
+    await request(http).patch("/v1/account/preferences").set(C).send({ assistantAvatar: "humanoid" }).expect(200);
+    expect((await me(C)).identity.assistantAvatar).toBe("humanoid");
+    expect((await me(A)).identity.assistantAvatar).toBeNull();
+    // outra preferência não mexe no avatar; null volta a seguir a organização
+    await request(http).patch("/v1/account/preferences").set(C).send({ theme: "dark" }).expect(200);
+    expect((await me(C)).identity.assistantAvatar).toBe("humanoid");
+    await request(http).patch("/v1/account/preferences").set(C).send({ assistantAvatar: null }).expect(200);
+    expect((await me(C)).identity.assistantAvatar).toBeNull();
+    for (const bad of ["robo", ""]) await request(http).patch("/v1/account/preferences").set(C).send({ assistantAvatar: bad }).expect(400);
+  });
+
   it("foto: valida pelo conteúdo, troca, remove e é só da própria pessoa", async () => {
     expect((await put(C, Buffer.from("<svg/>")).expect(400)).body.code).toBe("invalid_image");
     expect((await put(C, png(300, 200)).expect(400)).body.code).toBe("invalid_dimensions");

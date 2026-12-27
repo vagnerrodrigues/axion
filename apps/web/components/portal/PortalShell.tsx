@@ -12,7 +12,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import type { Me } from "@/lib/auth/adapter";
 
 // A personagem 3D (three.js + modelo) só é baixada quando o menu lateral aparece, depois da tela pronta.
-const LiviaGlobe = dynamic(() => import("@/components/livia/LiviaGlobe").then((m) => m.LiviaGlobe), { ssr: false });
+const AssistantAvatar = dynamic(() => import("@/components/avatar/AssistantAvatar").then((m) => m.AssistantAvatar), { ssr: false });
 
 const useMedia = (query: string) => useSyncExternalStore(
   (on) => { const m = matchMedia(query); m.addEventListener("change", on); return () => m.removeEventListener("change", on); },
@@ -102,7 +102,7 @@ function SideMenu({ items, talk, onAssistant, assistantOpen }: { items: Item[]; 
   if (!wide) return null;
   // Com a conversa aberta o globo já está lá: não mantém duas cenas 3D na memória.
   const face = <span className="block h-52 w-full overflow-hidden bg-[#020714] [mask-image:linear-gradient(to_bottom,#000_82%,transparent)] [@media(max-height:700px)]:h-44">
-    {ready && !assistantOpen && !inCall && <LiviaGlobe />}</span>;
+    {ready && !assistantOpen && !inCall && <AssistantAvatar />}</span>;
   return (
     <aside className="sticky top-16 flex h-[calc(100dvh-4rem)] w-[var(--ax-portal-side)] flex-none flex-col overflow-y-auto border-r border-ax-border bg-ax-sidebar/70 print:hidden">
       {onAssistant

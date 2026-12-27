@@ -11,6 +11,7 @@ import { ApiTokens } from "./ApiTokens";
 import { Classification } from "./Classification";
 import { Privacy } from "./Privacy";
 import { PasswordForm } from "@/components/account/PasswordForm";
+import { PersonalAvatarPicker } from "@/components/avatar/AvatarPicker";
 import { btn, card, Empty, ghostBtn, input, Page } from "@/components/desk/ui";
 import {
   api, ApiError, TRIAGE_MODES, type Person, type Team, type TenantInfo,
@@ -98,6 +99,7 @@ function Profile() {
           <div className="flex items-center gap-3"><button className={btn} type="submit">{t("save")}</button><Status ok={msg.ok} err={msg.err} /></div>
         </form>
       </Section>
+      <PersonalAvatarPicker />
       <Section title={t("passwordTitle")} lead={t("passwordLead")}><PasswordForm /></Section>
       <Mfa />
     </>

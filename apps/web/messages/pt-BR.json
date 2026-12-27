@@ -5262,6 +5262,37 @@
       "browserOn": "{browser} no {os}"
     }
   },
+  "avatarThemes": {
+    "title": "Avatar da assistente",
+    "lead": "Vale só para você, em qualquer aparelho em que entrar.",
+    "orgTitle": "Avatar padrão da organização",
+    "orgLead": "Quem não escolher um avatar próprio vê este.",
+    "useDefault": "Padrão da organização ({name})",
+    "preview": "Pré-visualização",
+    "previewState": "Ver estado",
+    "saved": "Salvo.",
+    "error": "Não foi possível salvar. Tente de novo.",
+    "names": {
+      "globe": "Globo",
+      "humanoid": "Humanoide",
+      "aurora": "Aurora",
+      "pulse": "Pulso"
+    },
+    "hints": {
+      "globe": "Globo holográfico com órbitas de dados.",
+      "humanoid": "Rosto 3D com olhar, piscadas e boca que acompanha a fala.",
+      "aurora": "Esfera de plasma que flui e respira.",
+      "pulse": "Anel de espectro e ondas sonoras."
+    },
+    "states": {
+      "idle": "Inativo",
+      "listening": "Ouvindo",
+      "processing": "Processando",
+      "speaking": "Falando",
+      "executing": "Executando",
+      "alert": "Alerta"
+    }
+  },
   "surveys": {
     "form": {
       "csatQuestion": "Como você avalia o atendimento?",

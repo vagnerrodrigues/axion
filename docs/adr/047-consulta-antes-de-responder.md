@@ -6,6 +6,9 @@ consultar, só buscava quando cobrado, e juntava artigo sem relação (filial nu
 própria pessoa dizia não ter acesso a responsável nem à resposta da equipe.
 
 ## Decisões
+- **Conversa sem assunto não consulta nada** (saudação, agradecimento, despedida, confirmação): regra no servidor
+  (`isSocial`), sem chamar o modelo; vale também para a busca pedida pelo modelo, e o selo "Consultou" não aparece.
+  Só herda o assunto anterior quem pergunta, corrige ou fala pouco.
 - **Toda pergunta passa pela busca antes do modelo** (`ai/assistant/grounding.ts`), no portal, no chat da equipe, no
   treinamento e no laboratório. A voz usa o mesmo caminho do chat. O artigo vai junto da mensagem, não nas instruções,
   para o servidor do modelo continuar reaproveitando a leitura do começo.
