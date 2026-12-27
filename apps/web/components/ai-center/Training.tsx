@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { GlobeMark } from "@/components/livia/GlobeMark";
+import { AvatarMark } from "@/components/avatar/AvatarMark";
 import { Shell, TrainingTabs } from "./common";
 import { Teach } from "./Teach";
 
@@ -11,7 +11,7 @@ export function Training() {
     <Shell>
       <TrainingTabs />
       <div className="mb-4 flex items-center gap-4">
-        <GlobeMark className="size-18 flex-none rounded-full ring-1 ring-ax-info/30" />
+        <AvatarMark className="size-18 flex-none rounded-full ring-1 ring-ax-info/30" />
         <h2 className="text-lg font-semibold">{tt("title")}</h2>
       </div>
       <Teach />

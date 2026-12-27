@@ -5252,5 +5252,36 @@
       "error": "No se pudo completar.",
       "browserOn": "{browser} en {os}"
     }
+  },
+  "avatarThemes": {
+    "title": "Avatar de la asistente",
+    "lead": "Vale solo para usted, en cualquier dispositivo donde inicie sesión.",
+    "orgTitle": "Avatar predeterminado de la organización",
+    "orgLead": "Quien no elija un avatar propio ve este.",
+    "useDefault": "Predeterminado de la organización ({name})",
+    "preview": "Vista previa",
+    "previewState": "Ver estado",
+    "saved": "Guardado.",
+    "error": "No se pudo guardar. Inténtelo de nuevo.",
+    "names": {
+      "globe": "Globo",
+      "humanoid": "Humanoide",
+      "aurora": "Aurora",
+      "pulse": "Pulso"
+    },
+    "hints": {
+      "globe": "Globo holográfico con órbitas de datos.",
+      "humanoid": "Rostro 3D con mirada, parpadeo y boca que sigue el habla.",
+      "aurora": "Una esfera de plasma que fluye y respira.",
+      "pulse": "Anillo de espectro y ondas sonoras."
+    },
+    "states": {
+      "idle": "Inactivo",
+      "listening": "Escuchando",
+      "processing": "Procesando",
+      "speaking": "Hablando",
+      "executing": "Ejecutando",
+      "alert": "Alerta"
+    }
   }
 }

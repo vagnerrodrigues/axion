@@ -47,8 +47,8 @@ export interface SignUpInput {
 }
 
 export interface Me {
-  identity: { id: string; email: string; name: string; locale: string | null; mfaEnabled?: boolean; theme?: "dark" | "light" | "system"; avatarVersion?: string | null };
-  tenant: { id: string; name: string; plan?: string; trialEndsAt?: string | null; modules?: Record<string, boolean>; assistantName?: string | null } | null;
+  identity: { id: string; email: string; name: string; locale: string | null; mfaEnabled?: boolean; theme?: "dark" | "light" | "system"; assistantAvatar?: string | null; avatarVersion?: string | null };
+  tenant: { id: string; name: string; plan?: string; trialEndsAt?: string | null; modules?: Record<string, boolean>; assistantName?: string | null; assistantAvatar?: string | null } | null;
   role: Role | null;
   platformAdmin?: boolean;
   platformRole?: "owner" | "admin" | "support" | "viewer" | null;
