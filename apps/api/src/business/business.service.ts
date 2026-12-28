@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
 import { hashToken, newSessionToken } from "../auth/tokens.js";
 import { and, asc, desc, eq, getTableColumns, gt, gte, ilike, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import {
@@ -10,8 +10,8 @@ import { mapDbError, notFound } from "../common/errors.js";
 import { MANAGERS, type TenantCtx } from "../common/tenant.guard.js";
 import { queueInvitation } from "../mail/queue.js";
 import { InjectDb } from "../db/db.module.js";
-import { insertSlaPolicy, standardSlaPolicy } from "./sla-defaults.js";
-import type { CreateClient, CreateContact, CreateContract, CreateSlaPolicy, LinkRequester, ListContacts, UpdateClient, UpdateContact, UpdateContract } from "./business.schemas.js";
+import { insertCalendar, insertSlaPolicy, standardSlaPolicy } from "./sla-defaults.js";
+import type { CreateClient, CreateContact, CreateContract, CreateSlaPolicy, LinkRequester, ListContacts, UpdateClient, UpdateContact, UpdateContract, UpdateSlaPolicy } from "./business.schemas.js";
 
 const CLOSED_STATUSES = ["resolved", "closed", "cancelled"] as const;
 
@@ -50,7 +50,13 @@ export class BusinessService {
     });
   }
 
+  /** SLA é condição comercial: quem define é admin ou gestor. */
+  private assertCanSetSla(ctx: TenantCtx, input: { slaPolicyId?: string | null }) {
+    if (input.slaPolicyId !== undefined && !MANAGERS.includes(ctx.role)) throw new ForbiddenException({ code: "forbidden" });
+  }
+
   createClient(ctx: TenantCtx, input: CreateClient) {
+    this.assertCanSetSla(ctx, input);
     return this.tx(ctx, async (tx) => {
       const [row] = await tx.insert(clientOrgs).values({ ...input, tenantId: ctx.tenantId }).returning();
       await this.log(tx, ctx, "client.created", "client_org", row!.id, { name: row!.name });
@@ -70,10 +76,11 @@ export class BusinessService {
   }
 
   updateClient(ctx: TenantCtx, id: string, input: UpdateClient) {
+    this.assertCanSetSla(ctx, input);
     return this.tx(ctx, async (tx) => {
       const [row] = await tx.update(clientOrgs).set(input).where(eq(clientOrgs.id, id)).returning();
       if (!row) throw notFound("client_org");
-      await this.log(tx, ctx, "client.updated", "client_org", id, { fields: Object.keys(input) });
+      await this.log(tx, ctx, "client.updated", "client_org", id, { fields: Object.keys(input), ...(input.slaPolicyId !== undefined && { slaPolicyId: input.slaPolicyId }) });
       return row;
     });
   }
@@ -311,6 +318,36 @@ export class BusinessService {
       const policy = await insertSlaPolicy(tx, ctx.tenantId, input);
       await this.log(tx, ctx, "sla_policy.created", "sla_policy", policy.id, { name: input.name });
       return policy;
+    });
+  }
+
+  updateSlaPolicy(ctx: TenantCtx, id: string, input: UpdateSlaPolicy) {
+    return this.tx(ctx, async (tx) => {
+      const [cur] = await tx.select().from(slaPolicies).where(eq(slaPolicies.id, id)).limit(1).for("update");
+      if (!cur) throw notFound("sla_policy");
+      const { calendar, targets, name, isDefault } = input;
+      const patch: Partial<typeof slaPolicies.$inferInsert> = {};
+      if (name) patch.name = name;
+      if (isDefault) {
+        await tx.update(slaPolicies).set({ isDefault: false }).where(eq(slaPolicies.isDefault, true));
+        patch.isDefault = true;
+      }
+      if (calendar === null) patch.calendarId = null;
+      else if (calendar) {
+        // Calendário só desta política: atualiza no lugar e os feriados ficam. Dividido com outra: cria um novo.
+        const shared = cur.calendarId
+          ? (await tx.select({ id: slaPolicies.id }).from(slaPolicies).where(eq(slaPolicies.calendarId, cur.calendarId))).length > 1
+          : true;
+        if (shared) patch.calendarId = await insertCalendar(tx, ctx.tenantId, name ?? cur.name, calendar);
+        else await tx.update(businessCalendars).set({ timezone: calendar.timezone, hours: calendar.hours }).where(eq(businessCalendars.id, cur.calendarId!));
+      }
+      if (Object.keys(patch).length) await tx.update(slaPolicies).set(patch).where(eq(slaPolicies.id, id));
+      if (targets) {
+        await tx.delete(slaTargets).where(eq(slaTargets.slaPolicyId, id));
+        await tx.insert(slaTargets).values(targets.map((t) => ({ ...t, tenantId: ctx.tenantId, slaPolicyId: id })));
+      }
+      await this.log(tx, ctx, "sla_policy.updated", "sla_policy", id, { name: name ?? cur.name, fields: Object.keys(input), ...(targets && { targets }) });
+      return { id };
     });
   }
 

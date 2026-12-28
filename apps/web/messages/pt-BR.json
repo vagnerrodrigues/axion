@@ -418,7 +418,12 @@
       "contacts": "Pessoas",
       "noContacts": "Nenhuma pessoa cadastrada nesta empresa.",
       "addPerson": "Adicionar pessoa",
-      "people": "{n, plural, =0 {sem pessoas} one {# pessoa} other {# pessoas}}"
+      "people": "{n, plural, =0 {sem pessoas} one {# pessoa} other {# pessoas}}",
+      "sla": "SLA deste cliente",
+      "slaDefault": "Padrão ({name})",
+      "slaHint": "Vale para os chamados novos. Um contrato com SLA próprio tem prioridade.",
+      "slaManage": "Gerenciar políticas",
+      "slaError": "Não foi possível salvar o SLA."
     },
     "contracts": {
       "title": "Contratos",
@@ -445,11 +450,13 @@
         "fixed_fee": "Valor fixo",
         "time_and_materials": "Por hora",
         "support_plan": "Plano de suporte"
-      }
+      },
+      "sla": "SLA do contrato",
+      "slaInherit": "O mesmo do cliente"
     },
     "slaPolicies": {
       "title": "Políticas de SLA",
-      "lead": "Prazos de primeira resposta e solução por prioridade. Um contrato pode usar uma política própria; sem isso, vale a padrão.",
+      "lead": "Prazos de primeira resposta e solução por prioridade. A política padrão vale para todos; um cliente ou contrato pode ter a sua. No chamado vale: contrato, depois cliente, depois padrão.",
       "createStandard": "Criar SLA padrão",
       "error": "Não foi possível criar a política.",
       "empty": "Nenhuma política de SLA. Crie a padrão para os chamados terem prazo.",
@@ -469,7 +476,31 @@
         "fri": "Sex",
         "sat": "Sáb",
         "sun": "Dom"
-      }
+      },
+      "new": "Novo SLA",
+      "edit": "Editar",
+      "editTitle": "Editar {name}",
+      "name": "Nome",
+      "makeDefault": "Usar como padrão da organização",
+      "targets": "Metas por prioridade",
+      "firstResponseHours": "1ª resposta (horas)",
+      "resolutionHours": "Solução (horas)",
+      "schedule": "Horário de atendimento",
+      "from": "início",
+      "to": "fim",
+      "timezone": "Fuso horário",
+      "calendarName": "Horário comercial",
+      "splitNote": "Este calendário tem intervalos no dia. Se você mudar o horário, cada dia passa a ter um intervalo único.",
+      "editNote": "Chamados já abertos mantêm os prazos atuais.",
+      "noHours": "Marque pelo menos um dia de atendimento.",
+      "badHours": "O fim precisa ser depois do início.",
+      "duplicate": "Já existe uma política com esse nome.",
+      "saveError": "Não foi possível salvar.",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "clients": "Clientes com este SLA:",
+      "plainHours": "{n} h",
+      "plainMinutes": "{n} min"
     },
     "ai": {
       "title": "IA do chamado",

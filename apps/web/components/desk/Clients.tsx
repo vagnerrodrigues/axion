@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "@/i18n/navigation";
-import { api, ApiError, type Client, type ClientDetail as CD, type Usage } from "@/lib/desk/api";
+import { api, ApiError, type Client, type ClientDetail as CD, type SlaPolicy, type Usage } from "@/lib/desk/api";
 import { useMe } from "./AppShell";
 import { NewPerson, PersonTags } from "./People";
 import { btn, card, Empty, ghostBtn, input, Page } from "./ui";
@@ -71,6 +71,7 @@ export function ClientDetail({ id }: { id: string }) {
   const [client, setClient] = useState<CD | null>(null);
   const [usage, setUsage] = useState<Record<string, Usage>>({});
   const [adding, setAdding] = useState(false);
+  const [policies, setPolicies] = useState<SlaPolicy[]>([]);
   const [addingPerson, setAddingPerson] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tp = useTranslations("desk.people");
@@ -86,6 +87,19 @@ export function ClientDetail({ id }: { id: string }) {
     return () => { alive = false; };
   }, [id, t]);
 
+  useEffect(() => {
+    let alive = true;
+    api.get<SlaPolicy[]>("sla-policies").then((r) => alive && setPolicies(r), () => {});
+    return () => { alive = false; };
+  }, []);
+
+  async function setSla(path: string, value: string) {
+    try {
+      await api.patch(path, { slaPolicyId: value || null });
+      setError(null); await load();
+    } catch { setError(t("slaError")); }
+  }
+
   async function addContract(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -95,6 +109,7 @@ export function ClientDetail({ id }: { id: string }) {
         clientOrgId: id, code: String(f.get("code")), name: String(f.get("name")), type: String(f.get("type")),
         startsOn: String(f.get("startsOn")), hoursIncluded: num("hoursIncluded"), recurringFee: num("recurringFee"),
         hourlyRate: num("hourlyRate"), overageRate: num("overageRate"),
+        slaPolicyId: String(f.get("slaPolicyId") || "") || undefined,
       });
       setAdding(false); setError(null); await load();
     } catch (err) { setError(err instanceof ApiError && err.code === "duplicate" ? tc("duplicate") : tc("error")); }
@@ -110,6 +125,18 @@ export function ClientDetail({ id }: { id: string }) {
     </>}>
       <p className="mb-6 text-sm text-ax-muted">{[client.domain, client.taxId].filter(Boolean).join(" · ")}</p>
 
+      <section className={`${card} mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 p-4 text-sm`}>
+        <label className="flex items-center gap-2 font-medium">{t("sla")}
+          <select className={`${input} w-auto font-normal`} value={client.slaPolicyId ?? ""} disabled={!isManager} onChange={(e) => void setSla(`clients/${id}`, e.target.value)}>
+            <option value="">{t("slaDefault", { name: policies.find((p) => p.isDefault)?.name ?? "—" })}</option>
+            {policies.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <span className="text-xs text-ax-muted">{t("slaHint")}</span>
+        <Link href="/sla" className="text-xs text-ax-accent hover:underline">{t("slaManage")}</Link>
+        {error && !adding && <p role="alert" className="w-full text-ax-danger">{error}</p>}
+      </section>
+
       {adding && (
         <form onSubmit={addContract} className={`${card} mb-6 grid gap-3 p-4 md:grid-cols-4`}>
           <label className="grid gap-1 text-sm">{tc("code")}<input className={input} name="code" required /></label>
@@ -124,6 +151,12 @@ export function ClientDetail({ id }: { id: string }) {
           <label className="grid gap-1 text-sm">{tc("recurringFee")}<input className={input} name="recurringFee" type="number" step="0.01" min="0" /></label>
           <label className="grid gap-1 text-sm">{tc("hourlyRate")}<input className={input} name="hourlyRate" type="number" step="0.01" min="0" /></label>
           <label className="grid gap-1 text-sm">{tc("overageRate")}<input className={input} name="overageRate" type="number" step="0.01" min="0" /></label>
+          <label className="grid gap-1 text-sm md:col-span-2">{tc("sla")}
+            <select className={input} name="slaPolicyId" defaultValue="">
+              <option value="">{tc("slaInherit")}</option>
+              {policies.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
           {error && <p role="alert" className="text-sm text-ax-danger md:col-span-4">{error}</p>}
           <div className="flex gap-2 md:col-span-4">
             <button className={btn} type="submit">{tc("save")}</button>
@@ -140,6 +173,12 @@ export function ClientDetail({ id }: { id: string }) {
             return (
               <article key={k.id} className={`${card} space-y-2 p-4 text-sm`}>
                 <header className="flex justify-between"><b>{k.code} · {k.name}</b><span className="text-xs text-ax-muted">{tc(`types.${k.type as "hours_bank"}`)}</span></header>
+                <label className="flex items-center gap-2 text-xs text-ax-muted">{tc("sla")}
+                  <select className={`${input} w-auto py-1 text-xs text-ax-text`} value={k.slaPolicyId ?? ""} disabled={!isManager} onChange={(e) => void setSla(`contracts/${k.id}`, e.target.value)}>
+                    <option value="">{tc("slaInherit")}</option>
+                    {policies.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
                 {u && <>
                   <div className="flex justify-between text-xs text-ax-muted">
                     <span>{tc("period", { from: format.dateTime(new Date(`${u.period.from}T12:00:00Z`), { dateStyle: "short" }), to: format.dateTime(new Date(`${u.period.to}T12:00:00Z`), { dateStyle: "short" }) })}</span>

@@ -99,10 +99,10 @@ export interface TicketDetail extends TicketRow {
   approvals: { id: string; approverId: string; approverName: string; status: "pending" | "approved" | "rejected"; comment: string | null; decidedAt: string | null }[];
   problems: { id: string; number: number; title: string; status: string }[];
 }
-export interface Client { id: string; name: string; domain: string | null; taxId: string | null; status: string; tier: string | null }
+export interface Client { id: string; name: string; domain: string | null; taxId: string | null; status: string; tier: string | null; slaPolicyId?: string | null }
 export interface Contract {
   id: string; clientOrgId: string; code: string; name: string; type: string; status: string; startsOn: string; endsOn: string | null;
-  hoursIncluded: string | null; recurringFee?: string | null; hourlyRate?: string | null; overageRate?: string | null; currency: string;
+  slaPolicyId?: string | null; hoursIncluded: string | null; recurringFee?: string | null; hourlyRate?: string | null; overageRate?: string | null; currency: string;
 }
 /** Pessoa de uma empresa cliente (solicitante/contato). */
 export interface Contact {

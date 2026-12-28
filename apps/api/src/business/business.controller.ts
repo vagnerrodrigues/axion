@@ -3,8 +3,8 @@ import { ApiScope } from "../auth/api-scope.js";
 import { Ctx, MANAGERS, Roles, STAFF, Tenant, type TenantCtx } from "../common/tenant.guard.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import {
-  createClientSchema, createContactSchema, linkRequesterSchema, listContactsSchema, updateContactSchema, createContractSchema, createSlaPolicySchema, standardSlaSchema, updateClientSchema, updateContractSchema,
-  type CreateClient, type CreateContact, type LinkRequester, type ListContacts, type UpdateContact, type CreateContract, type CreateSlaPolicy, type StandardSla, type UpdateClient, type UpdateContract,
+  createClientSchema, createContactSchema, linkRequesterSchema, listContactsSchema, updateContactSchema, createContractSchema, createSlaPolicySchema, standardSlaSchema, updateSlaPolicySchema, updateClientSchema, updateContractSchema,
+  type CreateClient, type CreateContact, type LinkRequester, type ListContacts, type UpdateContact, type CreateContract, type CreateSlaPolicy, type StandardSla, type UpdateSlaPolicy, type UpdateClient, type UpdateContract,
 } from "./business.schemas.js";
 import { BusinessService } from "./business.service.js";
 
@@ -68,6 +68,8 @@ export class SlaController {
   @Get() list(@Ctx() c: TenantCtx) { return this.svc.listSlaPolicies(c); }
   @Post() @Roles(...MANAGERS)
   create(@Ctx() c: TenantCtx, @Body(new ZodPipe(createSlaPolicySchema)) b: CreateSlaPolicy) { return this.svc.createSlaPolicy(c, b); }
+  @Patch(":id") @Roles(...MANAGERS)
+  update(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(updateSlaPolicySchema)) b: UpdateSlaPolicy) { return this.svc.updateSlaPolicy(c, id, b); }
   @Post("standard") @Roles(...MANAGERS)
   standard(@Ctx() c: TenantCtx, @Body(new ZodPipe(standardSlaSchema)) b: StandardSla) { return this.svc.createStandardSla(c, b.locale); }
 }
