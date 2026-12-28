@@ -25,8 +25,8 @@ const CLOSED = ["resolved", "closed", "cancelled"] as const;
 const PAUSED = ["pending_customer", "pending_vendor", "on_hold"] as const;
 const isPaused = (s: string) => (PAUSED as readonly string[]).includes(s);
 const isClosed = (s: string) => (CLOSED as readonly string[]).includes(s);
-/** Fechado ou cancelado: a conversa com o cliente está travada (ADR-030). */
-export const isLocked = (s: string) => s === "closed" || s === "cancelled";
+/** Resolvido, fechado ou cancelado: a conversa com o cliente está travada (ADR-053). */
+export const isLocked = (s: string) => isClosed(s);
 
 type TicketRow = typeof tickets.$inferSelect;
 
@@ -128,7 +128,7 @@ export class TicketsService {
 
   /** Abre o chamado dentro de uma transação já aberta (ex.: requisição do catálogo com aprovação). */
   async createInTx(tx: Tx, ctx: TenantCtx, input: CreateTicket,
-    extra: { catalogItemId?: string; customFields?: Record<string, unknown>; approvalStatus?: "none" | "pending"; requesterIdentityId?: string } = {},
+    extra: { catalogItemId?: string; customFields?: Record<string, unknown>; approvalStatus?: "none" | "pending"; requesterIdentityId?: string; relatedTicketId?: string } = {},
     /** Aberto por um fluxo: sem pessoa autora; `metadata` diz qual na auditoria. */
     system?: { metadata: Record<string, unknown> }) {
     let clientOrgId = input.clientOrgId;
@@ -270,8 +270,12 @@ export class TicketsService {
         : [];
       const linkedProblems = await tx.select({ id: problems.id, number: problems.number, title: problems.title, status: problems.status })
         .from(problemTickets).innerJoin(problems, eq(problems.id, problemTickets.problemId)).where(eq(problemTickets.ticketId, id));
+      // Ligação entre chamados (ADR-053): de qual este é continuação e quais vieram depois dele.
+      const ref = { id: tickets.id, number: tickets.number, subject: tickets.subject, status: tickets.status };
+      const [related] = t.relatedTicketId ? await tx.select(ref).from(tickets).where(eq(tickets.id, t.relatedTicketId)) : [];
+      const followUps = await tx.select(ref).from(tickets).where(eq(tickets.relatedTicketId, id)).orderBy(asc(tickets.createdAt));
       return {
-        ...ticket, client: client ?? null, contact: contact ?? null, contract: contract ?? null, category: category ?? null, typeName: kind?.name ?? null, team: team ?? null,
+        ...ticket, related: related ?? null, followUps, client: client ?? null, contact: contact ?? null, contract: contract ?? null, category: category ?? null, typeName: kind?.name ?? null, team: team ?? null,
         requesterReadAt: read?.at ? new Date(read.at).toISOString() : null, catalogItem: catalogItem ?? null, approvals, problems: linkedProblems,
         // Mensagem escrita pelo cliente no portal aparece como "contact" para a equipe.
         messages: messages.map((m) => ({

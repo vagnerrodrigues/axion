@@ -395,6 +395,7 @@ function Summary({ ticket }: { ticket: T }) {
   const tw = useTranslations("desk.workspace");
   const format = useFormatter();
   const sla = useSla(ticket);
+  const tt = useTranslations("desk.ticket");
   const cell = "flex min-w-[10.5rem] flex-1 items-center gap-2.5 px-4 py-2.5";
   return (
     <div className="hidden flex-none divide-x divide-ax-border overflow-x-auto border-b sm:flex border-ax-border bg-ax-bg/40 [scrollbar-width:none] xl:px-4">
@@ -404,6 +405,16 @@ function Summary({ ticket }: { ticket: T }) {
       <Cell className={cell} icon={User} label={t("requester")}>
         {ticket.contact ? <Link href={`/contacts/${ticket.contact.id}`} className="truncate hover:text-ax-accent">{ticket.contact.name}</Link> : <span className="text-ax-muted">{tw("noContact")}</span>}
       </Cell>
+      {ticket.related && (
+        <Cell className={cell} icon={Link2} label={tt("followUpOf")}>
+          <Link href={`/tickets/${ticket.related.id}`} className="truncate hover:text-ax-accent" title={ticket.related.subject}>#{ticket.related.number} {ticket.related.subject}</Link>
+        </Cell>
+      )}
+      {ticket.followUps.length > 0 && (
+        <Cell className={cell} icon={Link2} label={tt("followUpIn")}>
+          <span className="flex gap-2">{ticket.followUps.map((f) => <Link key={f.id} href={`/tickets/${f.id}`} className="hover:text-ax-accent" title={f.subject}>#{f.number}</Link>)}</span>
+        </Cell>
+      )}
       <Cell className={cell} icon={Shapes} label={t("category")}>
         {ticket.category ? <span className="line-clamp-2 whitespace-normal" title={ticket.category.name}>{ticket.category.name}</span> : <span className="text-ax-muted">{t("noCategory")}</span>}
       </Cell>

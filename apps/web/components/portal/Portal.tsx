@@ -29,8 +29,8 @@ import type { CatalogField } from "@/lib/itsm";
 
 interface PortalRow { id: string; number: number; subject: string; status: Status; priority: Priority; createdAt: string; updatedAt: string }
 interface PortalTicket extends PortalRow {
-  /** Até quando o próprio cliente pode reabrir; null = não pode (mais). */
-  reopenUntil: string | null;
+  /** Chamado encerrado que este continua. */
+  related: { id: string; number: number; subject: string } | null;
   type: string; typeName: string | null; categoryName: string | null;
   description: string | null; approvalStatus: "none" | "pending" | "approved" | "rejected";
   catalog: { name: string; fields: { key: string; label: string; type: string }[]; answers: Record<string, unknown> | null } | null;
@@ -62,7 +62,11 @@ export function PortalNewForm() {
   const t = useTranslations("portal");
   const tp = useTranslations("desk.priority");
   const router = useRouter();
-  const params = useSearchParams(); // ?subject= vem da busca sem resultado
+  const params = useSearchParams(); // ?subject= vem da busca sem resultado; ?related= de um chamado encerrado
+  const relatedId = params.get("related");
+  const [related, setRelated] = useState<PortalTicket | null>(null);
+  const [relatedFailed, setRelatedFailed] = useState(false);
+  useEffect(() => { let a = true; if (relatedId) api.get<PortalTicket>(`portal/tickets/${relatedId}`).then((r) => a && setRelated(r), () => a && setRelatedFailed(true)); return () => { a = false; }; }, [relatedId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -96,14 +100,14 @@ export function PortalNewForm() {
     try {
       const r = await api.post<{ id: string; number: number }>("portal/tickets", {
         subject: String(f.get("subject") ?? ""), description: String(f.get("description") ?? "") || undefined, priority: String(f.get("priority")),
-        typeId: kind.typeId || undefined, categoryId: categoryOf(kind),
+        typeId: kind.typeId || undefined, categoryId: categoryOf(kind), relatedTicketId: related?.id,
       });
       const failed = await attach(r.id);
       if (failed.length) setPartial({ ...r, names: failed.join(", ") });
       else router.push(`/portal/tickets/${r.id}`);
     } catch { setError(t("error")); setBusy(false); }
   }
-  if (!options) return <Empty>{t("loading")}</Empty>;
+  if (!options || (relatedId && !related && !relatedFailed)) return <Empty>{t("loading")}</Empty>;
   if (partial) return (
     <div role="alert" className={`${card} grid gap-4 p-5`}>
       <p>{t("new.partial", { number: partial.number, names: partial.names })}</p>
@@ -118,8 +122,9 @@ export function PortalNewForm() {
         onPaste={(e) => { const pasted = pastedFiles(e.clipboardData); if (pasted.length) { e.preventDefault(); add(pasted); } }}
         onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); add([...e.dataTransfer.files]); } }}>
+        {related && <p className="rounded-ax bg-ax-surface-2 px-3 py-2 text-sm text-ax-muted">{t("ticket.relatedTo")} <Link href={`/portal/tickets/${related.id}`} className="text-ax-accent hover:underline">#{related.number} {related.subject}</Link></p>}
         <ClassificationFields options={options} value={kind} onChange={setKind} />
-        <label className="grid gap-1 text-sm">{t("new.subject")}<input className={input} name="subject" required minLength={3} maxLength={300} defaultValue={params.get("subject") ?? ""} /></label>
+        <label className="grid gap-1 text-sm">{t("new.subject")}<input className={input} name="subject" required minLength={3} maxLength={300} defaultValue={related?.subject ?? params.get("subject") ?? ""} /></label>
         <label className="grid gap-1 text-sm">{t("new.description")}
           <textarea className={`${input} min-h-40`} name="description" maxLength={50_000} placeholder={t("new.descriptionHint")} /></label>
         <label className="grid max-w-xs gap-1 text-sm">{t("new.priority")}
@@ -184,7 +189,7 @@ export function PortalTicketView({ id }: { id: string }) {
     return diff === 0 ? t("ticket.today") : diff === 1 ? t("ticket.yesterday") : format.dateTime(d, { day: "2-digit", month: "long", year: "numeric" });
   };
   const show = (v: unknown) => (typeof v === "boolean" ? (v ? t("yes") : t("no")) : String(v ?? "—"));
-  const canReply = tk.status !== "closed" && tk.status !== "cancelled";
+  const canReply = tk.status !== "resolved" && tk.status !== "closed" && tk.status !== "cancelled";
   const intake = parseIntake(tk.description);
   const teamName = (m: PortalTicket["messages"][number]) => m.authorType === "agent" ? t("ticket.assistant") : m.author ?? t("ticket.team");
   const messages = tk.messages; // em ordem de envio: a mais nova fica junto da caixa
@@ -196,8 +201,11 @@ export function PortalTicketView({ id }: { id: string }) {
         <span className="text-ax-muted">#{tk.number}</span> {tk.subject}
       </Title>
       <p className="-mt-4 mb-6 text-sm text-ax-muted">{[t("ticket.opened", { date: when(tk.createdAt) }), tk.typeName ?? tt(tk.type as "incident"), tk.categoryName].filter(Boolean).join(" · ")}</p>
-      {!["closed", "cancelled"].includes(tk.status) && tk.approvalStatus !== "pending" && tk.approvalStatus !== "rejected" && (
+      {canReply && tk.approvalStatus !== "pending" && tk.approvalStatus !== "rejected" && (
         <p className={`mb-4 rounded-ax px-3 py-2 text-sm ${tk.status === "pending_customer" ? "bg-ax-warning/10 text-ax-warning" : "bg-ax-surface text-ax-muted"}`}>{t(`ticket.next.${tk.status as "open"}`)}</p>
+      )}
+      {tk.related && (
+        <p className="mb-4 text-sm text-ax-muted">{t("ticket.relatedTo")} <Link href={`/portal/tickets/${tk.related.id}`} className="text-ax-accent hover:underline">#{tk.related.number} {tk.related.subject}</Link></p>
       )}
       <PortalSurveys ticketId={id} status={tk.status} />
       {tk.approvalStatus === "pending" && <p className="mb-4 rounded-ax bg-ax-warning/10 px-3 py-2 text-sm text-ax-warning">{t("ticket.awaitingApproval")}</p>}
@@ -266,48 +274,22 @@ export function PortalTicketView({ id }: { id: string }) {
       )}
 
       {canReply
-        ? <TicketComposer ticketId={id} resolved={tk.status === "resolved"} onSent={sent} latest={away ? { unseen, jump } : null} />
-        : <ClosedNotice id={id} ticket={tk} onReopened={sent} />}
+        ? <TicketComposer ticketId={id} onSent={sent} latest={away ? { unseen, jump } : null} />
+        : <ClosedNotice id={id} ticket={tk} />}
     </div>
   );
 }
 
-/** No lugar da caixa de mensagem: diz que o chamado está travado e, dentro do prazo, deixa o cliente reabrir com o motivo. */
-function ClosedNotice({ id, ticket, onReopened }: { id: string; ticket: PortalTicket; onReopened: () => Promise<void> }) {
+/** No lugar da caixa de mensagem: o chamado está encerrado e, se o problema continua, abre-se outro ligado a ele. */
+function ClosedNotice({ id, ticket }: { id: string; ticket: PortalTicket }) {
   const t = useTranslations("portal");
-  const format = useFormatter();
-  const [reason, setReason] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true); setError(null);
-    try {
-      await api.post(`portal/tickets/${id}/reopen`, { reason });
-      await onReopened();
-    } catch (err) {
-      setError(t(err instanceof ApiError && err.code === "reopen_expired" ? "ticket.reopenExpired" : "error"));
-      setBusy(false);
-    }
-  }
   return (
     <section className="sticky bottom-0 z-20 -mx-1 mt-auto bg-gradient-to-t from-ax-bg from-85% to-transparent px-1 pb-4 pt-6">
-      <form onSubmit={submit} className={`${card} grid gap-3 p-4 text-sm`}>
+      <div className={`${card} grid gap-3 p-4 text-sm`}>
         <p role="status" className="flex items-start gap-2 text-ax-muted"><Lock aria-hidden className="mt-0.5 size-4 flex-none" />
-          {ticket.status === "cancelled" ? t("ticket.cancelled") : ticket.reopenUntil
-            ? t("ticket.closedReopen", { date: format.dateTime(new Date(ticket.reopenUntil), { dateStyle: "short", timeStyle: "short" }) }) : t("ticket.closed")}</p>
-        {reason !== null && (
-          <label className="grid gap-1">{t("ticket.reopenReason")}
-            <textarea autoFocus className={`${input} min-h-20`} value={reason} minLength={3} maxLength={50_000} required onChange={(e) => setReason(e.target.value)} /></label>
-        )}
-        {error && <p role="alert" className="text-ax-danger">{error}</p>}
-        <div className="flex flex-wrap gap-2">
-          {ticket.reopenUntil && (reason === null
-            ? <button key="ask" type="button" className={btn} onClick={() => setReason("")}>{t("ticket.reopen")}</button>
-            : <button key="send" type="submit" className={btn} disabled={busy || reason.trim().length < 3}>{t("ticket.reopen")}</button>)}
-          <Link href="/portal/new" className={ghostBtn}>{t("ticket.newTicket")}</Link>
-        </div>
-      </form>
+          {t(ticket.status === "cancelled" ? "ticket.cancelled" : "ticket.closed")}</p>
+        <div><Link href={`/portal/new?related=${id}`} className={btn}>{t("ticket.newRelated")}</Link></div>
+      </div>
     </section>
   );
 }

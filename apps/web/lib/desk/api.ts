@@ -79,7 +79,9 @@ export interface TimeEntry {
   /** Dentro de período de contrato fechado: não pode mais ser editado nem excluído. */
   locked?: boolean;
 }
+export interface TicketRef { id: string; number: number; subject: string; status: Status }
 export interface TicketDetail extends TicketRow {
+  related: TicketRef | null; followUps: TicketRef[];
   description: string | null; slaPausedAt: string | null; resolvedAt: string | null; tags: string[];
   messages: Message[]; timeEntries: TimeEntry[];
   client: { id: string; name: string; taxId?: string | null } | null;

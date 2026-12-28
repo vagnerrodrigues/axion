@@ -31,21 +31,17 @@ export const portalTicketSchema = z.object({
 });
 export const portalListSchema = z.object({ q: z.string().trim().max(200).optional() });
 /** Abertura pela tela: além do texto, o que o cliente escolheu nas listas (ADR-033). */
-export const portalFormSchema = portalTicketSchema.extend({ typeId: z.uuid().optional(), categoryId: z.uuid().optional() });
+export const portalFormSchema = portalTicketSchema.extend({
+  typeId: z.uuid().optional(), categoryId: z.uuid().optional(),
+  /** Chamado encerrado da própria pessoa que este continua (ADR-053). */
+  relatedTicketId: z.uuid().optional(),
+});
 export const portalMessageSchema = z.object({ body: z.string().trim().min(1).max(50_000) });
 /** Pela tela, a mensagem também pode ser só o anexo (um print colado, por exemplo). */
 export const portalReplySchema = z.object({
   body: z.string().trim().max(50_000).default(""),
   attachmentIds: z.array(z.uuid()).max(10).optional(),
 }).refine((m) => m.body || m.attachmentIds?.length, { path: ["body"], message: "required" });
-/** Reabrir pede o motivo: ele vira a primeira mensagem da conversa reaberta. */
-export const portalReopenSchema = z.object({ reason: z.string().trim().min(3).max(50_000) });
-/** Dias, a partir do fechamento, em que o próprio cliente reabre. Depois disso ele abre outro chamado (ADR-030). */
-export const REOPEN_DAYS = 7;
-const reopenUntil = (t: { status: string; closedAt: Date | null }) => {
-  const until = t.status === "closed" && t.closedAt ? new Date(t.closedAt.getTime() + REOPEN_DAYS * 86_400_000) : null;
-  return until && until > new Date() ? until : null;
-};
 export const portalRequestSchema = requestSchema.pick({ answers: true, details: true });
 export type PortalTicket = z.infer<typeof portalFormSchema>;
 export type PortalMessage = z.infer<typeof portalReplySchema>;
@@ -169,7 +165,7 @@ export class PortalService {
       const [t] = await tx.select({
         id: tickets.id, number: tickets.number, subject: tickets.subject, description: tickets.description, status: tickets.status,
         priority: tickets.priority, type: tickets.type, createdAt: tickets.createdAt, updatedAt: tickets.updatedAt, resolvedAt: tickets.resolvedAt, closedAt: tickets.closedAt,
-        approvalStatus: tickets.approvalStatus, customFields: tickets.customFields, catalogItemId: tickets.catalogItemId,
+        approvalStatus: tickets.approvalStatus, customFields: tickets.customFields, catalogItemId: tickets.catalogItemId, relatedTicketId: tickets.relatedTicketId,
         typeName: ticketTypes.name, categoryName: ticketCategoryPath,
         // Quem atende o chamado da própria pessoa: só o nome.
         assignee: identities.name,
@@ -188,10 +184,13 @@ export class PortalService {
       const [item] = t.catalogItemId
         ? await tx.select({ name: catalogItems.name, fields: catalogItems.fields }).from(catalogItems).where(eq(catalogItems.id, t.catalogItemId)).limit(1)
         : [];
-      const { catalogItemId: _, customFields, ...rest } = t;
+      const [related] = t.relatedTicketId
+        ? await tx.select({ id: tickets.id, number: tickets.number, subject: tickets.subject }).from(tickets).where(and(eq(tickets.id, t.relatedTicketId), await this.mine(tx, ctx))).limit(1)
+        : [];
+      const { catalogItemId: _, relatedTicketId: _r, customFields, ...rest } = t;
       const answers = (customFields as { answers?: Record<string, unknown> } | null)?.answers ?? null;
       return {
-        ...rest, reopenUntil: reopenUntil(t), catalog: item ? { name: item.name, fields: item.fields.map((f) => ({ key: f.key, label: f.label, type: f.type })), answers } : null,
+        ...rest, related: related ?? null, catalog: item ? { name: item.name, fields: item.fields.map((f) => ({ key: f.key, label: f.label, type: f.type })), answers } : null,
         // Nome de quem respondeu (consultor) para o cliente ver com quem fala; IA e sistema sem nome de pessoa.
         messages: messages.map((m) => ({
           id: m.id, body: m.body, createdAt: m.createdAt, mine: m.authorId === ctx.identityId,
@@ -213,14 +212,19 @@ export class PortalService {
       for (const [field, list] of [["typeId", o.types], ["categoryId", o.categories]] as const)
         if (input[field] && !list.some((x) => x.id === input[field])) throw new BadRequestException({ code: "invalid_reference", field });
     }
+    // Só liga a um chamado que a própria pessoa enxerga.
+    if (input.relatedTicketId) {
+      const [r] = await tx.select({ id: tickets.id }).from(tickets).where(and(eq(tickets.id, input.relatedTicketId), await this.mine(tx, ctx))).limit(1);
+      if (!r) throw new BadRequestException({ code: "invalid_reference", field: "relatedTicketId" });
+    }
     const t = await this.tickets.createInTx(tx, ctx, {
       subject: input.subject, description: input.description, priority: input.priority, type, typeId: input.typeId, categoryId: input.categoryId, channel: "portal",
       contactId: c?.id, contractId: await this.tickets.soleContract(tx, c?.clientOrgId),
-    }, { requesterIdentityId: ctx.identityId });
+    }, { requesterIdentityId: ctx.identityId, relatedTicketId: input.relatedTicketId });
     return { id: t.id, number: t.number };
   }
 
-  /** Resposta do cliente: sempre pública; não conta como primeira resposta da equipe. Aguardando cliente ou resolvido volta para aberto. */
+  /** Resposta do cliente: sempre pública; não conta como primeira resposta da equipe. Aguardando cliente volta para aberto; resolvido ou fechado não recebe (ADR-053). */
   reply(ctx: TenantCtx, id: string, input: PortalMessage) {
     return this.tx(ctx, (tx) => this.replyInTx(tx, ctx, id, input));
   }
@@ -230,23 +234,6 @@ export class PortalService {
     const [t] = await tx.select().from(tickets).where(and(eq(tickets.id, id), await this.mine(tx, ctx))).limit(1).for("update");
     if (!t) throw notFound("ticket");
     return t;
-  }
-
-  /** O cliente reabre o que foi fechado, dentro do prazo. O motivo entra na conversa como mensagem dele. */
-  reopen(ctx: TenantCtx, id: string, reason: string) {
-    return this.tx(ctx, async (tx) => {
-      const t = await this.lockTicket(tx, ctx, id);
-      if (t.status === "cancelled") throw new ConflictException({ code: "ticket_cancelled" });
-      if (t.status !== "closed") throw new ConflictException({ code: "not_closed" });
-      if (!reopenUntil(t)) throw new ConflictException({ code: "reopen_expired" });
-      await tx.update(tickets).set(await this.tickets.statusPatch(tx, t, "open")).where(eq(tickets.id, id));
-      const [msg] = await tx.insert(ticketMessages).values({
-        tenantId: ctx.tenantId, ticketId: id, visibility: "public", authorType: "user", authorId: ctx.identityId, body: reason,
-      }).returning({ id: ticketMessages.id });
-      await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ticket.reopened",
-        targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, via: "portal", changes: { status: { from: "closed", to: "open" } } }, ip: ctx.ip });
-      return { id, status: "open" as const };
-    });
   }
 
   private async openTicket(tx: Tx, ctx: TenantCtx, id: string) {
@@ -280,11 +267,12 @@ export class PortalService {
 
   /**
    * Quem pediu avisa que o problema acabou: o chamado fica resolvido (não fechado) e a nota entra na conversa.
-   * Uma mensagem depois disso reabre, e o fechamento segue a automação da organização.
+   * A conversa encerra aí; o fechamento segue a automação da organização.
    */
   async resolveInTx(tx: Tx, ctx: TenantCtx, id: string, note: string) {
-    const t = await this.openTicket(tx, ctx, id);
+    const t = await this.lockTicket(tx, ctx, id);
     if (t.status === "resolved") throw new ConflictException({ code: "already_resolved" });
+    if (isLocked(t.status)) throw new ConflictException({ code: "ticket_closed" });
     if (t.approvalStatus === "pending") throw new ConflictException({ code: "approval_pending" });
     const [msg] = await tx.insert(ticketMessages).values({
       tenantId: ctx.tenantId, ticketId: id, visibility: "public", authorType: "user", authorId: ctx.identityId, body: note,
@@ -302,10 +290,10 @@ export class PortalService {
       tenantId: ctx.tenantId, ticketId: id, visibility: "public", authorType: "user", authorId: ctx.identityId, body: input.body,
     }).returning({ id: ticketMessages.id, createdAt: ticketMessages.createdAt });
     const attached = await this.tickets.linkAttachments(tx, ctx, id, msg!.id, input.attachmentIds);
-    const back = t.status === "pending_customer" || t.status === "resolved";
+    const back = t.status === "pending_customer";
     if (back) await tx.update(tickets).set(await this.tickets.statusPatch(tx, t, "open")).where(eq(tickets.id, id));
     await this.audit.record(tx, { tenantId: ctx.tenantId, actorType: "user", actorId: ctx.identityId, action: "ticket.message_added",
-      targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, visibility: "public", via: "portal", attachments: attached || undefined, reopened: t.status === "resolved" || undefined,
+      targetType: "ticket", targetId: id, metadata: { messageId: msg!.id, visibility: "public", via: "portal", attachments: attached || undefined,
         changes: back ? { status: { from: t.status, to: "open" } } : undefined }, ip: ctx.ip });
     return msg!;
   }
@@ -342,7 +330,6 @@ export class PortalController {
   @Post("tickets") create(@Ctx() c: TenantCtx, @Body(new ZodPipe(portalFormSchema)) b: PortalTicket) { return this.svc.create(c, b); }
   @Get("tickets/:id") get(@Ctx() c: TenantCtx, @Param("id", uuid) id: string) { return this.svc.get(c, id); }
   @Post("tickets/:id/messages") reply(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(portalReplySchema)) b: PortalMessage) { return this.svc.reply(c, id, b); }
-  @Post("tickets/:id/reopen") reopen(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Body(new ZodPipe(portalReopenSchema)) b: { reason: string }) { return this.svc.reopen(c, id, b.reason); }
   /** Corpo bruto (application/octet-stream), nome do arquivo em ?name=. */
   @Post("tickets/:id/attachments")
   upload(@Ctx() c: TenantCtx, @Param("id", uuid) id: string, @Query(new ZodPipe(uploadNameSchema)) q: { name: string }, @Headers("x-file-type") fileType: string | undefined, @Req() req: Request) {

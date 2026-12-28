@@ -45,7 +45,7 @@ beforeAll(async () => {
 afterAll(async () => { await app?.close(); await owner.end(); });
 
 describe("Encerrar pelo assistente do portal", () => {
-  it("propõe, só muda com a confirmação do cliente, e uma mensagem reabre", async () => {
+  it("propõe, só muda com a confirmação do cliente, e resolvido não recebe complemento", async () => {
     const r = await run("propose_resolve", { number: ticket.number, note: "Voltou a imprimir." });
     expect(r.proposals).toMatchObject([{ action: "portal.resolve", payload: { note: "Voltou a imprimir." } }]);
     expect((await owner`SELECT status FROM tickets WHERE id = ${ticket.id}`)[0]!.status).toBe("new");
@@ -64,8 +64,9 @@ describe("Encerrar pelo assistente do portal", () => {
     expect(await owner`SELECT 1 FROM audit_events WHERE tenant_id = ${tenantId} AND action = 'ticket.resolved'`).toHaveLength(1);
 
     expect((await run("propose_resolve", { number: ticket.number })).isError).toBe(true);
-    await post(ana, `portal/tickets/${ticket.id}/messages`, { body: "Parou de novo" }).expect(201);
-    expect((await get(ana, `portal/tickets/${ticket.id}`).expect(200)).body.status).toBe("open");
+    expect((await post(ana, `portal/tickets/${ticket.id}/messages`, { body: "Parou de novo" }).expect(409)).body.code).toBe("ticket_closed");
+    // Os testes abaixo precisam do chamado em aberto: só a equipe reabre.
+    await owner`UPDATE tickets SET status = 'open', resolved_at = NULL WHERE id = ${ticket.id}`;
   });
 
   it("consulta a SEFAZ no portal e aceita os estados do jeito que vierem", async () => {

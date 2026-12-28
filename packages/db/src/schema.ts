@@ -270,6 +270,7 @@ export interface AiTriage {
 }
 
 export const tickets = pgTable("tickets", {
+  relatedTicketId: uuid("related_ticket_id"),
   id: uuid("id").primaryKey().default(sql`uuid_v7()`),
   tenantId: uuid("tenant_id").notNull(),
   /** Atribuído pelo banco (contador por tenant). Não informe na inserção. */
@@ -1342,7 +1343,7 @@ export const notificationSettings = pgTable("notification_settings", {
   tenantId: uuid("tenant_id").primaryKey(),
   disabledEvents: text("disabled_events").array().notNull().default(sql`'{}'`),
   csatEnabled: boolean("csat_enabled").notNull().default(true),
-  csatOn: text("csat_on").$type<"closed" | "resolved">().notNull().default("closed"),
+  csatOn: text("csat_on").$type<"closed" | "resolved">().notNull().default("resolved"),
   csatExpiryDays: smallint("csat_expiry_days").notNull().default(14),
   npsEnabled: boolean("nps_enabled").notNull().default(false),
   npsEveryDays: smallint("nps_every_days").notNull().default(90),

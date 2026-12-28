@@ -10,8 +10,8 @@ import { api, ApiError } from "@/lib/desk/api";
 import { pastedFiles } from "@/lib/desk/paste";
 
 /** Caixa de mensagem do cliente, presa ao rodapé da tela. Aceita arquivo escolhido, solto ou colado (Ctrl+V). */
-export function TicketComposer({ ticketId, resolved, onSent, latest }: {
-  ticketId: string; resolved: boolean; onSent: () => Promise<void>;
+export function TicketComposer({ ticketId, onSent, latest }: {
+  ticketId: string; onSent: () => Promise<void>;
   /** A pessoa subiu para reler: botão que volta à última mensagem (`unseen`: chegou outra enquanto isso). */
   latest: { unseen: boolean; jump: () => void } | null;
 }) {
@@ -97,7 +97,7 @@ export function TicketComposer({ ticketId, resolved, onSent, latest }: {
             <Paperclip aria-hidden className="size-4" />
           </button>
           <span className="min-w-0 flex-1 text-xs text-ax-subtle">
-            {resolved ? t("ticket.reopenHint") : <span className="hidden sm:inline">{t("ticket.pasteHint")} · {t("ticket.shortcut")}</span>}
+            <span className="hidden sm:inline">{t("ticket.pasteHint")} · {t("ticket.shortcut")}</span>
           </span>
           <button className={`${btn} inline-flex flex-none items-center gap-2`} type="submit" disabled={!ready}>
             {busy ? <Spinner /> : <Send aria-hidden className="size-4" />}{t("ticket.send")}

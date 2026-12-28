@@ -119,14 +119,14 @@ export class PortalTools {
         },
       }),
       propose_reply: tool({
-        description: "Propõe enviar uma mensagem da pessoa à equipe num chamado dela. Se o chamado estiver resolvido, enviar reabre. Nada é enviado até ela confirmar no cartão.",
+        description: "Propõe enviar uma mensagem da pessoa à equipe num chamado dela. Chamado resolvido, fechado ou cancelado não recebe mensagem: proponha um chamado novo. Nada é enviado até ela confirmar no cartão.",
         schema: z.object({ number: z.number().int().positive(), body: z.string().trim().min(1).max(10_000).describe("Texto na voz da pessoa.") }),
         run: async (i) => {
           const t = await find(i.number);
           ticketRef(t);
-          if (t.status === "closed" || t.status === "cancelled") throw new ToolError("this ticket is closed and cannot receive messages; propose a new ticket instead");
+          if (t.status === "resolved" || t.status === "closed" || t.status === "cancelled") throw new ToolError("this ticket is closed (resolved or cancelled) and cannot receive messages; propose a new ticket instead");
           propose({ action: "portal.reply", payload: { ticketId: t.id, number: t.number, subject: t.subject, message: { body: i.body } } });
-          return { proposed: true, waiting_for: "human_confirmation", ticket: `#${t.number}`, reopens: t.status === "resolved" };
+          return { proposed: true, waiting_for: "human_confirmation", ticket: `#${t.number}` };
         },
       }),
     };

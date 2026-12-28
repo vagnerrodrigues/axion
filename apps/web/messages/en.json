@@ -396,7 +396,9 @@
       "unassigned": "Unassigned",
       "formerMember": "Former member",
       "contact": "Person",
-      "noContact": "No person"
+      "noContact": "No person",
+      "followUpOf": "Follow-up of",
+      "followUpIn": "Continued in"
     },
     "clients": {
       "title": "Companies",
@@ -2322,9 +2324,8 @@
       "team": "Support team",
       "reply": "Reply",
       "replyPlaceholder": "Write your message…",
-      "reopenHint": "Replying reopens the ticket.",
       "send": "Send",
-      "closed": "This ticket is closed and no longer accepts messages. Open a new one if you need to.",
+      "closed": "This ticket is closed and takes no more messages. If the problem persists, open a new related ticket.",
       "yourRequest": "Your request",
       "conversation": "Conversation with the team",
       "noReplies": "The team has not replied yet. Replies show up here.",
@@ -2342,10 +2343,6 @@
       "failedKept": "Message sent, but the marked files were not. Try attaching them again.",
       "pasteHint": "Paste a screenshot with Ctrl + V",
       "cancelled": "This ticket was cancelled and no longer accepts messages. Open a new one if you need to.",
-      "closedReopen": "This ticket is closed and no longer accepts messages. If the problem persists, you can reopen it until {date}.",
-      "reopen": "Reopen ticket",
-      "reopenReason": "What is still not solved?",
-      "reopenExpired": "The time to reopen has passed. Open a new ticket.",
       "newTicket": "Open a new ticket",
       "latest": "Latest message",
       "newMessage": "New message",
@@ -2354,9 +2351,10 @@
         "open": "The team is working on your ticket.",
         "pending_customer": "The team is waiting for your reply to continue.",
         "pending_vendor": "The team depends on a supplier to continue.",
-        "on_hold": "This ticket is on hold. The team will let you know here when work resumes.",
-        "resolved": "The team marked this as resolved. If the problem continues, reply here and work resumes."
-      }
+        "on_hold": "This ticket is on hold. The team will let you know here when work resumes."
+      },
+      "newRelated": "Open related ticket",
+      "relatedTo": "Related to ticket"
     },
     "catalog": {
       "title": "Services",
@@ -5367,7 +5365,7 @@
       "csatExpiryDays": "Link validity (days)",
       "npsEnabled": "Send periodic NPS to client contacts",
       "npsEveryDays": "Days between NPS surveys",
-      "minIntervalDays": "Minimum days between two survey e-mails to the same person"
+      "minIntervalDays": "Days without an NPS e-mail after another survey to the same person"
     },
     "editor": {
       "title": "E-mail texts",

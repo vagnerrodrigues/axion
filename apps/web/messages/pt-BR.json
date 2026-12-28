@@ -396,7 +396,9 @@
       "unassigned": "Sem responsável",
       "formerMember": "Ex-membro",
       "contact": "Pessoa",
-      "noContact": "Sem pessoa"
+      "noContact": "Sem pessoa",
+      "followUpOf": "Continuação",
+      "followUpIn": "Continuado em"
     },
     "clients": {
       "title": "Empresas",
@@ -2322,9 +2324,8 @@
       "team": "Equipe de atendimento",
       "reply": "Responder",
       "replyPlaceholder": "Escreva sua mensagem…",
-      "reopenHint": "Responder reabre o chamado.",
       "send": "Enviar",
-      "closed": "Este chamado foi fechado e não recebe mais mensagens. Se precisar, abra um novo.",
+      "closed": "Este chamado está encerrado e não recebe mais mensagens. Se o problema continua, abra um novo chamado relacionado.",
       "yourRequest": "Sua solicitação",
       "conversation": "Conversa com a equipe",
       "noReplies": "A equipe ainda não respondeu. As respostas aparecem aqui.",
@@ -2342,10 +2343,6 @@
       "failedKept": "Mensagem enviada, mas os arquivos marcados não foram. Tente anexar de novo.",
       "pasteHint": "Cole um print com Ctrl + V",
       "cancelled": "Este chamado foi cancelado e não recebe mais mensagens. Se precisar, abra um novo.",
-      "closedReopen": "Este chamado foi fechado e não recebe mais mensagens. Se o problema continua, você pode reabrir até {date}.",
-      "reopen": "Reabrir chamado",
-      "reopenReason": "O que ainda não foi resolvido?",
-      "reopenExpired": "O prazo para reabrir terminou. Abra um chamado novo.",
       "newTicket": "Abrir um chamado novo",
       "latest": "Última mensagem",
       "newMessage": "Nova mensagem",
@@ -2354,9 +2351,10 @@
         "open": "A equipe está cuidando do seu chamado.",
         "pending_customer": "A equipe está esperando sua resposta para continuar.",
         "pending_vendor": "A equipe depende de um fornecedor para continuar.",
-        "on_hold": "O atendimento está em espera. A equipe avisa por aqui quando retomar.",
-        "resolved": "A equipe marcou como resolvido. Se o problema continua, responda aqui e o atendimento volta."
-      }
+        "on_hold": "O atendimento está em espera. A equipe avisa por aqui quando retomar."
+      },
+      "newRelated": "Abrir chamado relacionado",
+      "relatedTo": "Relacionado ao chamado"
     },
     "catalog": {
       "title": "Serviços",
@@ -5367,7 +5365,7 @@
       "csatExpiryDays": "Validade do link (dias)",
       "npsEnabled": "Enviar NPS periódico aos contatos dos clientes",
       "npsEveryDays": "Intervalo entre pesquisas NPS (dias)",
-      "minIntervalDays": "Mínimo entre dois e-mails de pesquisa para a mesma pessoa (dias)"
+      "minIntervalDays": "Dias sem e-mail de NPS depois de outra pesquisa para a mesma pessoa"
     },
     "editor": {
       "title": "Textos dos e-mails",
