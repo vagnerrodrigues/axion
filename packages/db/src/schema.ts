@@ -112,6 +112,7 @@ export const clientOrgs = pgTable("client_orgs", {
   tier: text("tier"),
   externalRef: text("external_ref"),
   accountManagerId: uuid("account_manager_id"),
+  slaPolicyId: uuid("sla_policy_id"),
   notes: text("notes"),
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),

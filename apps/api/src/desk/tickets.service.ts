@@ -45,13 +45,17 @@ export class TicketsService {
     return this.audit.record(tx, { tenantId: ctx.tenantId, actorType: actor, actorId: actor === "user" ? ctx.identityId : null, action, targetType: "ticket", targetId, metadata: actor === "user" ? withToken(ctx, metadata) : metadata, ip: ctx.ip });
   }
 
-  /** Política: a do contrato, senão a padrão do tenant. Devolve meta da prioridade e calendário. */
-  private async resolveSla(tx: Tx, contractId: string | null | undefined, priority: string) {
+  /** Política: a do contrato, senão a do cliente, senão a padrão do tenant. Devolve meta da prioridade e calendário. */
+  private async resolveSla(tx: Tx, contractId: string | null | undefined, clientOrgId: string | null | undefined, priority: string) {
     let policyId: string | null = null;
     if (contractId) {
       const [c] = await tx.select({ slaPolicyId: contracts.slaPolicyId }).from(contracts).where(eq(contracts.id, contractId)).limit(1);
       if (!c) throw new BadRequestException({ code: "invalid_reference", field: "contractId" });
       policyId = c.slaPolicyId;
+    }
+    if (!policyId && clientOrgId) {
+      const [o] = await tx.select({ slaPolicyId: clientOrgs.slaPolicyId }).from(clientOrgs).where(eq(clientOrgs.id, clientOrgId)).limit(1);
+      policyId = o?.slaPolicyId ?? null;
     }
     if (!policyId) {
       const [d] = await tx.select({ id: slaPolicies.id }).from(slaPolicies).where(eq(slaPolicies.isDefault, true)).limit(1);
@@ -143,7 +147,7 @@ export class TicketsService {
     }
     const kind = await resolveType(tx, input);
     const teamId = input.teamId ?? (input.categoryId ? await defaultTeam(tx, input.categoryId) : undefined);
-    const sla = await this.resolveSla(tx, input.contractId, input.priority);
+    const sla = await this.resolveSla(tx, input.contractId, clientOrgId, input.priority);
     const now = new Date();
     const due = computeDueDates(now, sla.target, sla.calendar);
     const [row] = await tx.insert(tickets).values({
@@ -343,9 +347,10 @@ export class TicketsService {
       const status = changes.status ?? (changes.assigneeId && cur.status === "new" ? "open" : cur.status);
       Object.assign(patch, await this.statusPatch(tx, cur, status, now));
       if (changes.contactId) patch.clientOrgId = await this.contactOrg(tx, changes.contactId);
-      // Mudou prioridade ou contrato com o chamado aberto: recalcula prazos a partir da abertura.
-      if ((changes.priority && changes.priority !== cur.priority) || (changes.contractId !== undefined && changes.contractId !== cur.contractId)) {
-        const sla = await this.resolveSla(tx, changes.contractId === undefined ? cur.contractId : changes.contractId, changes.priority ?? cur.priority);
+      // Mudou prioridade, contrato ou empresa com o chamado aberto: recalcula prazos a partir da abertura.
+      const clientOrgId = (patch.clientOrgId as string | undefined) ?? cur.clientOrgId;
+      if ((changes.priority && changes.priority !== cur.priority) || (changes.contractId !== undefined && changes.contractId !== cur.contractId) || clientOrgId !== cur.clientOrgId) {
+        const sla = await this.resolveSla(tx, changes.contractId === undefined ? cur.contractId : changes.contractId, clientOrgId, changes.priority ?? cur.priority);
         const paused = (patch.slaPausedMinutes as number | undefined) ?? cur.slaPausedMinutes;
         const due = computeDueDates(cur.createdAt, sla.target && {
           firstResponseMinutes: sla.target.firstResponseMinutes + paused, resolutionMinutes: sla.target.resolutionMinutes + paused,

@@ -418,7 +418,12 @@
       "contacts": "Personas",
       "noContacts": "No hay personas en esta empresa.",
       "addPerson": "Agregar persona",
-      "people": "{n, plural, =0 {sin personas} one {# persona} other {# personas}}"
+      "people": "{n, plural, =0 {sin personas} one {# persona} other {# personas}}",
+      "sla": "SLA de este cliente",
+      "slaDefault": "Estándar ({name})",
+      "slaHint": "Vale para los tickets nuevos. Un contrato con SLA propio tiene prioridad.",
+      "slaManage": "Administrar políticas",
+      "slaError": "No se pudo guardar el SLA."
     },
     "contracts": {
       "title": "Contratos",
@@ -445,11 +450,13 @@
         "fixed_fee": "Tarifa fija",
         "time_and_materials": "Por hora",
         "support_plan": "Plan de soporte"
-      }
+      },
+      "sla": "SLA del contrato",
+      "slaInherit": "El mismo del cliente"
     },
     "slaPolicies": {
       "title": "Políticas de SLA",
-      "lead": "Plazos de primera respuesta y solución por prioridad. Un contrato puede usar su propia política; si no, se aplica la predeterminada.",
+      "lead": "Plazos de primera respuesta y solución por prioridad. La política estándar vale para todos; un cliente o contrato puede tener la suya. En el ticket vale: contrato, luego cliente, luego estándar.",
       "createStandard": "Crear SLA predeterminado",
       "error": "No se pudo crear la política.",
       "empty": "No hay políticas de SLA. Cree la predeterminada para que los tickets tengan plazo.",
@@ -469,7 +476,31 @@
         "fri": "Vie",
         "sat": "Sáb",
         "sun": "Dom"
-      }
+      },
+      "new": "Nuevo SLA",
+      "edit": "Editar",
+      "editTitle": "Editar {name}",
+      "name": "Nombre",
+      "makeDefault": "Usar como estándar de la organización",
+      "targets": "Metas por prioridad",
+      "firstResponseHours": "1ª respuesta (horas)",
+      "resolutionHours": "Solución (horas)",
+      "schedule": "Horario de atención",
+      "from": "inicio",
+      "to": "fin",
+      "timezone": "Zona horaria",
+      "calendarName": "Horario laboral",
+      "splitNote": "Este calendario tiene pausas en el día. Si cambias el horario, cada día pasa a tener un solo intervalo.",
+      "editNote": "Los tickets ya abiertos mantienen sus plazos actuales.",
+      "noHours": "Marca al menos un día de atención.",
+      "badHours": "El fin debe ser posterior al inicio.",
+      "duplicate": "Ya existe una política con ese nombre.",
+      "saveError": "No se pudo guardar.",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "clients": "Clientes con este SLA:",
+      "plainHours": "{n} h",
+      "plainMinutes": "{n} min"
     },
     "ai": {
       "title": "IA del ticket",

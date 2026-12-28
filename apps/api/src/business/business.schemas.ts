@@ -11,6 +11,8 @@ export const createClientSchema = z.object({
   tier: z.string().trim().max(40).optional(),
   externalRef: z.string().trim().max(64).optional(),
   accountManagerId: z.uuid().optional(),
+  /** SLA próprio do cliente; sem ele vale o do contrato ou o padrão. */
+  slaPolicyId: z.uuid().nullable().optional(),
   notes: z.string().max(5000).optional(),
 });
 export const updateClientSchema = createClientSchema.partial().extend({ status: z.enum(["active", "inactive"]).optional() });
@@ -92,6 +94,12 @@ export const createSlaPolicySchema = z.object({
   })).min(1),
 });
 
+/** `calendar` ausente mantém o horário atual; `null` passa a 24x7. */
+export const updateSlaPolicySchema = createSlaPolicySchema.extend({
+  isDefault: z.literal(true),
+  calendar: createSlaPolicySchema.shape.calendar.unwrap().nullable(),
+}).partial();
+
 export const standardSlaSchema = z.object({ locale: z.enum(["pt-BR", "en", "es"]).default("pt-BR") });
 
 export type StandardSla = z.infer<typeof standardSlaSchema>;
@@ -101,6 +109,7 @@ export type CreateContact = z.infer<typeof createContactSchema>;
 export type CreateContract = z.infer<typeof createContractSchema>;
 export type UpdateContract = z.infer<typeof updateContractSchema>;
 export type CreateSlaPolicy = z.infer<typeof createSlaPolicySchema>;
+export type UpdateSlaPolicy = z.infer<typeof updateSlaPolicySchema>;
 export type LinkRequester = z.infer<typeof linkRequesterSchema>;
 export type UpdateContact = z.infer<typeof updateContactSchema>;
 export type ListContacts = z.infer<typeof listContactsSchema>;

@@ -168,3 +168,60 @@ describe("SLA padrão", () => {
     expect(r.body).toMatchObject({ isDefault: true, name: "Estándar (horario laboral)" });
   });
 });
+
+describe("SLA por cliente", () => {
+  const targets = (fr: number) => (["critical", "high", "medium", "low"] as const).map((priority) => ({ priority, firstResponseMinutes: fr, resolutionMinutes: fr * 4 }));
+
+  it("usa contrato, depois cliente, depois padrão; só gestor define; editar política vale para chamados novos", async () => {
+    const A = await signup("Prestador SLA");
+    const B = await signup("Outro prestador");
+    const policy = async (who: typeof A, name: string, fr: number) =>
+      (await request(http).post("/v1/sla-policies").set(who.auth).send({ name, targets: targets(fr) }).expect(201)).body.id as string;
+    const std = (await request(http).get("/v1/sla-policies").set(A.auth).expect(200)).body.find((p: { isDefault: boolean }) => p.isDefault);
+    await request(http).patch(`/v1/sla-policies/${std.id}`).set(A.auth).send({ targets: targets(100), calendar: null }).expect(200);
+    const vip = await policy(A, "VIP", 10);
+    const ams = await policy(A, "AMS", 20);
+    const alien = await policy(B, "Alheia", 5);
+
+    const clientId = (await request(http).post("/v1/clients").set(A.auth).send({ name: "Cliente VIP" }).expect(201)).body.id as string;
+    const due = async (extra: Record<string, unknown>) => {
+      const before = Date.now();
+      const t = (await request(http).post("/v1/tickets").set(A.auth).send({ subject: "prazo", priority: "medium", ...extra }).expect(201)).body;
+      return { ticket: t, minutes: Math.round((Date.parse(t.firstResponseDueAt) - before) / 60_000) };
+    };
+
+    const before = await due({ clientOrgId: clientId });
+    expect(before.minutes).toBe(100);
+    await request(http).patch(`/v1/clients/${clientId}`).set(A.auth).send({ slaPolicyId: alien }).expect(409);
+    await request(http).patch(`/v1/sla-policies/${alien}`).set(A.auth).send({ name: "x" }).expect(404);
+    await request(http).patch(`/v1/clients/${clientId}`).set(A.auth).send({ slaPolicyId: vip }).expect(200);
+    expect((await due({ clientOrgId: clientId })).minutes).toBe(10);
+    expect((await due({})).minutes).toBe(100);
+
+    const contractId = (await request(http).post("/v1/contracts").set(A.auth)
+      .send({ clientOrgId: clientId, code: "C1", name: "AMS", type: "fixed_fee", startsOn: "2026-01-01", slaPolicyId: ams }).expect(201)).body.id;
+    expect((await due({ contractId })).minutes).toBe(20);
+
+    // chamado aberto não muda sozinho; ao trocar a prioridade passa a valer o SLA do cliente
+    const cur = (await request(http).get(`/v1/tickets/${before.ticket.id}`).set(A.auth).expect(200)).body;
+    await request(http).post(`/v1/tickets/${cur.id}/assume`).set(A.auth).expect(200);
+    const { version } = (await request(http).get(`/v1/tickets/${cur.id}`).set(A.auth).expect(200)).body;
+    const up = await request(http).patch(`/v1/tickets/${cur.id}`).set(A.auth).send({ version, priority: "high" }).expect(200);
+    expect(up.body.slaPolicyId).toBe(vip);
+
+    await request(http).patch(`/v1/sla-policies/${vip}`).set(A.auth).send({
+      name: "VIP+", targets: targets(15),
+      calendar: { name: "Plantão", timezone: "America/Sao_Paulo", hours: { mon: [["00:00", "24:00"]], tue: [["00:00", "24:00"]], wed: [["00:00", "24:00"]], thu: [["00:00", "24:00"]], fri: [["00:00", "24:00"]], sat: [["00:00", "24:00"]], sun: [["00:00", "24:00"]] } },
+    }).expect(200);
+    expect((await due({ clientOrgId: clientId })).minutes).toBe(15);
+
+    const email = `sla-${randomUUID()}@test.axion`;
+    const s = await request(http).post("/v1/auth/signup").send({ tenantName: "Temp", name: "Téc", email, password }).expect(201);
+    await owner`INSERT INTO memberships (tenant_id, identity_id, role)
+                SELECT ${A.tenantId}, identity_id, 'technician' FROM memberships WHERE tenant_id = ${s.body.tenantId}`;
+    const tech = { Authorization: `Bearer ${s.body.token}` };
+    await request(http).post("/v1/auth/select-tenant").set(tech).send({ tenantId: A.tenantId }).expect(200);
+    await request(http).patch(`/v1/sla-policies/${vip}`).set(tech).send({ name: "x" }).expect(403);
+    await request(http).patch(`/v1/clients/${clientId}`).set(tech).send({ slaPolicyId: null }).expect(403);
+  });
+});

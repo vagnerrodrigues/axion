@@ -418,7 +418,12 @@
       "contacts": "People",
       "noContacts": "No people in this company yet.",
       "addPerson": "Add person",
-      "people": "{n, plural, =0 {no people} one {# person} other {# people}}"
+      "people": "{n, plural, =0 {no people} one {# person} other {# people}}",
+      "sla": "This client's SLA",
+      "slaDefault": "Default ({name})",
+      "slaHint": "Applies to new tickets. A contract with its own SLA takes precedence.",
+      "slaManage": "Manage policies",
+      "slaError": "Could not save the SLA."
     },
     "contracts": {
       "title": "Contracts",
@@ -445,11 +450,13 @@
         "fixed_fee": "Fixed fee",
         "time_and_materials": "Time and materials",
         "support_plan": "Support plan"
-      }
+      },
+      "sla": "Contract SLA",
+      "slaInherit": "Same as the client"
     },
     "slaPolicies": {
       "title": "SLA policies",
-      "lead": "First response and resolution targets by priority. A contract can use its own policy; otherwise the default applies.",
+      "lead": "First response and resolution targets by priority. The default policy applies to everyone; a client or contract can have its own. A ticket uses the contract's, then the client's, then the default.",
       "createStandard": "Create default SLA",
       "error": "Could not create the policy.",
       "empty": "No SLA policy yet. Create the default one so tickets get due dates.",
@@ -469,7 +476,31 @@
         "fri": "Fri",
         "sat": "Sat",
         "sun": "Sun"
-      }
+      },
+      "new": "New SLA",
+      "edit": "Edit",
+      "editTitle": "Edit {name}",
+      "name": "Name",
+      "makeDefault": "Use as the organization default",
+      "targets": "Targets by priority",
+      "firstResponseHours": "First response (hours)",
+      "resolutionHours": "Resolution (hours)",
+      "schedule": "Service hours",
+      "from": "start",
+      "to": "end",
+      "timezone": "Time zone",
+      "calendarName": "Business hours",
+      "splitNote": "This calendar has breaks during the day. If you change the hours, each day gets a single interval.",
+      "editNote": "Tickets already open keep their current due dates.",
+      "noHours": "Select at least one working day.",
+      "badHours": "The end must be after the start.",
+      "duplicate": "A policy with this name already exists.",
+      "saveError": "Could not save.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "clients": "Clients on this SLA:",
+      "plainHours": "{n} h",
+      "plainMinutes": "{n} min"
     },
     "ai": {
       "title": "Ticket AI",
