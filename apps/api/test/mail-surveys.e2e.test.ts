@@ -175,14 +175,14 @@ describe("E-mails, templates e pesquisas", () => {
     await request(http).get(`/v1/surveys?ticketId=${id}`).set(other.auth).expect(200, { items: [] });
   });
 
-  it("CSAT no portal, com intervalo mínimo entre e-mails", async () => {
+  it("CSAT sai na hora em todo chamado, sem esperar o intervalo mínimo", async () => {
     await settings({ minIntervalDays: 7 });
     await closeTicket(ana, "Primeiro");
     await flush();
     expect(to(anaEmail).filter((m) => m.raw.includes("/survey#"))).toHaveLength(1);
     const second = await closeTicket(ana, "Segundo");
     await flush();
-    expect(to(anaEmail).filter((m) => m.raw.includes("/survey#"))).toHaveLength(0);
+    expect(to(anaEmail).filter((m) => m.raw.includes("/survey#"))).toHaveLength(1);
     const pending = await request(http).get(`/v1/portal/surveys?ticketId=${second}`).set(anaAuth).expect(200);
     expect(pending.body.items).toHaveLength(1);
     await request(http).post(`/v1/portal/surveys/${pending.body.items[0].id}`).set(anaAuth).send({ score: 2, comment: "Demorou" }).expect(200);

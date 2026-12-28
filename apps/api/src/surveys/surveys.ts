@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 const audit = new AuditService();
 
 export const SETTINGS_DEFAULTS = {
-  disabledEvents: [] as string[], csatEnabled: true, csatOn: "closed" as "closed" | "resolved", csatExpiryDays: 14,
+  disabledEvents: [] as string[], csatEnabled: true, csatOn: "resolved" as "closed" | "resolved", csatExpiryDays: 14,
   npsEnabled: false, npsEveryDays: 90, minIntervalDays: 7,
 };
 export type Settings = typeof SETTINGS_DEFAULTS;
@@ -64,7 +64,9 @@ async function create(tx: Tx, tenantId: string, r: Recipient, s: Settings,
   about: { kind: "csat" | "nps"; ticketId?: string; ticketNumber?: number; subject?: string; technicianId?: string | null; clientOrgId?: string | null }) {
   const token = newSessionToken();
   const off = s.disabledEvents.includes(about.kind === "csat" ? "survey_csat" : "survey_nps");
-  const send = !!mailConfig() && !!r.email && !off && !(await recentlyAsked(tx, tenantId, r, s.minIntervalDays));
+  const send = !!mailConfig() && !!r.email && !off
+    // A de satisfação é sobre este chamado e sai na hora; o intervalo mínimo vale só para a de recomendação.
+    && (about.kind === "csat" || !(await recentlyAsked(tx, tenantId, r, s.minIntervalDays)));
   const [row] = await tx.insert(surveys).values({
     tenantId, kind: about.kind, ticketId: about.ticketId ?? null, contactId: r.contactId, identityId: r.identityId,
     clientOrgId: about.clientOrgId ?? r.clientOrgId, technicianId: about.technicianId ?? null, tokenHash: hashToken(token),

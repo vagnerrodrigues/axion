@@ -396,7 +396,9 @@
       "unassigned": "Sin responsable",
       "formerMember": "Exmiembro",
       "contact": "Persona",
-      "noContact": "Sin persona"
+      "noContact": "Sin persona",
+      "followUpOf": "Continuación de",
+      "followUpIn": "Continúa en"
     },
     "clients": {
       "title": "Empresas",
@@ -2322,9 +2324,8 @@
       "team": "Equipo de soporte",
       "reply": "Responder",
       "replyPlaceholder": "Escriba su mensaje…",
-      "reopenHint": "Responder reabre el ticket.",
       "send": "Enviar",
-      "closed": "Este ticket fue cerrado y ya no recibe mensajes. Si lo necesita, abra uno nuevo.",
+      "closed": "Este ticket está cerrado y no recibe más mensajes. Si el problema continúa, abra un nuevo ticket relacionado.",
       "yourRequest": "Su solicitud",
       "conversation": "Conversación con el equipo",
       "noReplies": "El equipo aún no respondió. Las respuestas aparecen aquí.",
@@ -2342,10 +2343,6 @@
       "failedKept": "Mensaje enviado, pero los archivos marcados no. Intente adjuntarlos de nuevo.",
       "pasteHint": "Pegue una captura con Ctrl + V",
       "cancelled": "Este ticket fue cancelado y ya no recibe mensajes. Si lo necesita, abra uno nuevo.",
-      "closedReopen": "Este ticket fue cerrado y ya no recibe mensajes. Si el problema continúa, puede reabrirlo hasta el {date}.",
-      "reopen": "Reabrir ticket",
-      "reopenReason": "¿Qué falta resolver?",
-      "reopenExpired": "El plazo para reabrir terminó. Abra un ticket nuevo.",
       "newTicket": "Abrir un ticket nuevo",
       "latest": "Último mensaje",
       "newMessage": "Mensaje nuevo",
@@ -2354,9 +2351,10 @@
         "open": "El equipo está atendiendo su ticket.",
         "pending_customer": "El equipo espera su respuesta para continuar.",
         "pending_vendor": "El equipo depende de un proveedor para continuar.",
-        "on_hold": "La atención está en espera. El equipo avisará aquí cuando se reanude.",
-        "resolved": "El equipo lo marcó como resuelto. Si el problema continúa, responda aquí y la atención se reanuda."
-      }
+        "on_hold": "La atención está en espera. El equipo avisará aquí cuando se reanude."
+      },
+      "newRelated": "Abrir ticket relacionado",
+      "relatedTo": "Relacionado con el ticket"
     },
     "catalog": {
       "title": "Servicios",
@@ -5367,7 +5365,7 @@
       "csatExpiryDays": "Validez del enlace (días)",
       "npsEnabled": "Enviar NPS periódico a los contactos de los clientes",
       "npsEveryDays": "Días entre encuestas NPS",
-      "minIntervalDays": "Mínimo de días entre dos correos de encuesta a la misma persona"
+      "minIntervalDays": "Días sin correo de NPS después de otra encuesta a la misma persona"
     },
     "editor": {
       "title": "Textos de los correos",

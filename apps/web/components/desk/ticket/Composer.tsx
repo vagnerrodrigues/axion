@@ -39,7 +39,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const t = useTranslations("desk.workspace.composer");
   const [chosen, setMode] = useState<Mode>("public");
   // Encerrado: a API recusa resposta ao cliente, então a caixa nem oferece.
-  const locked = status === "closed" || status === "cancelled";
+  const locked = status === "resolved" || status === "closed" || status === "cancelled";
   const mode: Mode = locked && chosen === "public" ? "internal" : chosen;
   const [body, setBody] = useState("");
   const up = useUploads(`tickets/${ticketId}`, () => notify("error", t("tooMany", { n: MAX_FILES })));

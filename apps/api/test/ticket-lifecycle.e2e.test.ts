@@ -161,14 +161,21 @@ describe("Atendimento de ponta a ponta", () => {
     expect((await get(tech, staff)).messages).toHaveLength(n);
   });
 
-  it("7. resolvido: a mensagem do cliente devolve o chamado para a equipe, e o tempo parado não conta no prazo", async () => {
+  it("7. resolvido: nem o cliente nem a equipe complementam; só a equipe reabre, e o tempo parado não conta no prazo", async () => {
     const before = await status("resolved");
     expect(before.resolvedAt).toEqual(expect.any(String));
     await owner`UPDATE tickets SET resolved_at = resolved_at - interval '7 days' WHERE id = ${id}`;
-    await request(http).post(`${portal}/messages`).set(ana).send({ body: "Voltou a dar erro" }).expect(201);
-    const t = await get(tech, staff);
+    const m = await request(http).post(`${portal}/messages`).set(ana).send({ body: "Voltou a dar erro" });
+    expect([m.status, m.body.code]).toEqual([409, "ticket_closed"]);
+    expect((await send(ana, portal, "a.png", "image/png", PNG)).body.code).toBe("ticket_closed");
+    const r = await request(http).post(`${staff}/messages`).set(tech).send({ body: "Só confirmando" });
+    expect([r.status, r.body.code]).toEqual([409, "ticket_closed"]);
+    await request(http).post(`${portal}/reopen`).set(ana).send({ reason: "quero reabrir" }).expect(404);
+    expect((await get(tech, staff)).status).toBe("resolved");
+    const t = await status("open");
     expect(t).toMatchObject({ status: "open", resolvedAt: null });
     expect(Date.parse(t.resolutionDueAt)).toBeGreaterThan(Date.parse(before.resolutionDueAt));
+    await request(http).post(`${portal}/messages`).set(ana).send({ body: "Voltou a dar erro" }).expect(201);
   });
 
   it("8. fechado: cliente não envia complemento nem anexo; continua lendo e baixando", async () => {
@@ -181,7 +188,7 @@ describe("Atendimento de ponta a ponta", () => {
     const f = await send(ana, portal, "a.png", "image/png", PNG);
     expect([f.status, f.body.code]).toEqual([409, "ticket_closed"]);
     const c = await get(ana, portal);
-    expect(c).toMatchObject({ status: "closed", reopenUntil: expect.any(String) });
+    expect(c).toMatchObject({ status: "closed" });
     expect(c.messages).toHaveLength(pre);
     await request(http).get(`${portal}/attachments/${files.guia}`).set(ana).expect(200);
   });
@@ -193,33 +200,25 @@ describe("Atendimento de ponta a ponta", () => {
     expect((await get(tech, staff)).status).toBe("closed");
   });
 
-  it("9. cliente reabre dentro do prazo, com motivo, e volta a enviar complemento", async () => {
-    await request(http).post(`${portal}/reopen`).set(ana).send({ reason: "  " }).expect(400);
-    await request(http).post(`${portal}/reopen`).set(ana).send({ reason: "O erro voltou na nota 1234" }).expect(201);
-    const t = await get(tech, staff);
-    expect(t).toMatchObject({ status: "open", resolvedAt: null, closedAt: null, assigneeId: techId });
-    expect(t.messages.at(-1)).toMatchObject({ body: "O erro voltou na nota 1234", authorType: "contact", visibility: "public" });
-    expect((await get(tech, `${staff}/history`))[0]).toMatchObject({ action: "ticket.reopened", metadata: { via: "portal", changes: { status: { from: "closed", to: "open" } } } });
-    await request(http).post(`${portal}/messages`).set(ana).send({ body: "Agora com detalhes" }).expect(201);
-    const again = await request(http).post(`${portal}/reopen`).set(ana).send({ reason: "de novo" });
-    expect([again.status, again.body.code]).toEqual([409, "not_closed"]);
+  it("9. o cliente abre um chamado relacionado ao encerrado, e os dois lados veem a ligação", async () => {
+    const number = (await get(tech, staff)).number;
+    const n = (await request(http).post("/v1/portal/tickets").set(ana).send({ subject: "O erro voltou", relatedTicketId: id }).expect(201)).body;
+    expect((await get(ana, `/v1/portal/tickets/${n.id}`)).related).toMatchObject({ id, number });
+    expect((await get(tech, `/v1/tickets/${n.id}`)).related).toMatchObject({ id, number, status: "closed" });
+    expect((await get(tech, staff)).followUps).toMatchObject([{ id: n.id, number: n.number }]);
+    expect((await get(tech, staff)).status).toBe("closed");
   });
 
-  it("10. passado o prazo o cliente não reabre; a equipe sim", async () => {
-    await status("closed");
-    await owner`UPDATE tickets SET closed_at = ${ago(8 * DAY)}, resolved_at = ${ago(8 * DAY)} WHERE id = ${id}`;
-    expect((await get(ana, portal)).reopenUntil).toBeNull();
-    const r = await request(http).post(`${portal}/reopen`).set(ana).send({ reason: "tarde demais" });
-    expect([r.status, r.body.code]).toEqual([409, "reopen_expired"]);
-    expect(await status("open")).toMatchObject({ status: "open", resolvedAt: null, closedAt: null });
-    await request(http).post(`${portal}/messages`).set(ana).send({ body: "Obrigada" }).expect(201);
+  it("10. a ligação só vale para chamado da própria pessoa", async () => {
+    const theirs = (await request(http).post("/v1/tickets").set(A.auth).send({ subject: "Só da equipe" }).expect(201)).body.id;
+    const r = await request(http).post("/v1/portal/tickets").set(ana).send({ subject: "Tentando ligar", relatedTicketId: theirs });
+    expect([r.status, r.body.code]).toEqual([400, "invalid_reference"]);
   });
 
-  it("11. cancelado não aceita complemento nem reabertura pelo cliente", async () => {
+  it("11. cancelado não aceita complemento; a equipe reabre o que for preciso", async () => {
     await status("cancelled");
-    expect((await get(ana, portal)).reopenUntil).toBeNull();
     expect((await request(http).post(`${portal}/messages`).set(ana).send({ body: "x" }).expect(409)).body.code).toBe("ticket_closed");
-    expect((await request(http).post(`${portal}/reopen`).set(ana).send({ reason: "quero de volta" }).expect(409)).body.code).toBe("ticket_cancelled");
+    expect(await status("open")).toMatchObject({ status: "open", resolvedAt: null, closedAt: null });
   });
 
   it("12. voltar de fechado para resolvido tira a data de fechamento", async () => {
