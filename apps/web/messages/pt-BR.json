@@ -270,7 +270,8 @@
       "processes": "Processos",
       "forms": "Formulários",
       "satisfaction": "Satisfação",
-      "dashboards": "Indicadores"
+      "dashboards": "Indicadores",
+      "sign": "Assinaturas"
     },
     "priority": {
       "critical": "Crítica",
@@ -5401,7 +5402,10 @@
       "ticket_status": "Mudança de status (cliente)",
       "survey_csat": "Pesquisa de satisfação (CSAT)",
       "survey_nps": "Pesquisa NPS",
-      "contact_email": "Escrever a contatos sem acesso ao portal"
+      "contact_email": "Escrever a contatos sem acesso ao portal",
+      "sign_invite": "Pedido de assinatura",
+      "sign_code": "Código para assinar",
+      "sign_done": "Documento assinado"
     }
   },
   "insights": {
@@ -5560,6 +5564,163 @@
       "ai_runs": "Vezes que a IA foi acionada.",
       "ai_resolution": "Conversas do portal que não viraram chamado.",
       "ai_helped": "Avaliações positivas das respostas da IA."
+    }
+  },
+  "sign": {
+    "status": {
+      "draft": "Rascunho",
+      "pending": "Aguardando assinaturas",
+      "completed": "Assinado",
+      "refused": "Recusado",
+      "cancelled": "Cancelado",
+      "expired": "Prazo vencido"
+    },
+    "action": {
+      "sign": "Assinar",
+      "approve": "Aprovar",
+      "witness": "Testemunha"
+    },
+    "event": {
+      "created": "Documento criado",
+      "sent": "Enviado para assinatura",
+      "viewed": "Documento aberto",
+      "code_sent": "Código enviado",
+      "signed": "Assinado",
+      "refused": "Recusado",
+      "link_renewed": "Novo link gerado",
+      "reminded": "Lembrete enviado",
+      "completed": "Concluído",
+      "cancelled": "Cancelado"
+    },
+    "list": {
+      "title": "AXION Sign",
+      "lead": "Envie contratos, termos e aceites para assinatura eletrônica e acompanhe quem já assinou.",
+      "new": "Enviar PDF",
+      "uploading": "Enviando…",
+      "invalidPdf": "Envie um PDF válido e sem senha.",
+      "tooLarge": "O arquivo passa de 15 MB.",
+      "error": "Não foi possível carregar. Tente de novo.",
+      "noMail": "O e-mail de saída está desligado: copie o link de cada pessoa e envie você. O código por e-mail fica indisponível.",
+      "loading": "Carregando…",
+      "empty": "Nenhum documento ainda. Envie o primeiro PDF.",
+      "filter": "Filtrar por situação",
+      "all": "Todas as situações",
+      "progress": "{signed} de {total} assinaturas"
+    },
+    "doc": {
+      "title": "Documento",
+      "notFound": "Documento não encontrado.",
+      "loading": "Carregando…",
+      "error": "Não deu certo. Tente de novo.",
+      "emailOff": "O e-mail está desligado: desmarque o código por e-mail.",
+      "pastDeadline": "O prazo precisa ser no futuro.",
+      "back": "Voltar",
+      "original": "Baixar original",
+      "signedFile": "Baixar assinado",
+      "cancel": "Cancelar documento",
+      "delete": "Apagar rascunho",
+      "pages": "{n, plural, one {# página} other {# páginas}}",
+      "deadlineAt": "Prazo: {date}",
+      "signers": "Signatários",
+      "signedAt": "Assinou em {date}",
+      "refusedAt": "Recusou em {date}",
+      "waitingTurn": "Aguardando a vez",
+      "viewed": "Abriu em {date}",
+      "notViewed": "Ainda não abriu",
+      "copy": "Copiar link",
+      "copied": "Link copiado",
+      "remind": "Lembrar por e-mail",
+      "newLink": "Gerar link",
+      "emailed": "E-mail na fila de envio",
+      "linkHint": "Cada lembrete ou link novo invalida o anterior.",
+      "trail": "Trilha de evidências",
+      "trailOk": "Trilha íntegra",
+      "trailBroken": "A trilha foi alterada",
+      "verifyCode": "Código de conferência"
+    },
+    "send": {
+      "title": "Nome do documento",
+      "message": "Mensagem para quem vai assinar",
+      "signers": "Quem assina",
+      "name": "Nome",
+      "email": "E-mail",
+      "role": "Papel",
+      "remove": "Remover",
+      "add": "Adicionar pessoa",
+      "duplicate": "Há e-mails repetidos ou em branco.",
+      "deadline": "Prazo (opcional)",
+      "client": "Empresa (opcional)",
+      "noClient": "Nenhuma",
+      "sequential": "Assinar na ordem da lista",
+      "refusable": "Permitir recusar",
+      "requireCode": "Exigir código enviado por e-mail",
+      "submit": "Enviar para assinatura"
+    },
+    "public": {
+      "pageTitle": "Assinar documento",
+      "invalid": "Este link não vale mais. Peça um novo a quem enviou o documento.",
+      "to": "Para {name}",
+      "deadline": "prazo {date}",
+      "others": "Outras pessoas",
+      "done": "assinou",
+      "open": "falta",
+      "pdfError": "Não foi possível mostrar o PDF aqui. Baixe o arquivo para ler.",
+      "download": "Baixar PDF",
+      "state": {
+        "completed": "Documento assinado por todos.",
+        "refused": "Este documento foi recusado e não aceita mais assinaturas.",
+        "cancelled": "Este documento foi cancelado por quem enviou.",
+        "expired": "O prazo para assinar acabou.",
+        "youSigned": "Sua assinatura foi registrada. Falta a de outras pessoas.",
+        "waiting": "Ainda não é a sua vez. Você recebe o aviso quando chegar."
+      },
+      "verify": "Conferir pelo código {code}",
+      "name": "Seu nome completo",
+      "taxId": "CPF ou CNPJ (opcional)",
+      "signature": "Sua assinatura",
+      "drawn": "Desenhar",
+      "typed": "Digitar",
+      "drawArea": "Área para desenhar a assinatura",
+      "clear": "Limpar",
+      "codeHint": "Para confirmar que é você, pedimos um código enviado para {email}.",
+      "sendCode": "Enviar código",
+      "resendCode": "Enviar outro código",
+      "code": "Código",
+      "accept": "Li o documento e concordo em assiná-lo eletronicamente. Meu nome, e-mail, IP, data e hora ficam registrados como evidência.",
+      "sign": "Assinar",
+      "approve": "Aprovar",
+      "refuse": "Recusar",
+      "reason": "Motivo da recusa (opcional)",
+      "confirmRefuse": "Confirmar recusa",
+      "back": "Voltar",
+      "errors": {
+        "wrong_code": "Código errado.",
+        "code_required": "Peça um novo código.",
+        "code_too_soon": "Aguarde um minuto para pedir outro código.",
+        "not_your_turn": "Ainda não é a sua vez.",
+        "expired": "O prazo acabou.",
+        "already_done": "Você já respondeu a este documento.",
+        "not_pending": "Este documento não aceita mais assinaturas.",
+        "signature_required": "Desenhe ou digite a sua assinatura.",
+        "email_off": "O envio de e-mail está desligado. Fale com quem enviou.",
+        "generic": "Não deu certo. Tente de novo."
+      }
+    },
+    "verify": {
+      "pageTitle": "Conferir documento",
+      "title": "Conferir assinatura",
+      "code": "Código de conferência",
+      "search": "Conferir",
+      "notFound": "Nenhum documento com este código.",
+      "notSigned": "não assinou",
+      "trailOk": "Trilha de evidências íntegra",
+      "trailBroken": "A trilha de evidências foi alterada",
+      "compare": "Compare o seu arquivo (ele não é enviado)",
+      "match": {
+        "signed": "É a versão assinada, sem alterações.",
+        "original": "É o original, antes das assinaturas.",
+        "no": "O arquivo é diferente: foi alterado ou não é este documento."
+      }
     }
   }
 }
