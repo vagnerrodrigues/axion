@@ -17,6 +17,7 @@ import { KbModule } from "./kb/kb.js";
 import { OpsModule } from "./ops/ops.js";
 import { MailSettingsModule } from "./mail/settings.js";
 import { SurveysModule } from "./surveys/surveys.module.js";
+import { SignModule } from "./sign/sign.module.js";
 import { FlowModule } from "./flow/flow.module.js";
 import { IntegrationsModule } from "./integrations/integrations.module.js";
 import { HealthController } from "./health/health.controller.js";
@@ -42,6 +43,7 @@ import { HealthController } from "./health/health.controller.js";
     PlatformModule,
     MailSettingsModule,
     SurveysModule,
+    SignModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

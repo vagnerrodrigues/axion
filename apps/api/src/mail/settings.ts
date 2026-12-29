@@ -51,7 +51,7 @@ function sample(locale: MailLocale, organization: string, name: string) {
   const base = mailConfig()?.baseUrl ?? (process.env.WEB_ORIGIN || "http://localhost:3000").replace(/\/+$/, "");
   const subject = locale === "en" ? "Error issuing an invoice" : locale === "es" ? "Error al emitir una factura" : "Erro ao emitir nota fiscal";
   return {
-    organization, name, actor: "Ana", email: "pessoa@exemplo.com", role: w.role.requester, where: w.reply, number: "1042", subject,
+    organization, name, code: "123456", sender: "Ana", title: locale === "en" ? "Service agreement" : locale === "es" ? "Contrato de servicios" : "Contrato de serviços", message: "", actor: "Ana", email: "pessoa@exemplo.com", role: w.role.requester, where: w.reply, number: "1042", subject,
     client: "ACME", priority: w.priority.high, status: w.status.resolved, excerpt: subject, link: `${base}/${locale}/exemplo`,
     expires: new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(new Date(Date.now() + 86_400_000)),
   };

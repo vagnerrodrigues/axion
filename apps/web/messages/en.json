@@ -270,7 +270,8 @@
       "processes": "Processes",
       "forms": "Forms",
       "satisfaction": "Satisfaction",
-      "dashboards": "Indicators"
+      "dashboards": "Indicators",
+      "sign": "Signatures"
     },
     "priority": {
       "critical": "Critical",
@@ -5401,7 +5402,10 @@
       "ticket_status": "Status change (client)",
       "survey_csat": "Satisfaction survey (CSAT)",
       "survey_nps": "NPS survey",
-      "contact_email": "E-mail contacts without portal access"
+      "contact_email": "E-mail contacts without portal access",
+      "sign_invite": "Signature request",
+      "sign_code": "Signing code",
+      "sign_done": "Signed document"
     }
   },
   "insights": {
@@ -5560,6 +5564,163 @@
       "ai_runs": "Times the AI was invoked.",
       "ai_resolution": "Portal conversations that did not become a ticket.",
       "ai_helped": "Positive ratings of AI answers."
+    }
+  },
+  "sign": {
+    "status": {
+      "draft": "Draft",
+      "pending": "Awaiting signatures",
+      "completed": "Signed",
+      "refused": "Declined",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "action": {
+      "sign": "Sign",
+      "approve": "Approve",
+      "witness": "Witness"
+    },
+    "event": {
+      "created": "Document created",
+      "sent": "Sent for signature",
+      "viewed": "Document opened",
+      "code_sent": "Code sent",
+      "signed": "Signed",
+      "refused": "Declined",
+      "link_renewed": "New link issued",
+      "reminded": "Reminder sent",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "list": {
+      "title": "AXION Sign",
+      "lead": "Send contracts, terms and acceptances for e-signature and track who has signed.",
+      "new": "Upload PDF",
+      "uploading": "Uploading…",
+      "invalidPdf": "Upload a valid PDF without a password.",
+      "tooLarge": "The file is larger than 15 MB.",
+      "error": "Could not load. Try again.",
+      "noMail": "Outgoing e-mail is off: copy each person's link and send it yourself. E-mail codes are unavailable.",
+      "loading": "Loading…",
+      "empty": "No documents yet. Upload your first PDF.",
+      "filter": "Filter by status",
+      "all": "All statuses",
+      "progress": "{signed} of {total} signatures"
+    },
+    "doc": {
+      "title": "Document",
+      "notFound": "Document not found.",
+      "loading": "Loading…",
+      "error": "That didn't work. Try again.",
+      "emailOff": "E-mail is off: untick the e-mail code.",
+      "pastDeadline": "The deadline must be in the future.",
+      "back": "Back",
+      "original": "Download original",
+      "signedFile": "Download signed",
+      "cancel": "Cancel document",
+      "delete": "Delete draft",
+      "pages": "{n, plural, one {# page} other {# pages}}",
+      "deadlineAt": "Deadline: {date}",
+      "signers": "Signers",
+      "signedAt": "Signed {date}",
+      "refusedAt": "Declined {date}",
+      "waitingTurn": "Waiting for their turn",
+      "viewed": "Opened {date}",
+      "notViewed": "Not opened yet",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "remind": "Send reminder",
+      "newLink": "Generate link",
+      "emailed": "E-mail queued",
+      "linkHint": "Each reminder or new link replaces the previous one.",
+      "trail": "Evidence trail",
+      "trailOk": "Trail intact",
+      "trailBroken": "The trail was altered",
+      "verifyCode": "Verification code"
+    },
+    "send": {
+      "title": "Document name",
+      "message": "Message to signers",
+      "signers": "Who signs",
+      "name": "Name",
+      "email": "E-mail",
+      "role": "Role",
+      "remove": "Remove",
+      "add": "Add person",
+      "duplicate": "There are repeated or blank e-mails.",
+      "deadline": "Deadline (optional)",
+      "client": "Company (optional)",
+      "noClient": "None",
+      "sequential": "Sign in list order",
+      "refusable": "Allow declining",
+      "requireCode": "Require a code sent by e-mail",
+      "submit": "Send for signature"
+    },
+    "public": {
+      "pageTitle": "Sign document",
+      "invalid": "This link is no longer valid. Ask the sender for a new one.",
+      "to": "For {name}",
+      "deadline": "due {date}",
+      "others": "Other people",
+      "done": "signed",
+      "open": "pending",
+      "pdfError": "The PDF could not be shown here. Download it to read.",
+      "download": "Download PDF",
+      "state": {
+        "completed": "Everyone has signed this document.",
+        "refused": "This document was declined and takes no more signatures.",
+        "cancelled": "The sender cancelled this document.",
+        "expired": "The signing deadline has passed.",
+        "youSigned": "Your signature was recorded. Others still need to sign.",
+        "waiting": "It isn't your turn yet. You'll be told when it is."
+      },
+      "verify": "Verify with code {code}",
+      "name": "Your full name",
+      "taxId": "Tax ID (optional)",
+      "signature": "Your signature",
+      "drawn": "Draw",
+      "typed": "Type",
+      "drawArea": "Area to draw your signature",
+      "clear": "Clear",
+      "codeHint": "To confirm it's you, we need a code sent to {email}.",
+      "sendCode": "Send code",
+      "resendCode": "Send another code",
+      "code": "Code",
+      "accept": "I read the document and agree to sign it electronically. My name, e-mail, IP, date and time are recorded as evidence.",
+      "sign": "Sign",
+      "approve": "Approve",
+      "refuse": "Decline",
+      "reason": "Reason for declining (optional)",
+      "confirmRefuse": "Confirm decline",
+      "back": "Back",
+      "errors": {
+        "wrong_code": "Wrong code.",
+        "code_required": "Request a new code.",
+        "code_too_soon": "Wait a minute before asking for another code.",
+        "not_your_turn": "It isn't your turn yet.",
+        "expired": "The deadline has passed.",
+        "already_done": "You already answered this document.",
+        "not_pending": "This document takes no more signatures.",
+        "signature_required": "Draw or type your signature.",
+        "email_off": "E-mail is off. Contact the sender.",
+        "generic": "That didn't work. Try again."
+      }
+    },
+    "verify": {
+      "pageTitle": "Verify document",
+      "title": "Verify signature",
+      "code": "Verification code",
+      "search": "Verify",
+      "notFound": "No document with this code.",
+      "notSigned": "not signed",
+      "trailOk": "Evidence trail intact",
+      "trailBroken": "The evidence trail was altered",
+      "compare": "Compare your file (it is not uploaded)",
+      "match": {
+        "signed": "This is the signed version, unchanged.",
+        "original": "This is the original, before signatures.",
+        "no": "The file differs: it was changed or is another document."
+      }
     }
   }
 }

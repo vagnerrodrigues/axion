@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartColumn, ChartPie, CheckCheck, ClipboardList, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Search, Server, Settings, ShieldCheck, Smile, Sparkles, Users, Webhook, Workflow, type LucideIcon,
+  Activity, BookOpen, Zap, BrainCircuit, Bug, Building2, ChartColumn, ChartPie, CheckCheck, ClipboardList, GitBranch, Headset, History, House, LayoutGrid, ListChecks, LogOut, Package, Search, Server, Settings, ShieldCheck, Signature, Smile, Sparkles, Users, Webhook, Workflow, type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -13,7 +13,7 @@ import { AxionLogo } from "./AxionLogo";
 import { NoticesButton, type NoticesState } from "./Notices";
 
 type NavKey = "home" | "tickets" | "clients" | "contacts" | "business" | "satisfaction" | "sla" | "settings" | "platform"
-  | "dashboards" | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "processes" | "forms" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
+  | "sign" | "dashboards" | "catalog" | "approvals" | "problems" | "changes" | "releases" | "observability" | "aiCenter" | "knowledge" | "processes" | "forms" | "flows" | "flowTasks" | "flowRuns" | "flowWebhooks";
 export interface NavItem { href: string; key: NavKey; icon: LucideIcon }
 export interface NavGroup { key: "start" | "manage" | "flow" | "itsm" | "ops" | "governance" | "system"; items: NavItem[] }
 
@@ -33,6 +33,7 @@ export function navFor(me: Me): NavGroup[] {
         { href: "/contacts", key: "contacts", icon: Users },
         ...(managers ? [{ href: "/business", key: "business" as const, icon: ChartPie }] : []),
         { href: "/satisfaction", key: "satisfaction", icon: Smile },
+        { href: "/documents", key: "sign", icon: Signature },
       ],
     },
     // Módulo à parte; some do menu quando a organização não o tem ligado.

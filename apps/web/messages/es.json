@@ -270,7 +270,8 @@
       "processes": "Procesos",
       "forms": "Formularios",
       "satisfaction": "Satisfacción",
-      "dashboards": "Indicadores"
+      "dashboards": "Indicadores",
+      "sign": "Firmas"
     },
     "priority": {
       "critical": "Crítica",
@@ -5401,7 +5402,10 @@
       "ticket_status": "Cambio de estado (cliente)",
       "survey_csat": "Encuesta de satisfacción (CSAT)",
       "survey_nps": "Encuesta NPS",
-      "contact_email": "Escribir a contactos sin acceso al portal"
+      "contact_email": "Escribir a contactos sin acceso al portal",
+      "sign_invite": "Solicitud de firma",
+      "sign_code": "Código para firmar",
+      "sign_done": "Documento firmado"
     }
   },
   "insights": {
@@ -5560,6 +5564,163 @@
       "ai_runs": "Veces que se usó la IA.",
       "ai_resolution": "Conversaciones del portal que no se convirtieron en ticket.",
       "ai_helped": "Valoraciones positivas de las respuestas de la IA."
+    }
+  },
+  "sign": {
+    "status": {
+      "draft": "Borrador",
+      "pending": "Esperando firmas",
+      "completed": "Firmado",
+      "refused": "Rechazado",
+      "cancelled": "Cancelado",
+      "expired": "Vencido"
+    },
+    "action": {
+      "sign": "Firmar",
+      "approve": "Aprobar",
+      "witness": "Testigo"
+    },
+    "event": {
+      "created": "Documento creado",
+      "sent": "Enviado para firma",
+      "viewed": "Documento abierto",
+      "code_sent": "Código enviado",
+      "signed": "Firmado",
+      "refused": "Rechazado",
+      "link_renewed": "Nuevo enlace generado",
+      "reminded": "Recordatorio enviado",
+      "completed": "Concluido",
+      "cancelled": "Cancelado"
+    },
+    "list": {
+      "title": "AXION Sign",
+      "lead": "Envía contratos, términos y actas para firma electrónica y sigue quién ya firmó.",
+      "new": "Subir PDF",
+      "uploading": "Subiendo…",
+      "invalidPdf": "Sube un PDF válido y sin contraseña.",
+      "tooLarge": "El archivo supera los 15 MB.",
+      "error": "No se pudo cargar. Inténtalo de nuevo.",
+      "noMail": "El correo saliente está apagado: copia el enlace de cada persona y envíalo tú. El código por correo no está disponible.",
+      "loading": "Cargando…",
+      "empty": "Todavía no hay documentos. Sube el primer PDF.",
+      "filter": "Filtrar por estado",
+      "all": "Todos los estados",
+      "progress": "{signed} de {total} firmas"
+    },
+    "doc": {
+      "title": "Documento",
+      "notFound": "Documento no encontrado.",
+      "loading": "Cargando…",
+      "error": "No funcionó. Inténtalo de nuevo.",
+      "emailOff": "El correo está apagado: desmarca el código por correo.",
+      "pastDeadline": "El plazo debe ser futuro.",
+      "back": "Volver",
+      "original": "Descargar original",
+      "signedFile": "Descargar firmado",
+      "cancel": "Cancelar documento",
+      "delete": "Borrar borrador",
+      "pages": "{n, plural, one {# página} other {# páginas}}",
+      "deadlineAt": "Plazo: {date}",
+      "signers": "Firmantes",
+      "signedAt": "Firmó el {date}",
+      "refusedAt": "Rechazó el {date}",
+      "waitingTurn": "Esperando su turno",
+      "viewed": "Abrió el {date}",
+      "notViewed": "Aún no abrió",
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado",
+      "remind": "Recordar por correo",
+      "newLink": "Generar enlace",
+      "emailed": "Correo en cola",
+      "linkHint": "Cada recordatorio o enlace nuevo invalida el anterior.",
+      "trail": "Registro de evidencias",
+      "trailOk": "Registro íntegro",
+      "trailBroken": "El registro fue alterado",
+      "verifyCode": "Código de verificación"
+    },
+    "send": {
+      "title": "Nombre del documento",
+      "message": "Mensaje para los firmantes",
+      "signers": "Quién firma",
+      "name": "Nombre",
+      "email": "Correo",
+      "role": "Papel",
+      "remove": "Quitar",
+      "add": "Añadir persona",
+      "duplicate": "Hay correos repetidos o en blanco.",
+      "deadline": "Plazo (opcional)",
+      "client": "Empresa (opcional)",
+      "noClient": "Ninguna",
+      "sequential": "Firmar en el orden de la lista",
+      "refusable": "Permitir rechazar",
+      "requireCode": "Exigir código enviado por correo",
+      "submit": "Enviar para firma"
+    },
+    "public": {
+      "pageTitle": "Firmar documento",
+      "invalid": "Este enlace ya no sirve. Pide uno nuevo a quien envió el documento.",
+      "to": "Para {name}",
+      "deadline": "plazo {date}",
+      "others": "Otras personas",
+      "done": "firmó",
+      "open": "falta",
+      "pdfError": "No se pudo mostrar el PDF. Descárgalo para leerlo.",
+      "download": "Descargar PDF",
+      "state": {
+        "completed": "Todos firmaron el documento.",
+        "refused": "Este documento fue rechazado y ya no admite firmas.",
+        "cancelled": "Quien lo envió canceló el documento.",
+        "expired": "Venció el plazo para firmar.",
+        "youSigned": "Tu firma quedó registrada. Faltan otras personas.",
+        "waiting": "Todavía no es tu turno. Te avisaremos."
+      },
+      "verify": "Verificar con el código {code}",
+      "name": "Tu nombre completo",
+      "taxId": "CPF o CNPJ (opcional)",
+      "signature": "Tu firma",
+      "drawn": "Dibujar",
+      "typed": "Escribir",
+      "drawArea": "Área para dibujar la firma",
+      "clear": "Borrar",
+      "codeHint": "Para confirmar que eres tú, pedimos un código enviado a {email}.",
+      "sendCode": "Enviar código",
+      "resendCode": "Enviar otro código",
+      "code": "Código",
+      "accept": "Leí el documento y acepto firmarlo electrónicamente. Mi nombre, correo, IP, fecha y hora quedan registrados como evidencia.",
+      "sign": "Firmar",
+      "approve": "Aprobar",
+      "refuse": "Rechazar",
+      "reason": "Motivo del rechazo (opcional)",
+      "confirmRefuse": "Confirmar rechazo",
+      "back": "Volver",
+      "errors": {
+        "wrong_code": "Código incorrecto.",
+        "code_required": "Pide un código nuevo.",
+        "code_too_soon": "Espera un minuto para pedir otro código.",
+        "not_your_turn": "Todavía no es tu turno.",
+        "expired": "Venció el plazo.",
+        "already_done": "Ya respondiste a este documento.",
+        "not_pending": "Este documento ya no admite firmas.",
+        "signature_required": "Dibuja o escribe tu firma.",
+        "email_off": "El correo está apagado. Habla con quien lo envió.",
+        "generic": "No funcionó. Inténtalo de nuevo."
+      }
+    },
+    "verify": {
+      "pageTitle": "Verificar documento",
+      "title": "Verificar firma",
+      "code": "Código de verificación",
+      "search": "Verificar",
+      "notFound": "Ningún documento con este código.",
+      "notSigned": "sin firmar",
+      "trailOk": "Registro de evidencias íntegro",
+      "trailBroken": "El registro de evidencias fue alterado",
+      "compare": "Compara tu archivo (no se envía)",
+      "match": {
+        "signed": "Es la versión firmada, sin cambios.",
+        "original": "Es el original, antes de las firmas.",
+        "no": "El archivo es distinto: fue alterado o es otro documento."
+      }
     }
   }
 }

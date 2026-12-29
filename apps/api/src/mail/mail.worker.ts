@@ -2,10 +2,11 @@ import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShut
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
 import {
-  clientContacts, emailOutbox, identities, invitations, memberships, notificationSettings, surveys, tenants, withContext, type Db, type Tx,
+  clientContacts, emailOutbox, identities, invitations, memberships, notificationSettings, signDocuments, signSigners, surveys, tenants, withContext, type Db, type Tx,
 } from "@axion/db";
 import { hashToken } from "../auth/tokens.js";
 import { InjectDb } from "../db/db.module.js";
+import { AttachmentStore } from "../desk/attachment-store.js";
 import { compose, templateFor } from "./compose.js";
 import { mailConfig } from "./mail.config.js";
 import { mailLocale, WORDS, type MailEvent, type MailLocale } from "./mail.templates.js";
@@ -14,7 +15,11 @@ import { showToken } from "./queue.js";
 interface Claimed { id: string; tenant_id: string; identity_id: string | null; attempts: number }
 type Item = typeof emailOutbox.$inferSelect;
 type Data = Record<string, string | number | boolean | undefined>;
-interface Ready { to: { name: string; address: string }; event: MailEvent; locale: MailLocale; vars: Record<string, string>[]; many?: string; custom?: boolean }
+interface Ready {
+  to: { name: string; address: string }; event: MailEvent; locale: MailLocale; vars: Record<string, string>[]; many?: string; custom?: boolean;
+  /** Arquivo do armazenamento que segue em anexo. */
+  attach?: { key: string; fileName: string };
+}
 
 const POLL_MS = 10_000;
 const MAX_ATTEMPTS = 6;
@@ -29,7 +34,7 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
   private timer?: NodeJS.Timeout;
   private stopped = false;
   private transport?: Transporter;
-  constructor(@InjectDb() private readonly db: Db) {}
+  constructor(@InjectDb() private readonly db: Db, private readonly store: AttachmentStore) {}
 
   onApplicationBootstrap() {
     if (!mailConfig()) { this.log.log("e-mail desligado: defina SMTP_HOST e MAIL_FROM para ligar"); return; }
@@ -89,7 +94,8 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
       const ready = await this.prepare(tenantId, group);
       if (!ready) { await finish({ status: "skipped" }); return 0; }
       const tpl = await withContext(this.db, { tenantId }, (tx) => templateFor(tx, tenantId, ready.event, ready.locale, ready.custom !== false));
-      await this.transport!.sendMail({ from: config.from, to: ready.to, ...compose(tpl, ready.vars, ready.many) });
+      const attachments = ready.attach ? [{ filename: ready.attach.fileName, content: await this.store.get(ready.attach.key), contentType: "application/pdf" }] : undefined;
+      await this.transport!.sendMail({ from: config.from, to: ready.to, attachments, ...compose(tpl, ready.vars, ready.many) });
       await finish({ status: "sent", sentAt: new Date(), lastError: null });
       return 1;
     } catch (e) {
@@ -196,6 +202,25 @@ export class MailWorker implements OnApplicationBootstrap, OnApplicationShutdown
         return { ...who, event, vars: [{
           name: who.to.name, organization, number: String(data.ticketNumber ?? ""), subject: String(data.subject ?? ""),
           link: `${base}/${who.locale}/survey#${showToken(String(data.token))}`, expires: date(s.expiresAt.toISOString(), who.locale),
+        }] };
+      }
+      if (kind === "sign_invite" || kind === "sign_done") {
+        const [d] = await tx.select().from(signDocuments).where(and(eq(signDocuments.tenantId, tenantId), eq(signDocuments.id, String(data.documentId))));
+        if (!external || !d) return null;
+        const { locale } = external;
+        const vars = { name: external.to.name, organization, title: d.title };
+        if (kind === "sign_done") {
+          if (d.status !== "completed" || !d.signedKey || off("sign_done")) return null;
+          return { ...external, event: "sign_done" as const, vars: [vars], attach: { key: d.signedKey, fileName: d.fileName.replace(/(\.pdf)?$/i, "-assinado.pdf") } };
+        }
+        const [s] = await tx.select({ status: signSigners.status, hash: signSigners.tokenHash }).from(signSigners)
+          .where(and(eq(signSigners.tenantId, tenantId), eq(signSigners.id, String(data.signerId))));
+        const token = data.token ? showToken(String(data.token)) : "";
+        // Link trocado, já assinado ou documento encerrado: o convite antigo não sai.
+        if (d.status !== "pending" || s?.status !== "pending" || s.hash !== hashToken(token)) return null;
+        return { ...external, event: "sign_invite" as const, vars: [{
+          ...vars, sender: String(data.sender || organization), message: d.message ?? "", link: `${base}/${locale}/sign#${token}`,
+          expires: d.deadlineAt ? date(d.deadlineAt.toISOString(), locale) : "",
         }] };
       }
       return null;

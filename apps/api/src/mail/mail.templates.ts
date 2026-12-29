@@ -1,6 +1,6 @@
 /** Catálogo dos e-mails da plataforma: texto padrão por idioma e a montagem a partir do template (ADR-049). */
 export const MAIL_EVENTS = [
-  "invitation", "password_reset", "ticket_new_team", "mention", "ticket_opened", "ticket_reply", "ticket_status", "survey_csat", "survey_nps",
+  "invitation", "password_reset", "ticket_new_team", "mention", "ticket_opened", "ticket_reply", "ticket_status", "survey_csat", "survey_nps", "sign_invite", "sign_code", "sign_done",
 ] as const;
 export type MailEvent = (typeof MAIL_EVENTS)[number];
 export const MAIL_LOCALES = ["pt-BR", "en", "es"] as const;
@@ -18,6 +18,9 @@ export const CATALOG: Record<MailEvent, { variables: string[]; required: string[
   ticket_status: { variables: ["name", "organization", "number", "subject", "status", "link"], required: [], optional: true },
   survey_csat: { variables: ["name", "organization", "number", "subject", "link", "expires"], required: ["link"], optional: true },
   survey_nps: { variables: ["name", "organization", "link", "expires"], required: ["link"], optional: true },
+  sign_invite: { variables: ["name", "organization", "sender", "title", "message", "link", "expires"], required: ["link"], optional: false },
+  sign_code: { variables: ["name", "organization", "title", "code"], required: ["code"], optional: false },
+  sign_done: { variables: ["name", "organization", "title"], required: [], optional: true },
 };
 
 type Text = { subject: string; body: string; action: string };
@@ -43,6 +46,12 @@ export const DEFAULTS: Record<MailLocale, Record<MailEvent, Text>> = {
       "Olá, {{name}}.", "", "O chamado #{{number}} ({{subject}}) foi concluído.", "Conta para a gente como foi? Leva menos de um minuto.", "", "{{link}}", "", "O link vale até {{expires}}.", "{{organization}}"),
     survey_nps: t("De 0 a 10, quanto você recomendaria {{organization}}?", "Responder",
       "Olá, {{name}}.", "", "Queremos saber como está a sua experiência com {{organization}}.", "É uma pergunta só.", "", "{{link}}", "", "O link vale até {{expires}}."),
+    sign_invite: t("{{organization}} pediu a sua assinatura: {{title}}", "Ver e assinar",
+      "Olá, {{name}}.", "", "{{organization}} enviou o documento \"{{title}}\" para a sua assinatura.", "Enviado por {{sender}}.", "{{message}}", "", "{{link}}", "", "Prazo: {{expires}}.", "O link é pessoal: não encaminhe."),
+    sign_code: t("Seu código para assinar: {{code}}", "Assinar",
+      "Olá, {{name}}.", "", "Use o código {{code}} para assinar \"{{title}}\".", "Ele vale por 10 minutos.", "", "Se você não pediu este código, ignore este e-mail."),
+    sign_done: t("Documento assinado: {{title}}", "Abrir",
+      "Olá, {{name}}.", "", "Todas as assinaturas de \"{{title}}\" foram concluídas.", "A versão assinada segue em anexo.", "", "{{organization}}"),
   },
   en: {
     invitation: t("Invitation to {{organization}} on AXION", "Accept invitation",
@@ -63,6 +72,12 @@ export const DEFAULTS: Record<MailLocale, Record<MailEvent, Text>> = {
       "Hi {{name}},", "", "Ticket #{{number}} ({{subject}}) was completed.", "How did it go? It takes less than a minute.", "", "{{link}}", "", "The link is valid until {{expires}}.", "{{organization}}"),
     survey_nps: t("From 0 to 10, how likely are you to recommend {{organization}}?", "Answer",
       "Hi {{name}},", "", "We'd like to know how your experience with {{organization}} is going.", "It's a single question.", "", "{{link}}", "", "The link is valid until {{expires}}."),
+    sign_invite: t("{{organization}} asked for your signature: {{title}}", "Review and sign",
+      "Hi {{name}},", "", "{{organization}} sent you \"{{title}}\" to sign.", "Sent by {{sender}}.", "{{message}}", "", "{{link}}", "", "Deadline: {{expires}}.", "This link is personal: please don't forward it."),
+    sign_code: t("Your signing code: {{code}}", "Sign",
+      "Hi {{name}},", "", "Use the code {{code}} to sign \"{{title}}\".", "It is valid for 10 minutes.", "", "If you didn't ask for it, ignore this e-mail."),
+    sign_done: t("Signed document: {{title}}", "Open",
+      "Hi {{name}},", "", "Everyone has signed \"{{title}}\".", "The signed copy is attached.", "", "{{organization}}"),
   },
   es: {
     invitation: t("Invitación al AXION de {{organization}}", "Aceptar invitación",
@@ -83,6 +98,12 @@ export const DEFAULTS: Record<MailLocale, Record<MailEvent, Text>> = {
       "Hola, {{name}}.", "", "El ticket #{{number}} ({{subject}}) se completó.", "¿Qué tal fue? Toma menos de un minuto.", "", "{{link}}", "", "El enlace vale hasta {{expires}}.", "{{organization}}"),
     survey_nps: t("De 0 a 10, ¿cuánto recomendarías {{organization}}?", "Responder",
       "Hola, {{name}}.", "", "Queremos saber cómo va tu experiencia con {{organization}}.", "Es una sola pregunta.", "", "{{link}}", "", "El enlace vale hasta {{expires}}."),
+    sign_invite: t("{{organization}} pidió tu firma: {{title}}", "Ver y firmar",
+      "Hola, {{name}}.", "", "{{organization}} te envió \"{{title}}\" para firmar.", "Enviado por {{sender}}.", "{{message}}", "", "{{link}}", "", "Plazo: {{expires}}.", "El enlace es personal: no lo reenvíes."),
+    sign_code: t("Tu código para firmar: {{code}}", "Firmar",
+      "Hola, {{name}}.", "", "Usa el código {{code}} para firmar \"{{title}}\".", "Vale por 10 minutos.", "", "Si no lo pediste, ignora este correo."),
+    sign_done: t("Documento firmado: {{title}}", "Abrir",
+      "Hola, {{name}}.", "", "Todos firmaron \"{{title}}\".", "La versión firmada va adjunta.", "", "{{organization}}"),
   },
 };
 
